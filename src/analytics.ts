@@ -30,7 +30,7 @@ function getSourceDetails(): AnalyticsParams {
         ? "google"
         : "";
   const utmSource = search.get("utm_source")?.slice(0, 100);
-  const rawSource = utmSource?.toLowerCase() || referrerHost.toLowerCase() || clickSource;
+  const rawSource = utmSource?.toLowerCase() || clickSource || referrerHost.toLowerCase();
   const sourceApp = /instagram|instagr\.am/.test(rawSource)
     ? "instagram"
     : /tiktok/.test(rawSource)
@@ -59,6 +59,7 @@ function getSectionName(element: Element) {
 function getInteractiveLabel(element: Element) {
   const label =
     element.getAttribute("aria-label") ||
+    element.getAttribute("data-analytics-label") ||
     element.getAttribute("title") ||
     element.textContent?.replace(/\s+/g, " ").trim();
   return label?.slice(0, 100) || "sin_etiqueta";
