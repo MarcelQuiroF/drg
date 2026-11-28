@@ -73,12 +73,12 @@ function Brand({ compact = false }: { compact?: boolean }) {
   return <div className={`brand ${compact ? "brandCompact" : ""}`}><span><strong>Mesa Dragón</strong>{!compact && <small>Café Lúdico</small>}</span></div>;
 }
 
-function Button({ children, variant = "primary", onClick, disabled = false, type = "button", className = "", analyticsLabel }: { children: React.ReactNode; variant?: "primary" | "secondary" | "quiet"; onClick?: () => void; disabled?: boolean; type?: "button" | "submit"; className?: string; analyticsLabel?: string }) {
-  return <button type={type} disabled={disabled} onClick={onClick} className={`button ${variant} ${className}`} data-analytics-label={analyticsLabel}>{children}</button>;
+function Button({ children, variant = "primary", onClick, disabled = false, type = "button", className = "", analyticsLabel, analyticsEvent }: { children: React.ReactNode; variant?: "primary" | "secondary" | "quiet"; onClick?: () => void; disabled?: boolean; type?: "button" | "submit"; className?: string; analyticsLabel?: string; analyticsEvent?: string }) {
+  return <button type={type} disabled={disabled} onClick={onClick} className={`button ${variant} ${className}`} data-analytics-label={analyticsLabel} data-analytics-event={analyticsEvent}>{children}</button>;
 }
 
-function Chip({ children, active = false, onClick, className = "", analyticsLabel }: { children: React.ReactNode; active?: boolean; onClick?: () => void; className?: string; analyticsLabel?: string }) {
-  return <button type="button" className={`chip ${active ? "active" : ""} ${className}`} onClick={onClick} data-analytics-label={analyticsLabel}>{children}</button>;
+function Chip({ children, active = false, onClick, className = "", analyticsLabel, analyticsEvent }: { children: React.ReactNode; active?: boolean; onClick?: () => void; className?: string; analyticsLabel?: string; analyticsEvent?: string }) {
+  return <button type="button" className={`chip ${active ? "active" : ""} ${className}`} onClick={onClick} data-analytics-label={analyticsLabel} data-analytics-event={analyticsEvent}>{children}</button>;
 }
 
 function SectionTitle({ eyebrow, children, light = false }: { eyebrow: string; children: React.ReactNode; light?: boolean }) {
@@ -228,7 +228,7 @@ function App() {
       <nav aria-label="Navegación principal">
         <a href="#juegos">Juegos</a><a href="#menu">Menú</a><a href="#experiencia">Experiencia</a><a href="#ubicacion">Ubicación</a>
       </nav>
-      <Button onClick={() => openBooking()} className="headerButton" analyticsLabel="Reserva - encabezado">Reservar mesa</Button>
+      <Button onClick={() => openBooking()} className="headerButton" analyticsEvent="clic_boton_reserva_1" analyticsLabel="Reserva 1 - encabezado">Reservar mesa</Button>
     </header>
 
     <main>
@@ -248,7 +248,7 @@ function App() {
           <h1>Te enseñamos<br />a jugar.</h1>
           <p className="heroPromise">Juega, descubre y comparte.</p>
           <p>Más de 260 juegos de mesa, amigos y comida en un solo lugar</p>
-          <Button onClick={() => openBooking()} analyticsLabel="Reserva - portada">Reservar una mesa</Button>
+          <Button onClick={() => openBooking()} analyticsEvent="clic_boton_reserva_2" analyticsLabel="Reserva 2 - portada">Reservar una mesa</Button>
           <div className="heroLinks"><a href="#juegos">Ver juegos <span>↓</span></a><a href="#menu">Ver menú <span>↓</span></a></div>
         </div>
       </section>
@@ -300,7 +300,7 @@ function App() {
       <section id="menu" data-analytics-section={`menu_${normalizeText(menuTab).replace(/\s+/g, "_")}`} className="section menuSection">
         <SectionTitle eyebrow="La cocina">Nuestro menú</SectionTitle>
         <p className="sectionIntro">Hecho para compartir sin abandonar la partida.</p>
-        <div className="scrollChips">{menuCategories.map((tab) => <Chip key={tab} active={menuTab === tab} onClick={() => setMenuTab(tab)} analyticsLabel={`Categoría de menú: ${tab}`}>{tab}</Chip>)}</div>
+        <div className="scrollChips">{menuCategories.map((tab) => <Chip key={tab} active={menuTab === tab} onClick={() => setMenuTab(tab)} analyticsEvent="clic_categoria_comida" analyticsLabel={`Categoría de comida: ${tab}`}>{tab}</Chip>)}</div>
         <div className="menuList">
           {menuError ? <p className="catalogError" role="alert">{CATALOG_ERROR_MESSAGE}</p> : catalogLoading ? <p role="status">Cargando menú...</p> : menuItems.filter((item) => item.category === menuTab).map(({ name, description, price, detail }, index) => <article className="menuCard" key={`${menuTab}-${name}-${detail}-${price}-${index}`}>
             <div className="menuCopy"><h3>{name}</h3><p>{description}</p>{detail && <span className="foodTag">{detail}</span>}</div><strong>{price}</strong>
@@ -329,12 +329,12 @@ function App() {
           <div className="locationDetails">
             <div><Icon name="clock" /><p><strong>Martes a domingo</strong><br />16:00–23:00<br /><small>Cerramos los lunes</small></p></div>
             <div><Icon name="map" /><p><strong>Calle Colón</strong><br />entre Domingo Paz y Av. Potosí</p></div>
-            <a className="button secondary" href={MAPS_URL} target="_blank" rel="noreferrer">Ver en Google Maps</a>
+            <a className="button secondary" href={MAPS_URL} target="_blank" rel="noreferrer" data-analytics-event="clic_ver_ubicacion">Ver en Google Maps</a>
           </div>
         </div>
         <p className="followLabel">Sigue la aventura</p>
-        <div className="socials">{Object.entries(SOCIAL_URLS).map(([name, url]) => <a href={url} target="_blank" rel="noreferrer" key={name}>{name}</a>)}</div>
-        <Button onClick={() => openBooking()} analyticsLabel="Reserva - ubicación">Reservar mesa por WhatsApp</Button>
+        <div className="socials">{Object.entries(SOCIAL_URLS).map(([name, url]) => <a href={url} target="_blank" rel="noreferrer" key={name} data-analytics-event="clic_sigue_aventura" data-analytics-label={`Sigue la aventura - ${name}`}>{name}</a>)}</div>
+        <Button onClick={() => openBooking()} analyticsEvent="clic_boton_reserva_3" analyticsLabel="Reserva 3 - ubicación">Reservar mesa por WhatsApp</Button>
       </section>
     </main>
 
@@ -346,7 +346,7 @@ function App() {
 }
 
 function Filter({ label, options, value, onChange, suffix = "" }: { label: string; options: string[]; value: string; onChange: (value: string) => void; suffix?: string }) {
-  return <div className="filter"><span>{label}</span><div className="scrollChips">{options.map((option) => <Chip key={option} active={value === option} onClick={() => onChange(option)} analyticsLabel={`Filtro de juegos - ${label}: ${option}`}>{option}{option !== "Todos" && option !== "Todas" ? suffix : ""}</Chip>)}</div></div>;
+  return <div className="filter"><span>{label}</span><div className="scrollChips">{options.map((option) => <Chip key={option} active={value === option} onClick={() => onChange(option)} analyticsEvent="clic_filtro_juegos" analyticsLabel={`Filtro de juegos: ${label} - ${option}`}>{option}{option !== "Todos" && option !== "Todas" ? suffix : ""}</Chip>)}</div></div>;
 }
 
 function ReviewCard({ review }: { review: GoogleReview }) {
@@ -404,7 +404,7 @@ function GameSheet({ game, onClose, onBook }: { game: Game; onClose: () => void;
     </div>
     <span className="detailLabel">Géneros</span><div className="genreChips">{game.genres.map((item) => <span key={item}>{item}</span>)}</div>
     <span className="detailLabel">La aventura</span><p className="gameDescription">{game.description}</p>
-    <Button onClick={onBook} analyticsLabel="Reserva - juego">Reservar mesa con este juego</Button>
+    <Button onClick={onBook} analyticsEvent="clic_reserva_desde_juego" analyticsLabel="Reserva desde ficha de juego">Reservar mesa con este juego</Button>
   </ModalFrame>;
 }
 

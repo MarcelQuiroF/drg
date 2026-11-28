@@ -56,6 +56,13 @@ function getSectionName(element: Element) {
   return element.getAttribute("data-analytics-section") || element.id || "seccion";
 }
 
+function getSectionEngagementEvent(name: string) {
+  if (name.startsWith("menu_")) return "tiempo_en_menu";
+  if (name === "juegos" || name.startsWith("juego_")) return "tiempo_en_juegos";
+  if (name === "reserva") return "tiempo_en_reserva";
+  return "tiempo_en_seccion";
+}
+
 function getInteractiveLabel(element: Element) {
   const label =
     element.getAttribute("aria-label") ||
@@ -67,7 +74,7 @@ function getInteractiveLabel(element: Element) {
 
 export function initializeAnalyticsTracking() {
   if (!sourceTracked) {
-    sendAnalyticsEvent("traffic_source_details", getSourceDetails());
+    sendAnalyticsEvent("origen_visita", getSourceDetails());
     sourceTracked = true;
   }
 
@@ -89,7 +96,7 @@ export function initializeAnalyticsTracking() {
     if (activeSection && pageVisible) {
       const durationSeconds = Math.round((now - activeSince) / 1000);
       if (durationSeconds > 0) {
-        sendAnalyticsEvent("section_engagement", {
+        sendAnalyticsEvent(getSectionEngagementEvent(activeSection.name), {
           section_name: activeSection.name,
           engagement_seconds: durationSeconds,
         });
@@ -99,7 +106,7 @@ export function initializeAnalyticsTracking() {
     activeSection = next ? { ...next } : null;
     activeSince = now;
     if (next && pageVisible) {
-      sendAnalyticsEvent("section_view", { section_name: next.name });
+      sendAnalyticsEvent("vista_seccion", { section_name: next.name });
     }
   };
 
@@ -162,7 +169,11 @@ export function initializeAnalyticsTracking() {
         ? new URL(href, window.location.href).hostname
         : undefined;
 
-    sendAnalyticsEvent(interactive.matches("a") ? "link_click" : "button_click", {
+    const eventName =
+      interactive.getAttribute("data-analytics-event") ||
+      (interactive.matches("a") ? "clic_enlace" : "clic_boton");
+
+    sendAnalyticsEvent(eventName, {
       button_label: getInteractiveLabel(interactive),
       section_name: section ? getSectionName(section) : "header",
       destination,
@@ -196,7 +207,9 @@ export function initializeAnalyticsTracking() {
 }
 
 export function trackBookingRequest(peopleCount: number, selectedGameCount: number) {
-  sendAnalyticsEvent("booking_request_sent", {
+  sendAnalyticsEvent("clic_enviar_reserva", {
+    button_label: "Enviar solicitud por WhatsApp",
+    section_name: "reserva",
     people_count: peopleCount,
     selected_game_count: selectedGameCount,
   });
