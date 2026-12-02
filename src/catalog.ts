@@ -53,6 +53,17 @@ function text(value: unknown): string {
   return String(value ?? "").trim();
 }
 
+function normalizeDifficulty(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[\[\]]/g, "")
+    .replace(/[-_]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
 function requiredText(value: unknown, column: string, sheet: string, row: number): string {
   const result = text(value);
   if (!result) throw new Error(`Falta "${column}" en la hoja "${sheet}", fila ${row}.`);
@@ -107,9 +118,10 @@ export async function parseGames(buffer: ArrayBuffer): Promise<Game[]> {
   const gameSheets = await readXlsxFile(buffer);
   const games = readRows(gameSheets, "Juegos.xlsx", "Juegos", GAME_COLUMNS).map((row, index) => {
     const rowNumber = index + 2;
-    const difficulty = requiredText(row.difficulty, "difficulty", "Juegos.xlsx", rowNumber);
-    if (!DIFFICULTIES.includes(difficulty as Difficulty)) {
-      throw new Error(`Dificultad no reconocida en "Juegos.xlsx", fila ${rowNumber}: "${difficulty}".`);
+    const rawDifficulty = requiredText(row.difficulty, "difficulty", "Juegos.xlsx", rowNumber);
+    const difficulty = DIFFICULTIES.find((value) => normalizeDifficulty(value) === normalizeDifficulty(rawDifficulty));
+    if (!difficulty) {
+      throw new Error(`Dificultad no reconocida en "Juegos.xlsx", fila ${rowNumber}: "${rawDifficulty}".`);
     }
 
     return {
@@ -121,7 +133,7 @@ export async function parseGames(buffer: ArrayBuffer): Promise<Game[]> {
       minMinutes: optionalNumber(row.minMinutes, "minMinutes", "Juegos.xlsx", rowNumber),
       maxMinutes: optionalNumber(row.maxMinutes, "maxMinutes", "Juegos.xlsx", rowNumber),
       time: text(row.time),
-      difficulty: difficulty as Difficulty,
+      difficulty,
       genres: text(row.genres).split(/[,;\n]/).map((genre) => genre.trim()).filter(Boolean),
       age: text(row.age),
       description: text(row.description),

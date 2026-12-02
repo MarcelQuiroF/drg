@@ -6,13 +6,30 @@ const WHATSAPP_NUMBER = "59176187558";
 const MAPS_URL = "https://maps.app.goo.gl/MJPkHdhoheGRVc2w5";
 const CATALOG_ERROR_MESSAGE = "Ocurrió algo mal.";
 const assetUrl = (path: string) => `${import.meta.env.BASE_URL}${path.replace(/^\/+/, "")}`;
+const gameImageSrcSet = (image: string) => {
+  const fileName = image.replace(/\\/g, "/").split("/").pop() ?? "";
+  const imageName = encodeURIComponent(fileName.replace(/\.[^.]+$/, ""));
+  return [160, 320, 480]
+    .map((width) => `${assetUrl(`juegos/optimized/${imageName}-${width}.webp`)} ${width}w`)
+    .join(", ");
+};
 
 const HERO_IMAGES = [
-  "/images/WhatsApp Image 2026-10-23 at 12.28.19 AM.jpeg",
-  "/images/WhatsApp Image 2026-10-23 at 12.28.19 AM (3).jpeg",
-  "/images/WhatsApp Image 2026-10-23 at 12.28.19 AM (2).jpeg",
-  "/images/WhatsApp Image 2026-10-23 at 12.32.49 AM.jpeg",
-  "/images/WhatsApp Image 2026-10-23 at 12.33.52 AM.jpeg",
+  "/images/fotos (1).png",
+  "/images/fotos (2).jpg",
+  "/images/fotos (3).jpeg",
+  "/images/fotos (4).jpeg",
+  "/images/fotos (5).jpg",
+  "/images/fotos (6).jpeg",
+  "/images/fotos (7).jpeg",
+  "/images/fotos (8).jpg",
+  "/images/fotos (9).jpeg",
+  "/images/fotos (10).jpeg",
+  "/images/fotos (11).jpeg",
+  "/images/fotos (12).jpeg",
+  "/images/fotos (13).jpeg",
+  "/images/fotos (14).jpeg",
+  "/images/fotos (15).jpeg"
 ].map(assetUrl);
 type GoogleReview = {
   author: string;
@@ -117,6 +134,8 @@ function App() {
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [menuTab, setMenuTab] = useState("Pizzas");
   const [heroImageIndex, setHeroImageIndex] = useState(0);
+  const [heroVisible, setHeroVisible] = useState(true);
+  const heroImageRef = useRef<HTMLDivElement>(null);
   const status = getOpenStatus();
   const menuCategories = useMemo(() => [...new Set(menuItems.map((item) => item.category))], [menuItems]);
   const genres = [...new Set(games.flatMap((game) => game.genres).filter((item) => !item.startsWith("[")))];
@@ -179,11 +198,20 @@ function App() {
   }, []);
 
   useEffect(() => {
+    const heroImage = heroImageRef.current;
+    if (!heroImage) return;
+    const observer = new IntersectionObserver(([entry]) => setHeroVisible(entry.isIntersecting));
+    observer.observe(heroImage);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!heroVisible) return;
     const intervalId = window.setInterval(() => {
       setHeroImageIndex((current) => (current + 1) % HERO_IMAGES.length);
     }, 2000);
     return () => window.clearInterval(intervalId);
-  }, []);
+  }, [heroVisible]);
 
   const filteredGames = useMemo(() => games.filter((game) => {
     const matchesQuery = normalizeText(game.name).includes(normalizeText(query));
@@ -233,10 +261,10 @@ function App() {
 
     <main>
       <section id="inicio" className="hero">
-        <div className="heroImage" role="img" aria-label="Personas compartiendo una partida de mesa en un café cálido">
+        <div ref={heroImageRef} className="heroImage" role="img" aria-label="Personas compartiendo una partida de mesa en un café cálido">
           {HERO_IMAGES.map((image, index) => <div
             className={`heroBackground ${heroImageIndex === index ? "active" : ""}`}
-            style={{ backgroundImage: `url("${image}")` }}
+            style={heroImageIndex === index ? { backgroundImage: `url("${image}")` } : undefined}
             key={image}
             aria-hidden="true"
           />)}
@@ -281,7 +309,15 @@ function App() {
           {gamesError ? <p className="catalogError" role="alert">{CATALOG_ERROR_MESSAGE}</p> : catalogLoading ? <p role="status">Cargando juegos...</p> : filteredGames.map((game) => <button type="button" className="gameCard" key={game.name} onClick={() => setSelectedGame(game)}>
             <div className="gameArt">
               {game.image ? (
-                <img src={assetUrl(game.image)} alt={game.name} className="gameThumb" />
+                <img
+                  src={assetUrl(game.image)}
+                  srcSet={gameImageSrcSet(game.image)}
+                  sizes="72px"
+                  alt={game.name}
+                  className="gameThumb"
+                  loading="lazy"
+                  decoding="async"
+                />
               ) : (
               <Star />
               )}
@@ -395,7 +431,18 @@ function ModalFrame({ children, onClose, className = "", analyticsSection }: { c
 
 function GameSheet({ game, onClose, onBook }: { game: Game; onClose: () => void; onBook: () => void }) {
   return <ModalFrame onClose={onClose} className="gameSheet" analyticsSection={`juego_${normalizeText(game.name).replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "")}`}>
-    <div className="sheetGameArt"><Star /></div><span className="eyebrow">Sobre el juego</span><h2>{game.name}</h2>
+    <div className="sheetGameArt">
+      {game.image ? (
+        <img
+          src={assetUrl(game.image)}
+          srcSet={gameImageSrcSet(game.image)}
+          sizes="124px"
+          alt={game.name}
+          loading="lazy"
+          decoding="async"
+        />
+      ) : <Star />}
+    </div><span className="eyebrow">Sobre el juego</span><h2>{game.name}</h2>
     <div className="detailGrid">
       <div><span>Dificultad</span><strong className={`difficulty ${difficultyClass[game.difficulty]}`}><i />{game.difficulty}</strong><small>{difficultyInfo[game.difficulty]}</small></div>
       <div><span>Jugadores</span><strong><Icon name="users" />{game.players}</strong></div>

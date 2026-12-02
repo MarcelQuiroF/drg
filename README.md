@@ -11,6 +11,8 @@ Los encabezados son:
 - Menú: `category`, `name`, `description`, `price`, `detail`. La categoría crea cada pestaña del menú; `description`, `price` y `detail` pueden quedar vacíos.
 - Juegos: `name`, `image`, `minPlayers`, `maxPlayers`, `players`, `minMinutes`, `maxMinutes`, `time`, `difficulty`, `genres`, `age`, `description`. `minPlayers`, `maxPlayers`, `minMinutes` y `maxMinutes` aceptan celdas vacías; escribe los géneros separados por comas. `image` debe ser la ruta de una imagen dentro de `public` (por ejemplo, `/juegos/catan.jpg`) o quedar vacía.
 
+Al iniciar con `pnpm dev` o compilar con `pnpm build`, se generan automáticamente variantes WebP de 160, 320 y 480 px para las imágenes de `public/juegos`. Las tarjetas cargan las imágenes al acercarse a la pantalla y el navegador elige el tamaño adecuado. Añade las nuevas imágenes originales a esa carpeta; no es necesario versionar las variantes generadas.
+
 Las dificultades admitidas son `Fácil`, `Medio`, `Medio-difícil`, `Difícil` y `[por confirmar]`. Si faltan encabezados o datos obligatorios, la página muestra el error en la sección correspondiente.
 
 ## Google Analytics
