@@ -1,4 +1,4 @@
-import { readdir, mkdir } from "node:fs/promises"
+import { readdir, mkdir, rm } from "node:fs/promises"
 
 import { extname, join, parse, resolve } from "node:path"
 
@@ -25,6 +25,7 @@ if (sourceFiles.length === 0) {
   throw new Error(`No se encontraron imágenes de juegos en ${sourceDirectory}.`)
 }
 
+await rm(outputDirectory, { recursive: true, force: true })
 await mkdir(outputDirectory, { recursive: true })
 
 for (const fileName of sourceFiles) {

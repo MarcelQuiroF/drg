@@ -6,8 +6,24 @@ const WHATSAPP_NUMBER = "59176187558";
 const MAPS_URL = "https://maps.app.goo.gl/MJPkHdhoheGRVc2w5";
 const CATALOG_ERROR_MESSAGE = "Ocurrió algo mal.";
 const assetUrl = (path: string) => `${import.meta.env.BASE_URL}${path.replace(/^\/+/, "")}`;
+const normalizeGameImage = (image: string) => {
+  const normalized = image.trim().replace(/\\/g, "/");
+  if (/^(?:https?:|data:|blob:)/i.test(normalized)) return normalized;
+
+  let path = normalized.replace(/^\/+/, "").replace(/^public\//i, "");
+  if (/^juegos\//i.test(path)) return path;
+  return path.includes("/") ? path : `juegos/${path}`;
+};
+const isRemoteGameImage = (image: string) => /^(?:https?:|data:|blob:)/i.test(image.trim());
+const gameImageUrl = (image: string) => {
+  const normalized = normalizeGameImage(image);
+  return isRemoteGameImage(normalized) ? normalized : assetUrl(normalized);
+};
 const gameImageSrcSet = (image: string) => {
-  const fileName = image.replace(/\\/g, "/").split("/").pop() ?? "";
+  const normalized = normalizeGameImage(image);
+  if (!normalized || isRemoteGameImage(normalized)) return undefined;
+
+  const fileName = normalized.split("/").pop() ?? "";
   const imageName = encodeURIComponent(fileName.replace(/\.[^.]+$/, ""));
   return [160, 320, 480]
     .map((width) => `${assetUrl(`juegos/optimized/${imageName}-${width}.webp`)} ${width}w`)
@@ -310,7 +326,7 @@ function App() {
             <div className="gameArt">
               {game.image ? (
                 <img
-                  src={assetUrl(game.image)}
+                  src={gameImageUrl(game.image)}
                   srcSet={gameImageSrcSet(game.image)}
                   sizes="72px"
                   alt={game.name}
@@ -434,7 +450,7 @@ function GameSheet({ game, onClose, onBook }: { game: Game; onClose: () => void;
     <div className="sheetGameArt">
       {game.image ? (
         <img
-          src={assetUrl(game.image)}
+          src={gameImageUrl(game.image)}
           srcSet={gameImageSrcSet(game.image)}
           sizes="124px"
           alt={game.name}
