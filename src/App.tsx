@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type SyntheticEvent } from "react";
 import { initializeAnalyticsTracking, trackBookingRequest } from "./analytics";
 import { loadCatalog, type Difficulty, type Game, type MenuItem } from "./catalog";
 
@@ -29,24 +29,38 @@ const gameImageSrcSet = (image: string) => {
     .map((width) => `${assetUrl(`juegos/optimized/${imageName}-${width}.webp`)} ${width}w`)
     .join(", ");
 };
+const fallbackToOriginalGameImage = (event: SyntheticEvent<HTMLImageElement>, image: string) => {
+  const target = event.currentTarget;
+  if (!target.getAttribute("srcset")) return;
+
+  target.removeAttribute("srcset");
+  target.src = gameImageUrl(image);
+};
 
 const HERO_IMAGES = [
-  "/images/fotos (1).png",
-  "/images/fotos (2).jpg",
-  "/images/fotos (3).jpeg",
-  "/images/fotos (4).jpeg",
-  "/images/fotos (5).jpg",
-  "/images/fotos (6).jpeg",
-  "/images/fotos (7).jpeg",
-  "/images/fotos (8).jpg",
-  "/images/fotos (9).jpeg",
-  "/images/fotos (10).jpeg",
-  "/images/fotos (11).jpeg",
-  "/images/fotos (12).jpeg",
-  "/images/fotos (13).jpeg",
-  "/images/fotos (14).jpeg",
-  "/images/fotos (15).jpeg"
-].map(assetUrl);
+  "fotos (1)",
+  "fotos (2)",
+  "fotos (3)",
+  "fotos (4)",
+  "fotos (5)",
+  "fotos (6)",
+  "fotos (7)",
+  "fotos (8)",
+  "fotos (9)",
+  "fotos (10)",
+  "fotos (11)",
+  "fotos (12)",
+  "fotos (13)",
+  "fotos (14)",
+  "fotos (15)",
+].map((image) => assetUrl(`/images/optimized/${encodeURIComponent(image)}.webp`));
+const preloadHeroImage = (source: string, fetchPriority: "high" | "low") =>
+  new Promise<void>((resolve) => {
+    const image = new Image();
+    image.fetchPriority = fetchPriority;
+    image.onload = image.onerror = () => resolve();
+    image.src = source;
+  });
 type GoogleReview = {
   author: string;
   rating: number;
@@ -157,6 +171,22 @@ function App() {
   const genres = [...new Set(games.flatMap((game) => game.genres).filter((item) => !item.startsWith("[")))];
 
   useEffect(() => initializeAnalyticsTracking(), []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const preloadImages = async () => {
+      await Promise.all(HERO_IMAGES.slice(0, 3).map((image) => preloadHeroImage(image, "high")));
+      for (const image of HERO_IMAGES.slice(3)) {
+        if (cancelled) return;
+        await preloadHeroImage(image, "low");
+      }
+    };
+
+    void preloadImages();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -333,6 +363,7 @@ function App() {
                   className="gameThumb"
                   loading="lazy"
                   decoding="async"
+                  onError={(event) => fallbackToOriginalGameImage(event, game.image)}
                 />
               ) : (
               <Star />
@@ -456,6 +487,7 @@ function GameSheet({ game, onClose, onBook }: { game: Game; onClose: () => void;
           alt={game.name}
           loading="lazy"
           decoding="async"
+          onError={(event) => fallbackToOriginalGameImage(event, game.image)}
         />
       ) : <Star />}
     </div><span className="eyebrow">Sobre el juego</span><h2>{game.name}</h2>

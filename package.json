@@ -4,9 +4,9 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "predev": "node scripts/optimize-game-images.mjs",
+    "predev": "node scripts/optimize-game-images.mjs && node scripts/optimize-hero-images.mjs",
     "dev": "vite",
-    "prebuild": "node scripts/optimize-game-images.mjs",
+    "prebuild": "node scripts/optimize-game-images.mjs && node scripts/optimize-hero-images.mjs",
     "build": "vite build",
     "preview": "vite preview",
     "format": "oxfmt"
