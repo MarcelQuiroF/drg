@@ -21,6 +21,7 @@ const comandaRoute = require('./routes/comandaRoute');
 const jornadaRoute = require('./routes/jornadaRoute');
 const asistenciaRoute = require('./routes/asistenciaRoute');
 const reportesRoute = require('./routes/reportesRoute');
+const descuentoRoute = require('./routes/descuentoRoute');
 const configuracionRoutes = require('./routes/configuracionRoutes');
 const importacionRoute = require('./routes/importacionRoute');
 
@@ -59,6 +60,7 @@ app.use(`${API_PREFIX}/comandas`, comandaRoute);
 app.use(`${API_PREFIX}/jornadas`, jornadaRoute);
 app.use(`${API_PREFIX}/asistencias`, asistenciaRoute);
 app.use(`${API_PREFIX}/reportes`, reportesRoute);
+app.use(`${API_PREFIX}/descuentos`, descuentoRoute);
 app.use(`${API_PREFIX}/configuracion`, configuracionRoutes);
 app.use(`${API_PREFIX}/importacion`, importacionRoute);
 
