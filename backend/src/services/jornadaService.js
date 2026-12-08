@@ -1,7 +1,8 @@
 'use strict';
 
-// Apertura, cierre y estado del día (#34, RF-22, RN-16).
-const { Jornada, Empleado, Orden, Mesa, sequelize } = require('../models');
+// Apertura, cierre, reapertura y estado del día (#34, #35, RF-22, RF-56, RN-16).
+const { Op } = require('sequelize');
+const { Jornada, JornadaReapertura, Empleado, Orden, Mesa, sequelize } = require('../models');
 const { verificarCredenciales } = require('../utils/credenciales');
 const { tienePermiso } = require('../config/permisos');
 const { errorConEstado } = require('../utils/orderUtils');
@@ -10,23 +11,40 @@ const { resumenDeCobros } = require('./cobrosService');
 const reloj = require('../utils/reloj');
 
 const PERMISO = 'dia.abrir_cerrar';
+// Solo el ADMIN lo tiene (RF-56, ⚠ valor de prueba, P-09)
+const PERMISO_REABRIR = 'dia.reabrir';
+// Largo de jornada_reapertura.motivo en la base (varchar(255))
+const LARGO_MOTIVO = 255;
 
-const conEmpleados = [
-    { model: Empleado, as: 'abridor', attributes: ['id', 'nombre'] },
-    { model: Empleado, as: 'cerrador', attributes: ['id', 'nombre'] }
+const empleado = (as) => ({ model: Empleado, as, attributes: ['id', 'nombre'] });
+
+// Quién abrió y quién cerró la jornada y, si se reabrió, cada reapertura en orden (#35)
+const conDetalle = [
+    empleado('abridor'),
+    empleado('cerrador'),
+    {
+        model: JornadaReapertura,
+        as: 'reaperturas',
+        separate: true,
+        order: [
+            ['reabierta_en', 'ASC'],
+            ['id', 'ASC']
+        ],
+        include: [empleado('reabridor'), empleado('cerradorAnterior')]
+    }
 ];
 
-// Como en la llegada (RF-43): quien tiene la sesión presta la pantalla y el que abre o cierra
-// escribe su CI y su contraseña. Tiene que ser un empleado activo con el permiso.
+// Como en la llegada (RF-43): quien tiene la sesión presta la pantalla y el que abre, cierra o
+// reabre escribe su CI y su contraseña. Tiene que ser un empleado activo con el permiso.
 // 403 y no 401: la sesión de quien presta la pantalla sigue siendo válida (#26).
-async function identificar({ ci, contrasenia } = {}, accion) {
+async function identificar({ ci, contrasenia } = {}, accion, permiso = PERMISO) {
     if (!ci || !contrasenia) {
         throw errorConEstado(400, `Para ${accion} el día hay que escribir el CI y la contraseña.`);
     }
     const empleado = await verificarCredenciales(ci, contrasenia);
     if (!empleado) throw errorConEstado(403, 'CI o contraseña incorrectos, o el empleado está inactivo.');
-    if (!tienePermiso(empleado.rol, PERMISO)) {
-        throw errorConEstado(403, `${empleado.nombre} no tiene permiso para ${accion} el día (${PERMISO}).`);
+    if (!tienePermiso(empleado.rol, permiso)) {
+        throw errorConEstado(403, `${empleado.nombre} no tiene permiso para ${accion} el día (${permiso}).`);
     }
     return empleado;
 }
@@ -36,8 +54,8 @@ const fechaCorta = (fecha) => fecha.split('-').reverse().join('/');
 // La jornada abierta o, si no hay, la última cerrada (con su resumen). Sin ninguna, null.
 async function actual() {
     const jornada =
-        (await Jornada.findOne({ where: { cerrada_en: null }, include: conEmpleados })) ||
-        (await Jornada.findOne({ order: [['abierta_en', 'DESC']], include: conEmpleados }));
+        (await Jornada.findOne({ where: { cerrada_en: null }, include: conDetalle })) ||
+        (await Jornada.findOne({ order: [['abierta_en', 'DESC']], include: conDetalle }));
     return { abierta: Boolean(jornada && !jornada.cerrada_en), jornada };
 }
 
@@ -62,7 +80,7 @@ async function abrir(credenciales) {
 
         return Jornada.create({ fecha, abierta_por: empleado.id, abierta_en: ahora }, { transaction: t });
     });
-    return Jornada.findByPk(jornada.id, { include: conEmpleados });
+    return Jornada.findByPk(jornada.id, { include: conDetalle });
 }
 
 async function cerrar(credenciales) {
@@ -100,12 +118,74 @@ async function cerrar(credenciales) {
         }
 
         const cierre = reloj.ahora();
-        // Lo cobrado entre la apertura y el cierre: una venta pasada la medianoche cuenta en su jornada
+        // Lo cobrado entre la apertura y el cierre: una venta pasada la medianoche cuenta en su jornada.
+        // Un día reabierto (#35) se vuelve a calcular entero: abierta_en es el de la primera apertura y,
+        // como solo se reabre el último día, entre su primer cierre y la reapertura no hubo cobros.
         const resumen = await resumenDeCobros(abierta.abierta_en, cierre, { transaction: t });
         await abierta.update({ cerrada_por: empleado.id, cerrada_en: cierre, resumen }, { transaction: t });
         return abierta;
     });
-    return Jornada.findByPk(jornada.id, { include: conEmpleados });
+    return Jornada.findByPk(jornada.id, { include: conDetalle });
 }
 
-module.exports = { actual, abrir, cerrar };
+// Reabrir un día cerrado (#35, RF-56): la misma fila vuelve a abierta y el cierre que se deshace
+// queda en jornada_reapertura, con quién reabrió, cuándo y por qué. Así el candado del día, el
+// índice jornada_una_abierta y el cierre de #34 siguen igual.
+async function reabrir(id, { ci, contrasenia, motivo } = {}) {
+    const jornadaId = Number(id);
+    if (!Number.isSafeInteger(jornadaId) || jornadaId <= 0) throw errorConEstado(400, 'El id del día no es válido.');
+    const texto = String(motivo ?? '').trim();
+    if (!texto) throw errorConEstado(400, 'Para reabrir el día hay que escribir el motivo (RF-56).');
+    if (texto.length > LARGO_MOTIVO) {
+        throw errorConEstado(400, `El motivo no puede tener más de ${LARGO_MOTIVO} caracteres.`);
+    }
+    // Fuera de la transacción: bcrypt tarda y no conviene tener la fila bloqueada mientras tanto
+    const empleado = await identificar({ ci, contrasenia }, 'reabrir', PERMISO_REABRIR);
+
+    await sequelize.transaction(async (t) => {
+        // FOR UPDATE: dos reaperturas del mismo día a la vez se esperan, y la segunda encuentra el día
+        // ya abierto (409). Sin el bloqueo, las dos leerían "cerrado" y las dos lo reabrirían: el
+        // índice jornada_una_abierta no lo impide porque es la misma fila. También espera a un
+        // cierre en curso de este día. Solo bloquea la jornada (orden jornada → orden → mesa).
+        const jornada = await Jornada.findByPk(jornadaId, { transaction: t, lock: t.LOCK.UPDATE });
+        if (!jornada) throw errorConEstado(404, 'No existe ese día.');
+        if (!jornada.cerrada_en) throw errorConEstado(409, `El día ${fechaCorta(jornada.fecha)} ya está abierto.`);
+
+        // Mensaje claro para el caso común. La regla "un solo día abierto" la garantiza la base: si
+        // otro día se abre a la vez, el UPDATE de abajo choca con jornada_una_abierta (409).
+        const abierta = await Jornada.findOne({ where: { cerrada_en: null }, transaction: t });
+        if (abierta) throw errorConEstado(409, `El día ${fechaCorta(abierta.fecha)} sigue abierto: ciérrelo primero.`);
+
+        const cierreAnterior = { por: jornada.cerrada_por, en: jornada.cerrada_en, resumen: jornada.resumen };
+        await jornada.update({ cerrada_por: null, cerrada_en: null, resumen: null }, { transaction: t });
+
+        // Solo el último día (decisión de Marcelo, ⚠ valor de prueba hasta P-09). Se comprueba
+        // DESPUÉS del UPDATE: con este día ya abierto en jornada_una_abierta, nadie más puede abrir
+        // uno hasta que esta transacción termine, así que lo que se ve aquí ya no cambia. Antes del
+        // UPDATE, otro día se podría abrir y cerrar entre la consulta y la reapertura.
+        const posterior = await Jornada.findOne({
+            where: { fecha: { [Op.gt]: jornada.fecha } },
+            order: [['fecha', 'DESC']],
+            transaction: t
+        });
+        if (posterior) {
+            throw errorConEstado(409, `Solo se puede reabrir el último día (${fechaCorta(posterior.fecha)}).`);
+        }
+
+        await JornadaReapertura.create(
+            {
+                jornada_id: jornada.id,
+                reabierta_por: empleado.id,
+                reabierta_en: reloj.ahora(),
+                motivo: texto,
+                cierre_anterior_por: cierreAnterior.por,
+                cierre_anterior_en: cierreAnterior.en,
+                resumen_anterior: cierreAnterior.resumen
+            },
+            { transaction: t }
+        );
+    });
+    return Jornada.findByPk(jornadaId, { include: conDetalle });
+}
+
+module.exports = { actual, abrir, cerrar, reabrir };

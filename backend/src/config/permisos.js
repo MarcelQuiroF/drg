@@ -31,7 +31,8 @@ const CATALOGO = Object.freeze({
     'reportes.ver': 'Ver el dashboard',
     'configuracion.editar': 'Cambiar los tiempos de reserva y otros valores',
     'importacion.usar': 'Importar desde Excel y descargar las plantillas',
-    'dia.abrir_cerrar': 'Ver el estado del día, abrirlo y cerrarlo (con CI y contraseña)'
+    'dia.abrir_cerrar': 'Ver el estado del día, abrirlo y cerrarlo (con CI y contraseña)',
+    'dia.reabrir': 'Reabrir el último día cerrado (con CI, contraseña y un motivo)'
 });
 
 const ROL_ADMIN = 'ADMIN';
@@ -56,6 +57,7 @@ const OPERACION = [
 
 // El ADMIN no figura: tiene siempre TODOS los permisos del catálogo, también los que se agreguen
 // después, y no se le puede quitar ninguno (RN-17). Un rol que no está aquí no tiene ninguno.
+// dia.reabrir no está en ningún rol: solo el ADMIN reabre un día (RF-56, ⚠ valor de prueba, P-09).
 const PERMISOS_POR_ROL = Object.freeze({
     // ⚠ Las dos diferencias con el mesero se confirman con el dueño el 10/12 (P-22)
     CAJERO: Object.freeze([...OPERACION, 'pagos.anular', 'asistencia.aprobar']),

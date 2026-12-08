@@ -60,10 +60,11 @@ Las rutas no se protegen por **rol**, sino por **permiso** (ADR-008): cada ruta 
 | `configuracion.editar` | Cambiar los tiempos de reserva y otros valores | ✅ | ✅ |
 | `importacion.usar` | Importar desde Excel y descargar las plantillas | ❌ | ❌ |
 | `dia.abrir_cerrar` | Ver el estado del día, abrirlo y cerrarlo (con CI y contraseña) | ✅ | ✅ |
+| `dia.reabrir` | Reabrir el último día cerrado (con CI, contraseña y un motivo) | ❌ ⚠ | ❌ |
 
 ⚠ `ordenes.eliminar` está pendiente de P-21; `pagos.anular` y `asistencia.aprobar` son las dos diferencias entre cajero y mesero que hay que confirmar con el dueño (ver *Diferencias entre CAJERO y MESERO*).
 
-**Permisos previstos** por el backlog (se agregan al catálogo cuando se implementen): `dia.reabrir` (solo ADMIN, #35), `productos.disponibilidad` (pendiente de P-12, #53) y `permisos.gestionar` (solo ADMIN, fijo, #87).
+**Permisos previstos** por el backlog (se agregan al catálogo cuando se implementen): `productos.disponibilidad` (pendiente de P-12, #53) y `permisos.gestionar` (solo ADMIN, fijo, #87).
 
 ## Leyenda
 
@@ -187,6 +188,7 @@ La columna **Permiso** dice qué permiso pide la ruta (ver el catálogo): `🌐 
 | GET | `/jornadas/actual` | `dia.abrir_cerrar` | ✅ | ✅ | ✅ | La pantalla principal pregunta si el día está abierto (#34) |
 | POST | `/jornadas` | `dia.abrir_cerrar` | ✅ | ✅ | ✅ | RF-22, RN-16: además pide el CI y la contraseña de quien abre, que también tiene que tener el permiso (#34) |
 | POST | `/jornadas/actual/cerrar` | `dia.abrir_cerrar` | ✅ | ✅ | ✅ | Igual que abrir. Con órdenes abiertas responde 409 (⚠ decisión de Marcelo, confirmar con el dueño) |
+| POST | `/jornadas/:id/reabrir` | `dia.abrir_cerrar` | ✅ | ✅ | ✅ | RF-56 (#35): la sesión presta la pantalla; quien firma (CI, contraseña y motivo) tiene que tener `dia.reabrir`, solo ADMIN (⚠ valor de prueba, P-09). Una firma de CAJERO o MESERO responde 403 |
 
 ### Reportes, configuración e importación
 
@@ -241,7 +243,6 @@ Antes de #25 las rutas se protegían por rol con `authorize([...])` y algunas no
 
 | Endpoint (nombre tentativo) | Permiso | ADMIN | CAJERO | MESERO | Fuente |
 |-----------------------------|---------|:-----:|:------:|:------:|--------|
-| Reabrir un día cerrado (#35) | `dia.reabrir` | ✅ | ❌ ⚠ | ❌ | RF-56: el administrador, valor de prueba (P-09) |
 | Tamaños de juego (#37) | `catalogo.gestionar` | ✅ | ❌ | ❌ | RF-57 (lectura: todos, para mostrar el precio) |
 | `PUT /categorias/:id` (#56) | `catalogo.gestionar` | ✅ | ❌ | ❌ | RF-35 |
 | `PUT /ordenes-juegos/:id` (#42) | `ordenes.tomar` | ✅ | ✅ | ✅ | Igual que el resto de los ítems |

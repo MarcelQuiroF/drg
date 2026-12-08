@@ -1505,15 +1505,15 @@ Control estructural de los diferentes niveles o plantas del local comercial. Req
 
 ## 16. Módulo de Apertura y Cierre del Día (`/api/v1/jornadas`)
 
-El día de trabajo (jornada) se abre y se cierra en el servidor (#34, RF-22). Antes el cierre se guardaba solo en el `localStorage` del navegador que lo cerraba (T15): otro navegador no lo veía y el servidor seguía aceptando órdenes. `GET /api/v1/reportes/cierre-dia` nunca existió (T15, se eliminó en #15).
+El día de trabajo (jornada) se abre, se cierra y se reabre en el servidor (#34, RF-22; #35, RF-56). Antes el cierre se guardaba solo en el `localStorage` del navegador que lo cerraba (T15): otro navegador no lo veía y el servidor seguía aceptando órdenes. `GET /api/v1/reportes/cierre-dia` nunca existió (T15, se eliminó en #15).
 
-* **Permiso:** `dia.abrir_cerrar` (ADMIN, CAJERO y MESERO; RN-16).
+* **Permiso:** `dia.abrir_cerrar` (ADMIN, CAJERO y MESERO; RN-16). Para reabrir, quien firma necesita además `dia.reabrir` (solo ADMIN, ⚠ valor de prueba, P-09).
 * **Reglas:**
   * Un solo día abierto a la vez y una jornada por fecha (restricciones únicas en la base). La fecha es el día de Bolivia en que se abrió.
   * Abrir y cerrar piden el **CI y la contraseña de quien lo hace** (como la llegada, RF-43): quien tiene la sesión presta la pantalla. Tiene que ser un empleado activo con el permiso.
   * **Con el día cerrado (o sin abrir), estas rutas responden `409`** con `"codigo": "DIA_CERRADO"`: `POST /ordenes`, `POST /ordenes/:id/finalizar`, `POST /ordenes-productos`, `POST /ordenes-juegos` y `POST /pagos`. Lo demás (ver mesas, órdenes, reservas…) sigue funcionando.
   * No se puede cerrar con órdenes abiertas (⚠ decisión de Marcelo, confirmar con el dueño el 10/12): hay que cobrarlas o borrarlas antes.
-  * Reabrir un día cerrado es #35.
+  * **Reabrir** (#35) vuelve a poner abierta **la misma jornada**: el índice que garantiza un solo día abierto, el candado de `DIA_CERRADO` y el cierre no cambian. Solo se reabre el último día cerrado (⚠ valor de prueba, P-09). Cada reapertura queda en `jornada_reapertura`.
 
 ### Estado del Día
 
@@ -1537,10 +1537,12 @@ El día de trabajo (jornada) se abre y se cierra en el servidor (#34, RF-22). An
         "descuentos": { "cantidad": 1, "monto": 11 }
       },
       "abridor": { "id": 3, "nombre": "Mesero de Prueba" },
-      "cerrador": { "id": 2, "nombre": "Cajero de Prueba" }
+      "cerrador": { "id": 2, "nombre": "Cajero de Prueba" },
+      "reaperturas": []
     }
   }
   ```
+* `reaperturas` (#35): cada vez que se reabrió el día, en orden. Ver *Reabrir un Día Cerrado*.
 
 ### Abrir el Día
 
@@ -1550,7 +1552,7 @@ El día de trabajo (jornada) se abre y se cierra en el servidor (#34, RF-22). An
 * **Errores:**
   * `400`: falta el CI o la contraseña.
   * `403`: CI o contraseña incorrectos, empleado inactivo o sin el permiso (no `401`: la sesión de quien presta la pantalla sigue siendo válida, #26).
-  * `409`: ya hay un día abierto (`"El día 24/11/2026 sigue abierto: ciérrelo primero."`), o el día de hoy ya se cerró (se reabre con #35).
+  * `409`: ya hay un día abierto (`"El día 24/11/2026 sigue abierto: ciérrelo primero."`), o el día de hoy ya se cerró (el administrador lo reabre: ver *Reabrir un Día Cerrado*).
 
 ### Cerrar el Día
 
@@ -1558,6 +1560,7 @@ El día de trabajo (jornada) se abre y se cierra en el servidor (#34, RF-22). An
 * **Cuerpo de la Solicitud (JSON):** `{ "ci": "2345678LP", "contrasenia": "..." }` (de quien cierra; puede ser otra persona que la que abrió)
 * **Respuesta Exitosa (200 OK):** `{ "message": "Día cerrado.", "jornada": { … } }` con `cerrada_por`, `cerrada_en` y el `resumen` guardado.
 * **Resumen** (valor de prueba hasta que el dueño responda P-09): órdenes cobradas, total, efectivo, QR y descuentos (cantidad y Bs) de lo cobrado **entre la apertura y el cierre**. Sale de la misma consulta que el dashboard (#31: órdenes cobradas, por la fecha de su último pago), así que coinciden. Los descuentos en Bs son lo que valían los ítems menos lo cobrado.
+* **Volver a cerrar un día reabierto** (#35) es la misma ruta: el resumen se calcula otra vez desde la primera apertura, así que incluye lo de antes y lo de después de la reapertura. El resumen anterior queda en la reapertura (`resumen_anterior`).
 * **Errores:**
   * `400` y `403`: como al abrir.
   * `409`: no hay un día abierto, o hay órdenes abiertas. En ese caso la respuesta trae la lista:
@@ -1568,6 +1571,51 @@ El día de trabajo (jornada) se abre y se cierra en el servidor (#34, RF-22). An
       "ordenesAbiertas": [{ "id": 51, "total": 36, "mesa": { "id": 1, "nombre": "Mesa 1 (Ventana)", "numero": 1 } }]
     }
     ```
+
+### Reabrir un Día Cerrado
+
+Para registrar lo que faltó después del cierre, por ejemplo un cliente que llegó tarde (#35, RF-56).
+
+* **Ruta:** `POST /api/v1/jornadas/:id/reabrir`
+* **Permiso:** la sesión necesita `dia.abrir_cerrar` (presta la pantalla del día); quien firma necesita `dia.reabrir` (solo ADMIN, ⚠ valor de prueba, P-09). Así el administrador reabre desde la caja sin cerrar la sesión del cajero, y queda registrado él.
+* **Cuerpo de la Solicitud (JSON):** `{ "ci": "1234567LP", "contrasenia": "...", "motivo": "Llegó un cliente después del cierre" }`. El motivo es obligatorio, de hasta 255 caracteres (se quitan los espacios de los lados).
+* **Reglas:**
+  * Solo el **último día cerrado**, y solo si no hay otro día abierto (⚠ valor de prueba, P-09; también si hay un plazo para reabrir). La ruta lleva el id para no reabrir un día distinto del que se ve en pantalla.
+  * La jornada vuelve a abierta en la misma fila: `cerrada_por`, `cerrada_en` y `resumen` vuelven a `null`. Se vuelven a aceptar órdenes y cobros.
+  * El cierre que se deshace queda en la reapertura: quién y cuándo había cerrado y el resumen de ese cierre.
+* **Respuesta Exitosa (200 OK):**
+  ```json
+  {
+    "message": "Día reabierto.",
+    "jornada": {
+      "id": 12,
+      "fecha": "2026-11-25",
+      "cerrada_por": null,
+      "cerrada_en": null,
+      "resumen": null,
+      "reaperturas": [
+        {
+          "id": 1,
+          "jornada_id": 12,
+          "reabierta_por": 1,
+          "reabierta_en": "2026-11-26T02:55:40.000Z",
+          "motivo": "Llegó un cliente después del cierre",
+          "cierre_anterior_por": 2,
+          "cierre_anterior_en": "2026-11-26T02:40:05.000Z",
+          "resumen_anterior": { "ordenes": 2, "ingresos": 68, "efectivo": 38, "qr": 30, "descuentos": { "cantidad": 1, "monto": 11 } },
+          "reabridor": { "id": 1, "nombre": "Admin Mesa Dragon" },
+          "cerradorAnterior": { "id": 2, "nombre": "Cajero de Prueba" }
+        }
+      ]
+    }
+  }
+  ```
+  (más `abierta_por`, `abierta_en`, `abridor` y `cerrador`, como en *Estado del Día*)
+* **Errores:**
+  * `400`: falta el CI, la contraseña o el motivo, el motivo pasa de 255 caracteres, o el id no es un número.
+  * `403`: CI o contraseña incorrectos, empleado inactivo, o quien firma no tiene `dia.reabrir` (un CAJERO o un MESERO).
+  * `404`: no existe ese día.
+  * `409`: el día ya está abierto, otro día sigue abierto (`"El día 26/11/2026 sigue abierto: ciérrelo primero."`) o no es el último día (`"Solo se puede reabrir el último día (26/11/2026)."`).
 
 ---
 
