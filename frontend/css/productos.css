@@ -305,3 +305,14 @@
 .btn-cobrar-confirmar { background-color: #2e7d32; }
 .btn-cobrar-confirmar:disabled { opacity: 0.5; cursor: not-allowed; }
 .error-text-visible.cobro-aviso-ok { color: #2e7d32; background-color: #eef8ee; border-color: #2e7d32; }
+
+/* Etiqueta de color del tamaño del juego (#37). El color de fondo lo pone el JS (tamanos.js). */
+.producto-card .etiqueta-tamano {
+    display: inline-block;
+    margin-top: 4px;
+    padding: 1px 8px;
+    border-radius: 10px;
+    font-size: 0.7em;
+    font-weight: 700;
+    border: 1px solid rgba(0, 0, 0, 0.15);
+}

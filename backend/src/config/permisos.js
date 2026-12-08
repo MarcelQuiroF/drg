@@ -11,7 +11,8 @@
 // Catálogo: permiso → qué permite
 const CATALOGO = Object.freeze({
     'catalogo.ver': 'Ver productos',
-    'catalogo.gestionar': 'Crear, editar y borrar productos, juegos y categorías',
+    'catalogo.gestionar':
+        'Crear, editar y borrar productos, juegos y categorías, y crear, editar y desactivar tamaños de juego',
     'espacio.ver': 'Ver pisos y mesas',
     'espacio.gestionar': 'Crear, editar y borrar pisos y mesas',
     'ordenes.ver': 'Ver órdenes, sus ítems y sus descuentos',

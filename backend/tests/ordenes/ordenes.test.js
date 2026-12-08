@@ -3,8 +3,8 @@
 // Órdenes: abrir, agregar productos y juegos, descuentos, notas y cobro.
 // Casos T5, T6, T10, T13, P2, P3, P4, P7 y P9 (P9b a P9e) del análisis.
 const { comoRol, cobrarEnEfectivo } = require('../soporte/api');
-const { producto, juego, mesaLibre } = require('../soporte/datos');
-const { ContenedorProducto, ContenedorTransaccion, Producto, Juego, Mesa, Orden, Piso } = require('../../src/models');
+const { producto, juego, juegoConPrecio, mesaLibre } = require('../soporte/datos');
+const { ContenedorProducto, ContenedorTransaccion, Producto, Mesa, Orden, Piso } = require('../../src/models');
 
 let api;
 
@@ -156,13 +156,7 @@ describe('Total de la orden', () => {
 
     test('T10b · borrar del catálogo un juego que está en una orden abierta no cambia su total (#22)', async () => {
         const admin = await comoRol('ADMIN');
-        const j = await Juego.create({
-            nombre: 'Juego T10b',
-            precio: 25,
-            jugadores_min: 2,
-            jugadores_max: 4,
-            tiempo_partida: 30
-        });
+        const j = await juegoConPrecio('Juego T10b', 25);
         const orden = await abrirOrden(await mesaLibre());
         await agregarJuego(orden, 'Juego T10b', 1);
         expect((await admin.delete(`/juegos/${j.id}`)).status).toBe(200);
@@ -173,13 +167,7 @@ describe('Total de la orden', () => {
     test('la orden sigue listando el producto y el juego borrados del catálogo, con el precio cobrado (#22)', async () => {
         const admin = await comoRol('ADMIN');
         const p = await Producto.create({ nombre: 'Producto borrado', precio: 12, zona: 'COCINA' });
-        const j = await Juego.create({
-            nombre: 'Juego borrado',
-            precio: 15,
-            jugadores_min: 2,
-            jugadores_max: 4,
-            tiempo_partida: 30
-        });
+        const j = await juegoConPrecio('Juego borrado', 15);
         const orden = await abrirOrden(await mesaLibre());
         await agregarProducto(orden, 'Producto borrado', 2);
         await agregarJuego(orden, 'Juego borrado', 1);

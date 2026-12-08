@@ -2,6 +2,7 @@ const xlsx = require('xlsx');
 const { Producto, Juego, Categoria, sequelize } = require('../models');
 const httpCodes = require('../utils/httpCodes');
 const { ZONAS_PRODUCTO, normalizarZona } = require('../config/zonasProducto');
+const { buscarPorNombre: buscarTamanoPorNombre } = require('../services/tamanoJuegoService');
 
 async function importarProductos(req, res, next) {
     const t = await sequelize.transaction();
@@ -60,12 +61,30 @@ async function importarJuegos(req, res, next) {
 
         for (const [index, row] of rows.entries()) {
             const filaReal = index + 2;
-            const { nombre, precio, jugadores_min, jugadores_max, tiempo_partida, enlace, imagen, categoria_id } = row;
+            const { nombre, tamano, jugadores_min, jugadores_max, tiempo_partida, enlace, imagen, categoria_id } = row;
 
-            if (!nombre || !jugadores_min || !jugadores_max || !categoria_id) {
+            // Desde #37 el precio sale del tamaño: una planilla vieja con la columna precio se rechaza
+            // entera, para que nadie crea que se importaron sus precios
+            if (Object.prototype.hasOwnProperty.call(row, 'precio')) {
                 throw new Error(
-                    `Faltan datos obligatorios en la fila ${filaReal}. Revisa nombre, min/max jugadores y categoria_id.`
+                    `La planilla tiene la columna "precio" (fila ${filaReal}): el precio de un juego ahora sale de su tamaño. ` +
+                        'Descargue la plantilla nueva y escriba en la columna "tamano" el nombre del tamaño (por ejemplo "Mediano").'
                 );
+            }
+
+            if (!nombre || !tamano || !jugadores_min || !jugadores_max || !categoria_id) {
+                throw new Error(
+                    `Faltan datos obligatorios en la fila ${filaReal}. Revisa nombre, tamano, min/max jugadores y categoria_id.`
+                );
+            }
+
+            // D2 (decisión de Marcelo, 08/12/2026): el tamaño va por su NOMBRE, sin distinguir mayúsculas
+            const tamanoJuego = await buscarTamanoPorNombre(tamano, t);
+            if (!tamanoJuego) {
+                throw new Error(`El tamaño "${tamano}" de la fila ${filaReal} no existe.`);
+            }
+            if (!tamanoJuego.activo) {
+                throw new Error(`El tamaño "${tamanoJuego.nombre}" de la fila ${filaReal} está desactivado.`);
             }
 
             const categoria = await Categoria.findByPk(categoria_id, { transaction: t });
@@ -76,7 +95,7 @@ async function importarJuegos(req, res, next) {
             const nuevoJuego = await Juego.create(
                 {
                     nombre,
-                    precio: precio || 0,
+                    tamano_id: tamanoJuego.id,
                     jugadores_min,
                     jugadores_max,
                     tiempo_partida,
@@ -122,7 +141,7 @@ async function descargarPlantillaJuegos(req, res, next) {
     try {
         const headers = [
             'nombre',
-            'precio',
+            'tamano',
             'jugadores_min',
             'jugadores_max',
             'tiempo_partida',

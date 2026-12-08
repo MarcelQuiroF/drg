@@ -1,5 +1,6 @@
 import { authFetch } from '../api.js';
 import { escaparHTML, rutaImagen } from '../utils.js';
+import { pintarEtiquetaTamano, textoOpcionTamano, textoPrecio, colorSeguro } from '../tamanos.js';
 
 let allInventory = [];
 let allCategories = [];
@@ -9,9 +10,13 @@ let currentStatus = 'active';
 let searchStr = '';
 let EDIT_ID = null;
 let ITEM_PARA_TOGGLE = null;
+// Tamaños de juego (#37): el precio de un juego sale de su tamaño
+let allTamanos = [];
+let TAMANO_EDIT_ID = null;
 
 export const initAdminProductos = async () => {
     await loadCategories();
+    await loadTamanos();
     await loadInventory();
     setupEventListeners();
 };
@@ -56,12 +61,23 @@ const setupEventListeners = () => {
     const selectZona = document.getElementById('prod-zona');
     if (selectZona) {
         selectZona.onchange = (e) => {
+            const esJuego = e.target.value === 'JUEGO';
             const gameFields = document.getElementById('game-only-fields');
             if (gameFields) {
-                gameFields.style.display = e.target.value === 'JUEGO' ? 'flex' : 'none';
+                gameFields.style.display = esJuego ? 'flex' : 'none';
             }
+            // Un juego no tiene precio propio: se elige su tamaño (#37)
+            const grupoPrecio = document.getElementById('grupo-precio');
+            if (grupoPrecio) grupoPrecio.style.display = esJuego ? 'none' : '';
+            const grupoTamano = document.getElementById('grupo-tamano');
+            if (grupoTamano) grupoTamano.style.display = esJuego ? '' : 'none';
         };
     }
+
+    document.getElementById('btn-tamanos')?.addEventListener('click', abrirPanelTamanos);
+    document.getElementById('close-tamanos-modal')?.addEventListener('click', closeAllModals);
+    document.getElementById('btn-tamano-guardar')?.addEventListener('click', guardarTamano);
+    document.getElementById('btn-tamano-cancelar')?.addEventListener('click', () => limpiarFormularioTamano());
 
     const categorySearchInput = document.getElementById('category-search-input');
     if (categorySearchInput) {
@@ -117,6 +133,15 @@ const loadInventory = async () => {
     }
 };
 
+const loadTamanos = async () => {
+    try {
+        const res = await authFetch('/tamanos-juego');
+        if (res.ok) allTamanos = await res.json();
+    } catch (e) {
+        console.error(e);
+    }
+};
+
 const loadCategories = async () => {
     try {
         const res = await authFetch('/categorias');
@@ -147,7 +172,9 @@ const renderInventory = () => {
 
         card.classList.add(item.activado ? 'activo' : 'inactivo');
         clon.querySelector('.prod-name').textContent = item.nombre;
-        clon.querySelector('.val-price').textContent = `Bs ${item.precio}`;
+        clon.querySelector('.val-price').textContent = textoPrecio(item.precio);
+        // Etiqueta de color del tamaño, como la del juego en el local (#37)
+        pintarEtiquetaTamano(clon.querySelector('.etiqueta-tamano'), item.type === 'juego' ? item.tamano : null);
 
         const categoriaVisual = item.type === 'juego' ? 'Juego de Mesa' : item.zona;
         clon.querySelector('.prod-cat').textContent = categoriaVisual;
@@ -286,6 +313,8 @@ const openModal = (item = null) => {
         selectZona.dispatchEvent(new Event('change'));
     }
 
+    renderSelectorTamano(item?.type === 'juego' ? item.tamano_id : null);
+
     setVal('prod-jug-min', item?.jugadores_min || 1);
     setVal('prod-jug-max', item?.jugadores_max || 4);
     setVal('prod-tiempo', item?.tiempo_partida || 30);
@@ -304,10 +333,14 @@ const handleSave = async () => {
     const zona = document.getElementById('prod-zona')?.value;
     const nombre = document.getElementById('prod-nombre')?.value;
     const precio = parseFloat(document.getElementById('prod-precio')?.value);
+    const tamanoId = parseInt(document.getElementById('prod-tamano')?.value);
+    const esJuego = zona === 'JUEGO';
 
-    if (!nombre || isNaN(precio)) {
+    // El precio de un juego sale de su tamaño (#37): se pide el tamaño, no el precio
+    const falta = esJuego ? !nombre || isNaN(tamanoId) : !nombre || isNaN(precio);
+    if (falta) {
         if (errorEl) {
-            errorEl.textContent = 'Nombre y precio son obligatorios.';
+            errorEl.textContent = esJuego ? 'Nombre y tamaño son obligatorios.' : 'Nombre y precio son obligatorios.';
             errorEl.className = 'error-text-visible';
         }
         return;
@@ -315,7 +348,6 @@ const handleSave = async () => {
 
     const data = {
         nombre,
-        precio,
         activado: document.getElementById('prod-activado')?.value === 'true',
         categorias: selectedCategories.map((c) => c.id),
         imagen: previewImg.src.includes('data:image')
@@ -323,12 +355,14 @@ const handleSave = async () => {
             : (EDIT_ID && allInventory.find((i) => i.id === EDIT_ID)?.imagen) || null
     };
 
-    if (zona === 'JUEGO') {
+    if (esJuego) {
+        data.tamano_id = tamanoId;
         data.jugadores_min = parseInt(document.getElementById('prod-jug-min')?.value);
         data.jugadores_max = parseInt(document.getElementById('prod-jug-max')?.value);
         // Obligatorio en la base: sin él, crear un juego desde aquí daba 500 (#28)
         data.tiempo_partida = parseInt(document.getElementById('prod-tiempo')?.value);
     } else {
+        data.precio = precio;
         data.zona = zona;
     }
 
@@ -363,6 +397,8 @@ const closeAllModals = () => {
     document.getElementById('modal-overlay').className = 'modal-overlay-hidden';
     document.getElementById('product-modal').className = 'custom-modal-hidden';
     document.getElementById('status-modal').className = 'custom-modal-hidden';
+    const tamanosModal = document.getElementById('tamanos-modal');
+    if (tamanosModal) tamanosModal.className = 'custom-modal-hidden';
     EDIT_ID = null;
     ITEM_PARA_TOGGLE = null;
     selectedCategories = [];
@@ -406,4 +442,132 @@ const handleConfirmToggle = async () => {
     } catch (e) {
         console.error(e);
     }
+};
+
+// ---------------------------------------------------------------------------------------------
+// Tamaños de juego (#37, RF-57). D3: se administran aquí, en un panel del catálogo. El nombre va con
+// textContent y el color con style.backgroundColor después de validarlo (tamanos.js): nunca en innerHTML.
+
+// Selector del formulario de juego: los tamaños activos ("Mediano · Bs 15.00")
+const renderSelectorTamano = (tamanoIdActual) => {
+    const select = document.getElementById('prod-tamano');
+    if (!select) return;
+    select.replaceChildren();
+
+    const vacia = document.createElement('option');
+    vacia.value = '';
+    vacia.textContent = allTamanos.some((t) => t.activo) ? 'Elegir tamaño…' : 'Primero cree un tamaño (botón Tamaños)';
+    select.appendChild(vacia);
+
+    allTamanos
+        .filter((t) => t.activo || t.id === tamanoIdActual)
+        .forEach((t) => {
+            const opcion = document.createElement('option');
+            opcion.value = String(t.id);
+            opcion.textContent = textoOpcionTamano(t);
+            select.appendChild(opcion);
+        });
+    select.value = tamanoIdActual ? String(tamanoIdActual) : '';
+};
+
+const mostrarErrorTamano = (mensaje) => {
+    const errorEl = document.getElementById('tamano-error-msg');
+    if (!errorEl) return;
+    errorEl.textContent = mensaje || '';
+    errorEl.className = mensaje ? 'error-text-visible' : 'error-text-hidden';
+};
+
+const limpiarFormularioTamano = (tamano = null) => {
+    TAMANO_EDIT_ID = tamano ? tamano.id : null;
+    const titulo = document.getElementById('tamano-form-titulo');
+    if (titulo) titulo.textContent = tamano ? `Editar tamaño "${tamano.nombre}"` : 'Nuevo tamaño';
+    document.getElementById('tamano-nombre').value = tamano ? tamano.nombre : '';
+    document.getElementById('tamano-precio').value = tamano ? Number(tamano.precio) : '';
+    // <input type="color"> trabaja en minúsculas; un color inválido vuelve al gris por defecto
+    document.getElementById('tamano-color').value = (colorSeguro(tamano?.color) || '#9E9E9E').toLowerCase();
+    mostrarErrorTamano('');
+};
+
+const renderListaTamanos = () => {
+    const lista = document.getElementById('tamanos-lista');
+    const template = document.getElementById('template-tamano-fila');
+    if (!lista || !template) return;
+    lista.replaceChildren();
+
+    if (allTamanos.length === 0) {
+        const vacio = document.createElement('p');
+        vacio.textContent = 'Todavía no hay tamaños.';
+        lista.appendChild(vacio);
+        return;
+    }
+
+    allTamanos.forEach((t) => {
+        const clon = template.content.cloneNode(true);
+        const fila = clon.querySelector('.tamano-fila');
+        if (!t.activo) fila.classList.add('inactivo');
+        pintarEtiquetaTamano(clon.querySelector('.etiqueta-tamano'), t);
+        clon.querySelector('.tamano-precio').textContent = textoPrecio(t.precio);
+        clon.querySelector('.tamano-estado').textContent = t.activo ? 'Activo' : 'Desactivado';
+        clon.querySelector('.btn-tamano-editar').onclick = () => limpiarFormularioTamano(t);
+        const btnActivo = clon.querySelector('.btn-tamano-activo');
+        btnActivo.textContent = t.activo ? 'Desactivar' : 'Activar';
+        btnActivo.onclick = () => cambiarActivoTamano(t);
+        lista.appendChild(clon);
+    });
+};
+
+const abrirPanelTamanos = async () => {
+    await loadTamanos();
+    renderListaTamanos();
+    limpiarFormularioTamano();
+    document.getElementById('modal-overlay').className = 'modal-overlay-visible';
+    document.getElementById('tamanos-modal').className = 'custom-modal-visible';
+};
+
+// Después de un cambio: la lista del panel y las etiquetas y precios de las tarjetas
+const recargarTamanos = async () => {
+    await loadTamanos();
+    renderListaTamanos();
+    await loadInventory();
+};
+
+const enviarTamano = async (url, metodo, datos) => {
+    try {
+        const res = await authFetch(url, { method: metodo, body: JSON.stringify(datos) });
+        if (!res) return false;
+        if (res.ok) return true;
+        // 409: nombre repetido o tamaño con juegos (D1); 400: dato inválido. El mensaje lo da la API.
+        const err = await res.json().catch(() => ({}));
+        mostrarErrorTamano(err.message || 'No se pudo guardar el tamaño.');
+        return false;
+    } catch {
+        mostrarErrorTamano('Error de conexión con el servidor.');
+        return false;
+    }
+};
+
+const guardarTamano = async () => {
+    const nombre = document.getElementById('tamano-nombre').value.trim();
+    const precioTexto = document.getElementById('tamano-precio').value;
+    const color = document.getElementById('tamano-color').value;
+
+    if (!nombre || precioTexto === '') {
+        mostrarErrorTamano('Nombre y precio son obligatorios.');
+        return;
+    }
+
+    const datos = { nombre, precio: Number(precioTexto), color: color.toUpperCase() };
+    const ok = TAMANO_EDIT_ID
+        ? await enviarTamano(`/tamanos-juego/${TAMANO_EDIT_ID}`, 'PUT', datos)
+        : await enviarTamano('/tamanos-juego', 'POST', datos);
+    if (ok) {
+        limpiarFormularioTamano();
+        await recargarTamanos();
+    }
+};
+
+const cambiarActivoTamano = async (tamano) => {
+    mostrarErrorTamano('');
+    const ok = await enviarTamano(`/tamanos-juego/${tamano.id}`, 'PUT', { activo: !tamano.activo });
+    if (ok) await recargarTamanos();
 };

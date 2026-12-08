@@ -22,7 +22,7 @@ ORDER BY table_name, ordinal_position;
 
 - **Nombres de tabla** en `snake_case` y en singular (`orden`, `contenedor_producto`). Las columnas también, salvo `mesa.cantidadMinima` y `mesa.cantidadMaxima` (en `camelCase`) y las marcas de tiempo.
 - **Marcas de tiempo:** todas las tablas tienen `createdAt` y `updatedAt` (`timestamptz`, en `camelCase`). No se muestran en el diagrama.
-- **Borrado lógico:** todas las tablas menos `configuracion`, `producto_categoria` y `juego_categoria` (desde #78) tienen `deletedAt` (Sequelize `paranoid`): borrar pone la fecha y la fila sigue en la base. Tampoco se muestra en el diagrama.
+- **Borrado lógico:** todas las tablas menos `configuracion`, `producto_categoria` y `juego_categoria` (desde #78) y `tamano_juego` (#37: un tamaño no se borra, se desactiva) tienen `deletedAt` (Sequelize `paranoid`): borrar pone la fecha y la fila sigue en la base. Tampoco se muestra en el diagrama.
 - **Claves:** `id` entero autoincremental (`SERIAL`) en las tablas principales; clave primaria **compuesta** en las tablas intermedias (`juego_categoria`, `producto_categoria`, `orden_descuento` y las `registro_*`).
 - **Dinero** en `numeric` sin precisión fija (`orden.total`, `producto.precio`, `juego.precio`, `descuento.monto`, `contenedor_transaccion.cantidad`).
 
@@ -72,6 +72,7 @@ erDiagram
     reserva ||--o{ registro_reserva : "reserva_id"
     cliente ||--o{ reserva : "cliente_id"
     mesa ||--o{ reserva : "mesa_id"
+    tamano_juego |o--o{ juego : "tamano_id"
     asistencia {
         int id PK
         int empleado_id FK
@@ -198,13 +199,14 @@ erDiagram
     juego {
         int id PK
         varchar nombre
-        numeric precio
+        numeric precio "NULL"
         varchar imagen "NULL"
         int jugadores_min
         int jugadores_max
         bool activado
         int tiempo_partida
         varchar enlace "NULL"
+        int tamano_id FK "NULL"
     }
     juego_categoria {
         int juego_id PK,FK
@@ -275,6 +277,13 @@ erDiagram
         enum estado
         int cantidad_personas "NULL"
     }
+    tamano_juego {
+        int id PK
+        varchar nombre UK
+        numeric precio
+        varchar color
+        bool activo
+    }
 ```
 
 ## 3. Tablas por área
@@ -292,7 +301,8 @@ erDiagram
 |-------|----------|-------|
 | `categoria` | Categorías de productos y de juegos | Una sola tabla para los dos |
 | `producto` | Comida y bebida | `zona`: `COCINA` o `CAFETERIA` (lista cerrada desde #32: `CHECK producto_zona_valida` en la base e `isIn` en el modelo; antes texto libre, con `Barra`, `Cocina`…). Tiene **dos** booleanos, `activado` y `estado`, sin un propósito claro (#53) |
-| `juego` | Juegos de mesa | `precio` propio por juego (pasa a tamaños: ADR-007), jugadores mínimo y máximo, `tiempo_partida` en minutos (obligatorio, #28), `enlace` a las reglas |
+| `juego` | Juegos de mesa | `tamano_id`: su tamaño, del que sale el precio del préstamo (#37, ADR-007); todavía admite nulos (pasa a obligatorio en el paso 4 del ADR). `precio`: el precio propio de antes de #37, ahora opcional y **sin uso** (el código no lo lee ni lo escribe; se borra en el paso 4). Jugadores mínimo y máximo, `tiempo_partida` en minutos (obligatorio, #28), `enlace` a las reglas |
+| `tamano_juego` | Tamaños de juego (RF-57, #37): el precio del préstamo y el color de la etiqueta del local | `nombre` `varchar(50)` único sin distinguir mayúsculas (índice `tamano_juego_nombre_unico` sobre `lower(nombre)`), `precio` `numeric(10,2)` (`CHECK tamano_juego_precio_no_negativo`), `color` `#RRGGBB` (`CHECK tamano_juego_color_hex`) y `activo`. Sin borrado lógico: se desactiva, y no se puede desactivar mientras tenga juegos (D1, 409). Cambiar su precio no toca las órdenes: cada préstamo guarda el suyo en `contenedor_juego.precio_unitario` |
 | `producto_categoria`, `juego_categoria` | Relación N a N con `categoria` | Clave primaria compuesta y **sin** borrado lógico: quitar una categoría borra la fila, así que se puede volver a asignar (#78) |
 
 ### Órdenes y pagos
@@ -360,6 +370,7 @@ Desde la migración `20261125160000-alinear-base-con-modelos` (#28), lo que es *
 | `producto` o `juego` | sus ítems de orden (`contenedor_producto`, `contenedor_juego`) | `RESTRICT` (antes `CASCADE`: se borraban sus ventas, #28) |
 | `empleado` | los `descuento` que aplicó | `RESTRICT` (#39) |
 | `producto`, `juego`, `categoria` | sus relaciones en `producto_categoria` y `juego_categoria` | `CASCADE` |
+| `tamano_juego` | los `juego` de ese tamaño | `RESTRICT` (#37; la API no borra tamaños, los desactiva) |
 
 ## 5. Diferencias entre la base y los modelos de Sequelize
 
@@ -375,13 +386,13 @@ Las diferencias encontradas en #11 y en las pruebas (T4, T11, C2, C3) se resolvi
 | `orden.finalizado`, `asistencia.aprobado` | Por defecto `true` en la base y `false` en el modelo | la base (migración) | `DEFAULT false` |
 | Claves foráneas de `asistencia`, de los ítems de venta y de `reserva` | `ON DELETE CASCADE` | la base (migración) | `RESTRICT` (sección 4) |
 
-Siguen sin lista de valores en la base `asistencia.estado`, `contenedor_transaccion.tipo` y `empleado.rol` (texto libre). La app valida `estado`, `tipo` (#21; desde #36 en el único flujo de cobro, que también rechaza un tipo repetido en un mismo cobro) y `rol` (#109). `producto.zona` tiene un `CHECK` desde #32 (migración `20261125180000-cerrar-zonas-de-producto`, que normalizó los datos viejos). Los `CHECK` de #36 (`orden_cobrada_con_fecha`, `contenedor_transaccion_con_cobro`, `cobro_item_un_item` y `cobro_item_cantidad_positiva`) están en la base; el modelo `CobroItem` valida además `cantidad ≥ 1` para responder 400 en lugar de 500.
+Siguen sin lista de valores en la base `asistencia.estado`, `contenedor_transaccion.tipo` y `empleado.rol` (texto libre). La app valida `estado`, `tipo` (#21; desde #36 en el único flujo de cobro, que también rechaza un tipo repetido en un mismo cobro) y `rol` (#109). `producto.zona` tiene un `CHECK` desde #32 (migración `20261125180000-cerrar-zonas-de-producto`, que normalizó los datos viejos). Los `CHECK` de #36 (`orden_cobrada_con_fecha`, `contenedor_transaccion_con_cobro`, `cobro_item_un_item` y `cobro_item_cantidad_positiva`) están en la base; el modelo `CobroItem` valida además `cantidad ≥ 1` para responder 400 en lugar de 500. Los de `tamano_juego` (#37: precio ≥ 0 y color `#RRGGBB`) también: el modelo `TamanoJuego` valida lo mismo, más hasta 2 decimales en el precio, y el índice único del nombre se responde como 409 `TAMANO_DUPLICADO`.
 
 ## 6. Próximos cambios previstos
 
 | Cambio | Issue / ADR |
 |--------|-------------|
-| Tabla `tamano_juego` y `juego.tamano_id`; se elimina `juego.precio` | #37, ADR-007 |
+| `juego.tamano_id` pasa a obligatorio y se elimina `juego.precio` (paso 4 del ADR-007, después de verificar la migración de #37 con los datos reales) | #158, ADR-007 |
 | Empleado que abre la orden y que registra cada pago o descuento | #46 |
 | Número de mesa único por piso | #48 |
 | Tabla de tickets de impresión | ADR-006, #67 |

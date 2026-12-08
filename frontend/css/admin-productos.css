@@ -377,3 +377,34 @@
 
 .confirm-activar { background-color: var(--accent-cyan) !important; color: white; border: none; padding: 10px 20px; border-radius: 20px; cursor: pointer;}
 .confirm-desactivar { background-color: var(--accent-red) !important; color: white; border: none; padding: 10px 20px; border-radius: 20px; cursor: pointer;}
+/* Tamaños de juego (#37): etiqueta de color como la del local y panel de administración.
+   El color de fondo lo pone el JS (tamanos.js) después de validarlo. */
+.etiqueta-tamano {
+    display: inline-block;
+    align-self: flex-start;
+    margin-top: 6px;
+    padding: 2px 10px;
+    border-radius: 12px;
+    font-size: 12px;
+    font-weight: 700;
+    border: 1px solid rgba(0, 0, 0, 0.15);
+}
+
+#tamanos-modal .modal-content { max-height: 85vh; overflow-y: auto; }
+.tamanos-ayuda { color: var(--text-grey); font-size: 14px; margin: 0 0 15px 0; }
+.tamanos-lista { display: flex; flex-direction: column; gap: 8px; margin-bottom: 20px; }
+.tamano-fila {
+    display: grid;
+    grid-template-columns: 1fr 100px 100px auto auto;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border: 1px solid #eee;
+    border-radius: 8px;
+}
+.tamano-fila .etiqueta-tamano { margin-top: 0; justify-self: start; align-self: center; }
+.tamano-fila.inactivo { opacity: 0.6; }
+.tamano-precio { font-weight: 700; }
+.tamano-estado { font-size: 13px; color: var(--text-grey); }
+.tamanos-form h3 { margin: 0 0 10px 0; font-size: 16px; }
+#tamano-color { height: 38px; padding: 2px; }

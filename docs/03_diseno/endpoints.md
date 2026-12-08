@@ -443,6 +443,8 @@ Gestión del catálogo de comidas, bebidas y consumibles del establecimiento. Re
 
 Administración de la ludoteca disponible para préstamo y consumo en salón.
 
+**Precio por tamaño (#37, RF-57, ADR-007).** Un juego no tiene precio propio: tiene un **tamaño** (`tamano_id`) y el precio del préstamo es el de su tamaño. Las respuestas traen el tamaño (`tamano`: `id`, `nombre`, `precio`, `color`, `activo`) y siguen trayendo `precio`, que ahora es **de solo lectura**: es `tamano.precio`. Los tamaños se administran en [Tamaños de juego](#tamaños-de-juego-apiv1tamanos-juego), al final de este módulo.
+
 ### Listar Todos los Juegos
 
 * **Ruta:** `GET /api/v1/juegos`
@@ -453,13 +455,16 @@ Administración de la ludoteca disponible para préstamo y consumo en salón.
   {
     "id": 1,
     "nombre": "Catan",
-    "precio": "20.00",
+    "tamano_id": 3,
+    "precio": "25.00",
     "jugadores_min": 3,
     "jugadores_max": 4,
     "tiempo_partida": 60,
     "activado": true,
     "imagen": "catan.png",
-    "enlace": "https://..."
+    "enlace": "https://...",
+    "Categoria": [{ "id": 1, "nombre": "Estrategia" }],
+    "tamano": { "id": 3, "nombre": "Grande", "precio": "25.00", "color": "#C62828", "activo": true }
   }
 ]
 
@@ -476,12 +481,14 @@ Administración de la ludoteca disponible para préstamo y consumo en salón.
 {
   "id": 1,
   "nombre": "Catan",
-  "precio": "20.00",
+  "tamano_id": 3,
+  "precio": "25.00",
   "jugadores_min": 3,
   "jugadores_max": 4,
   "tiempo_partida": 60,
   "activado": true,
-  "imagen": "catan.png"
+  "imagen": "catan.png",
+  "tamano": { "id": 3, "nombre": "Grande", "precio": "25.00", "color": "#C62828", "activo": true }
 }
 
 ```
@@ -496,7 +503,7 @@ Administración de la ludoteca disponible para préstamo y consumo en salón.
 ```json
 {
   "nombre": "Dixit",
-  "precio": 15.00,
+  "tamano_id": 2,
   "jugadores_min": 3,
   "jugadores_max": 6,
   "tiempo_partida": 30,
@@ -507,6 +514,8 @@ Administración de la ludoteca disponible para préstamo y consumo en salón.
 
 * `categorias` (opcional): ids de categorías. El juego y sus categorías se guardan en una sola transacción: si una categoría no existe responde **400** y no se crea el juego (#24). Un id repetido se guarda una sola vez.
 * `tiempo_partida` es **obligatorio**: duración de una partida en minutos, entero ≥ 1. Sin él responde **400** (antes 500, C2, #28). El formulario del panel lo pide desde #28.
+* `tamano_id` es **obligatorio** desde #37 (**cambio que rompe el contrato**: antes se mandaba `precio`). El tamaño tiene que existir (si no, **400** `TAMANO_NO_EXISTE`) y estar activo (si no, **409** `TAMANO_INACTIVO`).
+* Si llega `precio` responde **400** *"El precio de un juego sale de su tamaño: envíe tamano_id, no precio."*, en lugar de ignorarlo, para que nadie crea que lo guardó.
 
 
 * **Respuesta Exitosa (201 Created):**
@@ -514,6 +523,7 @@ Administración de la ludoteca disponible para préstamo y consumo en salón.
 {
   "id": 8,
   "nombre": "Dixit",
+  "tamano_id": 2,
   "precio": "15.00",
   "jugadores_min": 3,
   "jugadores_max": 6,
@@ -522,7 +532,8 @@ Administración de la ludoteca disponible para préstamo y consumo en salón.
   "Categoria": [
     { "id": 2, "nombre": "Familiar" },
     { "id": 4, "nombre": "Party" }
-  ]
+  ],
+  "tamano": { "id": 2, "nombre": "Mediano", "precio": "15.00", "color": "#1E88E5", "activo": true }
 }
 
 ```
@@ -545,17 +556,21 @@ Administración de la ludoteca disponible para préstamo y consumo en salón.
 
 * `categorias` (opcional): si viene, **reemplaza** las categorías del juego por exactamente las de la lista (`[]` las quita todas); si no viene, no se tocan. Se puede conservar, agregar, quitar y volver a asignar una categoría (#24).
 * Todo se guarda en una transacción: si una categoría no existe responde **400** y el juego queda como estaba (datos y categorías).
+* `tamano_id` (opcional): pasa el juego a otro tamaño, con las mismas reglas que al crearlo (400 si no existe, 409 si está desactivado). Cambia el precio de los préstamos **desde ahora**; lo ya prestado conserva su `precio_unitario`.
+* `precio` → **400**, como al crear (#37).
 
 * **Respuesta Exitosa (200 OK):**
 ```json
 {
   "id": 8,
   "nombre": "Dixit",
+  "tamano_id": 2,
   "precio": "15.00",
   "jugadores_min": 3,
   "jugadores_max": 8,
   "tiempo_partida": 30,
-  "enlace": "https://tutorial-dixit.com"
+  "enlace": "https://tutorial-dixit.com",
+  "tamano": { "id": 2, "nombre": "Mediano", "precio": "15.00", "color": "#1E88E5", "activo": true }
 }
 
 ```
@@ -573,6 +588,59 @@ Administración de la ludoteca disponible para préstamo y consumo en salón.
 }
 
 ```
+
+### Tamaños de juego (`/api/v1/tamanos-juego`)
+
+Tamaños de juego con el precio del préstamo y el color de la etiqueta que tiene el juego en el local (#37, RF-57, ADR-007). Requieren token. No hay `DELETE`: un tamaño se **desactiva** (`PUT` con `activo: false`).
+
+Cambiar el precio de un tamaño **no toca ninguna orden**: cada préstamo guarda el precio que se cobró (`contenedor_juego.precio_unitario`, #22). Solo cambia lo que se cobra en los préstamos que se hagan desde ese momento, también en una orden que ya estaba abierta (D4, ⚠ confirmar con el dueño).
+
+#### Listar Tamaños
+
+* **Ruta:** `GET /api/v1/tamanos-juego` · con `?activos=true`, solo los activos (el selector del formulario de juego)
+* **Acceso:** los 3 roles (permiso `catalogo.ver`)
+* **Respuesta Exitosa (200 OK):** ordenados por precio y nombre.
+```json
+[
+  { "id": 2, "nombre": "Mediano", "precio": "15.00", "color": "#1E88E5", "activo": true },
+  { "id": 3, "nombre": "Grande", "precio": "25.00", "color": "#C62828", "activo": true }
+]
+```
+
+#### Crear Tamaño
+
+* **Ruta:** `POST /api/v1/tamanos-juego`
+* **Acceso:** `ADMIN` (permiso `catalogo.gestionar`)
+* **Cuerpo de la Solicitud (JSON):**
+```json
+{ "nombre": "Mediano", "precio": 15, "color": "#1E88E5" }
+```
+* **Respuesta Exitosa (201 Created):** el tamaño creado, con `activo: true`.
+* **Errores:**
+  * `400`: nombre vacío o de más de 50 caracteres (se guardan sin espacios sobrantes), precio negativo, que no es un número o con más de 2 decimales, color que no es `#RRGGBB`.
+  * `409` `TAMANO_DUPLICADO`: ya hay un tamaño con ese nombre, sin distinguir mayúsculas (`"mediano"` choca con `"Mediano"`). Lo sostiene el índice único de la base, también con dos pedidos a la vez.
+
+#### Editar, Desactivar o Reactivar un Tamaño
+
+* **Ruta:** `PUT /api/v1/tamanos-juego/:id`
+* **Acceso:** `ADMIN` (permiso `catalogo.gestionar`)
+* **Cuerpo de la Solicitud (JSON):** cualquiera de `nombre`, `precio`, `color` y `activo`.
+```json
+{ "precio": 20 }
+```
+* **Respuesta Exitosa (200 OK):** el tamaño actualizado.
+* **Errores:**
+  * `400` y `409` `TAMANO_DUPLICADO`: como al crear.
+  * `404`: el tamaño no existe.
+  * `409` `TAMANO_CON_JUEGOS` al desactivar un tamaño que todavía tiene juegos (D1, decisión de Marcelo del 08/12/2026): primero se pasan sus juegos a otro tamaño. Cuenta los juegos no borrados, activos o no. Así ningún juego apunta a un tamaño desactivado.
+```json
+{
+  "message": "El tamaño \"Grande\" tiene 4 juego(s): asígneles otro tamaño antes de desactivarlo.",
+  "codigo": "TAMANO_CON_JUEGOS",
+  "juegos": 4
+}
+```
+* **Concurrencia:** desactivar bloquea la fila del tamaño (`FOR UPDATE`) antes de contar sus juegos, y crear o editar un juego toma el tamaño con `FOR SHARE`. Si las dos cosas pasan a la vez, una espera a la otra: no queda un juego nuevo en un tamaño recién desactivado.
 
 
 
@@ -1246,8 +1314,8 @@ Control detallado de los tiempos de juego prestados en las mesas y vinculados a 
 
 ```
 
-* El servidor guarda en `precio_unitario` el precio del juego en ese momento (#22). Si el precio del catálogo cambia después, la orden sigue cobrando el guardado.
-* Errores: `404` si la orden no existe y `409` si ya está cobrada (#124, ver *Pedidos simultáneos* en el módulo 7).
+* El servidor guarda en `precio_unitario` el precio **del tamaño del juego** en ese momento (#22, #37). Si después cambia el precio del tamaño, este préstamo sigue cobrando el guardado. Prestar el mismo juego otra vez crea **otra línea**, con el precio de ese momento (D4).
+* Errores: `404` si la orden no existe, `409` si ya está cobrada (#124, ver *Pedidos simultáneos* en el módulo 7) y `409` `JUEGO_SIN_TAMANO` si el juego no tiene tamaño (no debería pasar después de la migración de #37; así no se presta gratis por error).
 
 ### Finalizar Préstamo de Juego (Fijar Hora de Fin)
 * **Ruta:** `PATCH /api/v1/ordenes-juegos/:id/terminar`
@@ -1849,7 +1917,9 @@ Cada importación corre dentro de una **transacción**: si una fila tiene un err
 * **Ruta:** `POST /api/v1/importacion/juegos`
 * **Acceso:** `ADMIN`
 * **Cuerpo:** `multipart/form-data` con el archivo en el campo `archivoExcel`.
-* **Columnas del Excel:** `nombre`, `precio`, `jugadores_min`, `jugadores_max`, `tiempo_partida`, `enlace`, `imagen`, `categoria_id`. Obligatorias: `nombre`, `jugadores_min`, `jugadores_max` y `categoria_id`. Si falta `precio`, se guarda 0.
+* **Columnas del Excel:** `nombre`, `tamano`, `jugadores_min`, `jugadores_max`, `tiempo_partida`, `enlace`, `imagen`, `categoria_id`. Obligatorias: `nombre`, `tamano`, `jugadores_min`, `jugadores_max` y `categoria_id`.
+* **`tamano` (#37, D2):** el **nombre** del tamaño (por ejemplo `Mediano`), sin distinguir mayúsculas ni espacios sobrantes; el precio del juego sale de ahí. Un tamaño que no existe o está desactivado → `400` con la fila (*"El tamaño "Enorme" de la fila 3 no existe."*).
+* **Planilla vieja:** si alguna fila trae la columna `precio`, responde `400` y explica que el precio ahora sale del tamaño (antes, si faltaba el precio se guardaba 0).
 * **Respuesta Exitosa (200 OK):**
 ```json
 {
@@ -1868,6 +1938,6 @@ Cada importación corre dentro de una **transacción**: si una fila tiene un err
 
 * **Ruta:** `GET /api/v1/importacion/plantillas/juegos`
 * **Acceso:** `ADMIN` (permiso `importacion.usar`; antes cualquier rol, T17, #25)
-* **Respuesta Exitosa (200 OK):** archivo `Plantilla_Importacion_Juegos.xlsx` con los encabezados `nombre`, `precio`, `jugadores_min`, `jugadores_max`, `tiempo_partida`, `enlace`, `imagen`, `categoria_id`.
+* **Respuesta Exitosa (200 OK):** archivo `Plantilla_Importacion_Juegos.xlsx` con los encabezados `nombre`, `tamano`, `jugadores_min`, `jugadores_max`, `tiempo_partida`, `enlace`, `imagen`, `categoria_id` (desde #37, `tamano` en lugar de `precio`).
 
 El límite de tamaño del archivo y el reemplazo de la librería `xlsx` se tratan en #57.

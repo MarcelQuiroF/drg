@@ -6,10 +6,10 @@ module.exports = (sequelize, DataTypes) => {
         'Juego',
         {
             nombre: { type: DataTypes.STRING(100), allowNull: false, validate: { ...largoMaximo(100, 'El nombre') } },
-            precio: {
-                type: DataTypes.DECIMAL(10, 2),
-                validate: { min: 0 }
-            },
+            // El precio del préstamo sale del tamaño (#37, ADR-007). La columna juego.precio sigue en la
+            // base hasta el paso 4 del ADR, pero el modelo ya no la declara: si algún código la pidiera,
+            // fallaría en las pruebas en lugar de mostrar un precio que no se cobra.
+            tamano_id: { type: DataTypes.INTEGER, allowNull: true },
             jugadores_min: {
                 type: DataTypes.INTEGER,
                 validate: { min: 1 }
@@ -51,5 +51,14 @@ module.exports = (sequelize, DataTypes) => {
             paranoid: true
         }
     );
+
+    // Las respuestas siguen trayendo `precio` (el POS y el catálogo lo leen), pero de solo lectura:
+    // es el precio de su tamaño, y solo se agrega cuando la consulta trajo el tamaño.
+    Juego.prototype.toJSON = function () {
+        const datos = this.get({ plain: true });
+        if (datos.tamano !== undefined) datos.precio = datos.tamano ? datos.tamano.precio : null;
+        return datos;
+    };
+
     return Juego;
 };

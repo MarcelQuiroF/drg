@@ -39,7 +39,7 @@ Las rutas no se protegen por **rol**, sino por **permiso** (ADR-008): cada ruta 
 | Permiso | Qué permite | CAJERO | MESERO |
 |---------|-------------|:------:|:------:|
 | `catalogo.ver` | Ver productos | ✅ | ✅ |
-| `catalogo.gestionar` | Crear, editar y borrar productos, juegos y categorías | ❌ | ❌ |
+| `catalogo.gestionar` | Crear, editar y borrar productos, juegos y categorías, y crear, editar y desactivar tamaños de juego | ❌ | ❌ |
 | `espacio.ver` | Ver pisos y mesas | ✅ | ✅ |
 | `espacio.gestionar` | Crear, editar y borrar pisos y mesas | ❌ | ❌ |
 | `ordenes.ver` | Ver órdenes, sus ítems y sus descuentos | ✅ | ✅ |
@@ -89,7 +89,7 @@ La columna **Permiso** dice qué permiso pide la ruta (ver el catálogo): `🌐 
 | POST | `/empleados` | `empleados.gestionar` | ✅ | ❌ | ❌ | |
 | PUT | `/empleados/:id` | `empleados.gestionar` | ✅ | ❌ | ❌ | |
 
-### Catálogo (categorías, productos y juegos)
+### Catálogo (categorías, productos, juegos y tamaños de juego)
 
 | Método | Ruta | Permiso | ADMIN | CAJERO | MESERO | Notas |
 |--------|------|---------|:-----:|:------:|:------:|-------|
@@ -106,6 +106,9 @@ La columna **Permiso** dice qué permiso pide la ruta (ver el catálogo): `🌐 
 | POST | `/juegos` | `catalogo.gestionar` | ✅ | ❌ | ❌ | |
 | PUT | `/juegos/:id` | `catalogo.gestionar` | ✅ | ❌ | ❌ | |
 | DELETE | `/juegos/:id` | `catalogo.gestionar` | ✅ | ❌ | ❌ | |
+| GET | `/tamanos-juego` | `catalogo.ver` | ✅ | ✅ | ✅ | Tamaños de juego con su precio y color (#37, RF-57). `?activos=true`: solo los activos |
+| POST | `/tamanos-juego` | `catalogo.gestionar` | ✅ | ❌ | ❌ | Cambiar un precio es lo mismo que en un producto: no hace falta un permiso nuevo |
+| PUT | `/tamanos-juego/:id` | `catalogo.gestionar` | ✅ | ❌ | ❌ | También desactiva (`activo: false`); 409 si todavía tiene juegos (D1) |
 
 ### Espacio (pisos y mesas)
 
@@ -244,7 +247,6 @@ Antes de #25 las rutas se protegían por rol con `authorize([...])` y algunas no
 
 | Endpoint (nombre tentativo) | Permiso | ADMIN | CAJERO | MESERO | Fuente |
 |-----------------------------|---------|:-----:|:------:|:------:|--------|
-| Tamaños de juego (#37) | `catalogo.gestionar` | ✅ | ❌ | ❌ | RF-57 (lectura: todos, para mostrar el precio) |
 | `PUT /categorias/:id` (#56) | `catalogo.gestionar` | ✅ | ❌ | ❌ | RF-35 |
 | `PUT /ordenes-juegos/:id` (#42) | `ordenes.tomar` | ✅ | ✅ | ✅ | Igual que el resto de los ítems |
 | Marcar un producto agotado (#53) | `productos.disponibilidad` | ✅ | ⚠ | ⚠ | Pendiente (P-12) |
