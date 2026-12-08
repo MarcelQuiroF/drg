@@ -10,10 +10,15 @@ const { escuchar, mensajeDeError } = require('../../src/utils/escuchar');
 
 // Un puerto libre ocupado por otro servidor (como un segundo "npm start")
 function ocuparUnPuerto() {
-    return new Promise((resolve) => {
+    return new Promise((resolve, reject) => {
         const ocupante = net.createServer();
-        ocupante.listen(0, '127.0.0.1', () => resolve(ocupante));
+        ocupante.once('error', reject);
+        ocupante.listen(0, () => resolve(ocupante));
     });
+}
+
+function cerrarServidor(servidor) {
+    return new Promise((resolve, reject) => servidor.close((error) => (error ? reject(error) : resolve())));
 }
 
 let ocupante;
@@ -24,11 +29,14 @@ beforeAll(async () => {
     puerto = ocupante.address().port;
 });
 
-afterAll(() => new Promise((resolve) => ocupante.close(resolve)));
+afterAll(() => ocupante && cerrarServidor(ocupante));
 
 describe('escuchar()', () => {
     test('con el puerto ocupado rechaza con un mensaje claro', async () => {
-        await expect(escuchar(express(), puerto)).rejects.toMatchObject({
+        const arranque = escuchar(express(), puerto).then(async (servidor) => {
+            await cerrarServidor(servidor);
+        });
+        await expect(arranque).rejects.toMatchObject({
             code: 'EADDRINUSE',
             message: expect.stringMatching(new RegExp(`puerto ${puerto} ya está en uso.*PORT`))
         });
@@ -36,8 +44,11 @@ describe('escuchar()', () => {
 
     test('con un puerto libre resuelve con el servidor escuchando', async () => {
         const servidor = await escuchar(express(), 0);
-        expect(servidor.listening).toBe(true);
-        await new Promise((resolve) => servidor.close(resolve));
+        try {
+            expect(servidor.listening).toBe(true);
+        } finally {
+            await cerrarServidor(servidor);
+        }
     });
 
     test('un puerto sin permiso tiene su propio mensaje', () => {
@@ -61,12 +72,12 @@ describe('npm start (src/server.js) con el puerto ocupado', () => {
         hijo.stdout.on('data', (d) => (salida += d));
         hijo.stderr.on('data', (d) => (salida += d));
 
-        const codigo = await new Promise((resolve) => {
+        const codigo = await new Promise((resolve, reject) => {
             const reloj = setTimeout(() => {
                 hijo.kill(); // antes de #110 el proceso no terminaba nunca
-                resolve('sigue vivo');
             }, 15000);
-            hijo.on('exit', (c) => {
+            hijo.once('error', reject);
+            hijo.once('close', (c) => {
                 clearTimeout(reloj);
                 resolve(c);
             });
