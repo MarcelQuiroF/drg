@@ -3,6 +3,7 @@ import { cargarImpresionPage } from './impresion.js';
 import { cargarHTML, activarMenu, mostrarNotificacion, cerrarNotificacion, escaparHTML, rutaImagen } from '../utils.js';
 import { initMesas } from './mesas.js';
 import { abrirMoverOrden } from './moverOrden.js';
+import { abrirModalCobro, cerrarModalCobro } from './cobrar.js';
 
 let ORDEN_ACTUAL_ID = null;
 // Promesa de la apertura en curso: mientras se abre la orden, los demás clics esperan a la
@@ -50,11 +51,13 @@ const verificarOrdenActiva = async (mesaId) => {
                 if (notepad) notepad.value = ordenes[0].notas || '';
 
                 actualizarTotalVisual(ordenes[0].total);
+                actualizarFaltaVisual(ORDEN_ACTUAL_ID);
                 cargarDetalleOrden(ORDEN_ACTUAL_ID);
             } else {
                 const panelMesa = document.getElementById('mesa-productos');
                 if (panelMesa) panelMesa.innerHTML = '';
                 actualizarTotalVisual(0);
+                actualizarFaltaVisual(null);
             }
         }
     } catch (error) {
@@ -407,6 +410,25 @@ const actualizarTotalVisual = (total) => {
     if (el) el.textContent = `Bs ${parseFloat(total).toFixed(2)}`;
 };
 
+// #36: con pagos parciales, "Falta Bs X" debajo del total (de la cuenta de la API)
+const actualizarFaltaVisual = async (ordenId) => {
+    const el = document.getElementById('falta-mesa');
+    if (!el) return;
+    el.hidden = true;
+    if (!ordenId) return;
+    try {
+        const res = await authFetch(`/ordenes/${ordenId}/cuenta`);
+        if (!res.ok || ordenId !== ORDEN_ACTUAL_ID) return;
+        const cuenta = await res.json();
+        if (cuenta.pagado > 0) {
+            el.textContent = `Pagado Bs ${cuenta.pagado.toFixed(2)} · Falta Bs ${cuenta.falta.toFixed(2)}`;
+            el.hidden = false;
+        }
+    } catch (error) {
+        console.error('Error leyendo la cuenta:', error);
+    }
+};
+
 const initNotepadLogic = () => {
     const btn = document.getElementById('btn-notepad');
     const modal = document.getElementById('notepad-modal');
@@ -508,69 +530,6 @@ const cerrarModalDescuento = () => {
     document.getElementById('modal-overlay').classList.remove('modal-overlay-visible');
 };
 
-const abrirModalPago = () => {
-    const modal = document.getElementById('payment-modal');
-    const btnConfirmar = document.getElementById('btn-confirm-payment');
-    const inputQR = document.getElementById('input-pago-qr');
-    const inputEfe = document.getElementById('input-pago-efectivo');
-
-    const totalTexto = document.getElementById('total-mesa').textContent.replace('Bs ', '');
-    const totalMonto = parseFloat(totalTexto);
-
-    document.getElementById('payment-total-display').textContent = `Bs ${totalMonto.toFixed(2)}`;
-
-    inputQR.value = '';
-    inputEfe.value = totalMonto.toFixed(2);
-    inputEfe.placeholder = '0.00';
-
-    btnConfirmar.disabled = false;
-    btnConfirmar.style.opacity = '1';
-    btnConfirmar.style.cursor = 'pointer';
-
-    document.getElementById('payment-error-msg').className = 'error-text-hidden';
-    document.getElementById('payment-change-display').textContent = 'Bs 0.00';
-
-    const calcularSaldos = (evento) => {
-        if (evento && evento.target.id === 'input-pago-qr' && inputQR.value.trim() !== '') {
-            inputEfe.value = '';
-        }
-
-        const qr = parseFloat(inputQR.value) || 0;
-        const efe = parseFloat(inputEfe.value) || 0;
-        const pagado = qr + efe;
-
-        const faltante = Math.max(0, totalMonto - qr);
-        inputEfe.placeholder = faltante.toFixed(2);
-
-        const sobrante = Math.max(0, pagado - totalMonto);
-        const displaySobrante = document.getElementById('payment-change-display');
-        displaySobrante.textContent = `Bs ${sobrante.toFixed(2)}`;
-        displaySobrante.style.color = sobrante > 0 ? '#2e7d32' : '#333';
-
-        if (pagado >= totalMonto - 0.01) {
-            btnConfirmar.disabled = false;
-            btnConfirmar.style.opacity = '1';
-            btnConfirmar.style.cursor = 'pointer';
-            document.getElementById('payment-error-msg').className = 'error-text-hidden';
-        } else {
-            btnConfirmar.disabled = true;
-            btnConfirmar.style.opacity = '0.5';
-            btnConfirmar.style.cursor = 'not-allowed';
-        }
-    };
-
-    inputQR.oninput = calcularSaldos;
-    inputEfe.oninput = calcularSaldos;
-
-    modal.classList.add('custom-modal-visible');
-    document.getElementById('modal-overlay').classList.add('modal-overlay-visible');
-};
-
-const cerrarModalPago = () => {
-    document.getElementById('payment-modal').classList.remove('custom-modal-visible');
-    document.getElementById('modal-overlay').classList.remove('modal-overlay-visible');
-};
-
 const inicializarEventosProductos = () => {
     const btnCatComida = document.getElementById('btn-cat-comida');
     if (btnCatComida) btnCatComida.onclick = () => cargarProductos('comida');
@@ -667,63 +626,22 @@ const inicializarEventosProductos = () => {
     const closeDiscountModal = document.getElementById('close-discount-modal');
     if (closeDiscountModal) closeDiscountModal.onclick = cerrarModalDescuento;
 
-    // MODAL DE PAGO (COBRAR)
+    // COBRAR (#36): cuenta por persona, por ítems o por monto. El total sale de la API (P10)
     const btnCobrar = document.querySelector('.cobrar');
     if (btnCobrar) {
         btnCobrar.onclick = () => {
             if (!ORDEN_ACTUAL_ID) return mostrarNotificacion('Aviso', 'No hay orden activa para cobrar.');
-            abrirModalPago();
-        };
-    }
-    const btnCancelPayment = document.getElementById('btn-cancel-payment');
-    if (btnCancelPayment) btnCancelPayment.onclick = cerrarModalPago;
-
-    // NUEVO: Funcionalidad de la X en Cobrar
-    const closePaymentModal = document.getElementById('close-payment-modal');
-    if (closePaymentModal) closePaymentModal.onclick = cerrarModalPago;
-
-    const btnConfirmPayment = document.getElementById('btn-confirm-payment');
-    if (btnConfirmPayment)
-        btnConfirmPayment.onclick = async () => {
-            const totalMonto = parseFloat(document.getElementById('total-mesa').textContent.replace('Bs ', ''));
-            const qr = parseFloat(document.getElementById('input-pago-qr').value) || 0;
-            const efe = parseFloat(document.getElementById('input-pago-efectivo').value) || 0;
-            const pagado = qr + efe;
-
-            if (pagado < totalMonto - 0.01) {
-                const errorEl = document.getElementById('payment-error-msg');
-                errorEl.textContent = `Monto insuficiente. Faltan Bs ${(totalMonto - pagado).toFixed(2)}`;
-                errorEl.className = 'error-text-visible';
-                return;
-            }
-
-            const pagosArray = [];
-            if (qr > 0) pagosArray.push({ tipo: 'QR', monto: qr });
-            if (efe > 0) {
-                const montoEfectivoReal = qr >= totalMonto ? 0 : totalMonto - qr;
-                if (montoEfectivoReal > 0) pagosArray.push({ tipo: 'EFECTIVO', monto: montoEfectivoReal.toFixed(2) });
-            }
-
-            try {
-                const res = await authFetch(`/ordenes/${ORDEN_ACTUAL_ID}/finalizar`, {
-                    method: 'POST',
-                    body: JSON.stringify({ pagos: pagosArray })
-                });
-
-                if (res.ok) {
-                    cerrarModalPago();
-                    mostrarNotificacion('¡Éxito!', 'Pago procesado y mesa liberada.', false);
+            abrirModalCobro(ORDEN_ACTUAL_ID, {
+                alCobrar: (mensaje) => {
+                    mostrarNotificacion('¡Éxito!', mensaje, false);
                     cargarHTML('../html/mesas.html', initMesas);
                     activarMenu('menu-mesas');
                     sessionStorage.removeItem('mesaSeleccionada');
-                } else {
-                    const err = await res.json();
-                    mostrarNotificacion('Error', err.message || 'Error al procesar el pago.');
-                }
-            } catch (error) {
-                mostrarNotificacion('Error', 'Error de conexión.');
-            }
+                },
+                alCambiar: () => verificarOrdenActiva(sessionStorage.getItem('mesaSeleccionada'))
+            });
         };
+    }
 
     // IMPRESIÓN
     const btnImprimir = document.querySelector('.imprimir');
@@ -793,6 +711,6 @@ const inicializarEventosProductos = () => {
             cerrarModalComentario();
             cerrarModalEliminar();
             cerrarModalDescuento();
-            cerrarModalPago();
+            cerrarModalCobro();
         };
 };
