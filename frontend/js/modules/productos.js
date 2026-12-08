@@ -1,6 +1,6 @@
 import { authFetch } from '../api.js';
 import { cargarImpresionPage } from './impresion.js';
-import { cargarHTML, activarMenu, mostrarNotificacion, cerrarNotificacion, escaparHTML, rutaImagen } from '../utils.js';
+import { cargarHTML, activarMenu, mostrarNotificacion, cerrarNotificacion, rutaImagen } from '../utils.js';
 import { initMesas } from './mesas.js';
 import { abrirMoverOrden } from './moverOrden.js';
 import { abrirModalCobro, cerrarModalCobro } from './cobrar.js';
@@ -58,6 +58,7 @@ const verificarOrdenActiva = async (mesaId) => {
                 if (panelMesa) panelMesa.innerHTML = '';
                 actualizarTotalVisual(0);
                 actualizarFaltaVisual(null);
+                mostrarLiberarMesa(false);
             }
         }
     } catch (error) {
@@ -284,6 +285,9 @@ const cargarDetalleOrden = async (ordenId) => {
             });
         }
 
+        // #44: una orden vacía no se borra sola; el botón la borra y libera la mesa
+        mostrarLiberarMesa(items.length === 0);
+
         items.forEach((item) => {
             const clon = template.content.cloneNode(true);
 
@@ -350,18 +354,14 @@ const cargarDetalleOrden = async (ordenId) => {
 };
 
 const prepararEliminacionDescuento = (ordenId, descuentoId, nombreDescuento) => {
-    const totalFilas = document.querySelectorAll('#mesa-productos .item-orden').length;
-    const esUltimoItem = totalFilas === 1;
-
     ITEM_PARA_ELIMINAR = {
         id: descuentoId,
         ordenId: ordenId,
         nombre: nombreDescuento,
-        tipo: 'descuento',
-        esUltimoItem: esUltimoItem
+        tipo: 'descuento'
     };
 
-    abrirModalEliminar(nombreDescuento, esUltimoItem);
+    abrirModalEliminar(nombreDescuento);
 };
 
 const guardarComentario = async (itemId, tipo, comentario) => {
@@ -395,10 +395,8 @@ const gestionarCantidad = async (item, cambio) => {
             });
             if (res.ok) verificarOrdenActiva(sessionStorage.getItem('mesaSeleccionada'));
         } else {
-            const totalFilas = document.querySelectorAll('#mesa-productos .item-orden').length;
-            const esUltimoItem = totalFilas === 1;
-            ITEM_PARA_ELIMINAR = { ...item, endpoint, esUltimoItem };
-            abrirModalEliminar(item.nombre, esUltimoItem);
+            ITEM_PARA_ELIMINAR = { ...item, endpoint };
+            abrirModalEliminar(item.nombre);
         }
     } catch (error) {
         console.error('Error gestionando cantidad:', error);
@@ -483,25 +481,22 @@ const cerrarModalComentario = () => {
     ITEM_PARA_COMENTAR = null;
 };
 
-const abrirModalEliminar = (nombreProducto, esUltimoItem = false) => {
+// #44: quitar el último ítem ya no cierra ni borra la orden (antes se borraba sin registro): queda
+// vacía y el botón "Liberar mesa" la borra
+const abrirModalEliminar = (nombreProducto) => {
     const modal = document.getElementById('delete-modal');
     const overlay = document.getElementById('modal-overlay');
     const message = document.getElementById('delete-modal-message');
 
-    if (esUltimoItem) {
-        message.innerHTML = `
-            <div style="color: #d9534f; font-weight: bold; margin-bottom: 10px;">
-                <i class="fa-solid fa-triangle-exclamation"></i> ¡Atención!
-            </div>
-            <strong>"${escaparHTML(nombreProducto)}"</strong> es el único item en la orden. 
-            Al eliminarlo, la orden se cerrará
-        `;
-    } else {
-        message.textContent = `¿Eliminar "${nombreProducto}" de la orden?`;
-    }
+    message.textContent = `¿Eliminar "${nombreProducto}" de la orden?`;
 
     modal.classList.add('custom-modal-visible');
     overlay.classList.add('modal-overlay-visible');
+};
+
+const mostrarLiberarMesa = (visible) => {
+    const boton = document.getElementById('btn-liberar-mesa');
+    if (boton) boton.hidden = !visible;
 };
 
 const cerrarModalEliminar = () => {
@@ -672,20 +667,35 @@ const inicializarEventosProductos = () => {
                     }
 
                     if (res.ok) {
-                        if (ITEM_PARA_ELIMINAR.esUltimoItem && ORDEN_ACTUAL_ID) {
-                            await authFetch(`/ordenes/${ORDEN_ACTUAL_ID}`, { method: 'DELETE' });
-                            cargarHTML('../html/mesas.html', initMesas);
-                            activarMenu('menu-mesas');
-                            sessionStorage.removeItem('mesaSeleccionada');
-                        } else {
-                            verificarOrdenActiva(sessionStorage.getItem('mesaSeleccionada'));
-                        }
+                        verificarOrdenActiva(sessionStorage.getItem('mesaSeleccionada'));
+                    } else {
+                        // 409: unidades pagadas, empezadas en cocina o un descuento que quedaría solo (#44)
+                        const data = await res.json().catch(() => ({}));
+                        mostrarNotificacion('Aviso', data.message || 'No se pudo quitar el ítem.');
                     }
                 } catch (error) {
                     console.error('Error al eliminar:', error);
                 } finally {
                     cerrarModalEliminar();
                 }
+            }
+        };
+    // LIBERAR MESA (#44): borra la orden vacía. El servidor la rechaza (409) si tiene cobros o algo
+    // que cocina ya empezó
+    const btnLiberar = document.getElementById('btn-liberar-mesa');
+    if (btnLiberar)
+        btnLiberar.onclick = async () => {
+            if (!ORDEN_ACTUAL_ID) return;
+            const res = await authFetch(`/ordenes/${ORDEN_ACTUAL_ID}`, { method: 'DELETE' });
+            if (!res) return;
+            if (res.ok) {
+                ORDEN_ACTUAL_ID = null;
+                cargarHTML('../html/mesas.html', initMesas);
+                activarMenu('menu-mesas');
+                sessionStorage.removeItem('mesaSeleccionada');
+            } else {
+                const data = await res.json().catch(() => ({}));
+                mostrarNotificacion('Aviso', data.message || 'No se pudo liberar la mesa.');
             }
         };
     const btnCancelDelete = document.getElementById('btn-cancel-delete');
