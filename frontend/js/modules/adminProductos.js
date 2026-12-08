@@ -259,7 +259,7 @@ const renderTags = () => {
         container.innerHTML = selectedCategories
             .map(
                 (c) => `
-            <span class="tag">${escaparHTML(c.nombre)}<i class='bx bx-x' onclick="removeCategoryTag(${Number(c.id)})"></i></span>
+            <span class="tag">${escaparHTML(c.nombre)}<i class='fa-solid fa-xmark' onclick="removeCategoryTag(${Number(c.id)})"></i></span>
         `
             )
             .join('');

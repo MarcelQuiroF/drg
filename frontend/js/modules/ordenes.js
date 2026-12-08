@@ -42,7 +42,7 @@ const renderizarOrdenes = (contenedor, ordenes) => {
     if (ordenes.length === 0) {
         contenedor.innerHTML = `
             <div class="ordenes-vacio">
-                <i class='bx bx-coffee ordenes-vacio-icono'></i>
+                <i class='fa-solid fa-mug-hot ordenes-vacio-icono'></i>
                 <p>No hay órdenes activas en este momento.</p>
             </div>
         `;

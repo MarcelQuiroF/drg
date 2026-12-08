@@ -127,6 +127,12 @@ body.dark-mode .menu-link i {
     color: var(--color-text-primary);
 }
 
+/* Los íconos de Font Awesome tienen anchos distintos: se fija el ancho para que los textos queden alineados */
+.menu-link i:first-child {
+    width: calc(1em + 1.6rem);
+    text-align: center;
+}
+
 .menu-link i:last-child {
     margin-left: auto;
     transition: 0.3s ease;
