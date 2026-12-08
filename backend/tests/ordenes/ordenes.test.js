@@ -4,7 +4,7 @@
 // Casos T5, T6, T10, T13, P2, P3, P4, P7 y P9 (P9b a P9e) del análisis.
 const { comoRol, cobrarEnEfectivo } = require('../soporte/api');
 const { producto, juego, mesaLibre } = require('../soporte/datos');
-const { ContenedorTransaccion, Producto, Juego, Mesa, Orden, Piso } = require('../../src/models');
+const { ContenedorProducto, ContenedorTransaccion, Producto, Juego, Mesa, Orden, Piso } = require('../../src/models');
 
 let api;
 
@@ -244,15 +244,116 @@ describe('Ítems de la orden', () => {
         expect(await totalDe(orden)).toBe(25);
     });
 
-    test.failing('P7 · reducir la cantidad de un producto también la reduce en la comanda (#43)', async () => {
+    test('P7 · reducir la cantidad de un producto también la reduce en la comanda (#43)', async () => {
         const orden = await abrirOrden(await mesaLibre());
         const item = await agregarProducto(orden, 'Sandwich de Pollo', 3);
         const res = await api.put(`/ordenes-productos/${item.id}`).send({ cantidad: 1 });
         expect(res.status).toBe(200);
         const comandas = (await api.get('/comandas')).body;
         const comanda = comandas.find((c) => c.id === item.id);
-        expect(comanda.cantidad_recibido).toBe(1); // hoy sigue en 3
+        expect(comanda.cantidad_recibido).toBe(1);
     });
+
+    test('al subir la cantidad las unidades nuevas entran como recibidas (#43)', async () => {
+        const orden = await abrirOrden(await mesaLibre());
+        const item = await agregarProducto(orden, 'Cappuccino', 2);
+        await ContenedorProducto.update({ cantidad_recibido: 1, cantidad_preparando: 1 }, { where: { id: item.id } });
+
+        const res = await api.put(`/ordenes-productos/${item.id}`).send({ cantidad: 4 });
+        expect(res.status).toBe(200);
+        expect(res.body).toMatchObject({
+            cantidad: 4,
+            cantidad_recibido: 3,
+            cantidad_preparando: 1,
+            cantidad_terminado: 0,
+            cantidad_enviado: 0
+        });
+    });
+
+    describe('Reducir un producto con unidades empezadas en cocina (#43)', () => {
+        const estadosAvanzados = { cantidad_preparando: 1, cantidad_terminado: 2, cantidad_enviado: 3 };
+        let orden;
+        let item;
+
+        beforeEach(async () => {
+            orden = await abrirOrden(await mesaLibre());
+            item = await agregarProducto(orden, 'Sandwich de Pollo', 8);
+            await ContenedorProducto.update(
+                { ...estadosAvanzados, cantidad_recibido: 2, comentario: 'con salsa' },
+                { where: { id: item.id } }
+            );
+        });
+
+        test('bajar hasta el límite deja cero unidades recibidas y conserva las empezadas', async () => {
+            const res = await api.put(`/ordenes-productos/${item.id}`).send({ cantidad: 6 });
+            expect(res.status).toBe(200);
+            expect(res.body).toMatchObject({ cantidad: 6, cantidad_recibido: 0, ...estadosAvanzados });
+            expect(await totalDe(orden)).toBe(210);
+        });
+
+        test('bajar por debajo del límite responde 409 sin cambiar el ítem ni el total', async () => {
+            const res = await api.put(`/ordenes-productos/${item.id}`).send({ cantidad: 5, comentario: 'sin salsa' });
+            expect(res.status).toBe(409);
+            expect(res.body.codigo).toBe('ITEM_EN_PREPARACION');
+            const guardado = await ContenedorProducto.findByPk(item.id);
+            expect(guardado.toJSON()).toMatchObject({
+                cantidad: 8,
+                cantidad_recibido: 2,
+                ...estadosAvanzados,
+                comentario: 'con salsa'
+            });
+            expect(await totalDe(orden)).toBe(280);
+        });
+    });
+
+    test('editar solo el comentario ignora los identificadores y contadores enviados (#43)', async () => {
+        const orden = await abrirOrden(await mesaLibre());
+        const item = await agregarProducto(orden, 'Cappuccino', 2);
+        const otraOrden = await abrirOrden(await mesaLibre());
+        const otroProducto = await producto('Sandwich de Pollo');
+        const res = await api.put(`/ordenes-productos/${item.id}`).send({
+            comentario: 'sin azúcar',
+            orden_id: otraOrden.id,
+            producto_id: otroProducto.id,
+            cantidad_recibido: 0,
+            cantidad_preparando: 1,
+            cantidad_terminado: 1,
+            cantidad_enviado: 1
+        });
+
+        expect(res.status).toBe(200);
+        expect(res.body).toMatchObject({
+            comentario: 'sin azúcar',
+            orden_id: orden.id,
+            producto_id: item.producto_id,
+            cantidad: 2,
+            cantidad_recibido: 2,
+            cantidad_preparando: 0,
+            cantidad_terminado: 0,
+            cantidad_enviado: 0
+        });
+    });
+
+    test.each([0, -1, 1.5, 'texto', '2', null])(
+        'la cantidad inválida %p responde 400 sin cambios (#43)',
+        async (cantidad) => {
+            const orden = await abrirOrden(await mesaLibre());
+            const item = await agregarProducto(orden, 'Cappuccino', 3);
+            const res = await api.put(`/ordenes-productos/${item.id}`).send({ cantidad, comentario: 'sin azúcar' });
+
+            expect(res.status).toBe(400);
+            const guardado = await ContenedorProducto.findByPk(item.id);
+            expect(guardado.toJSON()).toMatchObject({
+                cantidad: 3,
+                cantidad_recibido: 3,
+                cantidad_preparando: 0,
+                cantidad_terminado: 0,
+                cantidad_enviado: 0,
+                comentario: item.comentario
+            });
+            expect(await totalDe(orden)).toBe(54);
+        }
+    );
 });
 
 describe('Descuentos (RN-06: sin tope ni autorización)', () => {
