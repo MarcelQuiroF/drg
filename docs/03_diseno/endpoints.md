@@ -1777,7 +1777,10 @@ Control y agendamiento de mesas para asegurar la disponibilidad del espacio a lo
   {
     "estado": "LLEGO"
   }
+  ```
 
+* Se puede cambiar el estado de una reserva pasada y reenviar su misma hora. Al cambiar la hora, la nueva debe ser futura.
+* Un cambio de mesa u hora que se cruza con otra reserva devuelve **409** con el mensaje «La mesa ya tiene una reserva en ese horario.».
 * También cambia `cantidad_personas` (`""` la borra), con las mismas reglas y el mismo `aviso` que al crear, calculado con la mesa final (#40).
 * **Respuesta Exitosa (200 OK):** `{ "message": "Reserva actualizada.", "data": { …la reserva… }, "aviso": null }`
 ```json
@@ -1798,14 +1801,16 @@ Control y agendamiento de mesas para asegurar la disponibilidad del espacio a lo
 
 
 
-### Eliminar / Cancelar Reserva (Borrado Lógico)
+### Cancelar Reserva
 * **Ruta:** `DELETE /api/v1/reservas/:id`
 * **Acceso:** Autenticado (Cualquier rol operativo)
+* Guarda el estado `CANCELADA`, libera el horario y conserva la reserva para consultas por ID.
 * **Respuesta Exitosa (200 OK):**
   ```json
   {
-  "message": "Reserva eliminada correctamente."
+    "message": "Reserva cancelada."
   }
+  ```
 
 
 ## 18. Módulo de Transacciones de Pago (`/api/v1/pagos`): quitado en #36
