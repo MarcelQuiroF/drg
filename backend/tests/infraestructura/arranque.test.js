@@ -3,17 +3,18 @@
 // Arranque con el puerto ocupado (#110): el servidor tiene que decirlo y terminar con código ≠ 0.
 // Antes mostraba "Servidor Express escuchando…" y quedaba vivo sin atender nada.
 const net = require('net');
+const os = require('node:os');
 const path = require('path');
 const { spawn } = require('child_process');
 const express = require('express');
 const { escuchar, mensajeDeError } = require('../../src/utils/escuchar');
 
 // Un puerto libre ocupado por otro servidor (como un segundo "npm start")
-function ocuparUnPuerto() {
+function ocuparUnPuerto(host) {
     return new Promise((resolve, reject) => {
         const ocupante = net.createServer();
         ocupante.once('error', reject);
-        ocupante.listen(0, () => resolve(ocupante));
+        ocupante.listen({ port: 0, host }, () => resolve(ocupante));
     });
 }
 
@@ -42,12 +43,47 @@ describe('escuchar()', () => {
         });
     });
 
-    test('con un puerto libre resuelve con el servidor escuchando', async () => {
-        const servidor = await escuchar(express(), 0);
+    test.each([0, '0'])('con PORT=%p resuelve con el servidor escuchando en un puerto libre', async (valor) => {
+        const servidor = await escuchar(express(), valor);
         try {
             expect(servidor.listening).toBe(true);
+            expect(servidor.address().port).toBeGreaterThan(0);
         } finally {
             await cerrarServidor(servidor);
+        }
+    });
+
+    test.each(['127.0.0.1', '0.0.0.0'])('rechaza un puerto ocupado solo en %s (#150)', async (host) => {
+        const ocupanteIPv4 = await ocuparUnPuerto(host);
+        const puertoIPv4 = ocupanteIPv4.address().port;
+        try {
+            const arranque = escuchar(express(), String(puertoIPv4)).then(cerrarServidor);
+            await expect(arranque).rejects.toMatchObject({
+                code: 'EADDRINUSE',
+                message: expect.stringContaining(`El puerto ${puertoIPv4} ya está en uso`)
+            });
+        } finally {
+            await cerrarServidor(ocupanteIPv4);
+        }
+    });
+
+    test('arranca si una dirección IPv4 de una interfaz ya no está disponible (#150)', async () => {
+        const reserva = await ocuparUnPuerto();
+        const puertoLibre = reserva.address().port;
+        await cerrarServidor(reserva);
+
+        const interfaces = os.networkInterfaces();
+        const espia = jest.spyOn(os, 'networkInterfaces').mockReturnValue({
+            ...interfaces,
+            interfazNoDisponible: [{ family: 'IPv4', address: '192.0.2.1' }]
+        });
+        let servidor;
+        try {
+            servidor = await escuchar(express(), String(puertoLibre));
+            expect(servidor.listening).toBe(true);
+        } finally {
+            espia.mockRestore();
+            if (servidor) await cerrarServidor(servidor);
         }
     });
 
