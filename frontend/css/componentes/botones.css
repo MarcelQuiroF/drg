@@ -1,0 +1,90 @@
+/* Botones: primario, secundario, "+" y el grupo de botones inferior (.botones). */
+
+.botones {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 10px;
+    transition:
+        transform 0.2s,
+        box-shadow 0.2s;
+    color: var(--user-bg-color);
+}
+
+.botones button {
+    background-color: var(--color-border);
+    color: var(--color-text-primary);
+    transition:
+        transform 0.2s,
+        box-shadow 0.2s;
+}
+
+.botones button:hover {
+    background-color: var(--color-text-secondary);
+    transition: 0.3s;
+    transform: translateY(-3px);
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+}
+
+.botones {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 30px;
+}
+
+.botones button {
+    width: 48%;
+    padding: 10px 15px;
+    border: none;
+    font-weight: bold;
+    cursor: pointer;
+    transition: background-color 0.3s;
+    color: white;
+    border-radius: 0;
+}
+
+.botones .confirmar {
+    background-color: #a33333;
+}
+
+.botones .confirmar:hover {
+    background-color: #8a2a2a;
+}
+
+.botones .atras {
+    background-color: #a33333;
+}
+
+.botones .atras:hover {
+    background-color: #8a2a2a;
+}
+
+.btn-primary {
+    background-color: #ff5a5e;
+    color: white;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: bold;
+    width: 100%;
+}
+
+.btn-secondary {
+    background-color: #999;
+    color: white;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 6px;
+    cursor: pointer;
+    margin-right: 10px;
+}
+
+.btn-plus {
+    background-color: #2e7d32;
+    color: white;
+    border: none;
+    padding: 0 15px;
+    border-radius: 6px;
+    font-weight: bold;
+    cursor: pointer;
+}

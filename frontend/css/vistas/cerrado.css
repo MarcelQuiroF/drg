@@ -1,6 +1,6 @@
 @import url('https://fonts.googleapis.com/css2?family=Roboto:wght@400;700;900&display=swap');
 
-body {
+body.pagina-cerrado {
     margin: 0;
     padding: 0;
     background-color: #000;
@@ -23,16 +23,16 @@ body {
     padding: 20px;
     box-sizing: border-box;
     align-items: center;
-    overflow: visible; 
+    overflow: visible;
 }
 
 .card-image {
-    flex: 1; 
+    flex: 1;
     padding-right: 10px;
     display: flex;
     align-items: center;
-    position: relative; 
-    height: 100%; 
+    position: relative;
+    height: 100%;
     min-width: 35%;
     overflow: visible;
 }
@@ -42,20 +42,20 @@ body {
     top: 50%;
     left: 0;
     transform: translate(-15%, -50%);
-    
-    width: 130%; 
+
+    width: 130%;
     max-width: none;
     height: auto;
     display: block;
-    filter: brightness(0.8) contrast(1.1); 
+    filter: brightness(0.8) contrast(1.1);
 }
 
 .card-content {
-    flex: 1.5; 
+    flex: 1.5;
     text-align: center;
     color: #fff;
     padding: 20px;
-    z-index: 10; 
+    z-index: 10;
 }
 
 .title-container {
@@ -110,7 +110,7 @@ body {
     background: linear-gradient(to bottom, #e0e0e0, #888888);
     border: none;
     color: #000;
-    box-shadow: 0 2px 5px rgba(255,255,255,0.2);
+    box-shadow: 0 2px 5px rgba(255, 255, 255, 0.2);
 }
 
 .btn-editar {
@@ -143,8 +143,12 @@ body {
         max-width: 100%;
         filter: none;
     }
-    .title-small { font-size: 2rem; }
-    .title-large { font-size: 2.8rem; }
+    .title-small {
+        font-size: 2rem;
+    }
+    .title-large {
+        font-size: 2.8rem;
+    }
 }
 /* Apertura y cierre del día en el servidor (#34) */
 /* `hidden` tiene que ganarle a los display de .btn (flex) y de los bloques */

@@ -22,6 +22,7 @@ export const cargarProductosPage = async (mesaId) => {
         const response = await fetch('../html/productos.html');
         const html = await response.text();
         cuerpo.innerHTML = html;
+        document.body.dataset.vista = 'productos';
 
         const contenido = cuerpo.querySelector('.contenido');
         if (contenido) contenido.style.flexDirection = 'row';

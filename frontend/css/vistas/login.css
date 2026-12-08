@@ -1,4 +1,4 @@
-body {
+body.pagina-login {
     font-family: 'Montserrat', sans-serif;
     display: flex;
     justify-content: center;
@@ -49,7 +49,8 @@ body {
     margin-bottom: 20px;
 }
 
-input[type="text"], input[type="password"] {
+input[type='text'],
+input[type='password'] {
     width: 60%;
     margin-top: -5px;
     margin-left: 115px;
@@ -62,7 +63,8 @@ input[type="text"], input[type="password"] {
     transition: border-color 0.2s;
 }
 
-input[type="text"]:focus, input[type="password"]:focus {
+input[type='text']:focus,
+input[type='password']:focus {
     border-color: #272727;
 }
 
@@ -85,7 +87,7 @@ input[type="text"]:focus, input[type="password"]:focus {
 
 .btn {
     width: 80%;
-    padding: 18px; 
+    padding: 18px;
     border: none;
     border-radius: 5px;
     font-size: 1.1em;
@@ -141,12 +143,13 @@ input[type="text"]:focus, input[type="password"]:focus {
     color: #999;
     margin: 20px 0;
     margin-top: -5px;
-    margin-left: 130px; 
+    margin-left: 130px;
     margin-right: 140px;
     position: relative;
     font-size: 0.9em;
 }
-.separator::before, .separator::after {
+.separator::before,
+.separator::after {
     content: '';
     position: absolute;
     top: 50%;
@@ -154,8 +157,12 @@ input[type="text"]:focus, input[type="password"]:focus {
     height: 1px;
     background: #e0e0e0;
 }
-.separator::before { left: 0; }
-.separator::after { right: 0; }
+.separator::before {
+    left: 0;
+}
+.separator::after {
+    right: 0;
+}
 
 .branding-section {
     flex: 0 0 45%;

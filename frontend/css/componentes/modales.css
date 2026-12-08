@@ -1,0 +1,112 @@
+/* Modales: capa oscura, ventana, cabecera y botón de cerrar. */
+
+#modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0, 0, 0, 0.6);
+    z-index: 9998;
+    transition: all 0.3s ease;
+}
+
+#notification-modal,
+#delete-modal,
+#reserva-modal,
+#cliente-modal,
+#settings-reserva-modal {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background-color: var(--color-surface);
+    border-radius: 12px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+    z-index: 9999;
+    width: 95%;
+    max-width: 500px;
+    padding: 20px;
+    transition: all 0.3s ease;
+}
+
+.modal-overlay-hidden {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+}
+
+.modal-overlay-visible {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+}
+
+.custom-modal-hidden {
+    opacity: 0;
+    visibility: hidden;
+    transform: translate(-50%, -45%) scale(0.95);
+    pointer-events: none;
+}
+
+.custom-modal-visible {
+    opacity: 1;
+    visibility: visible;
+    transform: translate(-50%, -50%) scale(1);
+    pointer-events: auto;
+}
+
+.modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.close-btn {
+    font-size: 24px;
+    cursor: pointer;
+    color: var(--color-text-secondary);
+}
+
+#cliente-modal {
+    border: 2px solid #2e7d32;
+    z-index: 10001;
+}
+
+#cliente-modal .modal-header {
+    background-color: #2e7d32;
+    color: white;
+    margin: -20px -20px 20px -20px;
+    padding: 15px 20px;
+    border-radius: 10px 10px 0 0;
+}
+
+#cliente-modal .modal-header h3 {
+    margin: 0;
+    font-size: 1.1rem;
+}
+
+#cliente-modal .close-btn {
+    color: white;
+}
+
+.modal-backdrop-blur {
+    filter: brightness(50%);
+    pointer-events: none;
+    user-select: none;
+    transform: translate(-50%, -50%) scale(0.95) !important;
+    transition: all 0.3s ease;
+}
+
+#cliente-modal input {
+    border: 1px solid #ccc;
+    transition: border-color 0.3s;
+    margin-bottom: 10%;
+    padding: 1%;
+}
+
+#cliente-modal input:focus {
+    border-color: #2e7d32;
+    outline: none;
+    box-shadow: 0 0 5px rgba(46, 125, 50, 0.3);
+}

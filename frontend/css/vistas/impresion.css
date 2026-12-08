@@ -1,0 +1,131 @@
+/* Vista Imprimir comanda. El @media print oculta el resto de la página solo mientras esta vista está activa. */
+
+[data-vista='imprimir-comanda'] .contenido-impresion {
+    display: flex;
+    justify-content: center;
+    gap: 40px;
+    padding: 20px;
+    flex-wrap: wrap;
+}
+
+[data-vista='imprimir-comanda'] .contenedor-ticket {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 15px;
+}
+
+[data-vista='imprimir-comanda'] .ticket-papel {
+    background: white;
+    width: 300px;
+    min-height: 400px;
+    padding: 20px;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+    border: 1px solid #ddd;
+    font-family: 'Courier New', Courier, monospace;
+}
+
+[data-vista='imprimir-comanda'] .ticket-header {
+    text-align: center;
+    margin-bottom: 10px;
+}
+[data-vista='imprimir-comanda'] .ticket-header h3 {
+    margin: 0 0 10px 0;
+    border-bottom: 2px solid black;
+    padding-bottom: 5px;
+}
+[data-vista='imprimir-comanda'] .ticket-meta {
+    margin: 2px 0;
+    font-size: 0.9em;
+}
+
+[data-vista='imprimir-comanda'] .ticket-lista {
+    list-style: none;
+    padding: 0;
+    margin: 10px 0;
+}
+[data-vista='imprimir-comanda'] .ticket-lista li {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 8px;
+    border-bottom: 1px dashed #ccc;
+    padding-bottom: 5px;
+}
+[data-vista='imprimir-comanda'] .ticket-cant {
+    font-weight: bold;
+    margin-right: 10px;
+}
+
+[data-vista='imprimir-comanda'] .btn-imprimir,
+[data-vista='imprimir-comanda'] .btn-imprimir-todo,
+[data-vista='imprimir-comanda'] .btn-atras-impresion {
+    padding: 10px 20px;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+    font-weight: bold;
+    color: white;
+}
+[data-vista='imprimir-comanda'] .btn-imprimir {
+    background-color: #333;
+}
+[data-vista='imprimir-comanda'] .btn-imprimir:hover {
+    background-color: #000;
+}
+
+[data-vista='imprimir-comanda'] .btn-imprimir-todo {
+    background-color: #2e7d32;
+    font-size: 1.2em;
+    padding: 15px 30px;
+    width: 100%;
+    max-width: 640px;
+    margin: 20px auto;
+    display: block;
+}
+[data-vista='imprimir-comanda'] .btn-atras-impresion {
+    background-color: #666;
+}
+
+[data-vista='imprimir-comanda'] .footer-impresion {
+    width: 100%;
+}
+
+@media print {
+    body[data-vista='imprimir-comanda'] * {
+        visibility: hidden;
+    }
+
+    [data-vista='imprimir-comanda'] .no-print,
+    [data-vista='imprimir-comanda'] .sidebar,
+    [data-vista='imprimir-comanda'] .dark-mode-btn,
+    [data-vista='imprimir-comanda'] .cabezeraCuerpo {
+        display: none !important;
+    }
+
+    [data-vista='imprimir-comanda'] .contenido-impresion,
+    [data-vista='imprimir-comanda'] .contenido-impresion * {
+        visibility: visible;
+    }
+
+    [data-vista='imprimir-comanda'] .contenido-impresion {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        display: block;
+    }
+
+    [data-vista='imprimir-comanda'] .ticket-papel {
+        box-shadow: none;
+        border: none;
+        width: 100%;
+        page-break-after: always;
+    }
+
+    body[data-vista='imprimir-comanda'].print-cocina #zona-cafeteria {
+        display: none;
+    }
+    body[data-vista='imprimir-comanda'].print-cafeteria #zona-cocina {
+        display: none;
+    }
+}

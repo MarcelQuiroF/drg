@@ -1,15 +1,12 @@
-:root {
+/* Catálogo para clientes (página pública). Las variables son de esta página. */
+body.pagina-catalogo {
     --bg-app: #121212;
     --bg-card: #1e1e1e;
     --text-main: #ffffff;
     --text-sec: #aaaaaa;
     --accent: #d11d22;
     --accent-glow: rgba(209, 29, 34, 0.3);
-}
 
-* { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Poppins', sans-serif; }
-
-body {
     background-color: var(--bg-app);
     color: var(--text-main);
     padding-bottom: 20px;
@@ -36,7 +33,10 @@ body {
     font-size: 1.2rem;
     color: var(--accent);
 }
-.logo-area img { width: 30px; height: 30px; }
+.logo-area img {
+    width: 30px;
+    height: 30px;
+}
 
 .icon-btn {
     background: none;
@@ -53,7 +53,9 @@ body {
     overflow-x: auto;
     scrollbar-width: none;
 }
-.category-scroll::-webkit-scrollbar { display: none; }
+.category-scroll::-webkit-scrollbar {
+    display: none;
+}
 
 .cat-pill {
     background-color: var(--bg-card);
@@ -92,8 +94,10 @@ body {
     background-color: var(--bg-card);
     border-radius: 16px;
     overflow: hidden;
-    box-shadow: 0 4px 10px rgba(0,0,0,0.2);
-    transition: transform 0.3s ease, box-shadow 0.3s ease; 
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+    transition:
+        transform 0.3s ease,
+        box-shadow 0.3s ease;
     cursor: pointer;
     position: relative;
 }
@@ -123,7 +127,7 @@ body {
     position: absolute;
     top: 8px;
     right: 8px;
-    background: rgba(0,0,0,0.7);
+    background: rgba(0, 0, 0, 0.7);
     color: white;
     font-size: 0.7rem;
     padding: 4px 8px;

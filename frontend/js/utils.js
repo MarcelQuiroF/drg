@@ -84,14 +84,13 @@ export const cargarHTML = (rutaHTML, callback) => {
         .then((res) => res.text())
         .then((html) => {
             cuerpo.innerHTML = html;
+            // El nombre de la vista (productos, admin-productos…) deja que las hojas de css/vistas/ pisen
+            // clases compartidas solo mientras esa vista está activa, sin afectar a las demás.
+            document.body.dataset.vista = rutaHTML.split('/').pop().replace('.html', '');
 
             const contenido = cuerpo.querySelector('.contenido');
 
             if (contenido) {
-                if (getComputedStyle(contenido).display !== 'flex') {
-                    contenido.style.display = 'flex';
-                }
-
                 if (rutaHTML.includes('mesas')) {
                     contenido.style.flexDirection = 'column';
                 } else if (rutaHTML.includes('admin-productos')) {

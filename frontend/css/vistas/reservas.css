@@ -86,7 +86,7 @@
 
 .client-phone {
     font-size: 0.8rem;
-    color: #2e7d32; 
+    color: #2e7d32;
     font-family: 'Courier New', Courier, monospace;
 }
 
@@ -107,7 +107,7 @@
 
 .hour-tag.time-early {
     color: #ffffff !important;
-    background-color: #38b6ff !important; 
+    background-color: #38b6ff !important;
     box-shadow: 0 0 10px rgba(56, 182, 255, 0.4);
 }
 
@@ -127,4 +127,14 @@
 .btn-nueva-reserva-dragon:hover {
     background-color: #8a2a2a;
     transform: translateY(-2px);
+} /* Reservas: cantidad de personas mayor a la capacidad de la mesa (#40) */
+.aviso-capacidad:not([hidden]) {
+    display: block;
+    margin-top: 4px;
+    color: #b26a00;
+}
+
+.supera-capacidad {
+    color: #b26a00;
+    cursor: help;
 }

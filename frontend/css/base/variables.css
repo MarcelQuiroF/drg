@@ -1,0 +1,36 @@
+/* Única hoja de variables del frontend: aquí está el único :root. */
+
+:root {
+    /* Panel de administración */
+    --bg-body: #f5f5f5;
+    --bg-card: #ffffff;
+    --text-main: #333333;
+    --text-grey: #666666;
+    --accent-cyan: #00a8ff;
+    --accent-red: #ff3838;
+    --btn-pill-bg: #eeeeee;
+    --input-bg: #ffffff;
+
+    /* Estructura principal */
+    --color-bg: #ebecf2;
+    --color-surface: #ffffff;
+    --color-border: #9a9eb2;
+    --color-text-primary: #000;
+    --color-text-secondary: #3f435d;
+    --color-tooltip-bg: #2a2e33;
+    --color-tooltip-text: #fff;
+    --shadow-border: rgba(0, 0, 0, 0.1);
+    --user-bg-color: #fafafc;
+}
+
+body.dark-mode {
+    --color-bg: #3a3d4d;
+    --color-surface: #12141a;
+    --color-border: #2b2d3b;
+    --color-text-primary: #ffffff;
+    --color-text-secondary: #9ca2b8;
+    --color-tooltip-bg: #fff;
+    --color-tooltip-text: #000;
+    --shadow-border: rgba(255, 255, 255, 0.1);
+    --user-bg-color: #fafafc;
+}

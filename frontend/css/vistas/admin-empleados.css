@@ -1,11 +1,8 @@
-@import url('admin-productos.css');
-
 .employee-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
     gap: 20px;
 }
-
 
 .employee-avatar-card {
     display: flex;
@@ -48,7 +45,7 @@
     padding-left: 20px;
 }
 
-.image-upload-section .tags-container {
+[data-vista='admin-empleados'] .image-upload-section .tags-container {
     width: 100%;
     display: flex;
     flex-direction: column;
@@ -57,7 +54,7 @@
     padding: 0 15px;
 }
 
-.image-upload-section .tag {
+[data-vista='admin-empleados'] .image-upload-section .tag {
     background-color: #f1f5f9;
     color: #334155;
     border: 1px solid #cbd5e1;
@@ -98,13 +95,13 @@
 }
 
 .sub-modal {
-    z-index: 10001 !important; 
+    z-index: 10001 !important;
 }
 
 .sub-modal-body-scroll {
-    max-height: 280px;      
-    overflow-y: auto;       
-    padding: 15px 5px;      
+    max-height: 280px;
+    overflow-y: auto;
+    padding: 15px 5px;
 }
 
 .sub-modal-body-scroll::-webkit-scrollbar {
