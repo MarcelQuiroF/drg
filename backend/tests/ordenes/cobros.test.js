@@ -463,23 +463,24 @@ describe('CB10 · lo pagado nunca supera el total', () => {
 
     test('bajar o quitar unidades ya pagadas por ítems: 409 ITEM_PAGADO', async () => {
         const { orden, cap, catan } = await ordenDe61();
+        expect((await mesero.put(`/ordenes-productos/${cap}`).send({ cantidad: 3 })).status).toBe(200);
         expect(
             (
                 await cobrar(cajero, orden, {
-                    productos: [{ id: cap, cantidad: 1 }],
+                    productos: [{ id: cap, cantidad: 2 }],
                     juegos: [{ id: catan, cantidad: 1 }],
-                    pagos: [efectivo(43)]
+                    pagos: [efectivo(61)]
                 })
             ).status
         ).toBe(201);
-        const bajar = await mesero.put(`/ordenes-productos/${cap}`).send({ cantidad: 0 });
+        const bajar = await mesero.put(`/ordenes-productos/${cap}`).send({ cantidad: 1 });
         expect(bajar.status).toBe(409);
         expect(bajar.body.codigo).toBe('ITEM_PAGADO');
         expect((await mesero.delete(`/ordenes-productos/${cap}`)).status).toBe(409);
         expect((await mesero.delete(`/ordenes-juegos/${catan}`)).status).toBe(409);
         // La unidad que no se pagó sí se puede quitar
-        expect((await mesero.put(`/ordenes-productos/${cap}`).send({ cantidad: 1 })).status).toBe(200);
-        expect(await cuentaDe(orden)).toMatchObject({ total: 43, pagado: 43 });
+        expect((await mesero.put(`/ordenes-productos/${cap}`).send({ cantidad: 2 })).status).toBe(200);
+        expect(await cuentaDe(orden)).toMatchObject({ total: 61, pagado: 61 });
     });
 
     test('quitar un ítem no pagado que deja el total por debajo de lo pagado: 409', async () => {

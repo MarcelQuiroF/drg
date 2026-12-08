@@ -55,7 +55,7 @@
 | Req. | Estado | Situación actual | Acción |
 |------|:------:|------------------|--------|
 | RF-07 | ⚠ | Funciona, pero un doble clic abre dos peticiones y muestra un error aunque la orden se abrió (P9) | Bug menor |
-| RF-08 | ⚠ | **Borrar un producto del catálogo baja el total de las órdenes abiertas** (T10); no existe la ruta para cambiar la cantidad de un juego (P2); bajar una cantidad no actualiza la comanda (P7); quitar el último ítem borra la orden sin registro (P8) | Bug crítico (T10), Etapa 4 |
+| RF-08 | ⚠ | **Borrar un producto del catálogo baja el total de las órdenes abiertas** (T10); no existe la ruta para cambiar la cantidad de un juego (P2); cambiar la cantidad de un producto actualiza su comanda (P7, #43); quitar el último ítem borra la orden sin registro (P8) | Bug crítico (T10), Etapa 4 |
 | RF-09 | ⚠ | Comentarios de productos ✅; comentarios de juegos dan 404 (P2) | Bug |
 | RF-10 | ⚠ | Los productos con zona `Barra` no aparecen en el POS (P1): el vocabulario de zonas no está unificado | Bug, Etapa 4 |
 | RF-11 | ⚠ | El descuento existe y lo pueden aplicar cajero y mesero sin tope, **como pide RN-06** (P3 deja de ser un bug). Falta: el comentario es opcional en el modelo **[verificar en la UI]**, y un descuento mayor al total deja la orden en 0 sin avisar (P4) | Bug menor (comentario obligatorio y aviso) |

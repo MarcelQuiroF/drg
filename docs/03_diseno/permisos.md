@@ -137,7 +137,7 @@ La columna **Permiso** dice qué permiso pide la ruta (ver el catálogo): `🌐 
 | DELETE | `/ordenes/:ordenId/descuento/:descuentoId` | `ordenes.descontar` | ✅ | ✅ | ✅ | |
 | GET | `/ordenes-productos` | `ordenes.ver` | ✅ | ✅ | ✅ | |
 | POST | `/ordenes-productos` | `ordenes.tomar` | ✅ | ✅ | ✅ | |
-| PUT | `/ordenes-productos/:id` | `ordenes.tomar` | ✅ | ✅ | ✅ | Lista blanca de campos (#43) |
+| PUT | `/ordenes-productos/:id` | `ordenes.tomar` | ✅ | ✅ | ✅ | Solo admite `cantidad` y `comentario` (#43) |
 | DELETE | `/ordenes-productos/:id` | `ordenes.tomar` | ✅ | ✅ | ✅ | |
 | GET | `/ordenes-juegos` | `ordenes.ver` | ✅ | ✅ | ✅ | |
 | POST | `/ordenes-juegos` | `ordenes.tomar` | ✅ | ✅ | ✅ | |

@@ -1,5 +1,10 @@
 const { ContenedorProducto, Producto, sequelize } = require('../models');
-const { bloquearOrden, actualizarTotalOrden, comprobarUnidadesPagadas } = require('../utils/orderUtils');
+const {
+    bloquearOrden,
+    actualizarTotalOrden,
+    comprobarUnidadesPagadas,
+    errorConEstado
+} = require('../utils/orderUtils');
 // El día tiene que estar abierto (#34): candado de la jornada, siempre antes que los demás
 const { bloquearDiaAbierto } = require('../utils/jornada');
 
@@ -92,16 +97,36 @@ async function buscarItemConOrdenBloqueada(id, t) {
     return await ContenedorProducto.findByPk(id, { transaction: t });
 }
 
+function calcularCantidadRecibida(item, cantidad) {
+    const empezadas = item.cantidad_preparando + item.cantidad_terminado + item.cantidad_enviado;
+    if (cantidad < empezadas) {
+        const error = errorConEstado(
+            409,
+            `La cantidad no puede ser menor que las unidades ya empezadas en cocina (${empezadas}).`
+        );
+        error.datos = { codigo: 'ITEM_EN_PREPARACION' };
+        throw error;
+    }
+    return cantidad - empezadas;
+}
+
 async function actualizarItem(id, datos) {
     return await sequelize.transaction(async (t) => {
         const item = await buscarItemConOrdenBloqueada(id, t);
         if (!item) return null;
 
-        // El precio cobrado no se cambia desde aquí: se fija al agregar el ítem (#22)
-        const cambios = { ...datos };
-        delete cambios.precio_unitario;
-        // #36: no por debajo de las unidades ya pagadas en la cuenta por ítems
-        if (cambios.cantidad !== undefined) await comprobarUnidadesPagadas(item, Number(cambios.cantidad), t);
+        const { cantidad, comentario } = datos ?? {};
+        const cambios = {};
+        if (comentario !== undefined) cambios.comentario = comentario;
+        if (cantidad !== undefined) {
+            if (!Number.isInteger(cantidad) || cantidad < 1 || cantidad > 2_147_483_647) {
+                throw errorConEstado(400, 'La cantidad debe ser un número entero positivo válido.');
+            }
+            if (cantidad !== item.cantidad) cambios.cantidad_recibido = calcularCantidadRecibida(item, cantidad);
+            // #36: no por debajo de las unidades ya pagadas en la cuenta por ítems
+            await comprobarUnidadesPagadas(item, cantidad, t);
+            cambios.cantidad = cantidad;
+        }
         await item.update(cambios, { transaction: t });
 
         await actualizarTotalOrden(item.orden_id, t);
