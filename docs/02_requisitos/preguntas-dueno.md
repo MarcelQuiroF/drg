@@ -83,7 +83,7 @@ Mostrarle la lista de requisitos marcados como **I** (imprescindibles) y pedirle
 
 **P-21 · ¿Quién puede borrar una orden?** *(agregada el 25/11/2026, al armar la matriz de permisos)*
 - Si una orden se abrió por error o tiene ítems ya enviados a cocina, ¿quién la puede borrar o cancelar? ¿Hace falta un motivo?
-*Por qué:* hoy cualquier rol borra una orden, incluso con ítems enviados a cocina, y no queda registro (#44). La [matriz de permisos](../03_diseno/permisos.md) lo deja abierto a los 3 roles hasta tener la respuesta.
+*Por qué:* hoy cualquier rol borra una orden sin motivo y no queda registro de quién. Desde #44 no se puede borrar si tiene cobros o algo que cocina ya empezó (valor de prueba); en ese caso se usa un descuento con motivo. La [matriz de permisos](../03_diseno/permisos.md) lo deja abierto a los 3 roles hasta tener la respuesta.
 *Propuesta:* cualquier rol, con motivo obligatorio y registro de quién lo hizo.
 
 ## C. Personal

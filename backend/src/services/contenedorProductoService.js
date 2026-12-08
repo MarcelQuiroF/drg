@@ -3,6 +3,9 @@ const {
     bloquearOrden,
     actualizarTotalOrden,
     comprobarUnidadesPagadas,
+    // Qué impide quitar una línea: unidades pagadas, empezadas en cocina o dejar solo descuentos (#44)
+    comprobarQueSePuedeQuitar,
+    unidadesEmpezadas,
     errorConEstado
 } = require('../utils/orderUtils');
 // El día tiene que estar abierto (#34): candado de la jornada, siempre antes que los demás
@@ -98,13 +101,13 @@ async function buscarItemConOrdenBloqueada(id, t) {
 }
 
 function calcularCantidadRecibida(item, cantidad) {
-    const empezadas = item.cantidad_preparando + item.cantidad_terminado + item.cantidad_enviado;
+    const empezadas = unidadesEmpezadas(item);
     if (cantidad < empezadas) {
         const error = errorConEstado(
             409,
             `La cantidad no puede ser menor que las unidades ya empezadas en cocina (${empezadas}).`
         );
-        error.datos = { codigo: 'ITEM_EN_PREPARACION' };
+        error.datos = { codigo: 'ITEM_EN_PREPARACION', empezadas };
         throw error;
     }
     return cantidad - empezadas;
@@ -141,7 +144,7 @@ async function eliminarItem(id) {
         if (!item) return null;
 
         const ordenId = item.orden_id;
-        await comprobarUnidadesPagadas(item, 0, t); // #36
+        await comprobarQueSePuedeQuitar(item, t); // #36, #44
         await item.destroy({ transaction: t });
 
         await actualizarTotalOrden(ordenId, t);

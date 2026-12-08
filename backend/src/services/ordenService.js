@@ -1,11 +1,23 @@
-const { Orden, Mesa, Piso, Descuento, OrdenDescuento, sequelize, Configuracion, Reserva } = require('../models');
+const {
+    Orden,
+    Mesa,
+    Piso,
+    Descuento,
+    OrdenDescuento,
+    ContenedorProducto,
+    ContenedorJuego,
+    sequelize,
+    Configuracion,
+    Reserva
+} = require('../models');
 
 const {
     bloquearOrden,
     actualizarTotalOrden,
     errorConEstado,
     pagadoDeOrden,
-    contarCobros
+    contarCobros,
+    unidadesEmpezadas
 } = require('../utils/orderUtils');
 // El día tiene que estar abierto (#34): candado de la jornada, siempre antes que los demás
 const { bloquearDiaAbierto } = require('../utils/jornada');
@@ -80,10 +92,14 @@ async function obtenerOrdenPorId(id) {
     });
 }
 
+// Borrar una orden (#44) es quitar todos sus ítems de una vez, con las mismas reglas que quitar
+// cada uno: nada cobrado y nada que cocina ya haya empezado. Antes se borraba solo la orden y sus
+// ítems, juegos y descuentos quedaban vivos, apuntando a una orden que ya no existía.
+// Una orden cerrada no se borra: sus ítems y descuentos son el registro de lo que se vendió.
 async function eliminarOrden(id) {
     return await sequelize.transaction(async (t) => {
-        const orden = await Orden.findByPk(id, { transaction: t, lock: t.LOCK.UPDATE });
-        if (!orden) return null;
+        // Bloquea la orden antes de leer sus ítems (#124); 404 si no existe, 409 si ya se cerró
+        const orden = await bloquearOrden(id, t);
 
         // #36: borrar una orden con cobros hacía desaparecer su dinero del dashboard y del cierre
         if ((await contarCobros(orden.id, t)) > 0) {
@@ -92,10 +108,34 @@ async function eliminarOrden(id) {
             throw error;
         }
 
-        if (!orden.finalizado) {
-            await Mesa.update({ estado: 0 }, { where: { id: orden.mesa_id }, transaction: t });
+        const productos = await ContenedorProducto.findAll({ where: { orden_id: orden.id }, transaction: t });
+        const empezadas = productos.reduce((suma, linea) => suma + unidadesEmpezadas(linea), 0);
+        if (empezadas > 0) {
+            const error = errorConEstado(
+                409,
+                `Cocina ya empezó ${empezadas} unidad(es) de esta orden: no se puede borrar. Si no se van a cobrar, aplique un descuento con el motivo.`
+            );
+            error.datos = { codigo: 'ITEM_EN_PREPARACION', empezadas };
+            throw error;
         }
 
+        // Borrado lógico de todo lo que cuelga de la orden, en la misma transacción
+        const descuentoIds = (
+            await OrdenDescuento.findAll({
+                where: { orden_id: orden.id },
+                attributes: ['descuento_id'],
+                transaction: t
+            })
+        ).map((od) => od.descuento_id);
+        await ContenedorProducto.destroy({ where: { orden_id: orden.id }, transaction: t });
+        await ContenedorJuego.destroy({ where: { orden_id: orden.id }, transaction: t });
+        await OrdenDescuento.destroy({ where: { orden_id: orden.id }, transaction: t });
+        if (descuentoIds.length > 0) {
+            await Descuento.destroy({ where: { id: { [Op.in]: descuentoIds } }, transaction: t });
+        }
+
+        // ⚠ Quién borró la orden no queda registrado: no hay bitácora todavía (#46, #66, P-21)
+        await Mesa.update({ estado: 0 }, { where: { id: orden.mesa_id }, transaction: t });
         await orden.destroy({ transaction: t });
         return true;
     });
@@ -123,6 +163,19 @@ async function aplicarDescuento(ordenId, datos) {
         // El descuento por porcentaje se calcula sobre el subtotal: con la orden bloqueada, incluye
         // los ítems que se agregaron justo antes (#124)
         const orden = await bloquearOrden(ordenId, t);
+
+        // #44: una orden sin productos ni juegos no lleva descuentos (quedaría solo con descuentos)
+        const items =
+            (await ContenedorProducto.count({ where: { orden_id: orden.id }, transaction: t })) +
+            (await ContenedorJuego.count({ where: { orden_id: orden.id }, transaction: t }));
+        if (items === 0) {
+            const error = errorConEstado(
+                409,
+                'La orden no tiene productos ni juegos: agregue uno antes del descuento.'
+            );
+            error.datos = { codigo: 'ORDEN_SIN_ITEMS' };
+            throw error;
+        }
 
         const pagado = (await pagadoDeOrden(orden.id, t)) / 100;
         const enBs = await descuentoEnBs(ordenId, datos, t);
