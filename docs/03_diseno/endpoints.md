@@ -1366,7 +1366,7 @@ Control e inserción detallada de los platos, bebidas y snacks vinculados a una 
 * Solo se aceptan `cantidad` y `comentario`, ambos opcionales. Los demás campos se ignoran.
 * Si se envía `cantidad`, debe ser un número entero mayor que cero. Una cantidad inválida responde `400 Bad Request` y no guarda cambios.
 * Si cambia la cantidad, las unidades empezadas son la suma de `cantidad_preparando`, `cantidad_terminado` y `cantidad_enviado`. Se permite bajar hasta esa suma inclusive. Solo se recalcula `cantidad_recibido` como la cantidad nueva menos las unidades empezadas. Editar solo el comentario deja intactos los contadores.
-* Si la cantidad cambia y queda por debajo de las unidades empezadas, la ruta responde `409 Conflict` con `codigo: "ITEM_EN_PREPARACION"` y no guarda cambios, incluido el comentario. La regla del límite es un valor de prueba. ⚠ pendiente de definir con el dueño.
+* Si la cantidad cambia y queda por debajo de las unidades empezadas, la ruta responde `409 Conflict` con `codigo: "ITEM_EN_PREPARACION"` y `empezadas` (#44), y no guarda cambios, incluido el comentario. La regla del límite es un valor de prueba. ⚠ pendiente de definir con el dueño.
 
 
 * **Respuesta Exitosa (200 OK):**
