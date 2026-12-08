@@ -1,6 +1,7 @@
 // Pantalla del día (#34): abre y cierra la jornada en el servidor. Antes el cierre era una marca
 // en el localStorage de este navegador (otro navegador no la veía y el servidor seguía aceptando
-// órdenes). Abrir y cerrar piden el CI y la contraseña de quien lo hace (RF-22, RN-16).
+// órdenes). Abrir y cerrar piden el CI y la contraseña de quien lo hace (RF-22, RN-16). Con el día
+// cerrado, el administrador lo puede reabrir con un motivo y su firma (#35, RF-56).
 import { authFetch } from './api.js';
 import { escaparHTML, ZONA_HORARIA } from './utils.js';
 
@@ -47,19 +48,39 @@ function mostrarOrdenesAbiertas(ordenes = []) {
     contenedor.hidden = false;
 }
 
-function mostrarError(mensaje) {
-    $('error-dia').textContent = mensaje || '';
-    $('error-dia').hidden = !mensaje;
+function mostrarError(mensaje, id = 'error-dia') {
+    $(id).textContent = mensaje || '';
+    $(id).hidden = !mensaje;
+}
+
+// Una línea por reapertura: "Reabierto por X a las 21:10: motivo". Los datos de la API
+// entran con textContent (no se interpretan como HTML).
+function mostrarReaperturas(reaperturas = []) {
+    const lista = $('reaperturas');
+    lista.replaceChildren(
+        ...reaperturas.map((r) => {
+            const li = document.createElement('li');
+            const quien = r.reabridor?.nombre ?? 'el administrador';
+            li.textContent = `Reabierto por ${quien} a las ${hora(r.reabierta_en)}: ${r.motivo}`;
+            return li;
+        })
+    );
+    lista.hidden = reaperturas.length === 0;
 }
 
 let estadoActual = null;
+let jornadaMostrada = null;
 
 function pintar({ abierta, jornada }) {
     estadoActual = abierta;
     $('titulo-estado').textContent = abierta ? 'ABIERTO' : 'CERRADO';
     mostrarError('');
+    mostrarError('', 'error-reabrir');
     mostrarOrdenesAbiertas([]);
+    mostrarReaperturas(jornada?.reaperturas);
     $('dia-contrasenia').value = '';
+    $('reabrir-contrasenia').value = '';
+    jornadaMostrada = jornada;
 
     if (abierta) {
         $('texto-estado').textContent =
@@ -68,6 +89,7 @@ function pintar({ abierta, jornada }) {
         $('texto-form').textContent = 'Para cerrar el día, escriba su CI y su contraseña.';
         $('btn-dia').textContent = 'CERRAR EL DÍA';
         mostrarResumen(null);
+        $('reabrir').hidden = true;
         $('btn-volver').hidden = false;
     } else {
         $('texto-estado').textContent = jornada
@@ -77,6 +99,8 @@ function pintar({ abierta, jornada }) {
         $('texto-form').textContent = 'Para abrir el día, escriba su CI y su contraseña.';
         $('btn-dia').textContent = 'ABRIR EL DÍA';
         mostrarResumen(jornada?.resumen);
+        // Solo se reabre el último día cerrado: el que muestra esta pantalla (⚠ valor de prueba, P-09)
+        $('reabrir').hidden = !jornada;
         $('btn-volver').hidden = true;
     }
     $('form-dia').hidden = false;
@@ -117,8 +141,40 @@ async function enviar(e) {
     }
 }
 
+// Reabrir el día que se ve en pantalla. Firma el administrador (dia.reabrir); la sesión puede ser
+// la del cajero que presta la pantalla. Igual que al abrir, después vuelve a la pantalla principal.
+async function reabrir(e) {
+    e.preventDefault();
+    mostrarError('', 'error-reabrir');
+    const datos = {
+        motivo: $('reabrir-motivo').value.trim(),
+        ci: $('reabrir-ci').value.trim(),
+        contrasenia: $('reabrir-contrasenia').value
+    };
+    $('btn-reabrir').disabled = true;
+    try {
+        const res = await authFetch(`/jornadas/${jornadaMostrada.id}/reabrir`, {
+            method: 'POST',
+            body: JSON.stringify(datos)
+        });
+        const cuerpo = await res.json().catch(() => ({}));
+        if (!res.ok) {
+            mostrarError(cuerpo.message || 'No se pudo reabrir el día.', 'error-reabrir');
+            return;
+        }
+        window.location.href = 'index.html';
+    } finally {
+        $('btn-reabrir').disabled = false;
+    }
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     $('form-dia').addEventListener('submit', enviar);
+    $('form-reabrir').addEventListener('submit', reabrir);
+    // Al desplegar la reapertura, el foco va al motivo (y la tarjeta se desplaza hasta el formulario)
+    $('reabrir').addEventListener('toggle', () => {
+        if ($('reabrir').open) $('reabrir-motivo').focus();
+    });
     $('btn-volver').addEventListener('click', () => {
         window.location.href = 'index.html';
     });

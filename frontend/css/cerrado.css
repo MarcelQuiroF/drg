@@ -207,3 +207,36 @@ body {
     margin: 0;
     font-size: 0.9rem;
 }
+
+/* Reapertura del día (#35) */
+/* Con el formulario de reapertura desplegado, el contenido puede pasar el alto fijo de la tarjeta */
+.card-content {
+    max-height: 100%;
+    overflow-y: auto;
+    box-sizing: border-box;
+}
+
+.reaperturas {
+    margin: 0 auto 20px;
+    max-width: 360px;
+    padding-left: 18px;
+    text-align: left;
+    color: #ffd27a;
+    font-size: 0.9rem;
+}
+
+.reabrir {
+    max-width: 280px;
+    margin: 0 auto 25px;
+    text-align: left;
+    color: #b0b0b0;
+}
+
+.reabrir summary {
+    cursor: pointer;
+    margin-bottom: 10px;
+}
+
+.reabrir .form-dia {
+    margin-bottom: 0;
+}
