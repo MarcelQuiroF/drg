@@ -22,7 +22,7 @@
     background-color: var(--color-text-secondary);
     transition: 0.3s;
     transform: translateY(-3px);
-    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+    box-shadow: 0 4px 8px var(--negro-a20);
 }
 
 .botones {
@@ -38,29 +38,29 @@
     font-weight: bold;
     cursor: pointer;
     transition: background-color 0.3s;
-    color: white;
+    color: var(--blanco);
     border-radius: 0;
 }
 
 .botones .confirmar {
-    background-color: #a33333;
+    background-color: var(--rojo-vino);
 }
 
 .botones .confirmar:hover {
-    background-color: #8a2a2a;
+    background-color: var(--rojo-vino-oscuro);
 }
 
 .botones .atras {
-    background-color: #a33333;
+    background-color: var(--rojo-vino);
 }
 
 .botones .atras:hover {
-    background-color: #8a2a2a;
+    background-color: var(--rojo-vino-oscuro);
 }
 
 .btn-primary {
-    background-color: #ff5a5e;
-    color: white;
+    background-color: var(--rojo-accion);
+    color: var(--blanco);
     border: none;
     padding: 10px 20px;
     border-radius: 6px;
@@ -70,8 +70,8 @@
 }
 
 .btn-secondary {
-    background-color: #999;
-    color: white;
+    background-color: var(--gris-13);
+    color: var(--blanco);
     border: none;
     padding: 10px 20px;
     border-radius: 6px;
@@ -80,8 +80,8 @@
 }
 
 .btn-plus {
-    background-color: #2e7d32;
-    color: white;
+    background-color: var(--verde-exito);
+    color: var(--blanco);
     border: none;
     padding: 0 15px;
     border-radius: 6px;

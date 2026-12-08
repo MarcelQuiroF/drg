@@ -18,16 +18,16 @@
 .filtros-descuentos input,
 .filtros-descuentos select {
     padding: 8px 10px;
-    border: 1px solid #ccc;
+    border: 1px solid var(--gris-17);
     border-radius: 8px;
     font-size: 0.95rem;
 }
 
 .btn-limpiar {
     padding: 9px 14px;
-    border: 1px solid #ccc;
+    border: 1px solid var(--gris-17);
     border-radius: 8px;
-    background: #fff;
+    background: var(--blanco);
     cursor: pointer;
 }
 
@@ -37,7 +37,7 @@
 }
 
 .error-descuentos {
-    color: #d01820;
+    color: var(--rojo-logo);
 }
 
 .tabla-descuentos-contenedor {
@@ -47,19 +47,19 @@
 .tabla-descuentos {
     width: 100%;
     border-collapse: collapse;
-    background: #fff;
+    background: var(--blanco);
 }
 
 .tabla-descuentos th,
 .tabla-descuentos td {
     padding: 8px 10px;
-    border-bottom: 1px solid #eee;
+    border-bottom: 1px solid var(--gris-21);
     text-align: left;
     vertical-align: top;
 }
 
 .tabla-descuentos th {
-    background: #f6f6f6;
+    background: var(--gris-24);
     font-size: 0.85rem;
 }
 
@@ -69,7 +69,7 @@
 }
 
 .tabla-descuentos .sin-registro {
-    color: #999;
+    color: var(--gris-13);
     font-style: italic;
 }
 

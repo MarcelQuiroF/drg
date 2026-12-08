@@ -16,12 +16,12 @@
 }
 
 [data-vista='imprimir-comanda'] .ticket-papel {
-    background: white;
+    background: var(--blanco);
     width: 300px;
     min-height: 400px;
     padding: 20px;
-    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
-    border: 1px solid #ddd;
+    box-shadow: 0 4px 15px var(--negro-a10);
+    border: 1px solid var(--gris-19);
     font-family: 'Courier New', Courier, monospace;
 }
 
@@ -31,7 +31,7 @@
 }
 [data-vista='imprimir-comanda'] .ticket-header h3 {
     margin: 0 0 10px 0;
-    border-bottom: 2px solid black;
+    border-bottom: 2px solid var(--negro);
     padding-bottom: 5px;
 }
 [data-vista='imprimir-comanda'] .ticket-meta {
@@ -48,7 +48,7 @@
     display: flex;
     justify-content: space-between;
     margin-bottom: 8px;
-    border-bottom: 1px dashed #ccc;
+    border-bottom: 1px dashed var(--gris-17);
     padding-bottom: 5px;
 }
 [data-vista='imprimir-comanda'] .ticket-cant {
@@ -64,17 +64,17 @@
     border-radius: 5px;
     cursor: pointer;
     font-weight: bold;
-    color: white;
+    color: var(--blanco);
 }
 [data-vista='imprimir-comanda'] .btn-imprimir {
-    background-color: #333;
+    background-color: var(--gris-7);
 }
 [data-vista='imprimir-comanda'] .btn-imprimir:hover {
-    background-color: #000;
+    background-color: var(--negro);
 }
 
 [data-vista='imprimir-comanda'] .btn-imprimir-todo {
-    background-color: #2e7d32;
+    background-color: var(--verde-exito);
     font-size: 1.2em;
     padding: 15px 30px;
     width: 100%;
@@ -83,7 +83,7 @@
     display: block;
 }
 [data-vista='imprimir-comanda'] .btn-atras-impresion {
-    background-color: #666;
+    background-color: var(--gris-10);
 }
 
 [data-vista='imprimir-comanda'] .footer-impresion {

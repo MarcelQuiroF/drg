@@ -13,35 +13,35 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    background-color: var(--card-bg, #ffffff);
+    background-color: var(--card-bg, var(--blanco));
     padding: 10px 15px;
     border-radius: 8px;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+    box-shadow: 0 2px 4px var(--negro-a05);
 }
 
 .header-info h2 {
     margin: 0;
-    color: var(--text-color, #333);
+    color: var(--text-color, var(--gris-7));
     font-size: 1.5rem;
 }
 
 .header-info p {
     margin: 5px 0 0 0;
-    color: #666;
+    color: var(--gris-10);
 }
 
 .reloj-container h1 {
     font-size: 2rem;
     margin: 0;
     font-family: monospace;
-    color: var(--primary-color, #2563eb);
+    color: var(--primary-color, var(--azul-vivo));
 }
 
 .turnos-section {
-    background-color: var(--card-bg, #ffffff);
+    background-color: var(--card-bg, var(--blanco));
     padding: 20px;
     border-radius: 8px;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+    box-shadow: 0 2px 4px var(--negro-a05);
 }
 
 .section-header {
@@ -55,7 +55,7 @@
     overflow-x: auto;
     max-height: 280px;
     overflow-y: auto;
-    border: 1px solid var(--color-border, #eee);
+    border: 1px solid var(--color-border, var(--gris-21));
     border-radius: 6px;
 }
 
@@ -68,12 +68,12 @@
 .turnos-table td {
     padding: 15px;
     text-align: left;
-    border-bottom: 1px solid #eee;
+    border-bottom: 1px solid var(--gris-21);
 }
 
 .turnos-table th {
-    background-color: #f8fafc;
-    color: #475569;
+    background-color: var(--pizarra-7);
+    color: var(--pizarra-2);
     font-weight: 600;
     position: sticky;
     top: 0;
@@ -81,7 +81,7 @@
 }
 
 .turnos-table tr:hover {
-    background-color: #f1f5f9;
+    background-color: var(--pizarra-6);
 }
 
 .status-badge {
@@ -93,27 +93,27 @@
 }
 
 .status-ontime {
-    background-color: #dcfce7;
-    color: #166534;
+    background-color: var(--verde-fondo);
+    color: var(--verde-oscuro);
 }
 
 .status-late {
-    background-color: #fee2e2;
-    color: #991b1b;
+    background-color: var(--rojo-fondo-100);
+    color: var(--rojo-800);
 }
 
 .status-registered {
-    background-color: #e0e7ff;
-    color: #3730a3;
+    background-color: var(--indigo-fondo);
+    color: var(--indigo-oscuro);
 }
 
 .alerta-atraso {
-    background-color: #fee2e2;
-    color: #991b1b;
+    background-color: var(--rojo-fondo-100);
+    color: var(--rojo-800);
     padding: 10px;
     border-radius: 6px;
     margin-top: 15px;
-    border-left: 4px solid #ef4444;
+    border-left: 4px solid var(--rojo-500);
 }
 
 .asistencia-detalles p {
@@ -139,15 +139,15 @@
     max-width: 500px;
     padding: 20px;
 
-    background-color: var(--color-surface, #ffffff);
+    background-color: var(--color-surface, var(--blanco));
     border-radius: 12px;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+    box-shadow: 0 10px 30px var(--negro-a30);
     transition: all 0.3s ease;
 }
 
 #modal-asistencia .modal-header {
-    background-color: #ff5a5e;
-    color: white;
+    background-color: var(--rojo-accion);
+    color: var(--blanco);
     margin: -20px -20px 20px -20px;
     padding: 15px 20px;
     border-radius: 10px 10px 0 0;
@@ -157,26 +157,26 @@
     margin: 0;
     font-size: 1.2rem;
     font-weight: 600;
-    color: white;
+    color: var(--blanco);
 }
 
 .asistencia-detalles {
-    color: var(--color-text-primary, #000000);
+    color: var(--color-text-primary, var(--negro));
 }
 
 .status-pendiente {
-    color: #d97706;
+    color: var(--ambar);
     font-size: 1.2rem;
 }
 
 .status-aprobado {
-    color: #16a34a;
+    color: var(--verde-medio);
     font-size: 1.2rem;
 }
 
 .btn-aprobar {
-    background-color: #38b6ff;
-    color: white;
+    background-color: var(--azul-mesa-reservada);
+    color: var(--blanco);
     border: none;
     padding: 6px 12px;
     border-radius: 4px;
@@ -186,12 +186,12 @@
 }
 
 .btn-aprobar:hover {
-    background-color: #0284c7;
+    background-color: var(--azul-cielo);
 }
 
 .btn-eliminar {
-    background-color: #ef4444;
-    color: white;
+    background-color: var(--rojo-500);
+    color: var(--blanco);
     border: none;
     padding: 6px 10px;
     border-radius: 4px;
@@ -199,7 +199,7 @@
 }
 
 .btn-eliminar:hover {
-    background-color: #dc2626;
+    background-color: var(--rojo-600);
 }
 
 #modal-aprobar {
@@ -211,15 +211,15 @@
     width: 90%;
     max-width: 400px;
     padding: 20px;
-    background-color: var(--color-surface, #ffffff);
+    background-color: var(--color-surface, var(--blanco));
     border-radius: 12px;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+    box-shadow: 0 10px 30px var(--negro-a30);
     transition: all 0.3s ease;
 }
 
 #modal-aprobar .modal-header {
-    background-color: #38b6ff;
-    color: white;
+    background-color: var(--azul-mesa-reservada);
+    color: var(--blanco);
     margin: -20px -20px 20px -20px;
     padding: 15px 20px;
     border-radius: 10px 10px 0 0;
@@ -255,5 +255,5 @@ body.dark-mode .turnos-table td {
 }
 
 body.dark-mode .turnos-table tr:hover {
-    background-color: rgba(255, 255, 255, 0.05);
+    background-color: var(--blanco-a05);
 }

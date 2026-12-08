@@ -28,8 +28,8 @@
     border: none;
     border-radius: 8px;
 
-    background-color: #ff5a5e;
-    color: white;
+    background-color: var(--rojo-accion);
+    color: var(--blanco);
     font-family: Arial, sans-serif;
     font-size: 16px;
     font-weight: bold;
@@ -48,7 +48,7 @@
 .dropDownPiso:hover {
     filter: brightness(1.1);
     cursor: pointer;
-    background-color: #d11d22;
+    background-color: var(--rojo-principal);
 }
 
 #mesas-container {
@@ -61,10 +61,10 @@
 
 .mesa-card {
     padding: 15px;
-    border: 1px solid #ddd;
+    border: 1px solid var(--gris-19);
     border-radius: 5px;
-    box-shadow: 1px 1px 3px rgba(0, 0, 0, 0.1);
-    background-color: #fff;
+    box-shadow: 1px 1px 3px var(--negro-a10);
+    background-color: var(--blanco);
 
     display: flex;
     flex-direction: column;
@@ -76,12 +76,12 @@
 }
 .mesa-card:hover {
     transform: translateY(-3px);
-    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+    box-shadow: 0 4px 8px var(--negro-a20);
 }
 
 .estado-1 {
     background-color: var(--color-bg);
-    border-color: #ddd;
+    border-color: var(--gris-19);
     color: var(--color-text-primary);
 }
 .estado-1 .mesa-header {
@@ -98,8 +98,8 @@
 }
 
 .estado-2 {
-    background-color: #b29374;
-    border-color: #b29374;
+    background-color: var(--beige-mesa-en-uso);
+    border-color: var(--beige-mesa-en-uso);
     color: var(--color-text-light);
 }
 .estado-2 .mesa-header,
@@ -109,8 +109,8 @@
 }
 
 .estado-3 {
-    background-color: #38b6ff;
-    border-color: #38b6ff;
+    background-color: var(--azul-mesa-reservada);
+    border-color: var(--azul-mesa-reservada);
     color: var(--color-text-light);
 }
 .estado-3 .mesa-header,
@@ -189,8 +189,8 @@
     position: absolute;
     top: 130%;
     right: 0;
-    background-color: #333;
-    color: #fff;
+    background-color: var(--gris-7);
+    color: var(--blanco);
     padding: 6px 10px;
     border-radius: 6px;
     font-size: 0.75rem;
@@ -204,7 +204,7 @@
         transform 0.3s;
     transform: translateY(-10px);
     z-index: 100;
-    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+    box-shadow: 0 4px 6px var(--negro-a30);
 }
 
 .mesa-reloj-container::before {
@@ -213,7 +213,7 @@
     top: 115%;
     right: 8px;
     border: 6px solid transparent;
-    border-bottom-color: #333;
+    border-bottom-color: var(--gris-7);
     opacity: 0;
     visibility: hidden;
     transition: opacity 0.3s;
@@ -232,8 +232,8 @@
     position: absolute;
     top: 130%;
     right: 0;
-    background-color: #333;
-    color: #fff;
+    background-color: var(--gris-7);
+    color: var(--blanco);
     padding: 8px 12px;
     border-radius: 6px;
     font-size: 0.8rem;
@@ -249,5 +249,5 @@
         transform 0.3s;
     transform: translateY(-10px);
     z-index: 100;
-    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
+    box-shadow: 0 4px 10px var(--negro-a40);
 }

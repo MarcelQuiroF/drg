@@ -7,10 +7,10 @@
 }
 
 .orden-card {
-    background: white;
+    background: var(--blanco);
     border-radius: 15px;
     padding: 20px;
-    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+    box-shadow: 0 4px 15px var(--negro-a10);
     cursor: pointer;
     transition: transform 0.2s;
     display: flex;
@@ -31,11 +31,11 @@
 }
 .orden-id {
     font-weight: 800;
-    color: #333;
+    color: var(--gris-7);
 }
 .orden-badge {
-    background: #e3f2fd;
-    color: #1565c0;
+    background: var(--azul-fondo);
+    color: var(--azul-oscuro);
     padding: 4px 10px;
     border-radius: 20px;
     font-size: 0.8em;
@@ -48,21 +48,21 @@
 }
 .orden-icon {
     font-size: 2.5em;
-    color: #cc0000;
+    color: var(--rojo-peligro);
     margin-bottom: 10px;
 }
 .orden-mesa {
     margin: 5px 0;
-    color: #222;
+    color: var(--gris-5);
     font-size: 1.2em;
 }
 .orden-hora {
-    color: #888;
+    color: var(--gris-12);
     font-size: 0.9em;
 }
 
 .orden-footer {
-    border-top: 1px solid #eee;
+    border-top: 1px solid var(--gris-21);
     padding-top: 15px;
     display: flex;
     justify-content: space-between;
@@ -70,14 +70,14 @@
 .monto-total {
     font-weight: 800;
     font-size: 1.3em;
-    color: #2e7d32;
+    color: var(--verde-exito);
 }
 
 /* Mensaje vacío */
 .ordenes-vacio {
     grid-column: 1/-1;
     text-align: center;
-    color: #888;
+    color: var(--gris-12);
     margin-top: 50px;
     font-size: 1.2em;
 }

@@ -10,7 +10,7 @@
     align-items: center;
     padding: 15px 0;
     font-size: 5rem;
-    color: #cbd5e1;
+    color: var(--pizarra-4);
     height: 120px;
 }
 

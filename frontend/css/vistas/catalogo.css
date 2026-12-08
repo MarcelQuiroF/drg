@@ -1,11 +1,11 @@
 /* Catálogo para clientes (página pública). Las variables son de esta página. */
 body.pagina-catalogo {
-    --bg-app: #121212;
-    --bg-card: #1e1e1e;
-    --text-main: #ffffff;
-    --text-sec: #aaaaaa;
-    --accent: #d11d22;
-    --accent-glow: rgba(209, 29, 34, 0.3);
+    --bg-app: var(--gris-2);
+    --bg-card: var(--gris-3);
+    --text-main: var(--blanco);
+    --text-sec: var(--gris-14);
+    --accent: var(--rojo-principal);
+    --accent-glow: var(--rojo-principal-a30);
 
     background-color: var(--bg-app);
     color: var(--text-main);
@@ -17,12 +17,12 @@ body.pagina-catalogo {
     justify-content: space-between;
     align-items: center;
     padding: 15px 20px;
-    background-color: rgba(18, 18, 18, 0.95);
+    background-color: var(--gris-2-a95);
     position: sticky;
     top: 0;
     z-index: 100;
     backdrop-filter: blur(10px);
-    border-bottom: 1px solid #333;
+    border-bottom: 1px solid var(--gris-7);
 }
 
 .logo-area {
@@ -60,7 +60,7 @@ body.pagina-catalogo {
 .cat-pill {
     background-color: var(--bg-card);
     color: var(--text-sec);
-    border: 1px solid #333;
+    border: 1px solid var(--gris-7);
     padding: 8px 16px;
     border-radius: 20px;
     white-space: nowrap;
@@ -71,7 +71,7 @@ body.pagina-catalogo {
 
 .cat-pill.active {
     background-color: var(--accent);
-    color: white;
+    color: var(--blanco);
     border-color: var(--accent);
     box-shadow: 0 4px 10px var(--accent-glow);
 }
@@ -94,7 +94,7 @@ body.pagina-catalogo {
     background-color: var(--bg-card);
     border-radius: 16px;
     overflow: hidden;
-    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+    box-shadow: 0 4px 10px var(--negro-a20);
     transition:
         transform 0.3s ease,
         box-shadow 0.3s ease;
@@ -103,7 +103,7 @@ body.pagina-catalogo {
 }
 .game-card:hover {
     transform: translateY(-8px) scale(1.02);
-    box-shadow: 0 12px 20px rgba(209, 29, 34, 0.2);
+    box-shadow: 0 12px 20px var(--rojo-principal-a20);
 }
 
 .game-card:active {
@@ -127,8 +127,8 @@ body.pagina-catalogo {
     position: absolute;
     top: 8px;
     right: 8px;
-    background: rgba(0, 0, 0, 0.7);
-    color: white;
+    background: var(--negro-a70);
+    color: var(--blanco);
     font-size: 0.7rem;
     padding: 4px 8px;
     border-radius: 10px;

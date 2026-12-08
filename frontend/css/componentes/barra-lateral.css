@@ -30,8 +30,8 @@
     width: 1.75rem;
     height: 1.75rem;
     border-radius: 50%;
-    background-color: #fff;
-    color: #757575;
+    background-color: var(--blanco);
+    color: var(--gris-11);
     box-shadow: 2px 2px 5px var(--shadow-border);
     cursor: pointer;
     transition: right 0.3s ease;
@@ -270,7 +270,7 @@ body.dark-mode .menu-link i {
     display: flex;
     justify-content: center;
     align-items: center;
-    background-color: #fff;
+    background-color: var(--blanco);
     border-radius: 50%;
     box-shadow: 0 0 1px 2px var(--shadow-border);
     cursor: pointer;

@@ -3,7 +3,7 @@
 body.pagina-cerrado {
     margin: 0;
     padding: 0;
-    background-color: #000;
+    background-color: var(--negro);
     font-family: 'Roboto', sans-serif;
     display: flex;
     justify-content: center;
@@ -17,8 +17,8 @@ body.pagina-cerrado {
     width: 80vw;
     height: 90vh;
     max-width: 90%;
-    background-color: #000;
-    border: 3px solid #fff;
+    background-color: var(--negro);
+    border: 3px solid var(--blanco);
     border-radius: 15px;
     padding: 20px;
     box-sizing: border-box;
@@ -53,7 +53,7 @@ body.pagina-cerrado {
 .card-content {
     flex: 1.5;
     text-align: center;
-    color: #fff;
+    color: var(--blanco);
     padding: 20px;
     z-index: 10;
 }
@@ -67,21 +67,21 @@ body.pagina-cerrado {
     font-size: 3rem;
     font-weight: 900;
     line-height: 0.9;
-    color: #e0e0e0;
+    color: var(--gris-20);
 }
 
 .title-large {
     display: block;
     font-size: 4rem;
     font-weight: 900;
-    color: #d1d1d1;
+    color: var(--gris-18);
     line-height: 1;
     text-transform: uppercase;
 }
 
 .card-text {
     font-size: 0.95rem;
-    color: #b0b0b0;
+    color: var(--gris-15);
     line-height: 1.5;
     margin-bottom: 30px;
 }
@@ -107,16 +107,16 @@ body.pagina-cerrado {
 }
 
 .btn-salir {
-    background: linear-gradient(to bottom, #e0e0e0, #888888);
+    background: linear-gradient(to bottom, var(--gris-20), var(--gris-12));
     border: none;
-    color: #000;
-    box-shadow: 0 2px 5px rgba(255, 255, 255, 0.2);
+    color: var(--negro);
+    box-shadow: 0 2px 5px var(--blanco-a20);
 }
 
 .btn-editar {
     background: transparent;
-    border: 2px solid #fff;
-    color: #fff;
+    border: 2px solid var(--blanco);
+    color: var(--blanco);
     text-decoration: none;
     display: flex;
     justify-content: center;
@@ -160,7 +160,7 @@ body.pagina-cerrado {
     margin: 0 auto 20px;
     max-width: 360px;
     text-align: left;
-    color: #e0e0e0;
+    color: var(--gris-20);
 }
 
 .resumen table {
@@ -170,7 +170,7 @@ body.pagina-cerrado {
 
 .resumen td {
     padding: 4px 0;
-    border-bottom: 1px solid #333;
+    border-bottom: 1px solid var(--gris-7);
 }
 
 .resumen td:last-child {
@@ -181,7 +181,7 @@ body.pagina-cerrado {
 .aviso-ordenes {
     margin: 0 auto 20px;
     max-width: 360px;
-    color: #ffb4b4;
+    color: var(--rojo-suave);
     text-align: left;
 }
 
@@ -196,9 +196,9 @@ body.pagina-cerrado {
 .form-dia input {
     padding: 10px;
     border-radius: 8px;
-    border: 1px solid #888;
-    background: #111;
-    color: #fff;
+    border: 1px solid var(--gris-12);
+    background: var(--gris-1);
+    color: var(--blanco);
     font-size: 1rem;
 }
 
@@ -207,7 +207,7 @@ body.pagina-cerrado {
 }
 
 .error-dia {
-    color: #ff5a5e;
+    color: var(--rojo-accion);
     margin: 0;
     font-size: 0.9rem;
 }
@@ -225,7 +225,7 @@ body.pagina-cerrado {
     max-width: 360px;
     padding-left: 18px;
     text-align: left;
-    color: #ffd27a;
+    color: var(--amarillo-suave);
     font-size: 0.9rem;
 }
 
@@ -233,7 +233,7 @@ body.pagina-cerrado {
     max-width: 280px;
     margin: 0 auto 25px;
     text-align: left;
-    color: #b0b0b0;
+    color: var(--gris-15);
 }
 
 .reabrir summary {

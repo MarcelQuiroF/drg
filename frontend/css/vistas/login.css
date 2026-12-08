@@ -4,7 +4,7 @@ body.pagina-login {
     justify-content: center;
     align-items: center;
     min-height: 100vh;
-    background-color: #1f1f1f;
+    background-color: var(--gris-4);
     margin: 0;
 }
 
@@ -14,12 +14,12 @@ body.pagina-login {
     height: 575px;
     border-radius: 30px;
     overflow: hidden;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+    box-shadow: 0 10px 30px var(--negro-a10);
 }
 
 .seccionFormulario {
     flex: 0 0 58%;
-    background-color: white;
+    background-color: var(--blanco);
     padding: 60px 50px;
     display: flex;
     flex-direction: column;
@@ -32,7 +32,7 @@ body.pagina-login {
     font-size: 1.8em;
     font-weight: 700;
     margin-bottom: 5px;
-    color: #333;
+    color: var(--gris-7);
 }
 
 .subtitle {
@@ -41,7 +41,7 @@ body.pagina-login {
     margin-top: 0px;
     margin-left: 115px;
     font-size: 0.95em;
-    color: #605f5f;
+    color: var(--gris-9);
     margin-bottom: 35px;
 }
 
@@ -55,7 +55,7 @@ input[type='password'] {
     margin-top: -5px;
     margin-left: 115px;
     padding: 18px 15px;
-    border: 1px solid #ddd;
+    border: 1px solid var(--gris-19);
     border-radius: 8px;
     box-sizing: border-box;
     font-size: 0.85em;
@@ -65,7 +65,7 @@ input[type='password'] {
 
 input[type='text']:focus,
 input[type='password']:focus {
-    border-color: #272727;
+    border-color: var(--gris-6);
 }
 
 .options {
@@ -78,7 +78,7 @@ input[type='password']:focus {
 
 .forgot-password {
     margin-top: 0px;
-    color: #38b6ff;
+    color: var(--azul-mesa-reservada);
     text-decoration: none;
     font-weight: 600;
     margin-left: 120px;
@@ -104,14 +104,14 @@ input[type='password']:focus {
     margin-right: auto;
     display: flex;
     align-items: center;
-    background-color: #cc0000;
-    color: white;
+    background-color: var(--rojo-peligro);
+    color: var(--blanco);
     border-radius: 30px;
     justify-content: center;
 }
 
 .primary-btn:hover {
-    background-color: #a30000;
+    background-color: var(--rojo-oscuro);
 }
 
 .google-btn {
@@ -119,9 +119,9 @@ input[type='password']:focus {
     height: 45px;
     margin-top: -10px;
     margin-left: 130px;
-    background-color: white;
-    color: #000000;
-    border: 1px solid #000000;
+    background-color: var(--blanco);
+    color: var(--negro);
+    border: 1px solid var(--negro);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -129,7 +129,7 @@ input[type='password']:focus {
 }
 
 .google-btn:hover {
-    background-color: #c5c5c5;
+    background-color: var(--gris-16);
 }
 
 .google-icon {
@@ -140,7 +140,7 @@ input[type='password']:focus {
 
 .separator {
     text-align: center;
-    color: #999;
+    color: var(--gris-13);
     margin: 20px 0;
     margin-top: -5px;
     margin-left: 130px;
@@ -155,7 +155,7 @@ input[type='password']:focus {
     top: 50%;
     width: 45%;
     height: 1px;
-    background: #e0e0e0;
+    background: var(--gris-20);
 }
 .separator::before {
     left: 0;
@@ -166,8 +166,8 @@ input[type='password']:focus {
 
 .branding-section {
     flex: 0 0 45%;
-    background-color: black;
-    color: white;
+    background-color: var(--negro);
+    color: var(--blanco);
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -188,9 +188,9 @@ input[type='password']:focus {
 .aviso-login {
     margin: 0 0 16px;
     padding: 10px 14px;
-    border-left: 4px solid #cc0000;
+    border-left: 4px solid var(--rojo-peligro);
     border-radius: 6px;
-    background-color: #fdecec;
-    color: #7a0000;
+    background-color: var(--rojo-fondo);
+    color: var(--rojo-muy-oscuro);
     font-size: 0.95rem;
 }
