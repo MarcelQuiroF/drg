@@ -674,7 +674,7 @@ Registro de la clientela para control de reservas, consumos y cuentas recurrente
 
 Control operativo de consumos en mesa, procesamiento de cuentas y aplicación de descuentos. Todas las rutas requieren token JWT en la cabecera (`Authorization: Bearer <token>`)
 
-**Pedidos simultáneos sobre una misma orden (#124).** Las rutas que cambian una orden o sus ítems (`POST /ordenes/:id/finalizar`, descuentos, `DELETE /ordenes/:id`, `/ordenes-productos`, `/ordenes-juegos`, `POST /comandas/:id/avanzar` y `/pagos`) bloquean la fila de la orden mientras trabajan: si llegan varias a la vez para la misma orden (clics rápidos, dos meseros en la mesa), se atienden una detrás de otra. Así no se pierden unidades y `orden.total` siempre es la suma de las líneas menos los descuentos. En todas ellas:
+**Pedidos simultáneos sobre una misma orden (#124).** Las rutas que cambian una orden o sus ítems (`POST` y `DELETE /ordenes/:id/cobros`, descuentos, `DELETE /ordenes/:id`, `/ordenes-productos`, `/ordenes-juegos` y `POST /comandas/:id/avanzar`) bloquean la fila de la orden mientras trabajan: si llegan varias a la vez para la misma orden (clics rápidos, dos meseros en la mesa), se atienden una detrás de otra. Así no se pierden unidades y `orden.total` siempre es la suma de las líneas menos los descuentos. En todas ellas:
 
 * `404`: la orden no existe.
 * `409`: la orden ya está cobrada (*"La orden ya está cobrada y no se puede modificar."*). La cocina sí puede seguir avanzando las comandas de una orden cobrada.
@@ -747,37 +747,98 @@ Control operativo de consumos en mesa, procesamiento de cuentas y aplicación de
   * `404`: la mesa no existe.
   * `409`: la mesa ya tiene una orden abierta, la mesa está desactivada o su piso está desactivado (#45), o el día está cerrado (`"codigo": "DIA_CERRADO"`, #34).
 
-### Finalizar y Cerrar Cuenta de una Orden
+### Cobrar: un solo flujo, por persona (#36)
 
-* **Ruta:** `POST /api/v1/ordenes/:id/finalizar`
-* **Acceso:** `ADMIN`, `CAJERO`, `MESERO`
-* **Cuerpo de la Solicitud (JSON):** el detalle de los pagos. Se registra una transacción por cada pago (#21).
+Desde #36 hay **un solo flujo de cobro** (RF-18, RF-20, RN-07, RN-14). Reemplaza a `POST /ordenes/:id/finalizar` (pedía el total exacto con 0.01 Bs de tolerancia e ignoraba los pagos parciales) y al módulo `/pagos` (0.50 Bs, aceptaba cualquier tipo y un QR mayor al total). Es un cambio que rompe la API (`BREAKING CHANGE`): el único cliente era el POS de este repo, que ya usa las rutas nuevas.
+
+* **Un cobro** es lo que paga **una persona**: una línea `EFECTIVO`, una `QR` o las dos (pago mixto). Puede pagar **todo lo que falta**, **un monto** o **sus ítems** (las unidades que consumió).
+* **Lo que falta** = total − pagado. La orden queda **cobrada** (`finalizado`, `cobrada_en`, la mesa se libera) cuando lo que falta es **≤ 0.50 Bs** (RN-07). Es la única tolerancia del sistema. Si no, queda **pagada parcialmente** y la mesa sigue ocupada.
+* **Por ítems**, lo que paga la persona (a cobrar) lo calcula el servidor: el valor de sus unidades (`precio_unitario × cantidad`) con el mismo % de descuento que tiene la orden (`total / subtotal`), redondeado al centavo y como máximo lo que falta. ⚠ Reparto proporcional: valor de prueba hasta el 10/12 (P-02). Si elige **todas** las unidades que quedan sin pagar, paga exactamente lo que falta (absorbe los centavos del redondeo y lo que otros pagaron por monto). Se acepta pagar entre `a cobrar − 0.50` y `a cobrar`. Cada unidad queda asociada al cobro que la cubrió y no se cobra dos veces.
+* **Nada por encima de lo que corresponde:** la suma de los pagos nunca supera el a cobrar (todo lo que falta, o lo de los ítems). Un **QR mayor se rechaza** (RN-14: la diferencia se devuelve aparte). En efectivo, el POS registra solo lo que corresponde y muestra el **vuelto** (RF-20), que no se guarda. Así lo pagado nunca supera el total.
+* **Día abierto:** cobrar, cerrar sin pago y anular exigen el día abierto (`409 DIA_CERRADO`, #34). Bloqueos, siempre en este orden: jornada (`FOR SHARE`) → orden (`FOR UPDATE`) → mesa.
+* **Montos:** números, como en el dashboard. En los pedidos, `monto` puede ser número o texto numérico, mayor a 0 y con hasta 2 decimales; `tipo` no distingue mayúsculas.
+
+### Estado de Cuenta de una Orden
+
+* **Ruta:** `GET /api/v1/ordenes/:id/cuenta` (permiso `ordenes.ver`)
+* **Selección (opcional):** `?productos=31:1,32:2&juegos=7:1` (línea de la orden `:` unidades) agrega `seleccion.a_cobrar`: lo que paga esa selección. Solo lee; el POS lo pide cada vez que cambia la selección, así el único que calcula dinero es el servidor (P10).
+* **Respuesta Exitosa (200 OK):** `estado` es `ABIERTA` (sin cobros), `PARCIAL` o `COBRADA`. `productos` y `juegos` son las líneas de la orden (`id` de `contenedor_producto` / `contenedor_juego`) con sus unidades `pagadas` y `pendientes`; `cobros`, los cobros activos.
 ```json
 {
+  "orden_id": 12, "mesa_id": 3, "estado": "PARCIAL",
+  "subtotal": 61.00, "descuentos": 6.10, "total": 54.90, "pagado": 38.70, "falta": 16.20, "tolerancia": 0.50,
+  "cobrada_en": null,
+  "productos": [{ "id": 31, "nombre": "Cappuccino", "precio_unitario": 18.00, "cantidad": 2, "pagadas": 1, "pendientes": 1 }],
+  "juegos": [{ "id": 7, "nombre": "Catan", "precio_unitario": 25.00, "cantidad": 1, "pagadas": 1, "pendientes": 0 }],
+  "cobros": [
+    { "id": 5, "fecha": "2026-12-09T22:10:00.000Z", "monto": 38.70,
+      "pagos": [{ "tipo": "QR", "monto": 20.00 }, { "tipo": "EFECTIVO", "monto": 18.70 }],
+      "productos": [{ "id": 31, "cantidad": 1 }], "juegos": [{ "id": 7, "cantidad": 1 }],
+      "registrado_por": { "id": 2, "nombre": "Cajero de Prueba" } }
+  ],
+  "seleccion": { "a_cobrar": 16.20 }
+}
+```
+* **Errores:** `400` selección mal escrita o una línea que no es de la orden; `404` la orden no existe; `409 ITEM_YA_PAGADO` más unidades que las pendientes.
+
+### Registrar un Cobro
+
+* **Ruta:** `POST /api/v1/ordenes/:id/cobros` (permiso `ordenes.cobrar`: ADMIN, CAJERO y MESERO, RN-16)
+* **Cuerpo de la Solicitud (JSON):** los pagos de esta persona y, si paga por ítems, sus unidades. Sin `productos` ni `juegos`, el cobro es por monto (todo lo que falta es un monto igual a `falta`).
+```json
+{
+  "productos": [{ "id": 31, "cantidad": 1 }],
+  "juegos": [{ "id": 7, "cantidad": 1 }],
   "pagos": [
-    { "tipo": "QR", "monto": 30 },
-    { "tipo": "EFECTIVO", "monto": 31 }
+    { "tipo": "QR", "monto": 20.00 },
+    { "tipo": "EFECTIVO", "monto": 18.70 }
   ]
 }
 ```
-  * `tipo`: `QR` o `EFECTIVO` (no distingue mayúsculas).
-  * `monto`: número (o texto numérico) mayor a 0.
-  * La suma de los montos tiene que ser igual al total de la orden (tolerancia de 0.01 Bs).
-  * Si el total de la orden es 0 (descuento del 100 %), `pagos` puede ir vacío: la orden se cierra sin registrar ninguna transacción.
-* **Respuesta Exitosa (200 OK):** libera la mesa.
+  * `pagos`: lista con **un pago de cada tipo como máximo** (`QR`, `EFECTIVO`).
+  * **Cerrar sin pago** (`"pagos": []`): solo si lo que falta es ≤ 0.50 (descuento del 100 %, o un descuento después de pagos parciales) y la orden tiene al menos un ítem. Un descuento nunca cierra la orden solo: la caja la cierra.
+  * Quién registra el cobro sale de la sesión (`cobro.registrado_por`).
+* **Respuesta Exitosa (201 Created):** el cobro y la cuenta nueva. Al cerrar sin pago, `200 OK` con `"cobro": null`.
 ```json
 {
-  "message": "Orden finalizada y mesa liberada.",
-  "orden": {
-    "orden": { "id": 12, "mesa_id": 3, "total": "61.00", "finalizado": true },
-    "transacciones": 2
-  }
+  "message": "Cobro registrado. Falta Bs 16.20.",
+  "cobro": { "id": 5, "fecha": "2026-12-09T22:10:00.000Z", "monto": 38.70,
+             "pagos": [{ "tipo": "QR", "monto": 20.00 }, { "tipo": "EFECTIVO", "monto": 18.70 }],
+             "productos": [{ "id": 31, "cantidad": 1 }], "juegos": [{ "id": 7, "cantidad": 1 }],
+             "registrado_por": { "id": 2, "nombre": "Cajero de Prueba" } },
+  "cuenta": { "estado": "PARCIAL", "total": 54.90, "pagado": 38.70, "falta": 16.20, "…": "…" }
 }
 ```
-* **Errores:**
-  * `400`: falta `pagos` (y el total es mayor a 0), `pagos` no es una lista, un pago tiene un tipo que no es `QR` ni `EFECTIVO` o un monto que no es mayor a 0, o la suma no coincide con el total. No se registra nada y la orden sigue abierta.
-  * `404`: la orden no existe; `409`: la orden ya estaba cobrada (antes 500, #124).
-  * Mientras se cobra, nadie puede agregar ítems a la orden: un pedido que llega durante el cobro espera y recibe 409; uno que llegó antes cambia el total y el cobro responde 400 (#124).
+* **Errores:** `400` es un pedido mal escrito; `409`, un pedido que choca con el estado actual de la orden (otra persona pudo pagar un segundo antes). En ningún caso se registra nada.
+
+| Código | Cuándo | `codigo` |
+|--------|--------|----------|
+| 400 | `pagos` no es una lista; un tipo que no es `QR` ni `EFECTIVO`; un tipo repetido; un monto ≤ 0, no numérico o con más de 2 decimales; una línea que no es de esta orden; una cantidad que no es un entero > 0; ítems con `pagos` vacío; `pagos` vacío y falta > 0.50 | — |
+| 404 | La orden no existe | — |
+| 409 | El día está cerrado | `DIA_CERRADO` |
+| 409 | La orden ya está cobrada | — |
+| 409 | Más unidades que las pendientes de una línea | `ITEM_YA_PAGADO` |
+| 409 | La suma supera el a cobrar. Con un QR de más, el mensaje de RN-14: *"…devuelva Bs 9.00 aparte y registre QR Bs 61.00 (RN-14)."* Trae `a_cobrar` y `falta` | `PAGO_SUPERA` |
+| 409 | Por ítems, la suma es menor que `a cobrar − 0.50`. Trae `a_cobrar` y `falta` | `PAGO_INSUFICIENTE` |
+| 409 | Cerrar sin pago una orden sin ítems (se borra, no se cobra) | `ORDEN_VACIA` |
+
+### Anular un Cobro
+
+* **Ruta:** `DELETE /api/v1/ordenes/:id/cobros/:cobroId` (permiso `pagos.anular`: ADMIN y CAJERO, ⚠ P-22)
+* Anula el cobro y sus líneas de pago (borrado lógico, con `cobro.anulado_por` de la sesión) y libera sus unidades. Si la orden estaba cobrada y ahora falta más de 0.50, **se reabre** (`finalizado` false, `cobrada_en` NULL) y la mesa vuelve a ocupada.
+* ⚠ Solo se anulan cobros **del día abierto** (valor de prueba, decisión de Marcelo del 07/12): el resumen de un día cerrado está congelado; un cobro de un día cerrado se corrige reabriendo ese día (#35). ⚠ No pide motivo (pendiente con el dueño, P-02).
+* Bloquea jornada → orden → **mesa** antes de contar las órdenes abiertas de la mesa: así una orden nueva que se abre a la vez en la misma mesa no queda junto a la reabierta.
+* **Respuesta Exitosa (200 OK):** `{ "message": "Cobro anulado.", "cuenta": { … } }`
+* **Errores:** `400` id inválido; `403` sin `pagos.anular` (MESERO); `404` la orden no existe, o el cobro no existe, no es de esa orden o ya está anulado; `409` `DIA_CERRADO`, `COBRO_DE_DIA_CERRADO` (el cobro es de un día ya cerrado) o `MESA_OCUPADA` (la orden se reabriría y su mesa ya tiene otra orden abierta).
+
+### Lo pagado nunca supera el total (#36)
+
+Con pagos parciales, las operaciones que bajan el total se comprueban en un solo lugar (el recálculo del total, con la orden bloqueada). Si el total nuevo queda por debajo de lo pagado, `409 PAGADO_SUPERA_TOTAL` y no cambia nada:
+
+* **Descuento:** "lo que queda por pagar" es total − pagado. Con cobros, un descuento mayor a lo que falta responde `409 PAGADO_SUPERA_TOTAL` aunque venga con `confirmar` (hay que anular un cobro primero). Un descuento igual a lo que falta se aplica y la caja cierra sin pago. Sin cobros, el aviso de #39 no cambia.
+* **Bajar la cantidad o quitar un producto, quitar un juego:** no por debajo de las unidades ya pagadas por ítems (`409 ITEM_PAGADO`), ni dejando el total debajo de lo pagado.
+* **Borrar la orden:** con cobros activos, `409 ORDEN_CON_COBROS` (anúlelos primero). Antes, borrar una orden cobrada hacía desaparecer su dinero del dashboard.
+* **Agregar ítems** después de un pago parcial sí se puede (RN-05: se cobra al final) y sube lo que falta. **Mover** la orden (#38) lleva sus cobros.
 
 ### Aplicar Descuento a una Orden
 * **Ruta:** `POST /api/v1/ordenes/:id/descuento`
@@ -804,7 +865,7 @@ Control operativo de consumos en mesa, procesamiento de cuentas y aplicación de
 ```
 * **Errores:**
   * `400`: sin monto ni porcentaje, o sin motivo (o de más de 255 caracteres).
-  * `404`: la orden no existe. `409`: la orden ya está cobrada, o el descuento supera el total y no se confirmó.
+  * `404`: la orden no existe. `409`: la orden ya está cobrada, o el descuento supera el total y no se confirmó, o la orden tiene cobros y el descuento supera lo que falta (`PAGADO_SUPERA_TOTAL`, #36).
 
 ### Listar Descuentos Aplicados a una Orden
 * **Ruta:** `GET /api/v1/ordenes/:id/descuentos`
@@ -858,6 +919,8 @@ Control operativo de consumos en mesa, procesamiento de cuentas y aplicación de
 {
   "message": "Orden eliminada del sistema."
 }
+```
+* **Errores:** `409 ORDEN_CON_COBROS`: la orden tiene cobros activos; hay que anularlos antes (#36).
 
 ### Mover una Orden a Otra Mesa
 
@@ -887,8 +950,8 @@ Procesamiento de datos estadísticos agregados para auditoría del negocio. Requ
 * **Parámetros Query (Opcionales para filtrado personalizado):** `?inicio=YYYY-MM-DD&fin=YYYY-MM-DD`
   * Son días **de Bolivia** (`America/La_Paz`): `inicio` desde las 00:00 y `fin` hasta las 23:59:59.999 de ese día. Antes se leían en UTC y una venta a las 21:00 caía en el día siguiente (#27). Las `etiquetas` de las gráficas también son días de Bolivia.
   * Una fecha con otro formato responde `400`. También `400` si llega una sola de las dos fechas o si `inicio` es posterior a `fin` (#31). Sin ninguna, "Todo".
-* **Qué cuenta (una sola fuente, #31):** solo las órdenes **cobradas** (`finalizado`, no borradas) y sus pagos. Cada orden cuenta el **día de su cobro** (la fecha de su último pago), aunque se haya abierto el día anterior; una orden abierta no cuenta, aunque ya tenga pagos parciales. De ahí salen todos los números: `ingresos`, `efectivo` y `qr` (suma de pagos), `ordenes`, las `graficas` (por día de cobro) y los `rankings` (suman **cantidades**, también el de juegos). `distribucion` reparte lo pagado de cada orden en proporción a lo que valían sus productos y sus juegos (precio cobrado, #22), así que `comida + juegos = ingresos` aunque haya descuentos. Antes la gráfica y `ordenes` incluían las órdenes abiertas (`Orden.total`), y el ranking de juegos contaba filas.
-* **Promedios:** se dividen por `dias`, los días reales del rango **contando los dos extremos** (del 09 al 15, 7 días). Antes, con `Math.ceil` sobre un rango que termina a las 23:59:59, salía un día de más. Sin rango, `dias` va del primer al último día con cobros. Una orden con total 0 (cerrada sin pagos, #21) no tiene pagos y no cuenta.
+* **Qué cuenta (una sola fuente, #31):** solo las órdenes **cobradas** (`finalizado`, no borradas) y sus pagos. Cada orden cuenta el **día de su cobro** (`orden.cobrada_en`, desde #36; antes la fecha de su último pago), aunque se haya abierto el día anterior; una orden abierta no cuenta, aunque ya tenga pagos parciales. De ahí salen todos los números: `ingresos`, `efectivo` y `qr` (suma de pagos), `ordenes`, las `graficas` (por día de cobro) y los `rankings` (suman **cantidades**, también el de juegos). `distribucion` reparte lo pagado de cada orden en proporción a lo que valían sus productos y sus juegos (precio cobrado, #22), así que `comida + juegos = ingresos` aunque haya descuentos. Antes la gráfica y `ordenes` incluían las órdenes abiertas (`Orden.total`), y el ranking de juegos contaba filas.
+* **Promedios:** se dividen por `dias`, los días reales del rango **contando los dos extremos** (del 09 al 15, 7 días). Antes, con `Math.ceil` sobre un rango que termina a las 23:59:59, salía un día de más. Sin rango, `dias` va del primer al último día con cobros. Una orden con total 0 (cerrada sin pagos, descuento del 100 %) **cuenta** desde #36: suma 1 en `ordenes` y en la gráfica de órdenes, 0 en ingresos, y la distribución la salta. Antes no aparecía porque no tenía pagos.
 * **Respuesta Exitosa (200 OK):**
 ```json
 {
@@ -1511,7 +1574,7 @@ El día de trabajo (jornada) se abre, se cierra y se reabre en el servidor (#34,
 * **Reglas:**
   * Un solo día abierto a la vez y una jornada por fecha (restricciones únicas en la base). La fecha es el día de Bolivia en que se abrió.
   * Abrir y cerrar piden el **CI y la contraseña de quien lo hace** (como la llegada, RF-43): quien tiene la sesión presta la pantalla. Tiene que ser un empleado activo con el permiso.
-  * **Con el día cerrado (o sin abrir), estas rutas responden `409`** con `"codigo": "DIA_CERRADO"`: `POST /ordenes`, `POST /ordenes/:id/finalizar`, `POST /ordenes-productos`, `POST /ordenes-juegos` y `POST /pagos`. Lo demás (ver mesas, órdenes, reservas…) sigue funcionando.
+  * **Con el día cerrado (o sin abrir), estas rutas responden `409`** con `"codigo": "DIA_CERRADO"`: `POST /ordenes`, `POST /ordenes/:id/cobros`, `DELETE /ordenes/:id/cobros/:cobroId` (#36), `POST /ordenes-productos` y `POST /ordenes-juegos`. Lo demás (ver mesas, órdenes, reservas…) sigue funcionando.
   * No se puede cerrar con órdenes abiertas (⚠ decisión de Marcelo, confirmar con el dueño el 10/12): hay que cobrarlas o borrarlas antes.
   * **Reabrir** (#35) vuelve a poner abierta **la misma jornada**: el índice que garantiza un solo día abierto, el candado de `DIA_CERRADO` y el cierre no cambian. Solo se reabre el último día cerrado (⚠ valor de prueba, P-09). Cada reapertura queda en `jornada_reapertura`.
 
@@ -1559,7 +1622,7 @@ El día de trabajo (jornada) se abre, se cierra y se reabre en el servidor (#34,
 * **Ruta:** `POST /api/v1/jornadas/actual/cerrar`
 * **Cuerpo de la Solicitud (JSON):** `{ "ci": "2345678LP", "contrasenia": "..." }` (de quien cierra; puede ser otra persona que la que abrió)
 * **Respuesta Exitosa (200 OK):** `{ "message": "Día cerrado.", "jornada": { … } }` con `cerrada_por`, `cerrada_en` y el `resumen` guardado.
-* **Resumen** (valor de prueba hasta que el dueño responda P-09): órdenes cobradas, total, efectivo, QR y descuentos (cantidad y Bs) de lo cobrado **entre la apertura y el cierre**. Sale de la misma consulta que el dashboard (#31: órdenes cobradas, por la fecha de su último pago), así que coinciden. Los descuentos en Bs son lo que valían los ítems menos lo cobrado.
+* **Resumen** (valor de prueba hasta que el dueño responda P-09): órdenes cobradas, total, efectivo, QR y descuentos (cantidad y Bs) de lo cobrado **entre la apertura y el cierre**. Sale de la misma consulta que el dashboard (#31: órdenes cobradas, por `orden.cobrada_en` desde #36), así que coinciden; una orden de total 0 cuenta. Desde #36, los descuentos en Bs son lo que valían los ítems menos el **total** de las órdenes, y `redondeo` es el total menos lo cobrado (lo aceptado por la tolerancia de 0.50, RN-07): ítems = cobrado + descuentos + redondeo. Antes los descuentos eran "ítems − cobrado" y una orden de 61 cobrada con 60.60 sumaba 0.40 como descuento. Los resúmenes ya congelados no cambian (no tienen `redondeo`).
 * **Volver a cerrar un día reabierto** (#35) es la misma ruta: el resumen se calcula otra vez desde la primera apertura, así que incluye lo de antes y lo de después de la reapertura. El resumen anterior queda en la reapertura (`resumen_anterior`).
 * **Errores:**
   * `400` y `403`: como al abrir.
@@ -1729,70 +1792,9 @@ Control y agendamiento de mesas para asegurar la disponibilidad del espacio a lo
   }
 
 
-## 18. Módulo de Transacciones de Pago (`/api/v1/pagos`)
+## 18. Módulo de Transacciones de Pago (`/api/v1/pagos`): quitado en #36
 
-Registro de movimientos financieros, ingresos por cobro de órdenes y flujos de efectivo. Requiere token JWT en la cabecera (`Authorization: Bearer <token>`).
-
-### Listar Historial de Transacciones
-
-* **Ruta:** `GET /api/v1/pagos`
-
-* **Acceso:** Autenticado (Cualquier rol operativo)
-
-
-* **Respuesta Exitosa (200 OK):**
-```json
-
-{
-"id": 67,
-"fecha": "2026-05-27T14:35:00.000Z",
-"cantidad": "155.50",
-"tipo": "QR",
-"activo": true,
-"orden_id": 45,
-"cliente_id": null
-}
-]
-
-```
-
-### Registrar una Nueva Transacción / Pago
-* **Ruta:** `POST /api/v1/pagos`
-* **Acceso:** Autenticado (Cualquier rol operativo)
-* **Cuerpo de la Solicitud (JSON):**
-  ```json
-  {
-    "cantidad": 155.50,
-    "tipo": "QR",
-    "orden_id": 45
-  }
-
-* **Respuesta Exitosa (201 Created):**
-```json
-{
-  "id": 67,
-  "fecha": "2026-05-27T14:35:00.000Z",
-  "cantidad": "155.50",
-  "tipo": "QR",
-  "activo": true,
-  "orden_id": 45,
-  "cliente_id": null,
-  "createdAt": "2026-05-27T14:35:00.000Z"
-}
-
-
-
-```
-
-### Anular una Transacción Realizada
-* **Ruta:** `DELETE /api/v1/pagos/:id`
-* **Acceso:** Autenticado (Cualquier rol operativo)
-* **Descripción:** Realiza un borrado lógico o inactivación de la transacción para auditorías internas.
-* **Respuesta Exitosa (200 OK):**
-  ```json
-  {
-    "message": "Transacción anulada correctamente."
-  }
+`GET /pagos`, `POST /pagos` y `DELETE /pagos/:id` se quitaron en #36: el cobro es un solo flujo, anidado en la orden. Ver *Cobrar: un solo flujo, por persona* en el §7 (`GET /ordenes/:id/cuenta`, `POST /ordenes/:id/cobros` y `DELETE /ordenes/:id/cobros/:cobroId`). Los pagos siguen guardándose en `contenedor_transaccion`, ahora agrupados por cobro.
 
 ---
 
