@@ -7,6 +7,8 @@ const {
 } = require('../utils/orderUtils');
 // El día tiene que estar abierto (#34): candado de la jornada, siempre antes que los demás
 const { bloquearDiaAbierto } = require('../utils/jornada');
+// Qué impide quitar una línea: unidades pagadas, empezadas en cocina o dejar solo descuentos (#44)
+const { comprobarQueSePuedeQuitar } = require('../utils/orderUtils');
 
 // Todas las operaciones empiezan bloqueando la orden (bloquearOrden, #124): sin eso, pedidos
 // simultáneos del mismo producto perdían unidades y el total quedaba por debajo de lo pedido.
@@ -141,7 +143,7 @@ async function eliminarItem(id) {
         if (!item) return null;
 
         const ordenId = item.orden_id;
-        await comprobarUnidadesPagadas(item, 0, t); // #36
+        await comprobarQueSePuedeQuitar(item, t); // #36, #44
         await item.destroy({ transaction: t });
 
         await actualizarTotalOrden(ordenId, t);

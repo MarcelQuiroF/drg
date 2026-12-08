@@ -1,0 +1,211 @@
+'use strict';
+
+// Quitar ítems y borrar órdenes (#44, caso P8 del análisis). Decisión de Marcelo (08/12/2026):
+// quitar el último ítem deja la orden abierta y vacía; borrar una orden es quitar todos sus ítems
+// con las mismas reglas que quitar cada uno (nada cobrado, nada empezado en cocina).
+const { comoRol, cobrarEnEfectivo } = require('../soporte/api');
+const { producto, juego, mesaLibre } = require('../soporte/datos');
+const { ContenedorProducto, ContenedorJuego, Descuento, OrdenDescuento, Mesa, Orden } = require('../../src/models');
+
+let mesero;
+
+beforeAll(async () => {
+    mesero = await comoRol('MESERO');
+});
+
+async function abrirOrden() {
+    const res = await mesero.post('/ordenes').send({ mesa_id: (await mesaLibre()).id });
+    expect(res.status).toBe(201);
+    return res.body.orden;
+}
+
+async function agregarProducto(orden, nombre, cantidad = 1) {
+    const p = await producto(nombre);
+    const res = await mesero.post('/ordenes-productos').send({ orden_id: orden.id, producto_id: p.id, cantidad });
+    expect(res.status).toBe(201);
+    return res.body;
+}
+
+async function agregarJuego(orden, nombre) {
+    const j = await juego(nombre);
+    const res = await mesero.post('/ordenes-juegos').send({ orden_id: orden.id, juego_id: j.id, cantidad: 1 });
+    expect(res.status).toBe(201);
+    return res.body;
+}
+
+async function descontar(orden, datos) {
+    const res = await mesero.post(`/ordenes/${orden.id}/descuento`).send({ comentario: 'Prueba #44', ...datos });
+    expect(res.status).toBe(200);
+    return res.body.descuento;
+}
+
+// Lo que cuelga de la orden, incluido lo borrado (borrado lógico)
+async function todoDe(ordenId) {
+    const opciones = { where: { orden_id: ordenId }, paranoid: false };
+    const vinculos = await OrdenDescuento.findAll(opciones);
+    return {
+        productos: await ContenedorProducto.findAll(opciones),
+        juegos: await ContenedorJuego.findAll(opciones),
+        vinculos,
+        descuentos: await Descuento.findAll({
+            where: { id: vinculos.map((v) => v.descuento_id) },
+            paranoid: false
+        })
+    };
+}
+
+const vivos = (filas) => filas.filter((f) => f.deletedAt === null);
+
+describe('P8 · quitar el último ítem (#44)', () => {
+    test('quitar el último producto deja la orden abierta, vacía y con la mesa ocupada', async () => {
+        const orden = await abrirOrden();
+        const item = await agregarProducto(orden, 'Cappuccino');
+        expect((await mesero.delete(`/ordenes-productos/${item.id}`)).status).toBe(200);
+
+        const sigue = await Orden.findByPk(orden.id);
+        expect(sigue).not.toBeNull();
+        expect(sigue.finalizado).toBe(false);
+        expect(Number(sigue.total)).toBe(0);
+        expect((await Mesa.findByPk(orden.mesa_id)).estado).toBe(1);
+    });
+
+    test('con un producto y un descuento, quitar el producto: 409 ORDEN_CON_DESCUENTOS y nada cambia', async () => {
+        const orden = await abrirOrden();
+        const item = await agregarProducto(orden, 'Cappuccino');
+        await descontar(orden, { monto: 5 });
+
+        const res = await mesero.delete(`/ordenes-productos/${item.id}`);
+        expect(res.status).toBe(409); // antes 200: la orden quedaba solo con el descuento
+        expect(res.body.codigo).toBe('ORDEN_CON_DESCUENTOS');
+        expect(vivos((await todoDe(orden.id)).productos)).toHaveLength(1);
+        expect(Number((await Orden.findByPk(orden.id)).total)).toBe(13);
+    });
+
+    test('con un juego y un descuento, quitar el juego: 409 ORDEN_CON_DESCUENTOS', async () => {
+        const orden = await abrirOrden();
+        const item = await agregarJuego(orden, 'Catan');
+        await descontar(orden, { porcentaje: 10 });
+
+        const res = await mesero.delete(`/ordenes-juegos/${item.id}`);
+        expect(res.status).toBe(409);
+        expect(res.body.codigo).toBe('ORDEN_CON_DESCUENTOS');
+        expect(vivos((await todoDe(orden.id)).juegos)).toHaveLength(1);
+    });
+
+    test('quitado primero el descuento, el último ítem sí se quita', async () => {
+        const orden = await abrirOrden();
+        const item = await agregarProducto(orden, 'Cappuccino');
+        const descuento = await descontar(orden, { monto: 5 });
+
+        expect((await mesero.delete(`/ordenes/${orden.id}/descuento/${descuento.id}`)).status).toBe(200);
+        expect((await mesero.delete(`/ordenes-productos/${item.id}`)).status).toBe(200);
+    });
+
+    test('con otro ítem en la orden, un producto se quita aunque haya descuentos', async () => {
+        const orden = await abrirOrden();
+        const cappuccino = await agregarProducto(orden, 'Cappuccino');
+        await agregarJuego(orden, 'Catan');
+        await descontar(orden, { monto: 5 });
+
+        expect((await mesero.delete(`/ordenes-productos/${cappuccino.id}`)).status).toBe(200);
+        expect(Number((await Orden.findByPk(orden.id)).total)).toBe(20);
+    });
+
+    test('una orden sin productos ni juegos no admite descuentos: 409 ORDEN_SIN_ITEMS', async () => {
+        const orden = await abrirOrden();
+        const res = await mesero
+            .post(`/ordenes/${orden.id}/descuento`)
+            .send({ porcentaje: 10, comentario: 'Orden vacía' });
+        expect(res.status).toBe(409); // antes 201: la orden quedaba solo con un descuento
+        expect(res.body.codigo).toBe('ORDEN_SIN_ITEMS');
+        expect(await OrdenDescuento.count({ where: { orden_id: orden.id } })).toBe(0);
+    });
+});
+
+describe('Quitar una línea que cocina ya empezó (#44, misma regla que #43)', () => {
+    test('una línea con unidades en preparación no se quita: 409 ITEM_EN_PREPARACION', async () => {
+        const orden = await abrirOrden();
+        await agregarJuego(orden, 'Catan'); // para que no sea el último ítem
+        const item = await agregarProducto(orden, 'Sandwich de Pollo', 2);
+        expect((await mesero.post(`/comandas/${item.id}/avanzar`).send({ cantidad: 1 })).status).toBe(200);
+
+        const res = await mesero.delete(`/ordenes-productos/${item.id}`);
+        expect(res.status).toBe(409); // antes 200: lo que cocina estaba preparando desaparecía
+        expect(res.body).toMatchObject({ codigo: 'ITEM_EN_PREPARACION', empezadas: 1 });
+        expect(vivos((await todoDe(orden.id)).productos)).toHaveLength(1);
+    });
+
+    test('una línea que ya se entregó tampoco se quita', async () => {
+        const orden = await abrirOrden();
+        await agregarJuego(orden, 'Catan');
+        const item = await agregarProducto(orden, 'Cappuccino');
+        for (let i = 0; i < 3; i++) {
+            expect((await mesero.post(`/comandas/${item.id}/avanzar`).send({})).status).toBe(200);
+        }
+        expect((await mesero.delete(`/ordenes-productos/${item.id}`)).status).toBe(409);
+    });
+});
+
+describe('Borrar una orden da de baja todo lo que cuelga de ella (#44)', () => {
+    test('borra (lógico) sus productos, juegos y descuentos, y libera la mesa', async () => {
+        const orden = await abrirOrden();
+        await agregarProducto(orden, 'Cappuccino', 2);
+        await agregarJuego(orden, 'Catan');
+        await descontar(orden, { monto: 5 });
+
+        expect((await mesero.delete(`/ordenes/${orden.id}`)).status).toBe(200);
+
+        const { productos, juegos, vinculos, descuentos } = await todoDe(orden.id);
+        // Antes quedaban vivos, apuntando a una orden borrada
+        expect(productos).toHaveLength(1);
+        expect(vivos(productos)).toHaveLength(0);
+        expect(juegos).toHaveLength(1);
+        expect(vivos(juegos)).toHaveLength(0);
+        expect(vinculos).toHaveLength(1);
+        expect(vivos(vinculos)).toHaveLength(0);
+        expect(descuentos).toHaveLength(1);
+        expect(vivos(descuentos)).toHaveLength(0);
+        expect(await Orden.findByPk(orden.id)).toBeNull();
+        expect((await Mesa.findByPk(orden.mesa_id)).estado).toBe(0);
+    });
+
+    test('una orden vacía (se quitó su último ítem) se borra y libera la mesa', async () => {
+        const orden = await abrirOrden();
+        const item = await agregarProducto(orden, 'Cappuccino');
+        expect((await mesero.delete(`/ordenes-productos/${item.id}`)).status).toBe(200);
+
+        expect((await mesero.delete(`/ordenes/${orden.id}`)).status).toBe(200);
+        expect((await Mesa.findByPk(orden.mesa_id)).estado).toBe(0);
+    });
+
+    test('con unidades que cocina ya empezó: 409 ITEM_EN_PREPARACION y no se borra nada', async () => {
+        const orden = await abrirOrden();
+        await agregarProducto(orden, 'Cappuccino');
+        const sandwich = await agregarProducto(orden, 'Sandwich de Pollo', 3);
+        expect((await mesero.post(`/comandas/${sandwich.id}/avanzar`).send({ cantidad: 2 })).status).toBe(200);
+
+        const res = await mesero.delete(`/ordenes/${orden.id}`);
+        expect(res.status).toBe(409); // antes 200
+        expect(res.body).toMatchObject({ codigo: 'ITEM_EN_PREPARACION', empezadas: 2 });
+        expect(await Orden.findByPk(orden.id)).not.toBeNull();
+        expect(vivos((await todoDe(orden.id)).productos)).toHaveLength(2);
+        expect((await Mesa.findByPk(orden.mesa_id)).estado).toBe(1);
+    });
+
+    test('una orden cerrada no se borra: 409 y sus ítems y descuentos se quedan', async () => {
+        const orden = await abrirOrden();
+        await agregarProducto(orden, 'Cappuccino');
+        await descontar(orden, { porcentaje: 100 });
+        expect((await cobrarEnEfectivo(mesero, orden.id)).status).toBe(200); // total 0: se cierra sin pago
+
+        const res = await mesero.delete(`/ordenes/${orden.id}`);
+        expect(res.status).toBe(409); // antes 200: desaparecía con su descuento del 100 %
+        const { productos, descuentos } = await todoDe(orden.id);
+        expect(vivos(productos)).toHaveLength(1);
+        expect(vivos(descuentos)).toHaveLength(1);
+    });
+
+    test('una orden que no existe: 404', async () => {
+        expect((await mesero.delete('/ordenes/999999')).status).toBe(404);
+    });
+});
