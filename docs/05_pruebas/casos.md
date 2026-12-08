@@ -156,7 +156,7 @@ Las pruebas leen `ventana_bloqueo`, `ventana_llegada` y `minutos_tolerancia` de 
 | F5 (UI) | El MESERO entra a *Asistencia* | Si el servidor responde 403, la pantalla muestra un error de permisos, no "No hay turnos pendientes" | #63 |
 | F6 | Pantalla de mesas en 390 px de ancho | El menú se colapsa y las tarjetas no se cortan | #73 |
 | F7 | Consola del navegador al recorrer las pantallas | Sin errores 404 ni 403 propios. **Imágenes probadas en Chrome el 25/11 (#96):** con dos juegos y un producto con foto, `main` da 404 en las tres pantallas (el catálogo busca `productos/catan.jpg`; el POS y el admin, `imagenes/cafe.png` y `imagenes/uno.png`); con el arreglo, las tres fotos se ven en el catálogo, el POS y el admin, sin ningún 404. `rutaImagen` tiene pruebas unitarias | #63, #96 ✅ |
-| P1 (UI) | Un producto de zona `CAFETERIA` en el POS | Aparece en la pestaña de bebidas | #32 |
+| P1 (UI) | Un producto de zona `CAFETERIA` en el POS | Aparece en la pestaña de bebidas. **Probado en la sesión 4.4** | #32 ✅ |
 | P10 | Cobrar una orden de más de 1000 Bs | El monto a cobrar es el total de la API | #36 |
 | R1 | Abrir *Nueva reserva* después de las 20:00 | La fecha por defecto es la de hoy. **Probado en Chrome el 25/11 (#27)** con el navegador en UTC y el reloj a las 21:00 de Bolivia | #27 ✅ |
 | T15 | Cerrar el día y entrar desde otro navegador | El día figura cerrado, con su resumen, y abrir una orden responde 409. **Probado en Chrome el 25/11 (#34):** el mesero abre el día con sus credenciales; cerrar con una orden abierta muestra la mesa; cobrada, el cajero cierra; otro navegador (cajero) entra directo a *Día cerrado* con el mismo resumen y `index.html` lo devuelve ahí; `localStorage` ya no guarda `dia_cerrado` | #34 ✅ |

@@ -1,6 +1,6 @@
 # Matriz de permisos por rol y endpoint
 
-> **25/11/2026 · Versión 0.5** · Issues #9, #25 y #34 · Requisitos RF-22, RF-52, RF-58, RN-16 y RN-17 · ADR-008.
+> **25/11/2026 · Versión 0.6** · Issues #9, #25, #34, #38 y #39 · Requisitos RF-22, RF-52, RF-58, RN-16 y RN-17 · ADR-008.
 > Dice **qué puede hacer cada rol en cada endpoint** de la API (`/api/v1`). Es la especificación: las pruebas de `backend/tests/auth/` se generan desde este documento y fallan si el código no coincide (ver *Cómo se mantiene esta matriz*).
 
 ## Roles
@@ -63,7 +63,7 @@ Las rutas no se protegen por **rol**, sino por **permiso** (ADR-008): cada ruta 
 
 ⚠ `ordenes.eliminar` está pendiente de P-21; `pagos.anular` y `asistencia.aprobar` son las dos diferencias entre cajero y mesero que hay que confirmar con el dueño (ver *Diferencias entre CAJERO y MESERO*).
 
-**Permisos previstos** por el backlog (se agregan al catálogo cuando se implementen): `dia.reabrir` (solo ADMIN, #35), `descuentos.controlar` (solo ADMIN, #39), `productos.disponibilidad` (pendiente de P-12, #53) y `permisos.gestionar` (solo ADMIN, fijo, #87).
+**Permisos previstos** por el backlog (se agregan al catálogo cuando se implementen): `dia.reabrir` (solo ADMIN, #35), `productos.disponibilidad` (pendiente de P-12, #53) y `permisos.gestionar` (solo ADMIN, fijo, #87).
 
 ## Leyenda
 
@@ -242,7 +242,6 @@ Antes de #25 las rutas se protegían por rol con `authorize([...])` y algunas no
 | Endpoint (nombre tentativo) | Permiso | ADMIN | CAJERO | MESERO | Fuente |
 |-----------------------------|---------|:-----:|:------:|:------:|--------|
 | Reabrir un día cerrado (#35) | `dia.reabrir` | ✅ | ❌ ⚠ | ❌ | RF-56: el administrador, valor de prueba (P-09) |
-| Listado de descuentos aplicados (#39) | `descuentos.controlar` | ✅ | ❌ | ❌ | RF-49 |
 | Tamaños de juego (#37) | `catalogo.gestionar` | ✅ | ❌ | ❌ | RF-57 (lectura: todos, para mostrar el precio) |
 | `PUT /categorias/:id` (#56) | `catalogo.gestionar` | ✅ | ❌ | ❌ | RF-35 |
 | `PUT /ordenes-juegos/:id` (#42) | `ordenes.tomar` | ✅ | ✅ | ✅ | Igual que el resto de los ítems |
@@ -268,3 +267,4 @@ Antes de #25 las rutas se protegían por rol con `authorize([...])` y algunas no
 | 0.3 | 25/11/2026 | Permisos por acción (ADR-008): catálogo de 20 permisos, columna *Permiso* en cada ruta y regla del ADMIN con todos los permisos (RN-17) |
 | 0.4 | 25/11/2026 | #25: el código usa `requierePermiso` en todas las rutas y el mapa de `config/permisos.js`. Se quitan las columnas *Hoy* y *Dif.* (el código coincide con la matriz) y la tabla de diferencias pasa a *Lo que cambió con #25* |
 | 0.5 | 25/11/2026 | #34: permiso `dia.abrir_cerrar` (CAJERO y MESERO) y las 3 rutas de *Apertura y cierre del día* |
+| 0.6 | 25/11/2026 | #38: `POST /ordenes/:id/mover` con `ordenes.tomar`. #39: permiso `descuentos.controlar` (solo ADMIN) y `GET /descuentos`; el motivo del descuento pasa a ser obligatorio. Se quita `descuentos.controlar` de los permisos y endpoints previstos |
