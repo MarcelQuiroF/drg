@@ -46,6 +46,9 @@ erDiagram
     empleado ||--o{ horario : "empleado_id"
     empleado ||--o{ jornada : "abierta_por"
     empleado |o--o{ jornada : "cerrada_por"
+    jornada ||--o{ jornada_reapertura : "jornada_id"
+    empleado ||--o{ jornada_reapertura : "reabierta_por"
+    empleado ||--o{ jornada_reapertura : "cierre_anterior_por"
     categoria ||--o{ juego_categoria : "categoria_id"
     juego ||--o{ juego_categoria : "juego_id"
     piso |o--o{ mesa : "piso_id"
@@ -158,6 +161,16 @@ erDiagram
         int cerrada_por FK "NULL"
         timestamptz cerrada_en "NULL"
         jsonb resumen "NULL"
+    }
+    jornada_reapertura {
+        int id PK
+        int jornada_id FK
+        int reabierta_por FK
+        timestamptz reabierta_en
+        varchar motivo
+        int cierre_anterior_por FK
+        timestamptz cierre_anterior_en
+        jsonb resumen_anterior "NULL"
     }
     juego {
         int id PK
@@ -290,7 +303,8 @@ erDiagram
 | Tabla | Para qué | Notas |
 |-------|----------|-------|
 | `configuracion` | Valores que el personal puede ajustar | `clave` única, `valor` entero. Claves en uso: `ventana_bloqueo`, `minutos_tolerancia` y `ventana_llegada`. El seed las carga con 120, 30 y 30 minutos (valor de prueba de RN-12, RN-02 y decisión de Marcelo del 25/11, #13 y #98); si no existen, el código usa 120, 20 y 30 minutos (#51) |
-| `jornada` | El día de trabajo, abierto y cerrado en el servidor (#34) | `fecha` (día de Bolivia en que se abrió, única: `jornada_un_dia_por_fecha`), `abierta_por` / `abierta_en`, `cerrada_por` / `cerrada_en` (nulos mientras está abierta; `CHECK jornada_cierre_completo`: los dos o ninguno) y `resumen` (JSONB congelado al cerrar: órdenes, total, efectivo, QR y descuentos; valor de prueba de P-09). **Un solo día abierto a la vez:** índice único parcial `jornada_una_abierta` sobre `(true)` `WHERE cerrada_en IS NULL`. Con el día cerrado, abrir órdenes, agregar ítems y cobrar responden 409 |
+| `jornada` | El día de trabajo, abierto y cerrado en el servidor (#34) | `fecha` (día de Bolivia en que se abrió, única: `jornada_un_dia_por_fecha`), `abierta_por` / `abierta_en`, `cerrada_por` / `cerrada_en` (nulos mientras está abierta; `CHECK jornada_cierre_completo`: los dos o ninguno) y `resumen` (JSONB congelado al cerrar: órdenes, total, efectivo, QR y descuentos; valor de prueba de P-09). **Un solo día abierto a la vez:** índice único parcial `jornada_una_abierta` sobre `(true)` `WHERE cerrada_en IS NULL`. Con el día cerrado, abrir órdenes, agregar ítems y cobrar responden 409. **Reabrir** (#35) vuelve a poner abierta la misma fila (`cerrada_por`, `cerrada_en` y `resumen` en NULL), así que el índice la sigue protegiendo |
+| `jornada_reapertura` | Cada vez que se reabrió un día cerrado (#35, RF-56) | `jornada_id`, quién reabrió (`reabierta_por`, el ADMIN que firmó), `reabierta_en` y `motivo` (obligatorio, hasta 255; `CHECK jornada_reapertura_motivo`: no vacío), y el cierre que se deshizo: `cierre_anterior_por`, `cierre_anterior_en` y `resumen_anterior` (el resumen congelado de ese cierre; al volver a cerrar, el de `jornada` se recalcula). Una tabla y no columnas en `jornada`: un día se puede reabrir más de una vez. Migración `20261208100000-crear-jornada-reapertura` |
 | `registro`, `registro_orden`, `registro_reserva`, `registro_asistencia` | Pensadas como bitácora | **Nada las llena** (#66). En `registro_asistencia` la clave hacia `asistencia` se llama `atraso_id`, un nombre confuso |
 
 ## 4. Reglas de borrado de las claves foráneas
@@ -311,6 +325,8 @@ Desde la migración `20261125160000-alinear-base-con-modelos` (#28), lo que es *
 | `empleado` | sus `horario` | `CASCADE`; pero si el horario tiene asistencias, el borrado se rechaza |
 | `empleado`, `horario` o `descuento_atraso` | las `asistencia` que los usan | `RESTRICT` (antes `CASCADE`: borrar una fila de la tabla de atrasos borraba todas las asistencias con ese descuento, #28) |
 | `empleado` | las `jornada` que abrió o cerró | `RESTRICT` (#34) |
+| `empleado` | las `jornada_reapertura` que firmó o cuyo cierre se deshizo | `RESTRICT` (#35) |
+| `jornada` | sus `jornada_reapertura` | `CASCADE` (son parte del día; la API no borra jornadas, #35) |
 | `producto` o `juego` | sus ítems de orden (`contenedor_producto`, `contenedor_juego`) | `RESTRICT` (antes `CASCADE`: se borraban sus ventas, #28) |
 | `empleado` | los `descuento` que aplicó | `RESTRICT` (#39) |
 | `producto`, `juego`, `categoria` | sus relaciones en `producto_categoria` y `juego_categoria` | `CASCADE` |
@@ -336,7 +352,6 @@ Siguen sin lista de valores en la base `asistencia.estado`, `contenedor_transacc
 | Cambio | Issue / ADR |
 |--------|-------------|
 | Tabla `tamano_juego` y `juego.tamano_id`; se elimina `juego.precio` | #37, ADR-007 |
-| Reapertura de un día cerrado (quién reabrió y por qué) en `jornada` | #35 |
 | Empleado que abre la orden y que registra cada pago o descuento | #46 |
 | Número de mesa único por piso | #48 |
 | Tabla de tickets de impresión | ADR-006, #67 |

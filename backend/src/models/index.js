@@ -117,6 +117,12 @@ db.Asistencia.belongsTo(db.DescuentoAtraso, { foreignKey: 'descuento_id' });
 db.Jornada.belongsTo(db.Empleado, { as: 'abridor', foreignKey: 'abierta_por' });
 db.Jornada.belongsTo(db.Empleado, { as: 'cerrador', foreignKey: 'cerrada_por' });
 
+// Reaperturas de cada jornada (#35): quién reabrió y quién había cerrado el cierre que se deshizo
+db.Jornada.hasMany(db.JornadaReapertura, { as: 'reaperturas', foreignKey: 'jornada_id' });
+db.JornadaReapertura.belongsTo(db.Jornada, { foreignKey: 'jornada_id' });
+db.JornadaReapertura.belongsTo(db.Empleado, { as: 'reabridor', foreignKey: 'reabierta_por' });
+db.JornadaReapertura.belongsTo(db.Empleado, { as: 'cerradorAnterior', foreignKey: 'cierre_anterior_por' });
+
 db.Orden.hasMany(db.ContenedorTransaccion, { foreignKey: 'orden_id' });
 db.ContenedorTransaccion.belongsTo(db.Orden, { foreignKey: 'orden_id' });
 
