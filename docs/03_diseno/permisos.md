@@ -129,7 +129,7 @@ La columna **Permiso** dice qué permiso pide la ruta (ver el catálogo): `🌐 
 | POST | `/ordenes` | `ordenes.tomar` | ✅ | ✅ | ✅ | Con el día cerrado responde 409 (#34) |
 | PUT | `/ordenes/:id` | `ordenes.tomar` | ✅ | ✅ | ✅ | Notas. No si la orden está cobrada (#41) |
 | POST | `/ordenes/:id/mover` | `ordenes.tomar` | ✅ | ✅ | ✅ | RF-55: mover la orden a otra mesa libre y sin reserva próxima (RN-15, #38) |
-| DELETE | `/ordenes/:id` | `ordenes.eliminar` | ✅ | ✅ | ✅ ⚠ | ⚠ Quién puede borrar o cancelar una orden con ítems ya enviados a cocina: pendiente (P-21, #44) |
+| DELETE | `/ordenes/:id` | `ordenes.eliminar` | ✅ | ✅ | ✅ ⚠ | Da de baja sus ítems, juegos y descuentos; 409 si está cerrada, tiene cobros o cocina ya empezó algo (#44). ⚠ Motivo y quién borra: pendiente (P-21) |
 | GET | `/ordenes/:id/cuenta` | `ordenes.ver` | ✅ | ✅ | ✅ | Estado de cuenta: total, pagado, falta, ítems pagados y cobros; con `?productos=…&juegos=…`, lo que paga esa selección (#36) |
 | POST | `/ordenes/:id/cobros` | `ordenes.cobrar` | ✅ | ✅ | ✅ | RF-17 y RN-16: cobran el cajero y el mesero. Un cobro por persona, por ítems o por monto, o cerrar sin pago (#36). Reemplaza a `POST /ordenes/:id/finalizar` |
 | POST | `/ordenes/:id/descuento` | `ordenes.descontar` | ✅ | ✅ | ✅ | RN-06: cajero y mesero, sin tope. Motivo obligatorio (#39) |

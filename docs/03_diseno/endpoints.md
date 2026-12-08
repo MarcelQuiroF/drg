@@ -865,7 +865,7 @@ Con pagos parciales, las operaciones que bajan el total se comprueban en un solo
 ```
 * **Errores:**
   * `400`: sin monto ni porcentaje, o sin motivo (o de más de 255 caracteres).
-  * `404`: la orden no existe. `409`: la orden ya está cobrada, o el descuento supera el total y no se confirmó, o la orden tiene cobros y el descuento supera lo que falta (`PAGADO_SUPERA_TOTAL`, #36).
+  * `404`: la orden no existe. `409`: la orden ya está cobrada, o el descuento supera el total y no se confirmó, o la orden tiene cobros y el descuento supera lo que falta (`PAGADO_SUPERA_TOTAL`, #36), o la orden no tiene productos ni juegos (`ORDEN_SIN_ITEMS`, #44: no quedan órdenes solo con descuentos).
 
 ### Listar Descuentos Aplicados a una Orden
 * **Ruta:** `GET /api/v1/ordenes/:id/descuentos`
@@ -914,13 +914,18 @@ Con pagos parciales, las operaciones que bajan el total se comprueban en un solo
 ### Eliminar una Orden (Borrado Lógico)
 * **Ruta:** `DELETE /api/v1/ordenes/:id` 
 * **Acceso:** `ADMIN`, `CAJERO`, `MESERO` 
+* **Qué borra (#44):** la orden y, en la misma transacción, todo lo que cuelga de ella: sus productos, sus juegos y sus descuentos (borrado lógico). Borrar una orden es quitar todos sus ítems de una vez, con las mismas reglas que quitar cada uno. La mesa queda libre.
+* La pantalla de la orden lo usa en el botón **Liberar mesa**, que solo aparece con la orden vacía. Quitar el último ítem ya no borra la orden: queda abierta y vacía (#44).
+* ⚠ Quién borró la orden no queda registrado (bitácora pendiente, #46, #66) ni se pide un motivo: pendiente de definir con el dueño (P-21).
 * **Respuesta Exitosa (200 OK):**
   ```json
 {
-  "message": "Orden eliminada del sistema."
+  "message": "Orden eliminada."
 }
 ```
-* **Errores:** `409 ORDEN_CON_COBROS`: la orden tiene cobros activos; hay que anularlos antes (#36).
+* **Errores:**
+  * `404`: la orden no existe.
+  * `409`: la orden ya está cerrada (sus ítems y descuentos son el registro de lo vendido); o tiene cobros activos (`ORDEN_CON_COBROS`, hay que anularlos antes, #36); o cocina ya empezó alguna de sus unidades (`ITEM_EN_PREPARACION`, con `empezadas`, #44). En esos casos no se borra nada.
 
 ### Mover una Orden a Otra Mesa
 
@@ -1266,6 +1271,8 @@ Control detallado de los tiempos de juego prestados en las mesas y vinculados a 
 
 * **Acceso:** Autenticado (Cualquier rol operativo)
 
+* **Errores `409`** (no se quita nada): el juego ya se pagó en la cuenta por ítems (`ITEM_PAGADO`, #36), o es el último ítem y la orden tiene descuentos (`ORDEN_CON_DESCUENTOS`, #44: primero se quita el descuento). Quitar el último ítem deja la orden abierta y vacía.
+
 
 * **Respuesta Exitosa (200 OK):**
 ```json
@@ -1376,6 +1383,11 @@ Control e inserción detallada de los platos, bebidas y snacks vinculados a una 
 ### Eliminar Producto de la Orden (Cancelación de Línea)
 * **Ruta:** `DELETE /api/v1/ordenes-productos/:id`
 * **Acceso:** Autenticado (Cualquier rol operativo)
+* **Errores `409`** (no se quita nada):
+  * `ITEM_PAGADO`: alguna unidad ya se pagó en la cuenta por ítems (#36).
+  * `ITEM_EN_PREPARACION`: cocina ya empezó alguna unidad (en preparación, terminada o entregada), con `empezadas` (#44). Misma regla que bajar la cantidad (#43). Si no se va a cobrar, se aplica un descuento con el motivo. ⚠ Valor de prueba, pendiente de definir con el dueño.
+  * `ORDEN_CON_DESCUENTOS`: es el último ítem y la orden tiene descuentos; primero se quita el descuento (#44).
+* Quitar el último ítem deja la orden abierta y vacía; no la borra (#44).
 * **Respuesta Exitosa (200 OK):**
   ```json
   {
