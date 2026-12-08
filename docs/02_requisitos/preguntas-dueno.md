@@ -45,6 +45,8 @@ Mostrarle la lista de requisitos marcados como **I** (imprescindibles) y pedirle
 - ¿Algún juego se cobra distinto de lo que indica el color de su etiqueta (por ejemplo, un juego grande que se presta más barato)?
 *Por qué:* el ADR-007 propone que el precio salga **solo** del tamaño, sin precio propio por juego, para que la etiqueta siempre diga cuánto cobrar. Si hay excepciones, hay que permitir un precio propio por juego (#37).
 *Propuesta:* sin excepciones; si un juego tiene otro precio, se le cambia la etiqueta.
+- ⚠ **Lista de tamaños** *(agregada el 08/12/2026, con #37)*: el nombre, el precio y el color de la etiqueta de cada tamaño, para cargarlos en el sistema. Mientras tanto, la migración de #37 crea un tamaño gris por cada precio que ya existe ("Tamaño 15 Bs") y el admin les pone nombre y color desde el panel *Tamaños*.
+- ⚠ **Un juego prestado después de un cambio de precio** *(agregada el 08/12/2026, D4 de #37)*: si la mesa ya tenía la orden abierta y pide otro juego después de que subió el precio de su tamaño, ¿se cobra el precio nuevo? *Por qué:* RF-57 dice "para las órdenes nuevas", pero el ADR-007 fija el precio en el momento del préstamo. Mientras tanto (decisión de Marcelo, valor de prueba): **sí, el precio nuevo**, en una línea aparte; lo ya prestado sigue con el precio de antes.
 
 **P-05 · Reservas: tiempos**
 - ¿Cuánto se espera a un cliente con reserva antes de liberar la mesa? (En 2025 dijo **30 min**; el sistema tiene 20.)
@@ -204,7 +206,7 @@ Lista corta para la presentación del MVP al dueño, en orden de importancia:
 2. **P-09** · ¿Se cuenta el dinero al abrir y al cerrar (arqueo)? ¿Qué debe mostrar el reporte de cierre? ¿Quién puede reabrir un día cerrado?
 3. **P-21** · ¿Quién puede borrar una orden con ítems ya enviados a cocina? ¿Con motivo? (Mientras tanto: cualquier rol.) Confirmar también que el mesero cobra y tiene casi los mismos permisos que el cajero (RN-16).
 4. **P-22** · ¿Quiere cambiar él mismo los permisos del cajero y del mesero desde el panel? ¿El mesero también puede aprobar asistencias y anular pagos?
-5. **P-23** · ¿Algún juego tiene un precio distinto al de su etiqueta de color? (Mientras tanto: no; el precio sale solo del tamaño.)
+5. **P-23** · ¿Algún juego tiene un precio distinto al de su etiqueta de color? (Mientras tanto: no; el precio sale solo del tamaño.) Pedirle la **lista de tamaños** (nombre, precio y color de cada uno) y confirmar que un juego prestado después de un cambio de precio, en una orden ya abierta, se cobra al precio nuevo (D4 de #37).
 6. **P-05** · ¿Cuánto tiempo antes de una reserva se deja de dar la mesa? (Prueba: 1 h.)
 7. **P-07** · ¿Quién confirma la llegada de un empleado? (Prueba: el cajero.) ¿Una llegada marcada como FALTA o PERMISO lleva descuento por atraso? (Mientras tanto: no; el descuento solo se calcula para PRESENTE, #29.)
 8. **P-08** · ¿El sistema solo reporta atrasos, o también calcula sueldos? (Prueba: solo atrasos.)
