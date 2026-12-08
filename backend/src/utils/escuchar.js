@@ -1,5 +1,8 @@
 'use strict';
 
+const net = require('node:net');
+const os = require('node:os');
+
 // Pone a escuchar la app en un puerto y avisa CLARO si no se puede (#110).
 //
 // Express 5 le pasa el error de listen() al callback de app.listen() (ya no lo lanza como evento
@@ -19,13 +22,46 @@ function mensajeDeError(error, puerto) {
     return `No se pudo escuchar en el puerto ${puerto}: ${error.message}`;
 }
 
-function escuchar(app, puerto) {
+async function comprobarIPv4(puerto) {
+    // En Windows un bind comodín puede coexistir con uno en una dirección concreta (#150).
+    const hosts = new Set(['0.0.0.0', '127.0.0.1']);
+    for (const interfaz of Object.values(os.networkInterfaces()).flat()) {
+        if (interfaz.family === 'IPv4') {
+            hosts.add(interfaz.address);
+        }
+    }
+
+    for (const host of hosts) {
+        await new Promise((resolve, reject) => {
+            const sonda = net.createServer((socket) => socket.destroy());
+            // Una dirección de la lista puede dejar de estar disponible antes del bind.
+            sonda.once('error', (error) => (error.code === 'EADDRNOTAVAIL' ? resolve() : reject(error)));
+            sonda.listen({ host, port: puerto }, () => {
+                sonda.close((error) => (error ? reject(error) : resolve()));
+            });
+        });
+    }
+}
+
+async function escuchar(app, puerto) {
+    try {
+        // Con PORT=0 el sistema elige el puerto durante la escucha definitiva.
+        if (process.platform === 'win32' && Number(puerto) > 0) {
+            await comprobarIPv4(puerto);
+        }
+        return await escucharExpress(app, puerto);
+    } catch (error) {
+        const claro = new Error(mensajeDeError(error, puerto));
+        claro.code = error.code;
+        throw claro;
+    }
+}
+
+function escucharExpress(app, puerto) {
     return new Promise((resolve, reject) => {
         const servidor = app.listen(puerto, (error) => {
             if (error) {
-                const claro = new Error(mensajeDeError(error, puerto));
-                claro.code = error.code;
-                return reject(claro);
+                return reject(error);
             }
             resolve(servidor);
         });
