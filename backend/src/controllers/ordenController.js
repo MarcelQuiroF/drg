@@ -1,4 +1,5 @@
 const ordenService = require('../services/ordenService');
+const cuentaService = require('../services/cuentaService');
 const httpCodes = require('../utils/httpCodes');
 
 async function crear(req, res, next) {
@@ -86,13 +87,38 @@ async function listar(req, res, next) {
     }
 }
 
-async function finalizar(req, res, next) {
+// #36: estado de cuenta (total, pagado, falta, ítems con unidades pagadas y cobros). Con
+// ?productos=…&juegos=… agrega lo que pagaría esa selección (seleccion.a_cobrar)
+async function cuenta(req, res, next) {
     try {
-        const orden = await ordenService.finalizarOrden(req.params.id, req.body.pagos);
-        res.status(httpCodes.OK.code).json({
-            message: 'Orden finalizada y mesa liberada.',
-            orden
-        });
+        res.status(httpCodes.OK.code).json(await cuentaService.estadoDeCuenta(req.params.id, req.query));
+    } catch (error) {
+        next(error);
+    }
+}
+
+// #36: lo que paga una persona (todo lo que falta, un monto o sus ítems), o cerrar sin pago
+// (pagos: []). Quién lo registra sale de la sesión.
+async function registrarCobro(req, res, next) {
+    try {
+        const resultado = await cuentaService.registrarCobro(req.params.id, req.body, req.empleado.id);
+        const { cuenta: estado } = resultado;
+        let message;
+        if (!resultado.cobro) message = 'Orden cerrada sin pago y mesa liberada.';
+        else if (estado.estado === 'COBRADA') message = 'Cobro registrado. ¡Orden cobrada y mesa liberada!';
+        else message = `Cobro registrado. Falta Bs ${estado.falta.toFixed(2)}.`;
+        const status = resultado.cobro ? httpCodes.CREATED.code : httpCodes.OK.code;
+        res.status(status).json({ message, ...resultado });
+    } catch (error) {
+        next(error);
+    }
+}
+
+// #36: anular un cobro (sus pagos y sus ítems); reabre la orden si corresponde
+async function anularCobro(req, res, next) {
+    try {
+        const estado = await cuentaService.anularCobro(req.params.id, req.params.cobroId, req.empleado.id);
+        res.status(httpCodes.OK.code).json({ message: 'Cobro anulado.', cuenta: estado });
     } catch (error) {
         next(error);
     }
@@ -159,7 +185,9 @@ module.exports = {
     crear,
     quitarDescuento,
     listar,
-    finalizar,
+    cuenta,
+    registrarCobro,
+    anularCobro,
     eliminar,
     obtenerPorId,
     listarDescuentos,

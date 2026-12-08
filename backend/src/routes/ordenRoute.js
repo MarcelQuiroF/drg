@@ -10,7 +10,10 @@ router.get('/', requierePermiso('ordenes.ver'), ordenController.listar);
 router.get('/:id', requierePermiso('ordenes.ver'), ordenController.obtenerPorId);
 router.post('/', requierePermiso('ordenes.tomar'), ordenController.crear);
 
-router.post('/:id/finalizar', requierePermiso('ordenes.cobrar'), ordenController.finalizar);
+// #36 (RF-18): un solo flujo de cobro. Reemplaza a POST /:id/finalizar y al módulo /pagos
+router.get('/:id/cuenta', requierePermiso('ordenes.ver'), ordenController.cuenta);
+router.post('/:id/cobros', requierePermiso('ordenes.cobrar'), ordenController.registrarCobro);
+router.delete('/:id/cobros/:cobroId', requierePermiso('pagos.anular'), ordenController.anularCobro);
 
 // #38 (RF-55): mover la orden a otra mesa libre y sin reserva próxima
 router.post('/:id/mover', requierePermiso('ordenes.tomar'), ordenController.mover);

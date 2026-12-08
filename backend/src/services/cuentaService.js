@@ -1,0 +1,456 @@
+'use strict';
+
+// Cuenta de una orden y cobro por persona (#36, RF-18, RF-20, RN-07, RN-14). UN SOLO flujo de cobro:
+// antes convivían POST /ordenes/:id/finalizar (0.01 Bs de tolerancia, ignoraba los pagos parciales)
+// y POST /pagos (0.50 Bs, aceptaba un QR mayor al total y cualquier tipo).
+//
+// - Un cobro es lo que paga UNA persona: una línea EFECTIVO, una QR o las dos (pago mixto). Puede
+//   pagar todo lo que falta, un monto, o las unidades que consumió (cuenta por ítems).
+// - Lo pagado nunca supera el total: el QR de más se rechaza (RN-14) y el efectivo de más es vuelto,
+//   que calcula el POS y no se registra (RF-20).
+// - La orden se cierra sola cuando lo que falta es ≤ 0.50 Bs (RN-07, utils/dinero.js).
+//
+// Bloqueos (siempre en este orden, como en todo el backend): jornada (FOR SHARE, el día tiene que
+// estar abierto, #34) → orden (FOR UPDATE, #124) → mesa. Todo lo que se lee (pagos, ítems, unidades
+// pagadas) se lee DESPUÉS de bloquear la orden y con la misma transacción: dos cobros a la vez de la
+// misma orden quedan en fila y el segundo ve lo que pagó el primero.
+const {
+    Orden,
+    Mesa,
+    Cobro,
+    CobroItem,
+    ContenedorTransaccion,
+    ContenedorProducto,
+    ContenedorJuego,
+    Producto,
+    Juego,
+    Empleado,
+    sequelize
+} = require('../models');
+const { bloquearOrden, errorConEstado } = require('../utils/orderUtils');
+const { bloquearDiaAbierto } = require('../utils/jornada');
+const { TOLERANCIA_CENTAVOS, aCentavos, aBs, textoBs, montoEnCentavos, aCobrarPorItems } = require('../utils/dinero');
+const reloj = require('../utils/reloj');
+
+const TIPOS_DE_PAGO = ['EFECTIVO', 'QR'];
+
+function errorConCodigo(status, mensaje, codigo, datos = {}) {
+    const error = errorConEstado(status, mensaje);
+    error.datos = { codigo, ...datos };
+    return error;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Lectura de la cuenta
+// ---------------------------------------------------------------------------------------------
+
+// Lee todo lo que hace falta para cobrar: líneas de la orden con sus unidades pagadas y los cobros
+// activos con sus pagos. Todo en centavos. Con transacción: se llama con la orden ya bloqueada.
+async function leerCuenta(orden, transaction) {
+    const [productos, juegos, cobros] = await Promise.all([
+        ContenedorProducto.findAll({
+            where: { orden_id: orden.id },
+            include: [{ model: Producto, attributes: ['nombre'], paranoid: false }],
+            order: [['id', 'ASC']],
+            transaction
+        }),
+        ContenedorJuego.findAll({
+            where: { orden_id: orden.id },
+            include: [{ model: Juego, attributes: ['nombre'], paranoid: false }],
+            order: [['id', 'ASC']],
+            transaction
+        }),
+        // Cobro es paranoid: los anulados no vienen. Sus pagos anulados tampoco (deletedAt).
+        Cobro.findAll({
+            where: { orden_id: orden.id },
+            include: [
+                { model: ContenedorTransaccion, as: 'pagos', attributes: ['id', 'tipo', 'cantidad'] },
+                {
+                    model: CobroItem,
+                    as: 'items',
+                    attributes: ['contenedor_producto_id', 'contenedor_juego_id', 'cantidad']
+                },
+                { model: Empleado, as: 'registrador', attributes: ['id', 'nombre'], paranoid: false }
+            ],
+            order: [
+                ['fecha', 'ASC'],
+                ['id', 'ASC']
+            ],
+            transaction
+        })
+    ]);
+
+    const pagadasProducto = {};
+    const pagadasJuego = {};
+    let pagado = 0;
+    const cobrosLeidos = cobros.map((c) => {
+        const pagos = c.pagos.map((p) => ({ tipo: p.tipo, centavos: aCentavos(p.cantidad) }));
+        const monto = pagos.reduce((s, p) => s + p.centavos, 0);
+        pagado += monto;
+        for (const it of c.items) {
+            if (it.contenedor_producto_id) {
+                pagadasProducto[it.contenedor_producto_id] =
+                    (pagadasProducto[it.contenedor_producto_id] || 0) + it.cantidad;
+            } else {
+                pagadasJuego[it.contenedor_juego_id] = (pagadasJuego[it.contenedor_juego_id] || 0) + it.cantidad;
+            }
+        }
+        return { cobro: c, pagos, monto };
+    });
+
+    const linea = (item, pagadas, nombre) => ({
+        id: item.id,
+        nombre,
+        precio: aCentavos(item.precio_unitario),
+        cantidad: item.cantidad,
+        pagadas: pagadas[item.id] || 0,
+        pendientes: Math.max(0, item.cantidad - (pagadas[item.id] || 0))
+    });
+    const lineasProducto = productos.map((p) => linea(p, pagadasProducto, p.Producto?.nombre || 'Producto'));
+    const lineasJuego = juegos.map((j) => linea(j, pagadasJuego, j.Juego?.nombre || 'Juego'));
+
+    const subtotal = [...lineasProducto, ...lineasJuego].reduce((s, l) => s + l.precio * l.cantidad, 0);
+    const total = aCentavos(orden.total);
+    return {
+        orden,
+        productos: lineasProducto,
+        juegos: lineasJuego,
+        cobros: cobrosLeidos,
+        subtotal,
+        total,
+        pagado,
+        falta: total - pagado
+    };
+}
+
+// Selección de la cuenta por ítems: { productos: Map(lineaId → unidades), juegos: Map }.
+// Valida la forma (400); que las líneas sean de la orden y que haya unidades pendientes se valida
+// con la cuenta (seleccionValida).
+function normalizarSeleccion({ productos, juegos } = {}) {
+    const leer = (lista, nombre) => {
+        const mapa = new Map();
+        if (lista === undefined || lista === null) return mapa;
+        if (!Array.isArray(lista)) throw errorConEstado(400, `"${nombre}" tiene que ser una lista.`);
+        for (const elegido of lista) {
+            const id = Number(elegido?.id);
+            const cantidad = Number(elegido?.cantidad);
+            if (!Number.isSafeInteger(id) || id <= 0)
+                throw errorConEstado(400, `Hay un ítem de "${nombre}" sin un id válido.`);
+            if (!Number.isSafeInteger(cantidad) || cantidad <= 0) {
+                throw errorConEstado(400, 'La cantidad de cada ítem tiene que ser un número entero mayor a 0.');
+            }
+            if (mapa.has(id)) throw errorConEstado(400, `El ítem ${id} está repetido en "${nombre}".`);
+            mapa.set(id, cantidad);
+        }
+        return mapa;
+    };
+    return { productos: leer(productos, 'productos'), juegos: leer(juegos, 'juegos') };
+}
+
+// "31:1,32:2" (GET /ordenes/:id/cuenta?productos=31:1,32:2&juegos=7:1) → [{ id: 31, cantidad: 1 }, …]
+function seleccionDeTexto(texto) {
+    if (texto === undefined) return undefined;
+    if (typeof texto !== 'string') throw errorConEstado(400, 'La selección se escribe como id:cantidad,id:cantidad.');
+    if (texto.trim() === '') return [];
+    return texto.split(',').map((par) => {
+        const [id, cantidad] = par.split(':');
+        return { id, cantidad: cantidad === undefined ? 1 : cantidad };
+    });
+}
+
+const seleccionVacia = (sel) => sel.productos.size === 0 && sel.juegos.size === 0;
+
+// Cuánto paga la selección (centavos), después de comprobar que las líneas son de la orden (400) y
+// que tienen esas unidades sin pagar (409 ITEM_YA_PAGADO).
+function aCobrarDeSeleccion(cuenta, sel) {
+    let valor = 0;
+    const revisar = (mapa, lineas, tipo) => {
+        for (const [id, cantidad] of mapa) {
+            const linea = lineas.find((l) => l.id === id);
+            if (!linea) throw errorConEstado(400, `El ${tipo} ${id} no es de esta orden.`);
+            if (cantidad > linea.pendientes) {
+                throw errorConCodigo(
+                    409,
+                    `${linea.nombre}: quedan ${linea.pendientes} unidad(es) sin pagar y se eligieron ${cantidad}.`,
+                    'ITEM_YA_PAGADO',
+                    { linea: id, pendientes: linea.pendientes }
+                );
+            }
+            valor += linea.precio * cantidad;
+        }
+    };
+    revisar(sel.productos, cuenta.productos, 'producto');
+    revisar(sel.juegos, cuenta.juegos, 'juego');
+
+    const todasLasPendientes = [
+        ...cuenta.productos.map((l) => [l, sel.productos]),
+        ...cuenta.juegos.map((l) => [l, sel.juegos])
+    ].every(([l, mapa]) => l.pendientes === (mapa.get(l.id) || 0));
+
+    return aCobrarPorItems({
+        valor,
+        subtotal: cuenta.subtotal,
+        total: cuenta.total,
+        falta: cuenta.falta,
+        todasLasPendientes
+    });
+}
+
+function estadoDe(cuenta) {
+    if (cuenta.orden.finalizado) return 'COBRADA';
+    return cuenta.cobros.length > 0 ? 'PARCIAL' : 'ABIERTA';
+}
+
+function cobroComoJSON({ cobro, pagos, monto }) {
+    return {
+        id: cobro.id,
+        fecha: cobro.fecha,
+        monto: aBs(monto),
+        pagos: pagos.map((p) => ({ tipo: p.tipo, monto: aBs(p.centavos) })),
+        productos: cobro.items
+            .filter((i) => i.contenedor_producto_id)
+            .map((i) => ({ id: i.contenedor_producto_id, cantidad: i.cantidad })),
+        juegos: cobro.items
+            .filter((i) => i.contenedor_juego_id)
+            .map((i) => ({ id: i.contenedor_juego_id, cantidad: i.cantidad })),
+        registrado_por: cobro.registrador ? { id: cobro.registrador.id, nombre: cobro.registrador.nombre } : null
+    };
+}
+
+function cuentaComoJSON(cuenta) {
+    const linea = (l) => ({
+        id: l.id,
+        nombre: l.nombre,
+        precio_unitario: aBs(l.precio),
+        cantidad: l.cantidad,
+        pagadas: l.pagadas,
+        pendientes: l.pendientes
+    });
+    return {
+        orden_id: cuenta.orden.id,
+        mesa_id: cuenta.orden.mesa_id,
+        estado: estadoDe(cuenta),
+        subtotal: aBs(cuenta.subtotal),
+        descuentos: aBs(Math.max(0, cuenta.subtotal - cuenta.total)),
+        total: aBs(cuenta.total),
+        pagado: aBs(cuenta.pagado),
+        falta: aBs(Math.max(0, cuenta.falta)),
+        tolerancia: aBs(TOLERANCIA_CENTAVOS),
+        cobrada_en: cuenta.orden.cobrada_en,
+        productos: cuenta.productos.map(linea),
+        juegos: cuenta.juegos.map(linea),
+        cobros: cuenta.cobros.map(cobroComoJSON)
+    };
+}
+
+// GET /ordenes/:id/cuenta. Solo lee: con ?productos=…&juegos=… agrega lo que pagaría esa selección
+// (seleccion.a_cobrar). El POS lo pide cada vez que cambia la selección: el único que calcula
+// dinero es el servidor (P10).
+async function estadoDeCuenta(ordenId, query = {}) {
+    const sel = normalizarSeleccion({
+        productos: seleccionDeTexto(query.productos),
+        juegos: seleccionDeTexto(query.juegos)
+    });
+    return sequelize.transaction(async (t) => {
+        const orden = await Orden.findByPk(ordenId, { transaction: t });
+        if (!orden) throw errorConEstado(404, 'La orden no existe.');
+        const cuenta = await leerCuenta(orden, t);
+        const respuesta = cuentaComoJSON(cuenta);
+        if (!seleccionVacia(sel)) respuesta.seleccion = { a_cobrar: aBs(aCobrarDeSeleccion(cuenta, sel)) };
+        return respuesta;
+    });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Registrar un cobro
+// ---------------------------------------------------------------------------------------------
+
+// Valida la lista de pagos (400): QR y/o EFECTIVO, uno de cada tipo como máximo, montos > 0 con
+// hasta 2 decimales. Devuelve [{ tipo, centavos }].
+function normalizarPagos(pagos) {
+    if (!Array.isArray(pagos))
+        throw errorConEstado(400, '"pagos" tiene que ser una lista (puede ir vacía para cerrar sin pago).');
+    const vistos = new Set();
+    return pagos.map((pago) => {
+        const tipo = String(pago?.tipo ?? '').toUpperCase();
+        if (!TIPOS_DE_PAGO.includes(tipo)) {
+            throw errorConEstado(
+                400,
+                `Tipo de pago inválido: "${pago?.tipo ?? ''}". Use ${TIPOS_DE_PAGO.join(' o ')}.`
+            );
+        }
+        if (vistos.has(tipo)) throw errorConEstado(400, `Hay dos pagos ${tipo}: mande uno solo por tipo.`);
+        vistos.add(tipo);
+        const centavos = montoEnCentavos(pago?.monto);
+        if (centavos === null) {
+            throw errorConEstado(400, 'Cada pago tiene que tener un monto mayor a 0, con hasta 2 decimales.');
+        }
+        return { tipo, centavos };
+    });
+}
+
+// La suma de los pagos supera lo que corresponde: 409. Con un QR de más, el mensaje de RN-14 (el QR
+// no se puede "dar vuelto": se devuelve aparte y se registra solo lo que corresponde).
+function errorPagoSupera(pagos, suma, aCobrar, falta) {
+    const qr = pagos.find((p) => p.tipo === 'QR');
+    const mensaje =
+        qr && qr.centavos > aCobrar
+            ? `El QR (${textoBs(qr.centavos)}) supera lo que corresponde cobrar (${textoBs(aCobrar)}): ` +
+              `devuelva ${textoBs(qr.centavos - aCobrar)} aparte y registre QR ${textoBs(aCobrar)} (RN-14).`
+            : `El pago (${textoBs(suma)}) supera lo que corresponde cobrar (${textoBs(aCobrar)}). ` +
+              'Registre solo lo que corresponde: el efectivo de más es vuelto.';
+    return errorConCodigo(409, mensaje, 'PAGO_SUPERA', { a_cobrar: aBs(aCobrar), falta: aBs(Math.max(0, falta)) });
+}
+
+async function cerrarOrden(orden, fecha, t) {
+    await orden.update({ finalizado: true, cobrada_en: fecha }, { transaction: t });
+    await Mesa.update({ estado: 0 }, { where: { id: orden.mesa_id }, transaction: t });
+}
+
+/**
+ * POST /ordenes/:id/cobros. Registra lo que paga una persona, o cierra sin pago (`pagos: []`).
+ * @param {number|string} ordenId
+ * @param {{ pagos: Array, productos?: Array, juegos?: Array }} datos
+ * @param {number} empleadoId  quién registra el cobro (la sesión)
+ * @returns {{ cobro: object|null, cuenta: object, vuelto?: number }}
+ */
+async function registrarCobro(ordenId, datos = {}, empleadoId) {
+    const pagos = normalizarPagos(datos.pagos);
+    const sel = normalizarSeleccion(datos);
+    const porItems = !seleccionVacia(sel);
+    if (porItems && pagos.length === 0)
+        throw errorConEstado(400, 'Para cobrar por ítems falta el detalle de los pagos.');
+
+    return sequelize.transaction(async (t) => {
+        await bloquearDiaAbierto(t);
+        const orden = await bloquearOrden(ordenId, t);
+        const cuenta = await leerCuenta(orden, t);
+        const fecha = reloj.ahora();
+
+        // Cerrar sin pago: descuento del 100 %, o un descuento que dejó lo que falta dentro de la
+        // tolerancia. Un descuento nunca cierra la orden solo (liberaría la mesa con el grupo jugando).
+        if (pagos.length === 0) {
+            if (cuenta.productos.length + cuenta.juegos.length === 0) {
+                throw errorConCodigo(409, 'La orden no tiene ítems: bórrela en lugar de cobrarla.', 'ORDEN_VACIA');
+            }
+            if (cuenta.falta > TOLERANCIA_CENTAVOS) {
+                throw errorConEstado(
+                    400,
+                    `Falta cobrar ${textoBs(cuenta.falta)}: falta el detalle de los pagos (QR y/o EFECTIVO).`
+                );
+            }
+            await cerrarOrden(orden, fecha, t);
+            return { cobro: null, cuenta: cuentaComoJSON(await leerCuenta(orden, t)) };
+        }
+
+        const aCobrar = porItems ? aCobrarDeSeleccion(cuenta, sel) : Math.max(0, cuenta.falta);
+        const suma = pagos.reduce((s, p) => s + p.centavos, 0);
+        if (suma > aCobrar) throw errorPagoSupera(pagos, suma, aCobrar, cuenta.falta);
+        // Por ítems se acepta pagar hasta 0.50 menos (los centavos quedan para el siguiente)
+        if (porItems && suma < aCobrar - TOLERANCIA_CENTAVOS) {
+            throw errorConCodigo(
+                409,
+                `Faltan ${textoBs(aCobrar - suma)}: los ítems elegidos suman ${textoBs(aCobrar)}.`,
+                'PAGO_INSUFICIENTE',
+                { a_cobrar: aBs(aCobrar), falta: aBs(Math.max(0, cuenta.falta)) }
+            );
+        }
+
+        const cobro = await Cobro.create(
+            { orden_id: orden.id, fecha, registrado_por: empleadoId ?? null },
+            { transaction: t }
+        );
+        for (const pago of pagos) {
+            await ContenedorTransaccion.create(
+                {
+                    orden_id: orden.id,
+                    cobro_id: cobro.id,
+                    fecha,
+                    tipo: pago.tipo,
+                    cantidad: aBs(pago.centavos).toFixed(2),
+                    activo: true
+                },
+                { transaction: t }
+            );
+        }
+        const unidades = [
+            ...[...sel.productos].map(([id, cantidad]) => ({
+                cobro_id: cobro.id,
+                contenedor_producto_id: id,
+                cantidad
+            })),
+            ...[...sel.juegos].map(([id, cantidad]) => ({ cobro_id: cobro.id, contenedor_juego_id: id, cantidad }))
+        ];
+        if (unidades.length > 0) await CobroItem.bulkCreate(unidades, { transaction: t });
+
+        // Cierre automático: lo que falta quedó dentro de la tolerancia (RN-07)
+        if (cuenta.total - (cuenta.pagado + suma) <= TOLERANCIA_CENTAVOS) await cerrarOrden(orden, fecha, t);
+
+        const nueva = await leerCuenta(orden, t);
+        const registrado = nueva.cobros.find((c) => c.cobro.id === cobro.id);
+        return { cobro: cobroComoJSON(registrado), cuenta: cuentaComoJSON(nueva) };
+    });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Anular un cobro
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * DELETE /ordenes/:id/cobros/:cobroId. Anula el cobro y sus líneas de pago (borrado lógico, con
+ * quién lo anuló), y libera sus unidades. Si la orden estaba cobrada y ahora falta más de 0.50, se
+ * reabre y la mesa vuelve a ocupada.
+ * - Solo cobros del día abierto (⚠ valor de prueba, decisión 2): el resumen de un día cerrado está
+ *   congelado; un cobro de un día cerrado se corrige reabriendo ese día (#35).
+ * - Bloquea también la mesa ANTES de contar sus órdenes abiertas: si no, entre contar y reabrir se
+ *   puede colar un crearOrden en la misma mesa (el mismo check-then-act de #45) y quedarían dos
+ *   órdenes abiertas. crearOrden bloquea la misma mesa, así que uno espera al otro.
+ */
+async function anularCobro(ordenId, cobroId, empleadoId) {
+    const idCobro = Number(cobroId);
+    if (!Number.isSafeInteger(idCobro) || idCobro <= 0) throw errorConEstado(400, 'El id del cobro no es válido.');
+
+    return sequelize.transaction(async (t) => {
+        const jornada = await bloquearDiaAbierto(t);
+        const orden = await bloquearOrden(ordenId, t, { abierta: false });
+        const mesa = await Mesa.findByPk(orden.mesa_id, { transaction: t, lock: t.LOCK.UPDATE, paranoid: false });
+
+        const cobro = await Cobro.findOne({ where: { id: idCobro, orden_id: orden.id }, transaction: t });
+        if (!cobro) throw errorConEstado(404, 'El cobro no existe en esta orden o ya está anulado.');
+        if (new Date(cobro.fecha) < new Date(jornada.abierta_en)) {
+            throw errorConCodigo(
+                409,
+                'El cobro es de un día ya cerrado: para corregirlo, el administrador reabre ese día.',
+                'COBRO_DE_DIA_CERRADO'
+            );
+        }
+
+        const cuenta = await leerCuenta(orden, t);
+        const delCobro = cuenta.cobros.find((c) => c.cobro.id === cobro.id);
+        const faltaDespues = cuenta.falta + (delCobro ? delCobro.monto : 0);
+
+        if (orden.finalizado && faltaDespues > TOLERANCIA_CENTAVOS) {
+            const abiertas = await Orden.count({
+                where: { mesa_id: orden.mesa_id, finalizado: false },
+                transaction: t
+            });
+            if (!mesa || mesa.deletedAt || abiertas > 0 || mesa.estado === 1) {
+                throw errorConCodigo(
+                    409,
+                    'La mesa ya tiene otra orden abierta: no se puede reabrir esta orden. Cobre o mueva la otra primero.',
+                    'MESA_OCUPADA'
+                );
+            }
+            await orden.update({ finalizado: false, cobrada_en: null }, { transaction: t });
+            await mesa.update({ estado: 1 }, { transaction: t });
+        }
+
+        await ContenedorTransaccion.destroy({ where: { cobro_id: cobro.id }, transaction: t });
+        await cobro.update({ anulado_por: empleadoId ?? null }, { transaction: t });
+        await cobro.destroy({ transaction: t });
+
+        return cuentaComoJSON(await leerCuenta(orden, t));
+    });
+}
+
+module.exports = { estadoDeCuenta, registrarCobro, anularCobro };

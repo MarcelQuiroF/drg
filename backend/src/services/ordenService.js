@@ -1,16 +1,12 @@
-const {
-    Orden,
-    Mesa,
-    Piso,
-    Descuento,
-    OrdenDescuento,
-    ContenedorTransaccion,
-    sequelize,
-    Configuracion,
-    Reserva
-} = require('../models');
+const { Orden, Mesa, Piso, Descuento, OrdenDescuento, sequelize, Configuracion, Reserva } = require('../models');
 
-const { bloquearOrden, actualizarTotalOrden, errorConEstado } = require('../utils/orderUtils');
+const {
+    bloquearOrden,
+    actualizarTotalOrden,
+    errorConEstado,
+    pagadoDeOrden,
+    contarCobros
+} = require('../utils/orderUtils');
 // El día tiene que estar abierto (#34): candado de la jornada, siempre antes que los demás
 const { bloquearDiaAbierto } = require('../utils/jornada');
 const { Op } = require('sequelize');
@@ -84,88 +80,17 @@ async function obtenerOrdenPorId(id) {
     });
 }
 
-/**
- * @param {Number} id
- * @param {Array} pagos
- */
-
-const TIPOS_DE_PAGO = ['EFECTIVO', 'QR'];
-
-// Error causado por los datos que mandó el cliente: el errorHandler lo responde como 400.
-function errorDeSolicitud(mensaje) {
-    const error = new Error(mensaje);
-    error.status = 400;
-    return error;
-}
-
-// Valida la lista de pagos que manda la caja y la normaliza (tipo en mayúsculas, monto numérico).
-function normalizarPagos(pagos) {
-    if (pagos === undefined || pagos === null) return [];
-    if (!Array.isArray(pagos)) throw errorDeSolicitud('"pagos" tiene que ser una lista.');
-
-    return pagos.map((pago) => {
-        const tipo = String(pago?.tipo ?? '').toUpperCase();
-        const monto = Number(pago?.monto);
-        if (!TIPOS_DE_PAGO.includes(tipo)) {
-            throw errorDeSolicitud(`Tipo de pago inválido: "${pago?.tipo ?? ''}". Use ${TIPOS_DE_PAGO.join(' o ')}.`);
-        }
-        if (!Number.isFinite(monto) || monto <= 0) {
-            throw errorDeSolicitud('Cada pago tiene que tener un monto mayor a 0.');
-        }
-        return { tipo, monto };
-    });
-}
-
-async function finalizarOrden(id, pagos) {
-    const pagosValidos = normalizarPagos(pagos);
-
-    return await sequelize.transaction(async (t) => {
-        await bloquearDiaAbierto(t);
-        // Con la orden bloqueada, nadie agrega ítems entre que se lee el total y se cierra la
-        // orden: antes podía quedar cerrada con ítems que no se cobraron (#124).
-        const orden = await bloquearOrden(id, t);
-
-        const totalOrden = parseFloat(orden.total);
-
-        // Antes se inventaba un pago EFECTIVO por el total cuando no llegaban pagos (#21).
-        // Una orden con total 0 (descuento del 100 %) se cierra sin registrar pagos.
-        if (pagosValidos.length === 0 && totalOrden > 0) {
-            throw errorDeSolicitud('Falta el detalle de los pagos (QR y/o EFECTIVO).');
-        }
-
-        const sumaPagos = pagosValidos.reduce((acc, pago) => acc + pago.monto, 0);
-
-        if (Math.abs(sumaPagos - totalOrden) > 0.01) {
-            throw errorDeSolicitud(
-                `El total de los pagos (${sumaPagos}) no coincide con el total de la orden (${totalOrden})`
-            );
-        }
-
-        for (const pago of pagosValidos) {
-            await ContenedorTransaccion.create(
-                {
-                    fecha: new Date(),
-                    cantidad: pago.monto,
-                    tipo: pago.tipo,
-                    orden_id: id,
-                    activo: true
-                },
-                { transaction: t }
-            );
-        }
-
-        await orden.update({ finalizado: true }, { transaction: t });
-
-        await Mesa.update({ estado: 0 }, { where: { id: orden.mesa_id }, transaction: t });
-
-        return { orden, transacciones: pagosValidos.length };
-    });
-}
-
 async function eliminarOrden(id) {
     return await sequelize.transaction(async (t) => {
         const orden = await Orden.findByPk(id, { transaction: t, lock: t.LOCK.UPDATE });
         if (!orden) return null;
+
+        // #36: borrar una orden con cobros hacía desaparecer su dinero del dashboard y del cierre
+        if ((await contarCobros(orden.id, t)) > 0) {
+            const error = errorConEstado(409, 'La orden tiene cobros registrados: anúlelos antes de borrarla.');
+            error.datos = { codigo: 'ORDEN_CON_COBROS' };
+            throw error;
+        }
 
         if (!orden.finalizado) {
             await Mesa.update({ estado: 0 }, { where: { id: orden.mesa_id }, transaction: t });
@@ -183,6 +108,10 @@ const LARGO_MOTIVO = 255;
 // el control lo hace el administrador después (GET /descuentos). Si el descuento supera lo que
 // queda por pagar, la orden quedaría en 0: se avisa (409 DESCUENTO_SUPERA_TOTAL) y solo se aplica
 // si el pedido vuelve con confirmar = true.
+// #36: "lo que queda por pagar" es el total menos lo ya cobrado. Si la orden tiene cobros y el
+// descuento la dejaría por debajo de lo pagado, 409 PAGADO_SUPERA_TOTAL sin opción de confirmar
+// (hay que anular un cobro primero). Un descuento igual a lo que falta se aplica directo y la caja
+// cierra la cuenta sin pago.
 async function aplicarDescuento(ordenId, datos) {
     const motivo = String(datos.comentario ?? '').trim();
     if (!motivo) throw errorConEstado(400, 'El motivo del descuento es obligatorio (RN-06).');
@@ -195,9 +124,20 @@ async function aplicarDescuento(ordenId, datos) {
         // los ítems que se agregaron justo antes (#124)
         const orden = await bloquearOrden(ordenId, t);
 
+        const pagado = (await pagadoDeOrden(orden.id, t)) / 100;
+        const enBs = await descuentoEnBs(ordenId, datos, t);
+        const porPagar = Math.round((parseFloat(orden.total) - pagado) * 100) / 100;
+        if (pagado > 0 && enBs > porPagar + 0.005) {
+            const error = errorConEstado(
+                409,
+                `El descuento (Bs ${enBs.toFixed(2)}) supera lo que falta por pagar (Bs ${porPagar.toFixed(2)}) y ` +
+                    `ya se cobraron Bs ${pagado.toFixed(2)}: anule un cobro primero.`
+            );
+            error.datos = { codigo: 'PAGADO_SUPERA_TOTAL', descuento_bs: enBs, por_pagar: porPagar };
+            throw error;
+        }
+
         if (!datos.confirmar) {
-            const enBs = await descuentoEnBs(ordenId, datos, t);
-            const porPagar = parseFloat(orden.total);
             if (enBs > porPagar + 0.005) {
                 const error = errorConEstado(
                     409,
@@ -403,7 +343,6 @@ module.exports = {
     crearOrden,
     listarOrdenes,
     obtenerOrdenPorId,
-    finalizarOrden,
     eliminarOrden,
     aplicarDescuento,
     obtenerDescuentosPorOrden,

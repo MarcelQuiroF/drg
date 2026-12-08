@@ -56,7 +56,9 @@ describe('MV1 · mover una orden abierta a una mesa libre', () => {
         const orden = await abrirOrden(origen, { productos: [['Cappuccino', 2]], juegos: [['Catan', 1]] });
         await mesero.post(`/ordenes/${orden.id}/descuento`).send({ monto: 5, comentario: 'Cumpleaños' });
         // Pago parcial (cuenta dividida): sigue colgando de la orden
-        expect((await cajero.post('/pagos').send({ orden_id: orden.id, tipo: 'QR', cantidad: 20 })).status).toBe(201);
+        expect(
+            (await cajero.post(`/ordenes/${orden.id}/cobros`).send({ pagos: [{ tipo: 'QR', monto: 20 }] })).status
+        ).toBe(201);
         const antes = (await mesero.get(`/ordenes/${orden.id}`)).body;
 
         const res = await mover(mesero, orden.id, destino.id);
@@ -85,7 +87,7 @@ describe('MV1 · mover una orden abierta a una mesa libre', () => {
         expect((await mover(cajero, orden.id, destino.id)).status).toBe(200);
 
         expect((await mesero.post('/ordenes').send({ mesa_id: origen.id })).status).toBe(201);
-        expect((await cobrarEnEfectivo(cajero, orden.id)).status).toBe(200);
+        expect((await cobrarEnEfectivo(cajero, orden.id)).status).toBe(201);
         expect(await estadoDe(destino)).toBe(0);
     });
 
@@ -172,7 +174,7 @@ describe('MV3 · casos que sí se pueden o que no tienen sentido', () => {
         const origen = await mesaLibre();
         const destino = await mesaLibre();
         const orden = await abrirOrden(origen, { productos: [['Cappuccino', 1]] });
-        expect((await cobrarEnEfectivo(cajero, orden.id)).status).toBe(200);
+        expect((await cobrarEnEfectivo(cajero, orden.id)).status).toBe(201);
         expect((await mover(mesero, orden.id, destino.id)).status).toBe(409);
         expect((await mover(mesero, 999999, destino.id)).status).toBe(404);
         expect(await estadoDe(destino)).toBe(0);
@@ -233,10 +235,10 @@ describe('MV4 · movimientos a la vez (bloqueo de las dos mesas por id)', () => 
             const orden = await abrirOrden(origen, { productos: [['Cappuccino', 1]] });
             const [movida, cobrada] = await Promise.all([
                 mover(mesero, orden.id, destino.id),
-                cajero.post(`/ordenes/${orden.id}/finalizar`).send({ pagos: [{ tipo: 'EFECTIVO', monto: 18 }] })
+                cajero.post(`/ordenes/${orden.id}/cobros`).send({ pagos: [{ tipo: 'EFECTIVO', monto: 18 }] })
             ]);
             expect([movida.status, cobrada.status]).not.toContain(500);
-            expect(cobrada.status).toBe(200);
+            expect(cobrada.status).toBe(201);
             // Las dos mesas quedan libres: la orden se cobró (antes o después de moverse)
             expect(await estadoDe(origen)).toBe(0);
             expect(await estadoDe(destino)).toBe(0);

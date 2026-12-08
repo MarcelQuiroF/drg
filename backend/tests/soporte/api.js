@@ -51,13 +51,14 @@ const anonimo = {
     delete: (ruta) => request(app).delete(`${API}${ruta}`)
 };
 
-// Cobra una orden entera en efectivo por su total actual (POST /ordenes/:id/finalizar exige el
-// detalle de los pagos desde #21). Devuelve la respuesta del cobro.
+// Cobra en efectivo todo lo que falta de una orden (#36: POST /ordenes/:id/cobros, con lo que falta
+// según GET /ordenes/:id/cuenta). Si no falta nada (total 0), cierra sin pago. Devuelve la respuesta
+// del cobro: 201 con un cobro, 200 al cerrar sin pago.
 async function cobrarEnEfectivo(api, ordenId) {
-    const { body } = await api.get(`/ordenes/${ordenId}`);
-    const total = Number(body.total);
-    const pagos = total > 0 ? [{ tipo: 'EFECTIVO', monto: total }] : [];
-    return api.post(`/ordenes/${ordenId}/finalizar`).send({ pagos });
+    const { body } = await api.get(`/ordenes/${ordenId}/cuenta`);
+    const falta = Number(body.falta);
+    const pagos = falta > 0 ? [{ tipo: 'EFECTIVO', monto: falta }] : [];
+    return api.post(`/ordenes/${ordenId}/cobros`).send({ pagos });
 }
 
 module.exports = { app, API, USUARIOS, iniciarSesion, comoRol, anonimo, cobrarEnEfectivo };
