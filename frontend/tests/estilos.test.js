@@ -1,0 +1,167 @@
+// Estructura de las hojas de estilo (#71): las reglas de css/README en forma de prueba, para que
+// una hoja nueva no vuelva a redefinir el reset, repetir variables ni escribir colores a mano.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { join, relative, dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
+const CSS = join(RAIZ, 'css');
+
+const listar = (dir, ext) =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+        e.isDirectory() ? listar(join(dir, e.name), ext) : e.name.endsWith(ext) ? [join(dir, e.name)] : []
+    );
+
+const hojas = listar(CSS, '.css').map((ruta) => ({
+    ruta,
+    nombre: relative(CSS, ruta).replaceAll('\\', '/'),
+    texto: readFileSync(ruta, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+}));
+const htmls = listar(join(RAIZ, 'html'), '.html').map((ruta) => ({
+    nombre: relative(RAIZ, ruta).replaceAll('\\', '/'),
+    texto: readFileSync(ruta, 'utf8')
+}));
+const scripts = listar(join(RAIZ, 'js'), '.js').map((ruta) => ({
+    nombre: relative(RAIZ, ruta).replaceAll('\\', '/'),
+    texto: readFileSync(ruta, 'utf8')
+}));
+
+// Selectores de una hoja, con las llaves anidadas (@media) y sin los @keyframes
+function selectoresDe(texto) {
+    const salida = [];
+    const recorrer = (t) => {
+        let i = 0;
+        while (i < t.length) {
+            const abre = t.indexOf('{', i);
+            if (abre < 0) break;
+            let nivel = 1;
+            let j = abre + 1;
+            while (nivel > 0 && j < t.length) {
+                if (t[j] === '{') nivel++;
+                else if (t[j] === '}') nivel--;
+                j++;
+            }
+            const cabecera = t.slice(i, abre).trim();
+            const cuerpo = t.slice(abre + 1, j - 1);
+            if (cabecera.startsWith('@media')) recorrer(cuerpo);
+            else if (!cabecera.startsWith('@'))
+                for (const s of cabecera.split(',')) salida.push(s.trim().replace(/\s+/g, ' '));
+            i = j;
+        }
+    };
+    recorrer(texto);
+    return salida;
+}
+
+// Los valores de las declaraciones (lo que va después de "propiedad:"), sin las URL de los url(...)
+function valoresDe(texto) {
+    const valores = [];
+    for (const m of texto.matchAll(/(?:^|[;{\s])([a-z-]+)\s*:\s*([^;{}]+?)\s*(?:;|(?=\}))/g)) {
+        valores.push({ propiedad: m[1], valor: m[2].replace(/url\([^)]*\)/g, '') });
+    }
+    return valores;
+}
+
+test('el único :root está en base/variables.css', () => {
+    const conRoot = hojas.filter((h) => /:root\b/.test(h.texto)).map((h) => h.nombre);
+    assert.deepEqual(conRoot, ['base/variables.css']);
+    assert.equal(hojas.find((h) => h.nombre === 'base/variables.css').texto.match(/:root\b/g).length, 1);
+});
+
+test('solo base/reset.css redefine * y ninguna hoja redefine html o body sin una clase', () => {
+    for (const h of hojas) {
+        for (const s of selectoresDe(h.texto)) {
+            if (s === '*' || s.startsWith('* ')) assert.equal(h.nombre, 'base/reset.css', `${h.nombre}: "${s}"`);
+            assert.ok(!/^(html|body)$/.test(s), `${h.nombre} redefine "${s}": usa body.clase o body[data-vista]`);
+        }
+    }
+});
+
+test('los colores se escriben solo en base/variables.css', () => {
+    const nombrados = /(^|[\s,(])(white|black|gray|grey|red|blue|green|orange|yellow)(?=$|[\s,;)!])/i;
+    const sueltos = [];
+    for (const h of hojas.filter((x) => x.nombre !== 'base/variables.css')) {
+        for (const { propiedad, valor } of valoresDe(h.texto)) {
+            if (propiedad.startsWith('--')) continue;
+            if (/#[0-9a-f]{3,8}\b/i.test(valor) || /\brgba?\(/i.test(valor) || nombrados.test(valor)) {
+                sueltos.push(`${h.nombre}: ${propiedad}: ${valor}`);
+            }
+        }
+    }
+    assert.deepEqual(sueltos, []);
+});
+
+test('las familias de fuente salen de las variables', () => {
+    const sueltas = [];
+    for (const h of hojas.filter((x) => x.nombre !== 'base/variables.css')) {
+        for (const { propiedad, valor } of valoresDe(h.texto)) {
+            if (propiedad === 'font-family' && !/^(var\(--fuente-[a-z-]+\)|inherit)$/.test(valor)) {
+                sueltas.push(`${h.nombre}: ${valor}`);
+            }
+        }
+    }
+    assert.deepEqual(sueltas, []);
+});
+
+test('un selector no se define en dos hojas que se cargan en la misma página', () => {
+    // login, cerrado y catálogo son páginas aparte: cada una carga solo la suya. admin.css solo se carga
+    // en indexAdmin.html y le da su aspecto al panel pisando estas clases compartidas a propósito.
+    const PAGINAS_APARTE = ['vistas/login.css', 'vistas/cerrado.css', 'vistas/catalogo.css'];
+    const PISADOS_POR_ADMIN = new Set([
+        '.contenido',
+        '.modal-header',
+        '.close-btn',
+        '.custom-modal-visible',
+        '.modal-overlay-visible'
+    ]);
+    const dondeEsta = new Map();
+    for (const h of hojas.filter((x) => !PAGINAS_APARTE.includes(x.nombre))) {
+        for (const s of new Set(selectoresDe(h.texto))) {
+            if (!dondeEsta.has(s)) dondeEsta.set(s, []);
+            dondeEsta.get(s).push(h.nombre);
+        }
+    }
+    const repetidos = [];
+    for (const [s, en] of dondeEsta) {
+        if (en.length < 2) continue;
+        if (PISADOS_POR_ADMIN.has(s) && en.includes('componentes/admin.css')) continue;
+        repetidos.push(`${s}  →  ${en.join(', ')}`);
+    }
+    assert.deepEqual(repetidos, []);
+});
+
+test('el HTML y el JS no usan style en línea, salvo display:none que cambia el JS', () => {
+    const permitido = /^display:\s*none;?$/;
+    const usos = [];
+    for (const a of [...htmls, ...scripts]) {
+        for (const m of a.texto.matchAll(/\bstyle=(["'])(.*?)\1/g)) {
+            if (!permitido.test(m[2].trim())) usos.push(`${a.nombre}: style="${m[2]}"`);
+        }
+    }
+    assert.deepEqual(usos, []);
+});
+
+test('hay una sola librería de íconos: Font Awesome', () => {
+    const boxicons = [...htmls, ...scripts].filter((a) => /boxicons|\bbx[sl]?-[a-z]|class=['"]bx\b/.test(a.texto));
+    assert.deepEqual(
+        boxicons.map((a) => a.nombre),
+        []
+    );
+});
+
+test('todas las hojas enlazadas existen y ninguna hoja queda sin enlazar', () => {
+    const enlazadas = new Set();
+    const faltan = [];
+    for (const h of htmls) {
+        for (const m of h.texto.matchAll(/<link[^>]+href=["']\.\.\/css\/([^"']+)["']/g)) {
+            enlazadas.add(m[1]);
+            if (!existsSync(resolve(CSS, m[1]))) faltan.push(`${h.nombre}: ${m[1]}`);
+        }
+    }
+    assert.deepEqual(faltan, []);
+    const sinEnlazar = hojas.map((h) => h.nombre).filter((n) => !enlazadas.has(n));
+    // fuentes.css la importa nadie: se enlaza desde las páginas principales como las demás
+    assert.deepEqual(sinEnlazar, []);
+});

@@ -23,8 +23,7 @@ async function cargarJuegos() {
         renderizarJuegos(todosLosJuegos);
     } catch (error) {
         console.error(error);
-        contenedor.innerHTML =
-            '<p class="catalogo-aviso">No se pudieron cargar los juegos.</p>';
+        contenedor.innerHTML = '<p class="catalogo-aviso">No se pudieron cargar los juegos.</p>';
     }
 }
 
@@ -64,8 +63,7 @@ function renderizarJuegos(juegos) {
     contenedor.innerHTML = '';
 
     if (juegos.length === 0) {
-        contenedor.innerHTML =
-            '<p class="catalogo-aviso catalogo-aviso-vacio">No hay juegos en esta categoría.</p>';
+        contenedor.innerHTML = '<p class="catalogo-aviso catalogo-aviso-vacio">No hay juegos en esta categoría.</p>';
         return;
     }
 

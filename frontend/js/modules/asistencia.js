@@ -101,8 +101,7 @@ const renderizarTablas = () => {
     });
 
     if (contadorTurnos === 0) {
-        tbodyTurnos.innerHTML =
-            '<tr><td colspan="5" class="celda-vacia">No hay turnos pendientes.</td></tr>';
+        tbodyTurnos.innerHTML = '<tr><td colspan="5" class="celda-vacia">No hay turnos pendientes.</td></tr>';
     }
 
     if (asistenciasHoy.length === 0) {
@@ -112,12 +111,12 @@ const renderizarTablas = () => {
         asistenciasHoy.forEach((asist) => {
             const tr = document.createElement('tr');
 
-            let claseEstado = 'estado-asistencia-normal';
-            if (asist.estado === 'FALTA') claseEstado = 'estado-asistencia-falta';
-            if (asist.estado === 'PERMISO') claseEstado = 'estado-asistencia-permiso';
+            let claseEstadoHTML = 'estado-asistencia-normal';
+            if (asist.estado === 'FALTA') claseEstadoHTML = 'estado-asistencia-falta';
+            if (asist.estado === 'PERMISO') claseEstadoHTML = 'estado-asistencia-permiso';
 
             const descuentoAtrasoHTML = etiquetaDescuento(asist.DescuentoAtraso);
-            const estadoHTML = `<span class="estado-asistencia ${claseEstado}">${escaparHTML(asist.estado)}</span>${descuentoAtrasoHTML}`;
+            const estadoHTML = `<span class="estado-asistencia ${claseEstadoHTML}">${escaparHTML(asist.estado)}</span>${descuentoAtrasoHTML}`;
 
             const checkIconHTML = asist.aprobado
                 ? '<i class="fa-solid fa-circle-check status-aprobado" title="Aprobado"></i>'

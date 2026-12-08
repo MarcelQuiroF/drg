@@ -106,3 +106,7 @@
 .modal-header.modal-cabecera-azul-gris .close-btn {
     color: var(--blanco);
 }
+
+.icono-negro {
+    color: var(--negro);
+}

@@ -432,8 +432,7 @@ const renderizarReservas = async (tbody, reservas) => {
     }
 
     if (reservas.length === 0) {
-        tbody.innerHTML =
-            '<tr><td colspan="6" class="texto-centrado p-30">No hay reservas programadas.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" class="texto-centrado p-30">No hay reservas programadas.</td></tr>';
         return;
     }
 
@@ -472,9 +471,7 @@ const renderizarReservas = async (tbody, reservas) => {
             ? ` <span class="supera-capacidad" title="La mesa tiene capacidad para ${escaparHTML(capacidad)}">⚠</span>`
             : '';
         const personasHTML =
-            personas == null
-                ? '<span class="color-secundario">—</span>'
-                : `${escaparHTML(personas)}${marcaHTML}`;
+            personas == null ? '<span class="color-secundario">—</span>' : `${escaparHTML(personas)}${marcaHTML}`;
 
         tr.innerHTML = `
             <td>
