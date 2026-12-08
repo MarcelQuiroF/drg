@@ -86,14 +86,28 @@ describe('T9c · editar una reserva', () => {
         expect(res.body.data.estado).toBe('CANCELADA');
     });
 
-    test.failing('mandar la misma mesa_id como texto, como lo hace el formulario, responde 200 (#50)', async () => {
+    test('T9d · mandar la misma mesa_id como texto, como lo hace el formulario, responde 200 (#50)', async () => {
         const mesa = await mesaLibre();
         const reserva = (await reservar(mesa, minutos(24 * 60))).body;
         const res = await api
             .put(`/reservas/${reserva.id}`)
             .send({ cliente_id: cliente.id, mesa_id: String(mesa.id), hora: reserva.hora });
-        // hoy 500: la reserva choca consigo misma y "5" !== 5
         expect(res.status).toBe(200);
+    });
+
+    test('mover una reserva a otra mesa ocupada, con mesa_id como texto, responde 409 (#50)', async () => {
+        const hora = minutos(24 * 60);
+        const origen = await mesaLibre();
+        const destino = await mesaLibre();
+        const reserva = await reservar(origen, hora);
+        expect(reserva.status).toBe(201);
+        expect((await reservar(destino, hora)).status).toBe(201);
+
+        const res = await api.put(`/reservas/${reserva.body.id}`).send({ mesa_id: String(destino.id) });
+
+        expect(res.status).toBe(409);
+        expect(res.body.message).toBe('La mesa ya tiene una reserva en ese horario.');
+        await expect(Reserva.findByPk(reserva.body.id)).resolves.toMatchObject({ mesa_id: origen.id });
     });
 
     test('mandar la misma mesa_id como número responde 200', async () => {
@@ -117,19 +131,31 @@ describe('T9c · editar una reserva', () => {
         await moverHora(reserva.id, pasada);
         const res = await api
             .put(`/reservas/${reserva.id}`)
-            .send({ mesa_id: mesa.id, hora: pasada.toISOString(), estado: 'LLEGO' });
+            .send({ mesa_id: String(mesa.id), hora: pasada.toISOString(), estado: 'LLEGO' });
         // #50 temía que fallara la validación isFuture: no pasa, porque Sequelize solo valida
         // los campos que cambian y la hora es la misma
         expect(res.status).toBe(200);
+        expect(res.body.data.estado).toBe('LLEGO');
+    });
+
+    test('cambiar la hora por otra en el pasado responde 400', async () => {
+        const reserva = (await reservar(await mesaLibre(), minutos(24 * 60))).body;
+        await moverHora(reserva.id, minutos(-5));
+        const res = await api.put(`/reservas/${reserva.id}`).send({ hora: minutos(-10).toISOString() });
+        expect(res.status).toBe(400);
     });
 });
 
 describe('Cancelar una reserva (RF-28)', () => {
-    test.failing('DELETE deja la reserva en estado CANCELADA, no la borra (#50)', async () => {
+    test('R4 · DELETE deja la reserva en estado CANCELADA y la quita de la lista de pendientes (#50)', async () => {
         const reserva = (await reservar(await mesaLibre(), minutos(24 * 60))).body;
         expect((await api.delete(`/reservas/${reserva.id}`)).status).toBe(200);
-        const guardada = await Reserva.findByPk(reserva.id); // hoy null: soft delete
-        expect(guardada).toMatchObject({ estado: 'CANCELADA' });
+        const detalle = await api.get(`/reservas/${reserva.id}`);
+        expect(detalle.status).toBe(200);
+        expect(detalle.body).toMatchObject({ estado: 'CANCELADA' });
+        const listado = await api.get('/reservas');
+        expect(listado.status).toBe(200);
+        expect(listado.body.map((r) => r.id)).not.toContain(reserva.id);
     });
 });
 
