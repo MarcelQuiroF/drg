@@ -7,6 +7,10 @@
             <i class='bx bx-search-alt-2'></i>
             <input type="text" id="admin-search-input" placeholder="Buscar producto...">
         </div>
+        <!-- Tamaños de juego con su precio y su color (#37, RF-57) -->
+        <button class="btn-add" id="btn-tamanos">
+            <i class='bx bx-purchase-tag'></i> Tamaños
+        </button>
         <button class="btn-add" id="btn-nuevo-producto">
             <i class='bx bx-plus'></i> Agregar Producto
         </button>
@@ -68,9 +72,15 @@
                         <input type="text" id="prod-nombre" placeholder="Ej: Pizza Napolitana">
                     </div>
 
-                    <div class="admin-form-group">
+                    <div class="admin-form-group" id="grupo-precio">
                         <label>Precio (Bs):</label>
                         <input type="number" id="prod-precio" placeholder="0.00" step="0.01">
+                    </div>
+
+                    <!-- Un juego no tiene precio propio: sale de su tamaño (#37) -->
+                    <div class="admin-form-group" id="grupo-tamano" style="display: none;">
+                        <label for="prod-tamano">Tamaño (de ahí sale el precio):</label>
+                        <select id="prod-tamano"></select>
                     </div>
 
                     <div class="admin-form-row">
@@ -143,6 +153,52 @@
 </div>
 
 
+<!-- Panel de tamaños de juego (#37, D3): crear, editar y desactivar -->
+<div id="tamanos-modal" class="custom-modal-hidden">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2>Tamaños de juego</h2>
+            <span id="close-tamanos-modal" class="close-btn">&times;</span>
+        </div>
+        <p class="tamanos-ayuda">El precio del préstamo de un juego sale de su tamaño. Cambiar un precio afecta solo a los juegos que se presten desde ahora: lo ya prestado conserva su precio.</p>
+
+        <div id="tamanos-lista" class="tamanos-lista"></div>
+
+        <div class="tamanos-form">
+            <h3 id="tamano-form-titulo">Nuevo tamaño</h3>
+            <div class="admin-form-row">
+                <div class="admin-form-group">
+                    <label for="tamano-nombre">Nombre:</label>
+                    <input type="text" id="tamano-nombre" maxlength="50" placeholder="Ej: Mediano">
+                </div>
+                <div class="admin-form-group">
+                    <label for="tamano-precio">Precio (Bs):</label>
+                    <input type="number" id="tamano-precio" min="0" step="0.01" placeholder="0.00">
+                </div>
+                <div class="admin-form-group">
+                    <label for="tamano-color">Color de la etiqueta:</label>
+                    <input type="color" id="tamano-color" value="#9e9e9e">
+                </div>
+            </div>
+            <p id="tamano-error-msg" class="error-text-hidden"></p>
+            <div class="modal-footer">
+                <button class="btn-secondary" id="btn-tamano-cancelar">Cancelar edición</button>
+                <button class="btn-primary" id="btn-tamano-guardar">Guardar tamaño</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<template id="template-tamano-fila">
+    <div class="tamano-fila">
+        <span class="etiqueta-tamano"></span>
+        <span class="tamano-precio"></span>
+        <span class="tamano-estado"></span>
+        <button class="btn-secondary btn-tamano-editar">Editar</button>
+        <button class="btn-secondary btn-tamano-activo"></button>
+    </div>
+</template>
+
 <template id="template-admin-card">
     <div class="contenedor-producto">
         <i class='bx bxs-pencil btn-edit-float'></i>
@@ -151,6 +207,7 @@
         <div class="prod-info">
             <div class="prod-name"></div>
             <div class="prod-cat"></div>
+            <span class="etiqueta-tamano" style="display: none;"></span>
         </div>
         <div class="prod-footer">
             <div class="price-box">

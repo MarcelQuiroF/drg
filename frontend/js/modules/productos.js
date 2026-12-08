@@ -4,6 +4,7 @@ import { cargarHTML, activarMenu, mostrarNotificacion, cerrarNotificacion, rutaI
 import { initMesas } from './mesas.js';
 import { abrirMoverOrden } from './moverOrden.js';
 import { abrirModalCobro, cerrarModalCobro } from './cobrar.js';
+import { pintarEtiquetaTamano } from '../tamanos.js';
 
 let ORDEN_ACTUAL_ID = null;
 // Promesa de la apertura en curso: mientras se abre la orden, los demás clics esperan a la
@@ -128,7 +129,9 @@ const renderizarCatalogo = (contenedor, items, esJuego) => {
         const clon = template.content.cloneNode(true);
 
         clon.querySelector('.nombre-producto').textContent = p.nombre;
+        // En un juego, `precio` es el de su tamaño (#37): lo que se cobra al prestarlo ahora
         clon.querySelector('.precio-producto').textContent = `Bs ${p.precio}`;
+        pintarEtiquetaTamano(clon.querySelector('.etiqueta-tamano'), esJuego ? p.tamano : null);
 
         const img = clon.querySelector('.img-producto');
 

@@ -1,0 +1,40 @@
+// Etiqueta de color del tamaño de un juego (#37): validación del color, contraste del texto y textos.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { colorSeguro, colorDeTexto, textoOpcionTamano, textoPrecio } from '../js/tamanos.js';
+
+test('colorSeguro acepta solo #RRGGBB y lo devuelve en mayúsculas', () => {
+    assert.equal(colorSeguro('#1e88e5'), '#1E88E5');
+    assert.equal(colorSeguro('#9E9E9E'), '#9E9E9E');
+});
+
+test('colorSeguro rechaza cualquier otra cosa (un color mal guardado no inyecta CSS)', () => {
+    for (const malo of [
+        '1E88E5',
+        '#FFF',
+        '#GGGGGG',
+        'red',
+        'red;background:url(x)',
+        '#1E88E5;x',
+        '',
+        null,
+        undefined,
+        123
+    ]) {
+        assert.equal(colorSeguro(malo), null, String(malo));
+    }
+});
+
+test('colorDeTexto: texto claro sobre un fondo oscuro y oscuro sobre uno claro', () => {
+    assert.equal(colorDeTexto('#000000'), '#FFFFFF');
+    assert.equal(colorDeTexto('#C62828'), '#FFFFFF');
+    assert.equal(colorDeTexto('#FFFFFF'), '#212121');
+    assert.equal(colorDeTexto('#FFEB3B'), '#212121');
+    assert.equal(colorDeTexto('no es un color'), '#212121');
+});
+
+test('textos de la opción del selector y del precio', () => {
+    assert.equal(textoOpcionTamano({ nombre: 'Mediano', precio: '15.00' }), 'Mediano · Bs 15.00');
+    assert.equal(textoOpcionTamano({ nombre: 'Chico', precio: 7.5 }), 'Chico · Bs 7.50');
+    assert.equal(textoPrecio(null), 'Bs 0.00');
+});
