@@ -8,8 +8,9 @@
 </head>
 <body>
 
-    <!-- Apertura y cierre del día (#34). El estado sale del servidor (GET /jornadas/actual), no del
-         localStorage: cualquier navegador ve lo mismo. Lo maneja js/cerrado.js. -->
+    <!-- Apertura, cierre y reapertura del día (#34, #35). El estado sale del servidor
+         (GET /jornadas/actual), no del localStorage: cualquier navegador ve lo mismo. Lo maneja
+         js/cerrado.js. -->
     <div class="card">
         <div class="card-image">
             <img src="../assets/imagenes/imagenDragonCerrado.svg" alt="Logo Dragon">
@@ -25,6 +26,9 @@
 
             <div id="resumen-dia" class="resumen" hidden></div>
 
+            <!-- Reaperturas del día (#35): quién, cuándo y por qué -->
+            <ul id="reaperturas" class="reaperturas" hidden></ul>
+
             <div id="ordenes-abiertas" class="aviso-ordenes" hidden></div>
 
             <form id="form-dia" class="form-dia" hidden>
@@ -34,6 +38,19 @@
                 <p class="error-dia" id="error-dia" hidden></p>
                 <button type="submit" class="btn btn-editar" id="btn-dia">…</button>
             </form>
+
+            <!-- Reabrir el último día cerrado (#35, RF-56): firma el administrador, con un motivo -->
+            <details id="reabrir" class="reabrir" hidden>
+                <summary>Reabrir este día (administrador)</summary>
+                <form id="form-reabrir" class="form-dia">
+                    <p class="card-text">El administrador escribe el motivo, su CI y su contraseña.</p>
+                    <input type="text" id="reabrir-motivo" placeholder="Motivo" maxlength="255" required>
+                    <input type="text" id="reabrir-ci" placeholder="CI del administrador" autocomplete="off" required>
+                    <input type="password" id="reabrir-contrasenia" placeholder="Contraseña" autocomplete="off" required>
+                    <p class="error-dia" id="error-reabrir" hidden></p>
+                    <button type="submit" class="btn btn-editar" id="btn-reabrir">REABRIR EL DÍA</button>
+                </form>
+            </details>
 
             <div class="buttons-container">
                 <button class="btn btn-salir" id="btn-salir">SALIR</button>

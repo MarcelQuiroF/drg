@@ -1,12 +1,12 @@
 'use strict';
 
-// Apertura y cierre del día en el servidor (#34, RF-22, RN-16). Antes el cierre se guardaba solo
-// en el localStorage de un navegador: otro navegador no lo veía y el servidor seguía aceptando
-// órdenes (§4.7, T15).
+// Apertura, cierre y reapertura del día en el servidor (#34, #35, RF-22, RF-56, RN-16). Antes el
+// cierre se guardaba solo en el localStorage de un navegador: otro navegador no lo veía y el servidor
+// seguía aceptando órdenes (§4.7, T15).
 const { comoRol, USUARIOS, cobrarEnEfectivo } = require('../soporte/api');
 const { producto, juego, mesaLibre } = require('../soporte/datos');
 const { abrirDiaDePrueba } = require('../soporte/baseDePruebas');
-const { Jornada, Orden, Empleado, sequelize } = require('../../src/models');
+const { Jornada, JornadaReapertura, Orden, Empleado, sequelize } = require('../../src/models');
 const reloj = require('../../src/utils/reloj');
 const { fechaLocal } = require('../../src/utils/fechas');
 
@@ -15,6 +15,7 @@ let cajero;
 let admin;
 let idCajero;
 let idMesero;
+let idAdmin;
 
 beforeAll(async () => {
     mesero = await comoRol('MESERO');
@@ -22,6 +23,7 @@ beforeAll(async () => {
     admin = await comoRol('ADMIN');
     idCajero = (await Empleado.findOne({ where: { ci: USUARIOS.CAJERO.ci } })).id;
     idMesero = (await Empleado.findOne({ where: { ci: USUARIOS.MESERO.ci } })).id;
+    idAdmin = (await Empleado.findOne({ where: { ci: USUARIOS.ADMIN.ci } })).id;
 });
 
 // Cada prueba empieza como el local por la mañana: sin órdenes abiertas y con el día de hoy
@@ -375,5 +377,236 @@ describe('D7 · cerrar mientras se abren órdenes (carrera)', () => {
         const [a, b] = await Promise.all([cerrar(mesero, 'MESERO'), cerrar(cajero, 'CAJERO')]);
         expect([a.status, b.status].sort()).toEqual([200, 409]);
         expect([a, b].find((r) => r.status === 409).body.message).toMatch(/No hay un día abierto/);
+    });
+});
+
+describe('D8 · reabrir un día cerrado (RF-56, #35)', () => {
+    const MOTIVO = 'Llegó un cliente después del cierre';
+    const reabrir = (api, id, rol = 'ADMIN', motivo = MOTIVO) =>
+        api.post(`/jornadas/${id}/reabrir`).send({ ...credenciales(rol), motivo });
+    const UN_DIA = 24 * 60 * 60 * 1000;
+
+    // Cierra el día de hoy por la API y devuelve la jornada cerrada (con su resumen)
+    async function cerrarHoy() {
+        const res = await cerrar(mesero);
+        expect(res.status).toBe(200);
+        return res.body.jornada;
+    }
+
+    // Una jornada de hace `dias` días, ya cerrada por el cajero, insertada en la base
+    async function jornadaCerradaHace(dias) {
+        const instante = new Date(Date.now() - dias * UN_DIA);
+        const [[fila]] = await sequelize.query(
+            `INSERT INTO jornada (fecha, abierta_por, abierta_en, cerrada_por, cerrada_en, resumen, "createdAt", "updatedAt")
+             VALUES (:fecha, :id, :abierta, :id, :cerrada, '{"ordenes":0,"ingresos":0}', now(), now())
+             RETURNING id`,
+            {
+                replacements: {
+                    fecha: fechaLocal(instante),
+                    id: idCajero,
+                    abierta: instante,
+                    cerrada: new Date(instante.getTime() + 60 * 60 * 1000)
+                }
+            }
+        );
+        return fila.id;
+    }
+
+    // Retrasa cada Jornada.findOne del servicio: así dos pedidos a la vez leen antes de que alguno
+    // escriba, y la carrera no depende de la suerte.
+    function conPausaAlLeer(ms = 300) {
+        const original = Jornada.findOne.bind(Jornada);
+        jest.spyOn(Jornada, 'findOne').mockImplementation(async (...args) => {
+            const resultado = await original(...args);
+            await new Promise((r) => setTimeout(r, ms));
+            return resultado;
+        });
+    }
+
+    const abiertas = () => Jornada.count({ where: { cerrada_en: null } });
+
+    test('el ADMIN reabre con un motivo: la misma jornada vuelve a abierta, se toman y cobran órdenes y queda la reapertura', async () => {
+        const orden = await ordenCon(mesero, { productos: [['Cappuccino', 1]] });
+        expect((await cobrarEnEfectivo(cajero, orden.id)).status).toBe(200);
+        const cerrada = await cerrarHoy();
+
+        const res = await reabrir(admin, cerrada.id);
+        expect(res.status).toBe(200);
+        expect(res.body.message).toBe('Día reabierto.');
+        expect(res.body.jornada).toEqual(
+            expect.objectContaining({ id: cerrada.id, cerrada_en: null, cerrada_por: null, resumen: null })
+        );
+        expect(await Jornada.count()).toBe(1);
+
+        // Se vuelven a aceptar órdenes y cobros
+        const otra = await ordenCon(mesero, { productos: [['Cappuccino', 1]] });
+        expect((await cobrarEnEfectivo(cajero, otra.id)).status).toBe(200);
+
+        // El estado del día muestra quién reabrió, cuándo, por qué y el cierre que se deshizo
+        const estado = (await mesero.get('/jornadas/actual')).body;
+        expect(estado.abierta).toBe(true);
+        expect(estado.jornada.reaperturas).toEqual([
+            expect.objectContaining({
+                jornada_id: cerrada.id,
+                reabierta_por: idAdmin,
+                motivo: MOTIVO,
+                cierre_anterior_por: idCajero,
+                cierre_anterior_en: cerrada.cerrada_en,
+                resumen_anterior: cerrada.resumen,
+                reabridor: expect.objectContaining({ id: idAdmin }),
+                cerradorAnterior: expect.objectContaining({ id: idCajero })
+            })
+        ]);
+        const { reabierta_en } = estado.jornada.reaperturas[0];
+        expect(new Date(reabierta_en).getTime()).toBeGreaterThanOrEqual(new Date(cerrada.cerrada_en).getTime());
+    });
+
+    test('el mesero presta la pantalla y el ADMIN firma: queda registrado el ADMIN, no el dueño de la sesión', async () => {
+        const cerrada = await cerrarHoy();
+        const res = await reabrir(mesero, cerrada.id, 'ADMIN');
+        expect(res.status).toBe(200);
+        expect(res.body.jornada.reaperturas[0].reabierta_por).toBe(idAdmin);
+    });
+
+    test('con la firma de un CAJERO o un MESERO, o la contraseña incorrecta: 403 y el día sigue cerrado', async () => {
+        const cerrada = await cerrarHoy();
+        for (const rol of ['CAJERO', 'MESERO']) {
+            const res = await reabrir(cajero, cerrada.id, rol);
+            expect(res.status).toBe(403);
+            expect(res.body.message).toMatch(/dia\.reabrir/);
+        }
+        const mal = await cajero
+            .post(`/jornadas/${cerrada.id}/reabrir`)
+            .send({ ci: USUARIOS.ADMIN.ci, contrasenia: 'mal', motivo: MOTIVO });
+        expect(mal.status).toBe(403);
+
+        expect((await mesero.get('/jornadas/actual')).body.abierta).toBe(false);
+        expect(await JornadaReapertura.count()).toBe(0);
+    });
+
+    test('sin motivo, con un motivo vacío o de más de 255 caracteres: 400 y nada cambia', async () => {
+        const cerrada = await cerrarHoy();
+        const sinMotivo = await admin.post(`/jornadas/${cerrada.id}/reabrir`).send(credenciales('ADMIN'));
+        expect(sinMotivo.status).toBe(400);
+        expect(sinMotivo.body.message).toMatch(/motivo/);
+        expect((await reabrir(admin, cerrada.id, 'ADMIN', '   ')).status).toBe(400);
+        expect((await reabrir(admin, cerrada.id, 'ADMIN', 'x'.repeat(256))).status).toBe(400);
+
+        expect((await mesero.get('/jornadas/actual')).body.abierta).toBe(false);
+        expect(await JornadaReapertura.count()).toBe(0);
+        // El límite exacto sí se acepta
+        expect((await reabrir(admin, cerrada.id, 'ADMIN', 'x'.repeat(255))).status).toBe(200);
+    });
+
+    test('reabrir, cobrar otra orden y volver a cerrar: el resumen se recalcula y coincide con el dashboard; el anterior queda en la reapertura', async () => {
+        // Sin los cobros de las otras pruebas de este archivo (el dashboard cuenta todo el día)
+        await sequelize.query('UPDATE orden SET "deletedAt" = now() WHERE "deletedAt" IS NULL');
+        const o1 = await ordenCon(mesero, { productos: [['Cappuccino', 2]] });
+        expect((await cobrarEnEfectivo(cajero, o1.id)).status).toBe(200);
+        const primera = await cerrarHoy();
+        expect(primera.resumen).toEqual(expect.objectContaining({ ordenes: 1, ingresos: 36 }));
+
+        expect((await reabrir(admin, primera.id)).status).toBe(200);
+        const o2 = await ordenCon(mesero, { juegos: [['Catan', 1]] });
+        const total2 = Number((await mesero.get(`/ordenes/${o2.id}`)).body.total);
+        const pago = await cajero.post(`/ordenes/${o2.id}/finalizar`).send({ pagos: [{ tipo: 'QR', monto: total2 }] });
+        expect(pago.status).toBe(200);
+        const segunda = await cerrarHoy();
+
+        // El resumen nuevo incluye lo de antes y lo de después de la reapertura
+        expect(segunda.resumen).toEqual(
+            expect.objectContaining({ ordenes: 2, ingresos: 36 + total2, efectivo: 36, qr: total2 })
+        );
+        const hoy = fechaLocal();
+        const dashboard = (await admin.get(`/reportes/dashboard?inicio=${hoy}&fin=${hoy}`)).body.totales;
+        expect(segunda.resumen).toEqual(
+            expect.objectContaining({
+                ordenes: dashboard.ordenes,
+                ingresos: dashboard.ingresos,
+                efectivo: dashboard.efectivo,
+                qr: dashboard.qr
+            })
+        );
+        expect(segunda.reaperturas[0].resumen_anterior).toEqual(primera.resumen);
+
+        // Una segunda reapertura agrega otra fila, en orden, con el segundo cierre
+        expect((await reabrir(admin, primera.id, 'ADMIN', 'Faltó anotar una venta')).status).toBe(200);
+        const { reaperturas } = (await admin.get('/jornadas/actual')).body.jornada;
+        expect(reaperturas.map((r) => r.motivo)).toEqual([MOTIVO, 'Faltó anotar una venta']);
+        expect(reaperturas[1].resumen_anterior).toEqual(segunda.resumen);
+    });
+
+    test('reabrir un día cuando otro está abierto: 409 y nada cambia', async () => {
+        const ayer = await jornadaCerradaHace(1);
+        const res = await reabrir(admin, ayer);
+        expect(res.status).toBe(409);
+        expect(res.body.message).toMatch(/sigue abierto/);
+        expect(await abiertas()).toBe(1);
+        expect((await Jornada.findByPk(ayer)).cerrada_en).not.toBeNull();
+        expect(await JornadaReapertura.count()).toBe(0);
+    });
+
+    test('solo el último día: uno anterior responde 409; uno ya abierto, 409; un id que no existe, 404', async () => {
+        const ayer = await jornadaCerradaHace(1);
+        const hoy = await cerrarHoy();
+
+        const anterior = await reabrir(admin, ayer);
+        expect(anterior.status).toBe(409);
+        expect(anterior.body.message).toMatch(/último día/);
+        expect(await abiertas()).toBe(0);
+
+        expect((await reabrir(admin, hoy.id)).status).toBe(200);
+        const yaAbierto = await reabrir(admin, hoy.id);
+        expect(yaAbierto.status).toBe(409);
+        expect(yaAbierto.body.message).toMatch(/ya está abierto/);
+
+        expect((await reabrir(admin, 999999)).status).toBe(404);
+        expect(await JornadaReapertura.count()).toBe(1);
+    });
+
+    test('la base sigue sin dejar dos días abiertos ni una reapertura sin motivo (aunque sea a mano)', async () => {
+        const ayer = await jornadaCerradaHace(1);
+        // Hoy queda abierto (beforeEach): reabrir ayer a mano choca con jornada_una_abierta
+        await expect(
+            sequelize.query('UPDATE jornada SET cerrada_en = NULL, cerrada_por = NULL WHERE id = :id', {
+                replacements: { id: ayer }
+            })
+        ).rejects.toMatchObject({ parent: expect.objectContaining({ constraint: 'jornada_una_abierta' }) });
+
+        await expect(
+            sequelize.query(
+                `INSERT INTO jornada_reapertura (jornada_id, reabierta_por, reabierta_en, motivo, cierre_anterior_por,
+                     cierre_anterior_en, "createdAt", "updatedAt")
+                 VALUES (:id, :admin, now(), '  ', :admin, now(), now(), now())`,
+                { replacements: { id: ayer, admin: idAdmin } }
+            )
+        ).rejects.toMatchObject({ parent: expect.objectContaining({ constraint: 'jornada_reapertura_motivo' }) });
+    });
+
+    test('dos reaperturas del mismo día a la vez: una reabre (200), la otra recibe 409 y queda una sola reapertura', async () => {
+        const cerrada = await cerrarHoy();
+        conPausaAlLeer();
+        const respuestas = await Promise.all([
+            reabrir(admin, cerrada.id),
+            reabrir(cajero, cerrada.id, 'ADMIN', 'Otro motivo')
+        ]);
+        expect(respuestas.map((r) => r.status).sort()).toEqual([200, 409]);
+        expect(respuestas.find((r) => r.status === 409).body.message).toMatch(/ya está abierto/);
+        expect(await JornadaReapertura.count()).toBe(1);
+        expect(await abiertas()).toBe(1);
+    });
+
+    test('reabrir el último día y abrir el de hoy a la vez: uno gana y nunca quedan dos días abiertos', async () => {
+        // El último día es ayer y hoy todavía no se abrió
+        await sequelize.query('DELETE FROM jornada');
+        const ayer = await jornadaCerradaHace(1);
+        conPausaAlLeer();
+        const [reapertura, apertura] = await Promise.all([reabrir(admin, ayer), abrir(cajero)]);
+
+        expect([reapertura.status, apertura.status].sort()).toEqual(
+            reapertura.status === 200 ? [200, 409] : [201, 409]
+        );
+        expect(await abiertas()).toBe(1);
+        expect(await JornadaReapertura.count()).toBe(reapertura.status === 200 ? 1 : 0);
     });
 });

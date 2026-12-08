@@ -29,4 +29,14 @@ async function cerrar(req, res, next) {
     }
 }
 
-module.exports = { actual, abrir, cerrar };
+// Reabrir un día cerrado (#35, RF-56): firma quien reabre (CI, contraseña y motivo)
+async function reabrir(req, res, next) {
+    try {
+        const jornada = await jornadaService.reabrir(req.params.id, req.body);
+        res.status(httpCodes.OK.code).json({ message: 'Día reabierto.', jornada });
+    } catch (error) {
+        next(error);
+    }
+}
+
+module.exports = { actual, abrir, cerrar, reabrir };
