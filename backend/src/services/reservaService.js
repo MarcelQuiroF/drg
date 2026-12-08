@@ -1,7 +1,8 @@
 const { Reserva, Cliente, Mesa, Configuracion } = require('../models');
 const { Op } = require('sequelize');
+const httpCodes = require('../utils/httpCodes');
 
-async function verificarDisponibilidad(mesaId, fechaHora, excludeReservaId = null) {
+async function verificarDisponibilidad(mesaId, fechaHora, excluirReservaId) {
     const configBuffer = await Configuracion.findOne({ where: { clave: 'ventana_bloqueo' } });
     const bufferMinutes = configBuffer ? configBuffer.valor : 120;
     const bufferMs = bufferMinutes * 60 * 1000;
@@ -13,7 +14,7 @@ async function verificarDisponibilidad(mesaId, fechaHora, excludeReservaId = nul
     const conflicto = await Reserva.findOne({
         where: {
             mesa_id: mesaId,
-            id: { [Op.ne]: excludeReservaId },
+            ...(excluirReservaId != null ? { id: { [Op.ne]: excluirReservaId } } : {}),
             estado: { [Op.in]: ['PENDIENTE', 'LLEGO'] },
             hora: {
                 [Op.between]: [rangoInicio, rangoFin]
@@ -98,18 +99,14 @@ async function actualizarReserva(id, datos) {
     const reserva = await Reserva.findByPk(id);
     if (!reserva) throw new Error('Reserva no encontrada.');
 
-    if (datos.hora || datos.mesa_id) {
-        const mesaId = datos.mesa_id || reserva.mesa_id;
-        const horaNueva = datos.hora || reserva.hora;
+    const mesaId = Number(datos.mesa_id ?? reserva.mesa_id);
+    const horaNueva = new Date(datos.hora ?? reserva.hora);
+    const cambiaHorario = mesaId !== Number(reserva.mesa_id) || horaNueva.getTime() !== reserva.hora.getTime();
 
-        const disponible = await verificarDisponibilidad(mesaId, horaNueva);
-
-        if (
-            !disponible &&
-            (mesaId !== reserva.mesa_id || new Date(horaNueva).getTime() !== new Date(reserva.hora).getTime())
-        ) {
-            throw new Error('La mesa ya tiene una reserva en ese horario.');
-        }
+    if (cambiaHorario && !(await verificarDisponibilidad(mesaId, horaNueva, reserva.id))) {
+        const error = new Error('La mesa ya tiene una reserva en ese horario.');
+        error.status = httpCodes.CONFLICT.code;
+        throw error;
     }
 
     const actualizada = await reserva.update(datos);
@@ -126,7 +123,7 @@ async function obtenerReservaPorId(id) {
 async function eliminarReserva(id) {
     const reserva = await Reserva.findByPk(id);
     if (!reserva) return null;
-    await reserva.destroy();
+    await reserva.update({ estado: 'CANCELADA' });
     return true;
 }
 

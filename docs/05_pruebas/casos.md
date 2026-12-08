@@ -99,11 +99,11 @@ Además de los casos del análisis, `tests/ordenes/` fija lo que ya funciona (�
 | T9 | Dos reservas que se cruzan en la misma mesa | ✅ | La segunda se rechaza | — | ✔ |
 | T9b | Dos reservas de la misma mesa separadas por más que `ventana_bloqueo` | ✅ | Las dos se crean | — | ✔ |
 | T9c | Editar una reserva: cambiar el estado, o reenviar la misma `mesa_id` como número | ✅ | 200 | — | ✔ |
-| T9d | Editar una reserva reenviando la misma `mesa_id` **como texto** (como lo hace el formulario) | 🐞 | 200 (hoy 500: la reserva choca consigo misma). El análisis la daba por buena porque se probó con un número | #50 | ✔ |
+| T9d | Editar una reserva reenviando la misma `mesa_id` **como texto** (como lo hace el formulario) | ✅ | 200. El ID se compara como número y reenviar la misma mesa y hora conserva el horario | #50 | ✔ |
 | T9e | Marcar LLEGO o CANCELADA una reserva cuya hora ya pasó, reenviando la misma hora | ✅ | 200. #50 temía un error de `isFuture`: no ocurre, porque Sequelize solo valida los campos que cambian | #50 | ✔ |
 | R2 | Abrir una orden en una mesa con reserva dentro de `ventana_llegada` | ✅ | La reserva pasa a LLEGÓ; fuera de la ventana sigue PENDIENTE; en `GET /mesas` la mesa aparece reservada (estado 3) | — | ✔ |
 | R3 | Reserva vencida (pasada la tolerancia de `minutos_tolerancia`) | ✅ | Pasa a EXPIRADA al listar las reservas, y la mesa reservada vuelve a libre al listar las mesas | RN-02 | ✔ |
-| R4 | Cancelar una reserva (`DELETE`) | 🐞 | La reserva queda en CANCELADA (RF-28). Hoy se borra (soft delete); lo que sí funciona (✅) es que el horario queda libre | #50 | ✔ |
+| R4 | Cancelar una reserva (`DELETE`) | ✅ | 200. El detalle conserva la reserva en `CANCELADA` (RF-28), la lista de pendientes la omite y el horario queda libre | #50 | ✔ |
 | PR1 | Cantidad de personas en la reserva (`tests/reservas/personas.test.js`) | ✅ | Se guarda y aparece en la lista (con `cantidadMaxima` de la mesa); es opcional (sin el campo, `""` o `null` = sin dato); `"2"` se acepta; se cambia y se borra al editar | #40 | ✔ |
 | PR2 | Cantidad de personas inválida | ✅ | 0, negativo, decimal, texto o fuera del rango de un entero: 400 y no se guarda (al crear y al editar). La base también lo rechaza (`CHECK reserva_personas_positiva`) | #40 | ✔ |
 | PR3 | Más personas que la capacidad de la mesa (⚠ decisión de Marcelo) | ✅ | Se guarda (201/200) y la respuesta trae `aviso`; justo la capacidad no avisa; al cambiar a una mesa más chica, avisa | #40 | ✔ |

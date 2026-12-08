@@ -558,14 +558,17 @@ async function manejarGuardarSettings() {
 const prepararEliminacionReserva = (id, nombre) => {
     RESERVA_ID_PARA_ELIMINAR = id;
     const modal = document.getElementById('delete-modal');
+    modal.querySelector('.modal-header h3').textContent = 'Confirmar cancelación';
     document.getElementById('delete-modal-message').innerHTML =
-        `¿Eliminar reserva de <strong>${escaparHTML(nombre)}</strong>?`;
+        `¿Cancelar reserva de <strong>${escaparHTML(nombre)}</strong>?`;
     modal.classList.replace('custom-modal-hidden', 'custom-modal-visible');
     document.getElementById('modal-overlay').classList.replace('modal-overlay-hidden', 'modal-overlay-visible');
 };
 
 const cerrarModalEliminar = () => {
-    document.getElementById('delete-modal').classList.replace('custom-modal-visible', 'custom-modal-hidden');
+    const modal = document.getElementById('delete-modal');
+    modal.classList.replace('custom-modal-visible', 'custom-modal-hidden');
+    modal.querySelector('.modal-header h3').textContent = 'Confirmar Eliminación';
     document.getElementById('modal-overlay').classList.replace('modal-overlay-visible', 'modal-overlay-hidden');
     RESERVA_ID_PARA_ELIMINAR = null;
 };
