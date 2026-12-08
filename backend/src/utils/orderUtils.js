@@ -1,4 +1,6 @@
-const { Orden, ContenedorProducto, ContenedorJuego, Descuento } = require('../models');
+const { Orden, ContenedorProducto, ContenedorJuego, Descuento, Cobro, sequelize } = require('../models');
+const { QueryTypes } = require('sequelize');
+const { aCentavos, textoBs } = require('./dinero');
 
 function errorConEstado(status, mensaje) {
     const error = new Error(mensaje);
@@ -60,13 +62,67 @@ async function actualizarTotalOrden(ordenId, transaction) {
     let finalTotal = subtotal - totalDescuento;
     if (finalTotal < 0) finalTotal = 0;
 
+    // #36: lo pagado nunca supera el total. Con pagos parciales, un descuento o quitar ítems podían
+    // dejar la orden con más dinero recibido que su total. Se comprueba aquí, en un solo lugar,
+    // porque todas las operaciones que cambian el total terminan llamando a esta función (con la
+    // orden bloqueada): si el total nuevo queda por debajo de lo pagado, 409 y la transacción se
+    // deshace entera.
+    const pagado = await pagadoDeOrden(ordenId, transaction);
+    if (aCentavos(finalTotal) < pagado) {
+        const error = errorConEstado(
+            409,
+            `El total quedaría en ${textoBs(aCentavos(finalTotal))} y ya se cobraron ${textoBs(pagado)}: ` +
+                'anule un cobro primero.'
+        );
+        error.datos = { codigo: 'PAGADO_SUPERA_TOTAL', total: aCentavos(finalTotal) / 100, pagado: pagado / 100 };
+        throw error;
+    }
+
     await orden.update({ total: finalTotal }, { transaction });
 
     return finalTotal;
 }
 
+// Centavos pagados de la orden: las líneas de sus cobros activos (#36). Con la orden bloqueada.
+async function pagadoDeOrden(ordenId, transaction) {
+    const [{ pagado }] = await sequelize.query(
+        `SELECT COALESCE(SUM(t.cantidad), 0) AS pagado
+         FROM contenedor_transaccion t
+         JOIN cobro c ON c.id = t.cobro_id AND c."deletedAt" IS NULL
+         WHERE c.orden_id = :ordenId AND t."deletedAt" IS NULL`,
+        { replacements: { ordenId }, type: QueryTypes.SELECT, transaction }
+    );
+    return aCentavos(pagado);
+}
+
+// #36: una unidad pagada en la cuenta por ítems ya es de alguien. No se puede bajar una línea por
+// debajo de sus unidades pagadas ni quitarla: el cobro apuntaría a algo que no existe (409).
+async function comprobarUnidadesPagadas(linea, nuevaCantidad, transaction) {
+    const columna = linea instanceof ContenedorProducto ? 'contenedor_producto_id' : 'contenedor_juego_id';
+    const [{ pagadas }] = await sequelize.query(
+        `SELECT COALESCE(SUM(i.cantidad), 0) AS pagadas
+         FROM cobro_item i JOIN cobro c ON c.id = i.cobro_id AND c."deletedAt" IS NULL
+         WHERE i.${columna} = :id`,
+        { replacements: { id: linea.id }, type: QueryTypes.SELECT, transaction }
+    );
+    if (nuevaCantidad < Number(pagadas)) {
+        const error = errorConEstado(
+            409,
+            `Ya se cobraron ${pagadas} unidad(es) de este ítem: anule ese cobro antes de quitarlas.`
+        );
+        error.datos = { codigo: 'ITEM_PAGADO', pagadas: Number(pagadas) };
+        throw error;
+    }
+}
+
+// Cobros activos de la orden (#36)
+const contarCobros = (ordenId, transaction) => Cobro.count({ where: { orden_id: ordenId }, transaction });
+
 module.exports = {
     errorConEstado,
+    pagadoDeOrden,
+    comprobarUnidadesPagadas,
+    contarCobros,
     bloquearOrden,
     actualizarTotalOrden
 };

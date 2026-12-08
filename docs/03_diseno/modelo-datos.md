@@ -42,6 +42,13 @@ erDiagram
     producto ||--o{ contenedor_producto : "producto_id"
     cliente |o--o{ contenedor_transaccion : "cliente_id"
     orden |o--o{ contenedor_transaccion : "orden_id"
+    cobro |o--o{ contenedor_transaccion : "cobro_id"
+    orden ||--o{ cobro : "orden_id"
+    empleado |o--o{ cobro : "registrado_por"
+    empleado |o--o{ cobro : "anulado_por"
+    cobro ||--o{ cobro_item : "cobro_id"
+    contenedor_producto |o--o{ cobro_item : "contenedor_producto_id"
+    contenedor_juego |o--o{ cobro_item : "contenedor_juego_id"
     empleado |o--o{ descuento : "empleado_id"
     empleado ||--o{ horario : "empleado_id"
     empleado ||--o{ jornada : "abierta_por"
@@ -113,9 +120,25 @@ erDiagram
         numeric precio_unitario
         varchar comentario "NULL"
     }
+    cobro {
+        int id PK
+        int orden_id FK
+        timestamptz fecha
+        int registrado_por FK "NULL"
+        int anulado_por FK "NULL"
+        timestamptz deletedAt "NULL"
+    }
+    cobro_item {
+        int id PK
+        int cobro_id FK
+        int contenedor_producto_id FK "NULL"
+        int contenedor_juego_id FK "NULL"
+        int cantidad
+    }
     contenedor_transaccion {
         int id PK
         int orden_id FK
+        int cobro_id FK "NULL"
         int cliente_id FK
         timestamptz fecha
         bool activo
@@ -201,6 +224,7 @@ erDiagram
         int id PK
         numeric total
         bool finalizado
+        timestamptz cobrada_en "NULL"
         int mesa_id FK
         text notas "NULL"
     }
@@ -275,12 +299,14 @@ erDiagram
 
 | Tabla | Para qué | Notas |
 |-------|----------|-------|
-| `orden` | Cuenta abierta de una mesa | `total` (se recalcula con precios actuales, #22), `finalizado`, `notas`. `mesa_id` admite nulos. No guarda qué empleado la abrió (#46) |
+| `orden` | Cuenta abierta de una mesa | `total` (se recalcula con precios actuales, #22), `finalizado`, `notas`. `mesa_id` admite nulos. No guarda qué empleado la abrió (#46). `cobrada_en` (desde #36): el momento en que quedó cobrada, con o sin pagos; `CHECK orden_cobrada_con_fecha`: va junto con `finalizado`. El dashboard y el cierre del día cuentan las órdenes por esta fecha, así una orden de total 0 también aparece |
 | `contenedor_producto` | Productos de una orden | `cantidad`, `comentario` y los contadores de la comanda: `cantidad_recibido`, `cantidad_preparando`, `cantidad_terminado`, `cantidad_enviado`. `precio_unitario` (`numeric(10,2)`): precio cobrado por unidad, fijado al agregar el ítem (#22, ADR-007) |
 | `contenedor_juego` | Juegos prestados en una orden | `cantidad`, `comentario`, `hora_inicio` y `hora_fin` (tipo `time`, sin fecha ni zona horaria; desde #27 las pone PostgreSQL con `LOCALTIME`, en hora de Bolivia). `precio_unitario` (`numeric(10,2)`): precio cobrado por unidad, fijado al agregar el juego (#22, ADR-007) |
 | `descuento` | Un descuento aplicado | `porcentaje` y `monto` (los dos obligatorios; el que no se usa va en 0) y `comentario` (el motivo: obligatorio para los nuevos desde #39, lo exige el servidor; en la base sigue admitiendo vacío por los descuentos viejos). `empleado_id` (desde #39): quién lo aplicó, FK a `empleado` con `RESTRICT`; nulo en los descuentos de antes. Se crea uno **nuevo** por cada vez que se aplica, aunque sea el mismo motivo: por eso el par (orden, descuento) de `orden_descuento` nunca se repite |
 | `orden_descuento` | Relación entre la orden y sus descuentos | Clave primaria compuesta y borrado lógico. Es la misma combinación que rompía `producto_categoria` (#78), pero aquí no falla: volver a aplicar un descuento quitado crea otro `descuento` (otro par). Lo vigila una prueba de #39 (DC5); si algún día se reutilizan descuentos (por ejemplo, un catálogo de descuentos fijos), hay que quitarle el borrado lógico como en #78 |
-| `contenedor_transaccion` | Pagos de una orden | `tipo` (`EFECTIVO` o `QR`, texto libre), `cantidad`, `fecha`, `activo` y `cliente_id` opcional. Anular un pago hace un borrado lógico; `activo` se guarda siempre en `true`. `orden_id` admite nulos y queda en `NULL` si se borra la orden |
+| `contenedor_transaccion` | Pagos de una orden: las líneas de cada cobro | `tipo` (`EFECTIVO` o `QR`, texto libre), `cantidad`, `fecha`, `activo` y `cliente_id` opcional. Anular un cobro hace un borrado lógico de sus líneas; `activo` se guarda siempre en `true`. `orden_id` admite nulos y queda en `NULL` si se borra la orden. `cobro_id` (desde #36): el cobro al que pertenece; `CHECK contenedor_transaccion_con_cobro`: solo un pago viejo sin orden puede quedar sin cobro |
+| `cobro` | Lo que paga **una persona** de una orden (#36, RF-18) | Sus líneas de pago (una EFECTIVO, una QR o las dos) están en `contenedor_transaccion`; el monto **no se guarda**: es la suma de sus líneas. `fecha`, `registrado_por` y `anulado_por` (FK a `empleado`, `RESTRICT`; nulos en los cobros migrados). Anular = borrado lógico (`deletedAt`). La migración `20261208110000-crear-cobro` creó un cobro por cada pago con orden que ya existía |
+| `cobro_item` | Unidades de una línea de la orden que cubrió un cobro (cuenta por ítems, #36) | `contenedor_producto_id` **o** `contenedor_juego_id` (`CHECK cobro_item_un_item`: exactamente uno) y `cantidad` (`CHECK cobro_item_cantidad_positiva`). Una línea aparece una vez por cobro (índices únicos parciales). Sin borrado lógico: las filas de un cobro anulado quedan como historial y no cuentan. "Una unidad no se cobra dos veces" es una suma (pagadas ≤ cantidad de la línea) y la sostiene el bloqueo de la orden, no un índice |
 
 ### Clientes y reservas
 
@@ -319,6 +345,10 @@ Desde la migración `20261125160000-alinear-base-con-modelos` (#28), lo que es *
 | `mesa` | `orden.mesa_id` | `SET NULL` |
 | `mesa` | sus `reserva` | `RESTRICT` (antes `CASCADE`, #28) |
 | `orden` | `contenedor_transaccion.orden_id` | `SET NULL` (el pago queda sin orden) |
+| `orden` | sus `cobro` | `RESTRICT` (historial: una orden con cobros no se borra físicamente, #36) |
+| `cobro` | sus líneas en `contenedor_transaccion` y sus `cobro_item` | `CASCADE` (son parte del cobro, #36) |
+| `contenedor_producto` o `contenedor_juego` | los `cobro_item` que los cubren | `RESTRICT` (#36) |
+| `empleado` | los `cobro` que registró o anuló | `RESTRICT` (#36) |
 | `orden` | `contenedor_producto`, `contenedor_juego`, `orden_descuento` | `CASCADE` (son parte de la orden) |
 | `cliente` | sus `reserva` | `RESTRICT` (antes `CASCADE`, #28) |
 | `cliente` | `contenedor_transaccion.cliente_id` | `SET NULL` |
@@ -345,7 +375,7 @@ Las diferencias encontradas en #11 y en las pruebas (T4, T11, C2, C3) se resolvi
 | `orden.finalizado`, `asistencia.aprobado` | Por defecto `true` en la base y `false` en el modelo | la base (migración) | `DEFAULT false` |
 | Claves foráneas de `asistencia`, de los ítems de venta y de `reserva` | `ON DELETE CASCADE` | la base (migración) | `RESTRICT` (sección 4) |
 
-Siguen sin lista de valores en la base `asistencia.estado`, `contenedor_transaccion.tipo` y `empleado.rol` (texto libre). La app valida `estado`, `tipo` (#21) y `rol` (#109). `producto.zona` tiene un `CHECK` desde #32 (migración `20261125180000-cerrar-zonas-de-producto`, que normalizó los datos viejos).
+Siguen sin lista de valores en la base `asistencia.estado`, `contenedor_transaccion.tipo` y `empleado.rol` (texto libre). La app valida `estado`, `tipo` (#21; desde #36 en el único flujo de cobro, que también rechaza un tipo repetido en un mismo cobro) y `rol` (#109). `producto.zona` tiene un `CHECK` desde #32 (migración `20261125180000-cerrar-zonas-de-producto`, que normalizó los datos viejos). Los `CHECK` de #36 (`orden_cobrada_con_fecha`, `contenedor_transaccion_con_cobro`, `cobro_item_un_item` y `cobro_item_cantidad_positiva`) están en la base; el modelo `CobroItem` valida además `cantidad ≥ 1` para responder 400 en lugar de 500.
 
 ## 6. Próximos cambios previstos
 

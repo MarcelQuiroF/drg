@@ -1,0 +1,301 @@
+// Modal Cobrar del POS (#36, RF-18, RF-20). Reemplaza a "Finalizar Cobro", que leía el total del texto
+// de la pantalla y mandaba todo a POST /ordenes/:id/finalizar (P10).
+// - Al abrirse pide GET /ordenes/:id/cuenta: total, pagado, falta, ítems con unidades pendientes,
+//   cobros y la tolerancia. Nada de dinero sale del DOM.
+// - Tres formas de cobrar a una persona: todo lo que falta, un monto, o las unidades que consumió
+//   (el servidor calcula lo que paga esa selección: ?productos=…&juegos=…).
+// - El QR y el efectivo recibido se cuentan en js/cobro.js (centavos, sin DOM, con pruebas).
+// - Después de un cobro parcial el modal sigue abierto con la cuenta nueva (siguiente persona).
+import { authFetch } from '../api.js';
+import { horaLocal } from '../utils.js';
+import { aCentavos, calcularPago, seleccionComoCuerpo, seleccionComoQuery, textoBs } from '../cobro.js';
+
+const ROLES_QUE_ANULAN = ['ADMIN', 'CAJERO']; // pagos.anular; la protección real es la del servidor
+const CODIGOS_QUE_RECARGAN = ['PAGO_SUPERA', 'ITEM_YA_PAGADO', 'PAGO_INSUFICIENTE'];
+
+let estado = null;
+
+const $ = (id) => document.getElementById(id);
+
+const mostrarError = (mensaje) => {
+    const el = $('payment-error-msg');
+    el.textContent = mensaje || '';
+    el.className = mensaje ? 'error-text-visible' : 'error-text-hidden';
+};
+
+const mostrarAviso = (mensaje) => {
+    const el = $('payment-error-msg');
+    el.textContent = mensaje;
+    el.className = 'error-text-visible cobro-aviso-ok';
+};
+
+const nuevaSeleccion = () => ({ productos: new Map(), juegos: new Map() });
+
+/**
+ * @param {number} ordenId
+ * @param {{ alCobrar: Function, alCambiar: Function }} acciones  alCobrar: la orden quedó cobrada;
+ *        alCambiar: cambió lo pagado (cobro parcial o anulado)
+ */
+export async function abrirModalCobro(ordenId, acciones = {}) {
+    estado = { ordenId, acciones, cuenta: null, modo: 'todo', seleccion: nuevaSeleccion(), aCobrar: 0, consulta: 0 };
+    prepararEventos();
+    limpiarPago();
+    mostrarError('');
+    elegirModo('todo');
+    $('payment-modal').classList.add('custom-modal-visible');
+    $('modal-overlay').classList.add('modal-overlay-visible');
+    await cargarCuenta();
+}
+
+export function cerrarModalCobro() {
+    $('payment-modal').classList.remove('custom-modal-visible');
+    $('modal-overlay').classList.remove('modal-overlay-visible');
+    estado = null;
+}
+
+function prepararEventos() {
+    document.querySelectorAll('.cobro-modo').forEach((boton) => {
+        boton.onclick = () => {
+            elegirModo(boton.dataset.modo);
+            actualizarACobrar();
+        };
+    });
+    $('cobro-monto').oninput = () => actualizarACobrar();
+    $('input-pago-qr').oninput = recalcular;
+    $('input-pago-efectivo').oninput = recalcular;
+    $('btn-confirm-payment').onclick = confirmar;
+    $('btn-cancel-payment').onclick = cerrarModalCobro;
+    $('close-payment-modal').onclick = cerrarModalCobro;
+}
+
+function limpiarPago() {
+    $('input-pago-qr').value = '';
+    $('input-pago-efectivo').value = '';
+    $('cobro-monto').value = '';
+}
+
+function elegirModo(modo) {
+    estado.modo = modo;
+    document.querySelectorAll('.cobro-modo').forEach((b) => b.classList.toggle('activo', b.dataset.modo === modo));
+    $('cobro-panel-monto').hidden = modo !== 'monto';
+    $('cobro-panel-items').hidden = modo !== 'items';
+}
+
+async function cargarCuenta() {
+    const ordenId = estado.ordenId;
+    const res = await authFetch(`/ordenes/${ordenId}/cuenta`);
+    if (!estado || estado.ordenId !== ordenId) return;
+    if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        mostrarError(err.message || 'No se pudo leer la cuenta de la orden.');
+        return;
+    }
+    estado.cuenta = await res.json();
+    estado.seleccion = nuevaSeleccion();
+    pintarResumen();
+    pintarItems();
+    pintarCobros();
+    await actualizarACobrar();
+}
+
+function pintarResumen() {
+    const { cuenta } = estado;
+    $('cobro-total').textContent = textoBs(aCentavos(cuenta.total));
+    $('cobro-pagado').textContent = textoBs(aCentavos(cuenta.pagado));
+    $('cobro-falta').textContent = textoBs(aCentavos(cuenta.falta));
+}
+
+function pintarItems() {
+    const contenedor = $('cobro-items');
+    contenedor.replaceChildren();
+    const lineas = [
+        ...estado.cuenta.productos.map((l) => ({ ...l, tipo: 'productos' })),
+        ...estado.cuenta.juegos.map((l) => ({ ...l, tipo: 'juegos' }))
+    ];
+    for (const linea of lineas) {
+        const fila = document.createElement('div');
+        fila.className = 'cobro-item';
+        const nombre = document.createElement('span');
+        nombre.textContent = `${linea.nombre} · ${textoBs(aCentavos(linea.precio_unitario))}`;
+        fila.appendChild(nombre);
+
+        if (linea.pendientes === 0) {
+            const pagado = document.createElement('span');
+            pagado.className = 'cobro-item-pagado';
+            pagado.textContent = `${linea.cantidad} pagado(s)`;
+            fila.appendChild(pagado);
+        } else {
+            const selector = document.createElement('select');
+            selector.setAttribute('aria-label', `Unidades de ${linea.nombre}`);
+            for (let n = 0; n <= linea.pendientes; n++) selector.add(new Option(`${n} de ${linea.pendientes}`, n));
+            selector.onchange = () => {
+                estado.seleccion[linea.tipo].set(linea.id, Number(selector.value));
+                actualizarACobrar();
+            };
+            fila.appendChild(selector);
+        }
+        contenedor.appendChild(fila);
+    }
+}
+
+function pintarCobros() {
+    const lista = $('cobro-lista');
+    lista.replaceChildren();
+    const { cobros } = estado.cuenta;
+    $('cobro-lista-wrap').hidden = cobros.length === 0;
+    const puedeAnular = ROLES_QUE_ANULAN.includes(localStorage.getItem('usuario_rol'));
+
+    for (const cobro of cobros) {
+        const li = document.createElement('li');
+        const texto = document.createElement('span');
+        const detalle = cobro.pagos.map((p) => `${p.tipo} ${textoBs(aCentavos(p.monto))}`).join(' + ');
+        texto.textContent = `${horaLocal(cobro.fecha)} · ${textoBs(aCentavos(cobro.monto))} (${detalle})`;
+        li.appendChild(texto);
+
+        if (puedeAnular) {
+            const boton = document.createElement('button');
+            boton.type = 'button';
+            boton.className = 'btn-anular-cobro';
+            boton.textContent = 'Anular';
+            // Dos clics: el primero pide confirmar (sin window.confirm, que bloquea la página)
+            boton.onclick = () => {
+                if (boton.dataset.confirmar !== 'si') {
+                    boton.dataset.confirmar = 'si';
+                    boton.textContent = '¿Anular?';
+                    return;
+                }
+                anular(cobro.id);
+            };
+            li.appendChild(boton);
+        }
+        lista.appendChild(li);
+    }
+}
+
+const sinFalta = () => aCentavos(estado.cuenta.falta) <= aCentavos(estado.cuenta.tolerancia);
+
+// Lo que corresponde cobrar a esta persona según el modo. En "por ítems" lo calcula el servidor.
+async function actualizarACobrar() {
+    if (!estado?.cuenta) return;
+    mostrarError('');
+    const { cuenta, modo } = estado;
+    const consulta = ++estado.consulta;
+
+    if (modo === 'todo') {
+        estado.aCobrar = cuenta.falta;
+    } else if (modo === 'monto') {
+        const monto = aCentavos($('cobro-monto').value);
+        estado.aCobrar = monto / 100;
+        if (monto > aCentavos(cuenta.falta)) {
+            mostrarError(`El monto supera lo que falta (${textoBs(aCentavos(cuenta.falta))}).`);
+            estado.aCobrar = 0;
+        }
+    } else {
+        const query = seleccionComoQuery(estado.seleccion);
+        estado.aCobrar = 0;
+        if (query) {
+            const res = await authFetch(`/ordenes/${estado.ordenId}/cuenta?${query}`);
+            if (!estado || consulta !== estado.consulta) return; // llegó otra selección mientras tanto
+            const cuerpo = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                mostrarError(cuerpo.message || 'No se pudo calcular lo que paga esta selección.');
+                if (CODIGOS_QUE_RECARGAN.includes(cuerpo.codigo)) await cargarCuenta();
+                return;
+            }
+            estado.aCobrar = cuerpo.seleccion.a_cobrar;
+        }
+    }
+    $('payment-total-display').textContent = textoBs(aCentavos(estado.aCobrar));
+    recalcular();
+}
+
+function recalcular() {
+    if (!estado?.cuenta) return;
+    const boton = $('btn-confirm-payment');
+
+    // Lo que falta ya está dentro de la tolerancia (RN-07): se cierra sin registrar un pago
+    if (estado.modo === 'todo' && sinFalta()) {
+        $('cobro-panel-pago').hidden = true;
+        boton.textContent = 'Cerrar cuenta';
+        boton.disabled = false;
+        return;
+    }
+    $('cobro-panel-pago').hidden = false;
+    boton.textContent = 'Confirmar pago';
+
+    // Por ítems y "todo lo que falta" aceptan la tolerancia; un monto escrito se paga entero
+    const tolerancia = estado.modo === 'monto' ? 0 : estado.cuenta.tolerancia;
+    const r = calcularPago({
+        aCobrar: estado.aCobrar,
+        qr: $('input-pago-qr').value,
+        recibido: $('input-pago-efectivo').value,
+        tolerancia
+    });
+    estado.pago = r;
+    $('cobro-efectivo-registrar').textContent = textoBs(r.efectivo);
+    $('payment-change-display').textContent = textoBs(r.vuelto);
+    $('payment-change-display').style.color = r.vuelto > 0 ? '#2e7d32' : '#333';
+
+    if (r.qrSupera) {
+        mostrarError(
+            `El QR supera lo que corresponde: devuelva ${textoBs(r.devolverQR)} aparte y registre QR ` +
+                `${textoBs(aCentavos(estado.aCobrar))} (RN-14).`
+        );
+    } else if (r.pagos.length > 0 && !r.puedeConfirmar) {
+        mostrarError(`Monto insuficiente: faltan ${textoBs(r.faltante)}.`);
+    } else {
+        mostrarError('');
+    }
+    boton.disabled = !r.puedeConfirmar || aCentavos(estado.aCobrar) === 0;
+}
+
+async function confirmar() {
+    if (!estado?.cuenta) return;
+    const boton = $('btn-confirm-payment');
+    const cerrarSinPago = estado.modo === 'todo' && sinFalta();
+    const cuerpo = { pagos: cerrarSinPago ? [] : estado.pago?.pagos || [] };
+    if (estado.modo === 'items') Object.assign(cuerpo, seleccionComoCuerpo(estado.seleccion));
+    const vuelto = cerrarSinPago ? 0 : estado.pago?.vuelto || 0;
+
+    boton.disabled = true;
+    try {
+        const res = await authFetch(`/ordenes/${estado.ordenId}/cobros`, {
+            method: 'POST',
+            body: JSON.stringify(cuerpo)
+        });
+        const datos = await res.json().catch(() => ({}));
+        if (!res.ok) {
+            mostrarError(datos.message || 'No se pudo registrar el cobro.');
+            if (CODIGOS_QUE_RECARGAN.includes(datos.codigo)) await cargarCuenta();
+            else boton.disabled = false;
+            return;
+        }
+        const conVuelto = vuelto > 0 ? ` Vuelto: ${textoBs(vuelto)}.` : '';
+        if (datos.cuenta.estado === 'COBRADA') {
+            const { acciones } = estado;
+            cerrarModalCobro();
+            acciones.alCobrar?.(`${datos.message}${conVuelto}`);
+            return;
+        }
+        // Cobro parcial: el modal sigue abierto para la siguiente persona
+        limpiarPago();
+        estado.acciones.alCambiar?.();
+        await cargarCuenta();
+        mostrarAviso(`${datos.message}${conVuelto} Siguiente persona.`);
+    } catch {
+        mostrarError('Error de conexión con el servidor.');
+        boton.disabled = false;
+    }
+}
+
+async function anular(cobroId) {
+    const res = await authFetch(`/ordenes/${estado.ordenId}/cobros/${cobroId}`, { method: 'DELETE' });
+    const datos = await res.json().catch(() => ({}));
+    if (!res.ok) {
+        mostrarError(datos.message || 'No se pudo anular el cobro.');
+        return;
+    }
+    estado.acciones.alCambiar?.();
+    await cargarCuenta();
+    mostrarAviso('Cobro anulado.');
+}

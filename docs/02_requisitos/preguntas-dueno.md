@@ -24,6 +24,11 @@ Mostrarle la lista de requisitos marcados como **I** (imprescindibles) y pedirle
 - ¿Se redondean los centavos? ¿A cuánto?
 *Por qué:* es la única complicación que mencionó en la primera entrevista (RF-18, RF-20, RN-07). Hoy el sistema solo divide por monto.
 *Propuesta:* dividir por ítems y por monto; tolerancia de redondeo de 0.50 Bs.
+*Preguntas que dejó #36 (el sistema usa el valor de prueba marcado con ⚠ hasta el 10/12):*
+- ⚠ Si la orden tiene un descuento y cada uno paga lo suyo, ¿cómo se reparte el descuento? Prueba: **proporcional** (cada uno paga sus ítems con el mismo % de descuento que tiene la orden).
+- ⚠ ¿Se puede anular un cobro de un día ya cerrado sin reabrir el día? Prueba: **no**; se reabre el día (RF-56).
+- ⚠ ¿Anular un cobro pide un motivo? Prueba: **no**; queda registrado quién lo anuló.
+- ¿Se anota el CI o el nombre del cliente en el pago (RF-19)? Sigue pendiente.
 
 **P-03 · Control de los juegos con código QR o de barras: ¿sigue siendo lo más necesario?**
 - ¿Pegarían una etiqueta con código en cada caja? ¿Cuántos juegos tienen?

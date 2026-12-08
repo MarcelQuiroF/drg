@@ -59,7 +59,7 @@ describe('Listado de comandas', () => {
 describe('T7 · comandas de órdenes que ya no están en curso', () => {
     test('un ítem de una orden cobrada no aparece en las comandas (#33)', async () => {
         const { orden, item } = await pedir('Sandwich de Pollo');
-        expect((await cobrarEnEfectivo(api, orden.id)).status).toBe(200);
+        expect((await cobrarEnEfectivo(api, orden.id)).status).toBe(201);
         expect(await idsEnComandas()).not.toContain(item.id); // antes aparecía
     });
 

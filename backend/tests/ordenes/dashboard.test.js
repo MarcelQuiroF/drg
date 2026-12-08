@@ -47,7 +47,7 @@ describe('F3 · una orden cobrada de 61.00 y otra abierta, vistas en "Esta seman
 
     beforeAll(async () => {
         const cobrada = await ordenDe61();
-        expect((await cobrarEnEfectivo(mesero, cobrada.id)).status).toBe(200);
+        expect((await cobrarEnEfectivo(mesero, cobrada.id)).status).toBe(201);
         const abierta = await ordenDe61();
         await fecharOrden(cobrada.id, mediodia('2026-06-15'));
         await fecharOrden(abierta.id, mediodia('2026-06-15'));
@@ -82,7 +82,8 @@ describe('F3 · una orden cobrada de 61.00 y otra abierta, vistas en "Esta seman
 describe('Pagos por tipo', () => {
     test('el dashboard separa EFECTIVO y QR cuando las transacciones tienen el tipo correcto', async () => {
         const orden = await ordenDe61();
-        const crear = (tipo, cantidad) => mesero.post('/pagos').send({ orden_id: orden.id, tipo, cantidad });
+        // Dos personas: una paga 30 por QR y otra 31 en efectivo (#36)
+        const crear = (tipo, monto) => mesero.post(`/ordenes/${orden.id}/cobros`).send({ pagos: [{ tipo, monto }] });
         expect((await crear('QR', 30)).status).toBe(201);
         expect((await crear('EFECTIVO', 31)).status).toBe(201);
         await fecharOrden(orden.id, mediodia('2026-05-15'));
@@ -92,13 +93,13 @@ describe('Pagos por tipo', () => {
 
     test('T14 / F4 · después de cobrar con QR 30 + EFECTIVO 31, el dashboard muestra QR 30 (#21)', async () => {
         const orden = await ordenDe61();
-        const cobro = await mesero.post(`/ordenes/${orden.id}/finalizar`).send({
+        const cobro = await mesero.post(`/ordenes/${orden.id}/cobros`).send({
             pagos: [
                 { tipo: 'QR', monto: 30 },
                 { tipo: 'EFECTIVO', monto: 31 }
             ]
         });
-        expect(cobro.status).toBe(200);
+        expect(cobro.status).toBe(201);
         await fecharOrden(orden.id, mediodia('2026-04-15'));
         const { totales } = await dashboard('2026-04-15');
         expect(totales).toMatchObject({ ingresos: 61, qr: 30, efectivo: 31 });
@@ -108,7 +109,7 @@ describe('Pagos por tipo', () => {
 describe('Ingresos por comida y juegos', () => {
     test('usan el precio cobrado, aunque después cambie el precio del catálogo (#22)', async () => {
         const orden = await ordenDe61(); // 2 Cappuccino (18) y 1 Catan (25)
-        expect((await cobrarEnEfectivo(mesero, orden.id)).status).toBe(200); // solo cuenta lo cobrado (#31)
+        expect((await cobrarEnEfectivo(mesero, orden.id)).status).toBe(201); // solo cuenta lo cobrado (#31)
         const cappuccino = await producto('Cappuccino');
         const catan = await juego('Catan');
         expect((await admin.put(`/productos/${cappuccino.id}`).send({ precio: 30 })).status).toBe(200);
@@ -127,7 +128,7 @@ describe('Rankings', () => {
         const orden = await ordenDe61(); // 2 Cappuccino y 1 Catan
         const exploding = await juego('Exploding Kittens');
         await mesero.post('/ordenes-juegos').send({ orden_id: orden.id, juego_id: exploding.id, cantidad: 3 });
-        expect((await cobrarEnEfectivo(mesero, orden.id)).status).toBe(200);
+        expect((await cobrarEnEfectivo(mesero, orden.id)).status).toBe(201);
         await fecharOrden(orden.id, mediodia('2026-03-15'));
         const { rankings } = await dashboard('2026-03-15');
         expect(rankings.comidas).toContainEqual(['Cappuccino', 2]);
@@ -140,15 +141,14 @@ describe('Una sola fuente: las órdenes cobradas, el día de su cobro (#31)', ()
 
     test('un pago parcial de una orden abierta no cuenta hasta que la orden se cobra', async () => {
         const orden = await ordenDe61();
-        expect((await mesero.post('/pagos').send({ orden_id: orden.id, tipo: 'QR', cantidad: 20 })).status).toBe(201);
+        const pagar = (tipo, monto) => mesero.post(`/ordenes/${orden.id}/cobros`).send({ pagos: [{ tipo, monto }] });
+        expect((await pagar('QR', 20)).status).toBe(201);
         await fecharOrden(orden.id, mediodia('2025-10-10'));
         const antes = await dashboard('2025-10-10');
         expect(antes.totales).toMatchObject({ ingresos: 0, qr: 0, ordenes: 0 });
         expect(antes.graficas.etiquetas).toEqual([]);
 
-        expect((await mesero.post('/pagos').send({ orden_id: orden.id, tipo: 'EFECTIVO', cantidad: 41 })).status).toBe(
-            201
-        );
+        expect((await pagar('EFECTIVO', 41)).status).toBe(201);
         await fecharOrden(orden.id, mediodia('2025-10-10'));
         const despues = await dashboard('2025-10-10');
         expect(despues.totales).toMatchObject({ ingresos: 61, qr: 20, efectivo: 41, ordenes: 1 });
@@ -156,12 +156,12 @@ describe('Una sola fuente: las órdenes cobradas, el día de su cobro (#31)', ()
 
     test('una orden abierta un día y cobrada al siguiente cuenta el día del cobro', async () => {
         const orden = await ordenDe61();
-        expect((await cobrarEnEfectivo(mesero, orden.id)).status).toBe(200);
+        expect((await cobrarEnEfectivo(mesero, orden.id)).status).toBe(201);
         await fecharOrden(orden.id, mediodia('2025-10-20')); // abierta y con ítems el 20
-        await ContenedorTransaccion.update(
-            { fecha: new Date('2025-10-21T23:30:00-04:00') },
-            { where: { orden_id: orden.id } }
-        );
+        // Cobrada el 21 a las 23:30: desde #36 el día del cobro es orden.cobrada_en
+        const cobro = new Date('2025-10-21T23:30:00-04:00');
+        await ContenedorTransaccion.update({ fecha: cobro }, { where: { orden_id: orden.id } });
+        await Orden.update({ cobrada_en: cobro }, { where: { id: orden.id } });
         const dia = (d) => admin.get('/reportes/dashboard').query({ inicio: d, fin: d });
         expect((await dia('2025-10-20')).body.totales).toMatchObject({ ingresos: 0, ordenes: 0 });
         const del21 = (await dia('2025-10-21')).body;
@@ -175,7 +175,7 @@ describe('Una sola fuente: las órdenes cobradas, el día de su cobro (#31)', ()
         const orden = await ordenDe61(); // 36 de comida y 25 de juegos
         const descuento = await mesero.post(`/ordenes/${orden.id}/descuento`).send({ monto: 11, comentario: '#31' });
         expect(descuento.status).toBe(200);
-        expect((await cobrarEnEfectivo(mesero, orden.id)).status).toBe(200);
+        expect((await cobrarEnEfectivo(mesero, orden.id)).status).toBe(201);
         await fecharOrden(orden.id, mediodia('2025-11-05'));
         const { totales, distribucion } = await dashboard('2025-11-05');
         expect(totales.ingresos).toBe(50);
@@ -183,9 +183,23 @@ describe('Una sola fuente: las órdenes cobradas, el día de su cobro (#31)', ()
         expect(distribucion.comida).toBeCloseTo((50 * 36) / 61, 2);
     });
 
+    test('CB11 · una orden de total 0 (descuento del 100 %) cuenta como orden y suma 0 en ingresos (#36)', async () => {
+        const orden = await ordenDe61();
+        const descuento = await mesero
+            .post(`/ordenes/${orden.id}/descuento`)
+            .send({ porcentaje: 100, comentario: '#36' });
+        expect(descuento.status).toBe(200);
+        expect((await cobrarEnEfectivo(mesero, orden.id)).status).toBe(200); // se cierra sin pago
+        await fecharOrden(orden.id, mediodia('2025-11-12'));
+        const { totales, graficas, distribucion } = await dashboard('2025-11-12');
+        expect(totales).toMatchObject({ ingresos: 0, ordenes: 1 }); // antes ordenes: 0
+        expect(graficas).toMatchObject({ etiquetas: ['2025-11-12'], ingresos: [0], ordenes: [1] });
+        expect(distribucion).toEqual({ comida: 0, juegos: 0 });
+    });
+
     test('una orden cobrada y después borrada no cuenta', async () => {
         const orden = await ordenDe61();
-        expect((await cobrarEnEfectivo(mesero, orden.id)).status).toBe(200);
+        expect((await cobrarEnEfectivo(mesero, orden.id)).status).toBe(201);
         await fecharOrden(orden.id, mediodia('2025-11-20'));
         await Orden.destroy({ where: { id: orden.id } });
         expect((await dashboard('2025-11-20')).totales).toMatchObject({ ingresos: 0, ordenes: 0 });

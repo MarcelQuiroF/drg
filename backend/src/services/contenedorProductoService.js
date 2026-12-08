@@ -1,5 +1,5 @@
 const { ContenedorProducto, Producto, sequelize } = require('../models');
-const { bloquearOrden, actualizarTotalOrden } = require('../utils/orderUtils');
+const { bloquearOrden, actualizarTotalOrden, comprobarUnidadesPagadas } = require('../utils/orderUtils');
 // El día tiene que estar abierto (#34): candado de la jornada, siempre antes que los demás
 const { bloquearDiaAbierto } = require('../utils/jornada');
 
@@ -100,6 +100,8 @@ async function actualizarItem(id, datos) {
         // El precio cobrado no se cambia desde aquí: se fija al agregar el ítem (#22)
         const cambios = { ...datos };
         delete cambios.precio_unitario;
+        // #36: no por debajo de las unidades ya pagadas en la cuenta por ítems
+        if (cambios.cantidad !== undefined) await comprobarUnidadesPagadas(item, Number(cambios.cantidad), t);
         await item.update(cambios, { transaction: t });
 
         await actualizarTotalOrden(item.orden_id, t);
@@ -114,6 +116,7 @@ async function eliminarItem(id) {
         if (!item) return null;
 
         const ordenId = item.orden_id;
+        await comprobarUnidadesPagadas(item, 0, t); // #36
         await item.destroy({ transaction: t });
 
         await actualizarTotalOrden(ordenId, t);

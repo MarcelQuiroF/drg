@@ -130,7 +130,8 @@ La columna **Permiso** dice qué permiso pide la ruta (ver el catálogo): `🌐 
 | PUT | `/ordenes/:id` | `ordenes.tomar` | ✅ | ✅ | ✅ | Notas. No si la orden está cobrada (#41) |
 | POST | `/ordenes/:id/mover` | `ordenes.tomar` | ✅ | ✅ | ✅ | RF-55: mover la orden a otra mesa libre y sin reserva próxima (RN-15, #38) |
 | DELETE | `/ordenes/:id` | `ordenes.eliminar` | ✅ | ✅ | ✅ ⚠ | ⚠ Quién puede borrar o cancelar una orden con ítems ya enviados a cocina: pendiente (P-21, #44) |
-| POST | `/ordenes/:id/finalizar` | `ordenes.cobrar` | ✅ | ✅ | ✅ | RF-17 y RN-16: cobran el cajero y el mesero |
+| GET | `/ordenes/:id/cuenta` | `ordenes.ver` | ✅ | ✅ | ✅ | Estado de cuenta: total, pagado, falta, ítems pagados y cobros; con `?productos=…&juegos=…`, lo que paga esa selección (#36) |
+| POST | `/ordenes/:id/cobros` | `ordenes.cobrar` | ✅ | ✅ | ✅ | RF-17 y RN-16: cobran el cajero y el mesero. Un cobro por persona, por ítems o por monto, o cerrar sin pago (#36). Reemplaza a `POST /ordenes/:id/finalizar` |
 | POST | `/ordenes/:id/descuento` | `ordenes.descontar` | ✅ | ✅ | ✅ | RN-06: cajero y mesero, sin tope. Motivo obligatorio (#39) |
 | GET | `/ordenes/:id/descuentos` | `ordenes.ver` | ✅ | ✅ | ✅ | |
 | DELETE | `/ordenes/:ordenId/descuento/:descuentoId` | `ordenes.descontar` | ✅ | ✅ | ✅ | |
@@ -147,9 +148,9 @@ La columna **Permiso** dice qué permiso pide la ruta (ver el catálogo): `🌐 
 
 | Método | Ruta | Permiso | ADMIN | CAJERO | MESERO | Notas |
 |--------|------|---------|:-----:|:------:|:------:|-------|
-| GET | `/pagos` | `ordenes.cobrar` | ✅ | ✅ | ✅ | RF-17 y RN-16 |
-| POST | `/pagos` | `ordenes.cobrar` | ✅ | ✅ | ✅ | El frontend no usa esta ruta hoy; se unifica con `finalizar` en #36 |
-| DELETE | `/pagos/:id` | `pagos.anular` | ✅ | ✅ | ❌ ⚠ | Anular un pago. ⚠ Diferencia que se mantiene por ahora; confirmar (ver abajo) |
+| DELETE | `/ordenes/:id/cobros/:cobroId` | `pagos.anular` | ✅ | ✅ | ❌ ⚠ | Anular un cobro (sus pagos y sus ítems), solo del día abierto; reabre la orden si corresponde (#36). ⚠ Diferencia que se mantiene por ahora; confirmar (ver abajo) |
+
+Desde #36 no existe el módulo `/pagos` (`GET`, `POST /pagos` y `DELETE /pagos/:id`): el cobro es un solo flujo, anidado en la orden. Los permisos no cambiaron.
 
 ### Clientes y reservas
 
@@ -213,7 +214,7 @@ Por RN-16 son pocas. Las dos quedan marcadas con ⚠ para confirmarlas con el du
 | Acción | CAJERO | MESERO | Motivo |
 |--------|:------:|:------:|--------|
 | Aprobar o anular una asistencia (`PUT /asistencias/:id/aprobar`, `DELETE /asistencias/:id`) | ✅ | ❌ | RN-10: la llegada la confirma otro usuario; valor de prueba, el cajero |
-| Anular un pago (`DELETE /pagos/:id`) | ✅ | ❌ | Ya es así hoy; corrige dinero cobrado |
+| Anular un cobro (`DELETE /ordenes/:id/cobros/:cobroId`, antes `DELETE /pagos/:id`) | ✅ | ❌ | Ya es así hoy; corrige dinero cobrado |
 
 Lo que solo puede hacer el ADMIN (empleados, catálogo, mesas, dashboard, importación y reabrir el día) no cambia.
 

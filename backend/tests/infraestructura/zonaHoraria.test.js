@@ -71,7 +71,7 @@ describe('Dashboard: una venta a las 21:00 cae en el día de hoy', () => {
         const orden = (await mesero.post('/ordenes').send({ mesa_id: mesa.id })).body.orden;
         const cappuccino = await producto('Cappuccino');
         await mesero.post('/ordenes-productos').send({ orden_id: orden.id, producto_id: cappuccino.id, cantidad: 1 });
-        expect((await cobrarEnEfectivo(mesero, orden.id)).status).toBe(200);
+        expect((await cobrarEnEfectivo(mesero, orden.id)).status).toBe(201);
         // La venta se hizo el 25/11 a las 21:00 en Bolivia (= 26/11 01:00 UTC)
         await fecharOrden(orden.id, '2026-11-25T21:00:00-04:00');
 

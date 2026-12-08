@@ -6,7 +6,8 @@ const { Op } = require('sequelize');
 const { ordenesCobradas } = require('../services/cobrosService');
 
 // Dashboard (#31). UNA sola fuente para todos los números: las órdenes COBRADAS y sus pagos.
-// - Una orden cuenta el día de su cobro: la fecha de su último pago (en hora de Bolivia, #27).
+// - Una orden cuenta el día de su cobro: orden.cobrada_en (en hora de Bolivia, #27). Desde #36 una
+//   orden de total 0 (descuento del 100 %) también cuenta: suma en órdenes y 0 en ingresos.
 //   Las órdenes abiertas no cuentan, aunque ya tengan pagos parciales.
 // - Ingresos, efectivo/QR y la gráfica suman los pagos (contenedor_transaccion) de esas órdenes.
 // - La cantidad de órdenes, la distribución comida/juegos y los rankings salen de las mismas

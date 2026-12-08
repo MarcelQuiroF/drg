@@ -142,16 +142,16 @@ describe('D3 · resumen del día al cerrar (P-09, valor de prueba)', () => {
         const o1 = await ordenCon(mesero, { productos: [['Cappuccino', 2]], juegos: [['Catan', 1]] });
         const d = await mesero.post(`/ordenes/${o1.id}/descuento`).send({ monto: 11, comentario: 'Cumpleaños' });
         expect(d.status).toBe(200);
-        const pago = await cajero.post(`/ordenes/${o1.id}/finalizar`).send({
+        const pago = await cajero.post(`/ordenes/${o1.id}/cobros`).send({
             pagos: [
                 { tipo: 'QR', monto: 30 },
                 { tipo: 'EFECTIVO', monto: 20 }
             ]
         });
-        expect(pago.status).toBe(200);
+        expect(pago.status).toBe(201);
         // Orden 2: 1 Cappuccino (18) en efectivo
         const o2 = await ordenCon(mesero, { productos: [['Cappuccino', 1]] });
-        expect((await cobrarEnEfectivo(cajero, o2.id)).status).toBe(200);
+        expect((await cobrarEnEfectivo(cajero, o2.id)).status).toBe(201);
 
         const res = await cerrar(mesero);
         expect(res.status).toBe(200);
@@ -160,7 +160,8 @@ describe('D3 · resumen del día al cerrar (P-09, valor de prueba)', () => {
             ingresos: 68,
             efectivo: 38,
             qr: 30,
-            descuentos: { cantidad: 1, monto: 11 }
+            descuentos: { cantidad: 1, monto: 11 },
+            redondeo: 0
         });
         // Queda guardado: GET /jornadas/actual devuelve el mismo resumen
         expect((await admin.get('/jornadas/actual')).body.jornada.resumen).toEqual(res.body.jornada.resumen);
@@ -171,10 +172,10 @@ describe('D3 · resumen del día al cerrar (P-09, valor de prueba)', () => {
         await sequelize.query('UPDATE orden SET "deletedAt" = now() WHERE "deletedAt" IS NULL');
         const o1 = await ordenCon(mesero, { productos: [['Cappuccino', 3]] });
         await mesero.post(`/ordenes/${o1.id}/descuento`).send({ porcentaje: 10, comentario: 'Cliente frecuente' });
-        expect((await cobrarEnEfectivo(cajero, o1.id)).status).toBe(200);
+        expect((await cobrarEnEfectivo(cajero, o1.id)).status).toBe(201);
         const o2 = await ordenCon(mesero, { juegos: [['Catan', 1]] });
         const total2 = Number((await mesero.get(`/ordenes/${o2.id}`)).body.total);
-        await cajero.post(`/ordenes/${o2.id}/finalizar`).send({ pagos: [{ tipo: 'QR', monto: total2 }] });
+        await cajero.post(`/ordenes/${o2.id}/cobros`).send({ pagos: [{ tipo: 'QR', monto: total2 }] });
 
         const { resumen } = (await cerrar(mesero)).body.jornada;
         const hoy = fechaLocal();
@@ -189,13 +190,41 @@ describe('D3 · resumen del día al cerrar (P-09, valor de prueba)', () => {
         );
     });
 
+    test('CB11 · una orden de total 0 entra en el resumen y el redondeo de RN-07 se separa de los descuentos (#36)', async () => {
+        // A = 61.00 cobrada con 60.60 (falta 0.40 ≤ 0.50) · B = Catan 25.00 con descuento del 100 %
+        const a = await ordenCon(mesero, { productos: [['Cappuccino', 2]], juegos: [['Catan', 1]] });
+        const pagoA = await cajero.post(`/ordenes/${a.id}/cobros`).send({
+            pagos: [
+                { tipo: 'QR', monto: 30 },
+                { tipo: 'EFECTIVO', monto: 30.6 }
+            ]
+        });
+        expect(pagoA.status).toBe(201);
+        const b = await ordenCon(mesero, { juegos: [['Catan', 1]] });
+        expect(
+            (await mesero.post(`/ordenes/${b.id}/descuento`).send({ porcentaje: 100, comentario: 'Cortesía' })).status
+        ).toBe(200);
+        expect((await cajero.post(`/ordenes/${b.id}/cobros`).send({ pagos: [] })).status).toBe(200);
+
+        const { resumen } = (await cerrar(mesero)).body.jornada;
+        // Antes: 1 orden, 0 descuentos y 0.40 Bs de "descuento" (ítems − cobrado)
+        expect(resumen).toEqual({
+            ordenes: 2,
+            ingresos: 60.6,
+            efectivo: 30.6,
+            qr: 30,
+            descuentos: { cantidad: 1, monto: 25 },
+            redondeo: 0.4
+        });
+    });
+
     test('cuenta lo cobrado entre la apertura y el cierre, no lo de antes de abrir ni lo de otra jornada', async () => {
         const antes = await ordenCon(mesero, { productos: [['Cappuccino', 1]] });
-        expect((await cobrarEnEfectivo(cajero, antes.id)).status).toBe(200);
+        expect((await cobrarEnEfectivo(cajero, antes.id)).status).toBe(201);
         // Ese cobro fue "antes de abrir": se mueve la apertura de la jornada a después del pago
         await sequelize.query(`UPDATE jornada SET abierta_en = now() WHERE cerrada_en IS NULL`);
         const durante = await ordenCon(mesero, { productos: [['Cappuccino', 2]] });
-        expect((await cobrarEnEfectivo(cajero, durante.id)).status).toBe(200);
+        expect((await cobrarEnEfectivo(cajero, durante.id)).status).toBe(201);
 
         const { resumen } = (await cerrar(mesero)).body.jornada;
         expect(resumen.ordenes).toBe(1);
@@ -217,7 +246,7 @@ describe('D4 · con el día cerrado no se toman órdenes ni se cobra (409)', () 
         expect(mesa.estado).toBe(0);
     });
 
-    test('agregar productos o juegos, cobrar y registrar un pago a una orden que quedó abierta: 409', async () => {
+    test('agregar productos o juegos, cobrar o cerrar sin pago una orden que quedó abierta: 409', async () => {
         const orden = await ordenCon(mesero, { productos: [['Cappuccino', 1]] });
         await cerrarEnLaBase();
         const cappuccino = await producto('Cappuccino');
@@ -226,8 +255,8 @@ describe('D4 · con el día cerrado no se toman órdenes ni se cobra (409)', () 
         const respuestas = await Promise.all([
             mesero.post('/ordenes-productos').send({ orden_id: orden.id, producto_id: cappuccino.id, cantidad: 1 }),
             mesero.post('/ordenes-juegos').send({ orden_id: orden.id, juego_id: catan.id, cantidad: 1 }),
-            cajero.post(`/ordenes/${orden.id}/finalizar`).send({ pagos: [{ tipo: 'EFECTIVO', monto: 18 }] }),
-            cajero.post('/pagos').send({ orden_id: orden.id, tipo: 'EFECTIVO', cantidad: 18 })
+            cajero.post(`/ordenes/${orden.id}/cobros`).send({ pagos: [{ tipo: 'EFECTIVO', monto: 18 }] }),
+            cajero.post(`/ordenes/${orden.id}/cobros`).send({ pagos: [{ tipo: 'EFECTIVO', monto: 9 }] })
         ]);
         expect(respuestas.map((r) => r.status)).toEqual([409, 409, 409, 409]);
         await sequelize.query('SELECT 1');
@@ -256,7 +285,7 @@ describe('D5 · cerrar con órdenes abiertas se bloquea (decisión de Marcelo, �
         expect((await mesero.get('/jornadas/actual')).body.abierta).toBe(true);
 
         // Cobrada la orden, ya se puede cerrar
-        expect((await cobrarEnEfectivo(cajero, orden.id)).status).toBe(200);
+        expect((await cobrarEnEfectivo(cajero, orden.id)).status).toBe(201);
         expect((await cerrar(mesero)).status).toBe(200);
     });
 
@@ -427,7 +456,7 @@ describe('D8 · reabrir un día cerrado (RF-56, #35)', () => {
 
     test('el ADMIN reabre con un motivo: la misma jornada vuelve a abierta, se toman y cobran órdenes y queda la reapertura', async () => {
         const orden = await ordenCon(mesero, { productos: [['Cappuccino', 1]] });
-        expect((await cobrarEnEfectivo(cajero, orden.id)).status).toBe(200);
+        expect((await cobrarEnEfectivo(cajero, orden.id)).status).toBe(201);
         const cerrada = await cerrarHoy();
 
         const res = await reabrir(admin, cerrada.id);
@@ -440,7 +469,7 @@ describe('D8 · reabrir un día cerrado (RF-56, #35)', () => {
 
         // Se vuelven a aceptar órdenes y cobros
         const otra = await ordenCon(mesero, { productos: [['Cappuccino', 1]] });
-        expect((await cobrarEnEfectivo(cajero, otra.id)).status).toBe(200);
+        expect((await cobrarEnEfectivo(cajero, otra.id)).status).toBe(201);
 
         // El estado del día muestra quién reabrió, cuándo, por qué y el cierre que se deshizo
         const estado = (await mesero.get('/jornadas/actual')).body;
@@ -502,15 +531,15 @@ describe('D8 · reabrir un día cerrado (RF-56, #35)', () => {
         // Sin los cobros de las otras pruebas de este archivo (el dashboard cuenta todo el día)
         await sequelize.query('UPDATE orden SET "deletedAt" = now() WHERE "deletedAt" IS NULL');
         const o1 = await ordenCon(mesero, { productos: [['Cappuccino', 2]] });
-        expect((await cobrarEnEfectivo(cajero, o1.id)).status).toBe(200);
+        expect((await cobrarEnEfectivo(cajero, o1.id)).status).toBe(201);
         const primera = await cerrarHoy();
         expect(primera.resumen).toEqual(expect.objectContaining({ ordenes: 1, ingresos: 36 }));
 
         expect((await reabrir(admin, primera.id)).status).toBe(200);
         const o2 = await ordenCon(mesero, { juegos: [['Catan', 1]] });
         const total2 = Number((await mesero.get(`/ordenes/${o2.id}`)).body.total);
-        const pago = await cajero.post(`/ordenes/${o2.id}/finalizar`).send({ pagos: [{ tipo: 'QR', monto: total2 }] });
-        expect(pago.status).toBe(200);
+        const pago = await cajero.post(`/ordenes/${o2.id}/cobros`).send({ pagos: [{ tipo: 'QR', monto: total2 }] });
+        expect(pago.status).toBe(201);
         const segunda = await cerrarHoy();
 
         // El resumen nuevo incluye lo de antes y lo de después de la reapertura

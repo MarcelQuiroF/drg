@@ -304,10 +304,12 @@ describe('Cobro', () => {
             })
         ).map((p) => [p.tipo, Number(p.cantidad)]);
 
+    // #36: un solo flujo de cobro, POST /ordenes/:id/cobros (antes POST /ordenes/:id/finalizar).
+    // Los casos nuevos (por monto, por ítems, tolerancia, RN-14, anular) están en cobros.test.js.
     test('un pago EFECTIVO por el total registra ese pago y libera la mesa', async () => {
         const orden = await ordenDe61();
-        const res = await api.post(`/ordenes/${orden.id}/finalizar`).send({ pagos: [{ tipo: 'EFECTIVO', monto: 61 }] });
-        expect(res.status).toBe(200);
+        const res = await api.post(`/ordenes/${orden.id}/cobros`).send({ pagos: [{ tipo: 'EFECTIVO', monto: 61 }] });
+        expect(res.status).toBe(201);
         expect(await pagosDe(orden)).toEqual([['EFECTIVO', 61]]);
         const mesa = await Mesa.findByPk(orden.mesa_id);
         expect(mesa.estado).toBe(0);
@@ -315,20 +317,20 @@ describe('Cobro', () => {
 
     test('una orden ya cobrada no se puede volver a cobrar', async () => {
         const orden = await ordenDe61();
-        expect((await cobrarEnEfectivo(api, orden.id)).status).toBe(200);
+        expect((await cobrarEnEfectivo(api, orden.id)).status).toBe(201);
         const res = await cobrarEnEfectivo(api, orden.id);
         expect(res.status).toBeGreaterThanOrEqual(400);
     });
 
-    test('T6 · finalizar con QR 30 + EFECTIVO 31 registra los dos pagos (#21)', async () => {
+    test('T6 · cobrar con QR 30 + EFECTIVO 31 registra los dos pagos (#21, #36)', async () => {
         const orden = await ordenDe61();
-        const res = await api.post(`/ordenes/${orden.id}/finalizar`).send({
+        const res = await api.post(`/ordenes/${orden.id}/cobros`).send({
             pagos: [
                 { tipo: 'QR', monto: 30 },
                 { tipo: 'EFECTIVO', monto: 31 }
             ]
         });
-        expect(res.status).toBe(200);
+        expect(res.status).toBe(201);
         expect(await pagosDe(orden)).toEqual([
             ['QR', 30],
             ['EFECTIVO', 31]
@@ -337,13 +339,13 @@ describe('Cobro', () => {
 
     test('acepta el tipo en minúsculas y el monto como texto (lo que manda la caja) (#21)', async () => {
         const orden = await ordenDe61();
-        const res = await api.post(`/ordenes/${orden.id}/finalizar`).send({
+        const res = await api.post(`/ordenes/${orden.id}/cobros`).send({
             pagos: [
                 { tipo: 'qr', monto: '30' },
                 { tipo: 'efectivo', monto: '31.00' }
             ]
         });
-        expect(res.status).toBe(200);
+        expect(res.status).toBe(201);
         expect(await pagosDe(orden)).toEqual([
             ['QR', 30],
             ['EFECTIVO', 31]
@@ -374,11 +376,11 @@ describe('Cobro', () => {
                 ]
             }
         ],
-        ['con un monto que no es número', { pagos: [{ tipo: 'EFECTIVO', monto: 'mucho' }] }],
-        ['si la suma no coincide con el total', { pagos: [{ tipo: 'QR', monto: 30 }] }]
+        ['con un monto que no es número', { pagos: [{ tipo: 'EFECTIVO', monto: 'mucho' }] }]
+        // "si la suma no coincide con el total" ya no es un error: desde #36 es un pago parcial (CB2)
     ])('%s responde 400, no registra pagos y la orden sigue abierta (#21)', async (_caso, cuerpo) => {
         const orden = await ordenDe61();
-        const res = await api.post(`/ordenes/${orden.id}/finalizar`).send(cuerpo);
+        const res = await api.post(`/ordenes/${orden.id}/cobros`).send(cuerpo);
         expect(res.status).toBe(400);
         expect(await pagosDe(orden)).toEqual([]);
         expect((await Orden.findByPk(orden.id)).finalizado).toBe(false);
@@ -390,7 +392,7 @@ describe('Cobro', () => {
         expect(
             (await api.post(`/ordenes/${orden.id}/descuento`).send({ porcentaje: 100, comentario: 'cortesía' })).status
         ).toBe(200);
-        const res = await api.post(`/ordenes/${orden.id}/finalizar`).send({ pagos: [] });
+        const res = await api.post(`/ordenes/${orden.id}/cobros`).send({ pagos: [] });
         expect(res.status).toBe(200);
         expect(await pagosDe(orden)).toEqual([]);
         expect((await Orden.findByPk(orden.id)).finalizado).toBe(true);
@@ -398,7 +400,7 @@ describe('Cobro', () => {
 
     test.failing('T13 · las notas de una orden cobrada no se pueden editar: 409 (#41)', async () => {
         const orden = await ordenDe61();
-        expect((await cobrarEnEfectivo(api, orden.id)).status).toBe(200);
+        expect((await cobrarEnEfectivo(api, orden.id)).status).toBe(201);
         const res = await api.put(`/ordenes/${orden.id}`).send({ notas: 'cambio después de cobrar' });
         expect(res.status).toBe(409); // hoy 200
     });

@@ -23,6 +23,9 @@ module.exports = (sequelize, DataTypes) => {
                 validate: { notEmpty: true }
             },
             orden_id: { type: DataTypes.INTEGER, allowNull: true },
+            // Cobro (lo que pagó una persona) al que pertenece esta línea (#36). Solo un pago viejo
+            // sin orden queda sin cobro (CHECK contenedor_transaccion_con_cobro)
+            cobro_id: { type: DataTypes.INTEGER, allowNull: true },
             cliente_id: { type: DataTypes.INTEGER, allowNull: true }
         },
         {

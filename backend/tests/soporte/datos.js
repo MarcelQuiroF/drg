@@ -23,7 +23,8 @@ async function mesaLibre(datos = {}) {
     });
 }
 
-// Mueve la fecha de creación (y la de pago) de los registros de una orden a un momento fijo.
+// Mueve la fecha de creación (y la de cobro) de los registros de una orden a un momento fijo: sus
+// pagos, sus cobros y, si ya está cobrada, orden.cobrada_en (#36).
 // Sirve para probar reportes sin depender del día ni de la hora en que corre la prueba.
 async function fecharOrden(ordenId, fecha) {
     const opciones = { replacements: { fecha, ordenId } };
@@ -31,6 +32,8 @@ async function fecharOrden(ordenId, fecha) {
     await sequelize.query('UPDATE contenedor_producto SET "createdAt" = :fecha WHERE orden_id = :ordenId', opciones);
     await sequelize.query('UPDATE contenedor_juego SET "createdAt" = :fecha WHERE orden_id = :ordenId', opciones);
     await sequelize.query('UPDATE contenedor_transaccion SET fecha = :fecha WHERE orden_id = :ordenId', opciones);
+    await sequelize.query('UPDATE cobro SET fecha = :fecha WHERE orden_id = :ordenId', opciones);
+    await sequelize.query('UPDATE orden SET cobrada_en = :fecha WHERE id = :ordenId AND finalizado', opciones);
 }
 
 module.exports = { producto, juego, mesaLibre, fecharOrden };

@@ -12,6 +12,7 @@ Qué es un ADR y cómo se escribe: ver [`../README.md`](../README.md#adr-archite
 | [006](006-impresion-comandas.md) | Impresión de comandas desde el servidor local | Aceptado |
 | [007](007-precios-juegos-por-tamano.md) | Precios de juegos por tamaño y precio cobrado en la orden | Aceptado |
 | [008](008-rbac-permisos-por-accion.md) | Control de acceso por roles con permisos por acción (RBAC) | Aceptado |
+| [009](009-cobro-por-persona.md) | Cobro por persona con un solo flujo de pago | Propuesto |
 
 Los ADR 001 a 008 se escribieron en la issue #10, uno por PR, y Marcelo los aprobó el 25/11/2026 (#91). Un ADR nuevo entra como **Propuesto**. Cuando Marcelo lo aprueba en la revisión del PR, el estado se cambia a **Aceptado** (en el ADR y en esta tabla) antes del merge.
 

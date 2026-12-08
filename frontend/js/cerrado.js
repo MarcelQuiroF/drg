@@ -25,6 +25,8 @@ function mostrarResumen(resumen) {
         ['QR', bs(resumen.qr)],
         [`Descuentos (${resumen.descuentos?.cantidad ?? 0})`, bs(resumen.descuentos?.monto)]
     ];
+    // #36: lo que se aceptó por la tolerancia de 0.50 Bs (RN-07); los resúmenes anteriores no lo tienen
+    if (resumen.redondeo > 0) filas.push(['Redondeo (tolerancia RN-07)', bs(resumen.redondeo)]);
     const filasHTML = filas
         .map(([nombre, valor]) => `<tr><td>${escaparHTML(nombre)}</td><td>${escaparHTML(valor)}</td></tr>`)
         .join('');

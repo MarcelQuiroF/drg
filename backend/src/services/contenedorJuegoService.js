@@ -1,5 +1,5 @@
 const { ContenedorJuego, Juego, sequelize } = require('../models');
-const { bloquearOrden, actualizarTotalOrden } = require('../utils/orderUtils');
+const { bloquearOrden, actualizarTotalOrden, comprobarUnidadesPagadas } = require('../utils/orderUtils');
 // El día tiene que estar abierto (#34): candado de la jornada, siempre antes que los demás
 const { bloquearDiaAbierto } = require('../utils/jornada');
 
@@ -67,6 +67,7 @@ async function eliminarJuego(id) {
         const item = await ContenedorJuego.findByPk(id, { transaction: t });
         if (!item) return null;
 
+        await comprobarUnidadesPagadas(item, 0, t); // #36
         await item.destroy({ transaction: t });
         await actualizarTotalOrden(ordenId, t);
 

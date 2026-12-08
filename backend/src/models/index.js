@@ -126,6 +126,18 @@ db.JornadaReapertura.belongsTo(db.Empleado, { as: 'cerradorAnterior', foreignKey
 db.Orden.hasMany(db.ContenedorTransaccion, { foreignKey: 'orden_id' });
 db.ContenedorTransaccion.belongsTo(db.Orden, { foreignKey: 'orden_id' });
 
+// Cobro por persona (#36): orden 1─n cobro 1─n pagos (contenedor_transaccion) y 1─n unidades cubiertas
+db.Orden.hasMany(db.Cobro, { foreignKey: 'orden_id' });
+db.Cobro.belongsTo(db.Orden, { foreignKey: 'orden_id' });
+db.Cobro.hasMany(db.ContenedorTransaccion, { as: 'pagos', foreignKey: 'cobro_id' });
+db.ContenedorTransaccion.belongsTo(db.Cobro, { foreignKey: 'cobro_id' });
+db.Cobro.hasMany(db.CobroItem, { as: 'items', foreignKey: 'cobro_id' });
+db.CobroItem.belongsTo(db.Cobro, { foreignKey: 'cobro_id' });
+db.CobroItem.belongsTo(db.ContenedorProducto, { foreignKey: 'contenedor_producto_id' });
+db.CobroItem.belongsTo(db.ContenedorJuego, { foreignKey: 'contenedor_juego_id' });
+db.Cobro.belongsTo(db.Empleado, { as: 'registrador', foreignKey: 'registrado_por' });
+db.Cobro.belongsTo(db.Empleado, { as: 'anulador', foreignKey: 'anulado_por' });
+
 db.Cliente.hasMany(db.ContenedorTransaccion, { foreignKey: 'cliente_id' });
 db.ContenedorTransaccion.belongsTo(db.Cliente, { foreignKey: 'cliente_id' });
 

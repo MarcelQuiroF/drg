@@ -5,7 +5,14 @@
 // (5), como P9c de #45: así también se comprueba que el bloqueo no agota el pool.
 const { comoRol } = require('../soporte/api');
 const { producto, juego, mesaLibre } = require('../soporte/datos');
-const { ContenedorProducto, ContenedorJuego, ContenedorTransaccion, Orden } = require('../../src/models');
+const {
+    ContenedorProducto,
+    ContenedorJuego,
+    ContenedorTransaccion,
+    Orden,
+    Mesa,
+    sequelize
+} = require('../../src/models');
 
 // Más que el pool por defecto de Sequelize (max: 5)
 const PEDIDOS = 8;
@@ -199,14 +206,17 @@ describe('#124 · cocina y cobro mientras se agregan ítems', () => {
             await pedirProducto(api, orden.id, cappuccino.id);
 
             const respuestas = await Promise.all([
-                cajero.post(`/ordenes/${orden.id}/finalizar`).send({ pagos: [{ tipo: 'EFECTIVO', monto: 18 }] }),
+                cajero.post(`/ordenes/${orden.id}/cobros`).send({ pagos: [{ tipo: 'EFECTIVO', monto: 18 }] }),
                 ...clientes(PEDIDOS - 1).map((c) => pedirProducto(c, orden.id, cappuccino.id))
             ]);
 
+            // El cobro se registra siempre (#36): o cubre todo y cierra, o queda como pago parcial
+            expect(respuestas[0].status).toBe(201);
             const pagado = (await ContenedorTransaccion.findAll({ where: { orden_id: orden.id } })).reduce(
                 (suma, t) => suma + Number(t.cantidad),
                 0
             );
+            expect(pagado).toBe(18);
             const cerrada = await Orden.findByPk(orden.id);
             if (cerrada.finalizado) {
                 // antes se colaban ítems después del cobro: la orden cerrada tenía más de lo pagado
@@ -215,10 +225,115 @@ describe('#124 · cocina y cobro mientras se agregan ítems', () => {
                 // los pedidos que llegaron después del cobro se rechazan con 409
                 for (const r of respuestas.slice(1)) expect([201, 409]).toContain(r.status);
             } else {
-                // el cobro llegó tarde: el total ya había cambiado y se rechaza sin cobrar nada
-                expect(respuestas[0].status).toBe(400);
-                expect(pagado).toBe(0);
+                // el cobro llegó después de algunos pedidos: queda como pago parcial y el total
+                // incluye todo lo pedido
+                expect(await sumaDeLineas(orden.id)).toBe(Number(cerrada.total));
+                expect(Number(cerrada.total)).toBeGreaterThan(pagado);
             }
         }
+    });
+});
+
+// #36: el cobro usa la misma cadena de bloqueos (jornada FOR SHARE → orden FOR UPDATE → mesa) y lee
+// lo pagado y las unidades pagadas después de bloquear la orden, con la misma transacción.
+describe('#36 · cobros a la vez', () => {
+    const pagadoDe = async (ordenId) =>
+        (await ContenedorTransaccion.findAll({ where: { orden_id: ordenId } })).reduce(
+            (suma, t) => suma + Number(t.cantidad),
+            0
+        );
+
+    test(`${PEDIDOS} cobros de "todo lo que falta" a la vez: uno se registra, los demás 409 y lo pagado = el total`, async () => {
+        const cappuccino = await producto('Cappuccino');
+        const catan = await juego('Catan');
+        for (let vuelta = 0; vuelta < 3; vuelta++) {
+            const orden = await abrirOrden();
+            await pedirProducto(api, orden.id, cappuccino.id, 2);
+            await pedirJuego(api, orden.id, catan.id);
+
+            const respuestas = await Promise.all(
+                clientes(PEDIDOS).map((c) =>
+                    c.post(`/ordenes/${orden.id}/cobros`).send({ pagos: [{ tipo: 'EFECTIVO', monto: 61 }] })
+                )
+            );
+            // Sin el bloqueo de la orden, todos leían "falta 61" y se registraban 8 × 61
+            expect(respuestas.map((r) => r.status).sort()).toEqual([201, ...Array(PEDIDOS - 1).fill(409)]);
+            expect(await pagadoDe(orden.id)).toBe(61);
+            expect((await Orden.findByPk(orden.id)).finalizado).toBe(true);
+        }
+    });
+
+    test('dos personas pagan a la vez la última unidad de una línea: un 201 y un 409', async () => {
+        const cappuccino = await producto('Cappuccino');
+        const catan = await juego('Catan');
+        for (let vuelta = 0; vuelta < 3; vuelta++) {
+            const orden = await abrirOrden();
+            const linea = (await pedirProducto(api, orden.id, cappuccino.id, 1)).body.id;
+            await pedirJuego(api, orden.id, catan.id);
+            const cuerpo = { productos: [{ id: linea, cantidad: 1 }], pagos: [{ tipo: 'QR', monto: 18 }] };
+            const [a, b] = await Promise.all([
+                api.post(`/ordenes/${orden.id}/cobros`).send(cuerpo),
+                cajero.post(`/ordenes/${orden.id}/cobros`).send(cuerpo)
+            ]);
+            expect([a.status, b.status].sort()).toEqual([201, 409]);
+            expect([a, b].find((r) => r.status === 409).body.codigo).toBe('ITEM_YA_PAGADO');
+            expect(await pagadoDe(orden.id)).toBe(18);
+        }
+    });
+
+    async function ordenCobrada() {
+        const cappuccino = await producto('Cappuccino');
+        const orden = await abrirOrden();
+        await pedirProducto(api, orden.id, cappuccino.id, 1);
+        const cobro = await cajero
+            .post(`/ordenes/${orden.id}/cobros`)
+            .send({ pagos: [{ tipo: 'EFECTIVO', monto: 18 }] });
+        expect(cobro.status).toBe(201);
+        return { orden, cobroId: cobro.body.cobro.id };
+    }
+
+    test('anular (y reabrir) y abrir una orden nueva en la misma mesa a la vez: nunca dos órdenes abiertas', async () => {
+        for (let vuelta = 0; vuelta < 5; vuelta++) {
+            const { orden, cobroId } = await ordenCobrada();
+            const [anulacion, apertura] = await Promise.all([
+                cajero.delete(`/ordenes/${orden.id}/cobros/${cobroId}`),
+                api.post('/ordenes').send({ mesa_id: orden.mesa_id })
+            ]);
+            // O anula primero (la orden vuelve a abierta y la apertura ve la mesa ocupada), o abre
+            // primero (y la anulación no puede reabrir su orden)
+            expect([
+                [200, 409],
+                [409, 201]
+            ]).toContainEqual([anulacion.status, apertura.status]);
+            expect(await Orden.count({ where: { mesa_id: orden.mesa_id, finalizado: false } })).toBe(1);
+            expect((await Mesa.findByPk(orden.mesa_id)).estado).toBe(1);
+        }
+    });
+
+    test('con una apertura en curso en la misma mesa, anular espera y responde 409 MESA_OCUPADA (bloqueo de la mesa)', async () => {
+        // Un crearOrden "lento": la prueba bloquea la mesa y abre una orden en ella, sin confirmar
+        // todavía. Sin el FOR UPDATE de la mesa en anularCobro, la anulación contaría 0 órdenes
+        // abiertas (la nueva no se ve hasta el commit), reabriría la suya y quedarían dos.
+        const { orden, cobroId } = await ordenCobrada();
+        const t = await sequelize.transaction();
+        await sequelize.query('SELECT id FROM mesa WHERE id = :id FOR UPDATE', {
+            replacements: { id: orden.mesa_id },
+            transaction: t
+        });
+        await Orden.create({ mesa_id: orden.mesa_id, total: 0, finalizado: false }, { transaction: t });
+        await sequelize.query('UPDATE mesa SET estado = 1 WHERE id = :id', {
+            replacements: { id: orden.mesa_id },
+            transaction: t
+        });
+        // .then: Supertest manda el pedido recién cuando alguien lo espera
+        const anulacion = cajero.delete(`/ordenes/${orden.id}/cobros/${cobroId}`).then((r) => r);
+        await new Promise((r) => setTimeout(r, 500));
+        await t.commit();
+
+        const res = await anulacion;
+        expect(res.status).toBe(409);
+        expect(res.body.codigo).toBe('MESA_OCUPADA');
+        expect(await Orden.count({ where: { mesa_id: orden.mesa_id, finalizado: false } })).toBe(1);
+        expect((await Orden.findByPk(orden.id)).finalizado).toBe(true);
     });
 });

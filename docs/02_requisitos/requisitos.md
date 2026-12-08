@@ -58,7 +58,7 @@
 | Código | Requisito | Fuente | Prioridad | Validado |
 |--------|-----------|--------|:---------:|----------|
 | RF-17 | El cajero o el mesero cobra una orden en efectivo, por QR o combinando ambos (RN-16) | E2, CU 1.1, IR, M1 | I | Marcelo 25/11 |
-| RF-18 | El cajero divide la cuenta entre varias personas, **por ítems** (cada uno paga lo que consumió) **o por monto**; la orden queda "pagada parcialmente" hasta completarse. Una misma persona puede pagar parte en efectivo y parte por QR | E1, CU 1.1, IR, M1 | I | Marcelo 25/11 |
+| RF-18 | El cajero divide la cuenta entre varias personas, **por ítems** (cada uno paga lo que consumió) **o por monto**; la orden queda "pagada parcialmente" hasta completarse. Una misma persona puede pagar parte en efectivo y parte por QR. ⚠ Con un descuento en la orden, en la cuenta por ítems cada persona paga sus ítems con el mismo % de descuento que tiene la orden (reparto proporcional): valor de prueba de #36 hasta confirmarlo con el dueño (P-02) | E1, CU 1.1, IR, M1 | I | Marcelo 25/11 |
 | RF-19 | Cada pago puede llevar, de forma opcional, el CI o el nombre del cliente | E2, CU 1.1 | D | pendiente |
 | RF-20 | El sistema avisa si lo cobrado no alcanza o supera el total, y calcula el vuelto de los pagos en efectivo. Un pago QR mayor al total **no se registra en el sistema**: la diferencia se devuelve aparte y se registra solo el monto que corresponde | CU 1.1, M1 | I | Marcelo 25/11 |
 | RF-21 | La orden se cierra y la mesa se libera solo cuando lo pagado cubre el total (RN-07) | CU 1.1, TW | I | pendiente |
@@ -141,7 +141,7 @@
 | RN-04 | Los juegos se cobran **por préstamo, no por tiempo**. El precio depende del **tamaño** del juego (RF-57). Cada juego prestado se cobra: si una mesa saca dos juegos, paga dos | E1, DW, M1 | Marcelo 25/11 |
 | RN-05 | El cobro se hace al final del servicio | E1 | pendiente |
 | RN-06 | Todo descuento a una orden necesita un **comentario** con el motivo (los habituales: cumpleaños, comida entregada por error). Lo aplican el **cajero o el mesero**, **sin tope y sin doble verificación**. El control se hace después, en la sección de descuentos del administrador (RF-49) | E2, CU 1.2, M1 | Marcelo 25/11 |
-| RN-07 | La orden solo se cierra cuando lo pagado cubre el total, con una **tolerancia de redondeo de 0.50 Bs** | CU 1.1, TW, M1 | Marcelo 25/11. ⚠ El sistema tiene dos tolerancias (0.01 Bs y 0.50 Bs): queda una sola |
+| RN-07 | La orden solo se cierra cuando lo pagado cubre el total, con una **tolerancia de redondeo de 0.50 Bs** | CU 1.1, TW, M1 | Marcelo 25/11. Desde #36 hay una sola tolerancia (0.50 Bs) en el único flujo de cobro (antes convivían 0.01 Bs y 0.50 Bs) |
 | RN-08 | Un producto agotado no se puede vender hasta que vuelva a marcarse como disponible | CU 1.5 | pendiente |
 | RN-09 | Empleados, productos, juegos y mesas no se borran: se desactivan y quedan en la base de datos | CU 2.2, CU 2.3, CU 2.5 | pendiente |
 | RN-10 | La llegada de un empleado la confirma otro usuario con su propio login. Valor de prueba: **el cajero** (y el administrador) | CU 1.8, M1 | prueba (P-07). El sistema ya permite ADMIN y CAJERO |

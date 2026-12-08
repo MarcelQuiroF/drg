@@ -78,6 +78,8 @@
                         <span>Total:</span>
                         <span id="total-mesa">$0.00</span>
                     </div>
+                    <!-- #36: con pagos parciales, cuánto falta (de GET /ordenes/:id/cuenta) -->
+                    <div id="falta-mesa" class="informacion-falta" hidden></div>
                     
                     <div class="botones">
                         <button class="imprimir">Imprimir</button>
@@ -208,40 +210,69 @@
     </div>
 </div>
 
+<!-- Cobrar (#36): cuenta por persona, por ítems o por monto. Nada se lee del texto de la pantalla:
+     total, pagado, falta, a cobrar y tolerancia vienen de GET /ordenes/:id/cuenta (P10). -->
 <div id="payment-modal" class="custom-modal-hidden">
-    <div class="modal-content" style="max-width: 400px;">
+    <div class="modal-content modal-cobro">
         <div class="modal-header">
-            <h3>Finalizar Cobro</h3>
+            <h3>Cobrar</h3>
             <span id="close-payment-modal" class="close-btn">&times;</span>
         </div>
         <div class="modal-body">
-            <div style="text-align: center; margin-bottom: 20px;">
-                <span style="font-size: 0.9em; color: var(--color-text-secondary);">Total a cobrar:</span>
-                <h2 id="payment-total-display" style="margin: 5px 0; color: #333;">Bs 0.00</h2>
+            <div class="cobro-resumen">
+                <div><span>Total</span><strong id="cobro-total">Bs 0.00</strong></div>
+                <div><span>Pagado</span><strong id="cobro-pagado">Bs 0.00</strong></div>
+                <div><span>Falta</span><strong id="cobro-falta">Bs 0.00</strong></div>
+            </div>
+
+            <div class="cobro-modos" role="tablist">
+                <button type="button" class="cobro-modo activo" data-modo="todo" role="tab">Todo lo que falta</button>
+                <button type="button" class="cobro-modo" data-modo="monto" role="tab">Por monto</button>
+                <button type="button" class="cobro-modo" data-modo="items" role="tab">Por ítems</button>
+            </div>
+
+            <div id="cobro-panel-monto" class="modal-form-group cobro-panel" hidden>
+                <label for="cobro-monto">Monto de esta persona (Bs)</label>
+                <input type="number" id="cobro-monto" placeholder="0.00" step="0.01" min="0">
+            </div>
+
+            <div id="cobro-panel-items" class="cobro-panel" hidden>
+                <p class="cobro-ayuda">Unidades que paga esta persona:</p>
+                <div id="cobro-items"></div>
+            </div>
+
+            <div class="cobro-a-cobrar">
+                <span>A cobrar a esta persona:</span>
+                <h2 id="payment-total-display">Bs 0.00</h2>
             </div>
 
             <div id="payment-error-msg" class="error-text-hidden"></div>
 
-            <div class="modal-form-group">
-                <label><i class="fa-solid fa-qrcode"></i> Pago QR (Bs)</label>
-                <input type="number" id="input-pago-qr" placeholder="0.00" step="0.01" min="0">
-            </div>
+            <div id="cobro-panel-pago">
+                <div class="modal-form-group">
+                    <label for="input-pago-qr"><i class="fa-solid fa-qrcode"></i> Pago QR (Bs)</label>
+                    <input type="number" id="input-pago-qr" placeholder="0.00" step="0.01" min="0">
+                </div>
 
-            <div class="modal-form-group">
-                <label><i class="fa-solid fa-money-bill-1-wave"></i> Pago Efectivo (Bs)</label>
-                <input type="number" id="input-pago-efectivo" placeholder="0.00" step="0.01" min="0">
-            </div>
+                <div class="modal-form-group">
+                    <label for="input-pago-efectivo"><i class="fa-solid fa-money-bill-1-wave"></i> Efectivo recibido (Bs)</label>
+                    <input type="number" id="input-pago-efectivo" placeholder="0.00" step="0.01" min="0">
+                </div>
 
-            <div id="payment-info-box" style="margin-top: 15px; padding: 10px; border-radius: 8px; background: #f9f9f9; border: 1px solid #eee;">
-                <div style="display: flex; justify-content: space-between; font-size: 0.95em;">
-                    <span>Sobrante / Vuelto:</span>
-                    <strong id="payment-change-display">Bs 0.00</strong>
+                <div id="payment-info-box" class="cobro-info">
+                    <div><span>Efectivo a registrar:</span><strong id="cobro-efectivo-registrar">Bs 0.00</strong></div>
+                    <div><span>Vuelto:</span><strong id="payment-change-display">Bs 0.00</strong></div>
                 </div>
             </div>
+
+            <div id="cobro-lista-wrap" hidden>
+                <h4 class="cobro-subtitulo">Cobros de esta orden</h4>
+                <ul id="cobro-lista" class="cobro-lista"></ul>
+            </div>
         </div>
-        <div class="modal-footer" style="margin-top: 20px;">
+        <div class="modal-footer">
             <button id="btn-cancel-payment" class="btn-secondary">Cancelar</button>
-            <button id="btn-confirm-payment" class="btn-primary" style="background-color: #2e7d32;">Confirmar Pago</button>
+            <button id="btn-confirm-payment" class="btn-primary btn-cobrar-confirmar">Confirmar pago</button>
         </div>
     </div>
 </div>
