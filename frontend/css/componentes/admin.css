@@ -544,3 +544,175 @@
     height: 38px;
     padding: 2px;
 }
+
+/* Aviso del panel (#notification-modal de indexAdmin) */
+#notification-modal.modal-aviso {
+    width: 400px;
+    max-width: 90%;
+}
+
+.modal-aviso .modal-content {
+    text-align: center;
+    padding: 20px;
+}
+
+.modal-aviso .modal-header {
+    border-bottom: none;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.modal-aviso .modal-aviso-titulo {
+    font-size: 1.4rem;
+    margin: 0;
+}
+
+.modal-aviso .close-btn {
+    cursor: pointer;
+    font-size: 1.6rem;
+    line-height: 1;
+}
+
+.modal-aviso .modal-body {
+    padding: 20px 0;
+}
+
+.modal-aviso .modal-aviso-mensaje {
+    color: var(--text-grey);
+    font-size: 1rem;
+    line-height: 1.4;
+    margin: 0;
+}
+
+.modal-aviso .modal-footer {
+    border-top: none;
+    justify-content: center;
+    padding: 0;
+}
+
+.modal-aviso .modal-footer button {
+    width: 100%;
+    border-radius: 25px;
+    padding: 12px;
+}
+
+/* Confirmación de activar o desactivar (#status-modal de productos, empleados y espacio) */
+.modal-confirmar {
+    width: 400px;
+    max-width: 90%;
+}
+
+.modal-confirmar .modal-content {
+    text-align: center;
+}
+
+.modal-confirmar .modal-header {
+    border-bottom: none;
+}
+
+.modal-confirmar .modal-body {
+    padding: 10px 0 30px 0;
+}
+
+.modal-confirmar .modal-confirmar-texto {
+    color: var(--text-grey);
+    font-size: 1.1rem;
+    line-height: 1.4;
+}
+
+.modal-confirmar .modal-footer {
+    justify-content: center;
+    border-top: none;
+}
+
+.modal-confirmar .modal-footer button {
+    padding: 12px 50px;
+    width: 100%;
+    border-radius: 25px;
+}
+
+/* Otros modales del panel */
+.modal-piso {
+    width: 500px;
+}
+
+.modal-piso .modal-content {
+    max-width: 100%;
+}
+
+.modal-header.modal-header-linea {
+    border-bottom: 1px solid var(--gris-21);
+    padding-bottom: 10px;
+}
+
+.modal-footer.modal-footer-linea {
+    border-top: 1px solid var(--gris-21);
+    padding-top: 15px;
+}
+
+.ayuda-modal {
+    font-size: 0.85rem;
+    color: var(--gris-10);
+    margin-bottom: 15px;
+}
+
+.ayuda-clave {
+    color: var(--gris-12);
+    font-size: 0.75rem;
+    margin-top: 4px;
+}
+
+.empleado-sin-foto {
+    font-size: 5rem;
+    color: var(--gris-14);
+}
+
+/* Textos de las tarjetas de empleados y de espacio */
+.prod-info .prod-cat-destacado {
+    font-weight: 700;
+    color: var(--accent-cyan);
+}
+
+.prod-info .prod-cat-destacado-texto {
+    font-weight: 700;
+    color: var(--text-main);
+}
+
+.prod-info .detalle-tarjeta {
+    font-size: 0.85rem;
+    color: var(--text-grey);
+    margin-top: 4px;
+}
+
+.btn-add.btn-pildora {
+    background-color: var(--btn-pill-bg);
+    color: var(--text-main);
+    border: 1px solid var(--gris-19);
+}
+
+.admin-form-group.mitad {
+    width: 50%;
+}
+
+.espacio-icon-card {
+    font-size: 4rem;
+}
+
+.espacio-icon-card .espacio-icon-mesa {
+    width: 80px;
+    opacity: 0.7;
+}
+
+.admin-sin-resultados {
+    grid-column: 1 / -1;
+    text-align: center;
+    color: var(--gris-12);
+    padding: 20px;
+}
+
+.sin-horarios {
+    font-size: 0.8rem;
+    color: var(--gris-12);
+    text-align: center;
+}

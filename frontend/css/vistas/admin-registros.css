@@ -133,3 +133,14 @@
     font-weight: bold;
     color: var(--rojo-accion);
 }
+
+.kpi-card .kpi-detalle {
+    color: var(--gris-10);
+    font-size: 0.85em;
+    margin-top: 5px;
+}
+
+#btn-filtrar-dash {
+    width: auto;
+    padding: 8px 15px;
+}

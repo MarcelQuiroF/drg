@@ -20,6 +20,7 @@
     <link rel="stylesheet" href="../css/vistas/reservas.css">
     <link rel="stylesheet" href="../css/vistas/asistencia.css">
     <link rel="stylesheet" href="../css/vistas/impresion.css">
+    <link rel="stylesheet" href="../css/componentes/utilidades.css">
 </head>
 
 <body class="app">
@@ -81,7 +82,7 @@
                     <span class="name" id="user-name">Cargando...</span>
                     <span class="email" id="user-role">...</span>
                 </div>
-                <div class="user-icon" id="logout-btn" style="cursor: pointer;">
+                <div class="user-icon" id="logout-btn">
                     <i class='bx bxs-arrow-out-right-square-half'></i> 
                 </div>
             </div>
@@ -99,7 +100,7 @@
                 <span id="close-notification-modal" class="close-btn">&times;</span>
             </div>
             <div class="modal-body">
-                <p id="notification-message" style="text-align: center; padding: 15px 0;"></p>
+                <p id="notification-message" class="mensaje-modal"></p>
             </div>
             <div class="modal-footer">
                 <button id="btn-close-notification" class="btn-primary">Aceptar</button>
@@ -123,7 +124,7 @@
     </div>
 
     <div id="reserva-modal" class="custom-modal-hidden">
-        <div class="modal-content" style="max-width: 500px;">
+        <div class="modal-content ancho-max-500">
             <div class="modal-header">
                 <h3 id="reserva-modal-titulo">Nueva Reserva</h3>
                 <span id="close-reserva-modal" class="close-btn">&times;</span>
@@ -207,16 +208,16 @@
                 <div id="cliente-error-msg" class="error-text-hidden"></div>
             </div>
             <div class="modal-footer">
-                <button id="btn-guardar-cliente-modal" class="btn-primary" style="background-color: #2e7d32;">Guardar Cliente</button>
+                <button id="btn-guardar-cliente-modal" class="btn-primary btn-verde">Guardar Cliente</button>
             </div>
         </div>
     </div>
 
     <div id="settings-reserva-modal" class="custom-modal-hidden">
-        <div class="modal-content" style="max-width: 450px;">
-            <div class="modal-header" style="background-color: #3F435D;">
-                <h3 style="color: white;">Tiempos de reserva (minutos)</h3>
-                <span id="close-settings-modal" class="close-btn" style="color: white;">&times;</span>
+        <div class="modal-content ancho-max-450">
+            <div class="modal-header modal-cabecera-azul-gris">
+                <h3>Tiempos de reserva (minutos)</h3>
+                <span id="close-settings-modal" class="close-btn">&times;</span>
             </div>
             <div class="modal-body">
                 <div class="form-group">
@@ -224,19 +225,19 @@
                     <input type="number" id="input-tolerancia" placeholder="Ej: 20">
                     <small>Tiempo extra antes de cancelar la reserva por inasistencia.</small>
                 </div>
-                <div class="form-group" style="margin-top: 15px;">
+                <div class="form-group mt-15">
                     <label>Bloquear creación de reserva</label>
                     <input type="number" id="input-ventana-bloqueo" placeholder="Ej: 120">
                     <small>Margen de seguridad entre reservas para no crear una reserva en una mesa ocupada.</small>
                 </div>
-                <div class="form-group" style="margin-top: 15px;">
+                <div class="form-group mt-15">
                     <label>Ventana de Llegada temprana</label>
                     <input type="number" id="input-ventana-llegada" placeholder="Ej: 30">
                     <small>Margen para detectar al cliente automaticamente al abrir una orden en una reserva.</small>
                 </div>
             </div>
             <div class="modal-footer">
-                <button id="btn-save-settings" class="btn-primary" style="background-color: #3F435D;">Guardar Configuración</button>
+                <button id="btn-save-settings" class="btn-primary btn-azul-gris">Guardar Configuración</button>
             </div>
         </div>
 </div>

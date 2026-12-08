@@ -24,9 +24,6 @@ export const cargarProductosPage = async (mesaId) => {
         cuerpo.innerHTML = html;
         document.body.dataset.vista = 'productos';
 
-        const contenido = cuerpo.querySelector('.contenido');
-        if (contenido) contenido.style.flexDirection = 'row';
-
         sessionStorage.setItem('mesaSeleccionada', mesaId);
 
         const tituloMesa = document.querySelector('.barra-principal .titulo');
@@ -71,7 +68,7 @@ const verificarOrdenActiva = async (mesaId) => {
 const cargarProductos = async (tipo) => {
     const contenedor = document.getElementById('productos-container');
     if (!contenedor) return;
-    contenedor.innerHTML = '<p style="text-align:center;width:100%;">Cargando...</p>';
+    contenedor.innerHTML = '<p class="productos-cargando">Cargando...</p>';
 
     document.querySelectorAll('.btn-categoria').forEach((btn) => btn.classList.remove('active'));
 
@@ -122,7 +119,7 @@ const renderizarCatalogo = (contenedor, items, esJuego) => {
     };
 
     if (items.length === 0) {
-        contenedor.innerHTML = '<p style="padding:20px; text-align:center;">No hay items disponibles.</p>';
+        contenedor.innerHTML = '<p class="productos-vacio">No hay items disponibles.</p>';
         return;
     }
 
@@ -304,7 +301,7 @@ const cargarDetalleOrden = async (ordenId) => {
                 textComentario.textContent = `"${item.comentario}"`;
                 iconComentario.classList.replace('fa-regular', 'fa-solid');
                 iconComentario.classList.replace('fa-comment-dots', 'fa-comment');
-                iconComentario.style.color = '#e67e22';
+                iconComentario.classList.add('con-comentario');
             }
             iconComentario.onclick = () => {
                 ITEM_PARA_COMENTAR = { id: item.id, tipo: item.tipo };
@@ -319,8 +316,7 @@ const cargarDetalleOrden = async (ordenId) => {
 
         if (listaDescuentos.length > 0) {
             const hr = document.createElement('div');
-            hr.style.borderTop = '1px dashed #ccc';
-            hr.style.margin = '10px 0';
+            hr.className = 'cuenta-separador';
             contenedor.appendChild(hr);
 
             listaDescuentos.forEach((desc) => {
@@ -328,22 +324,18 @@ const cargarDetalleOrden = async (ordenId) => {
 
                 const texto = clon.querySelector('.item-texto');
                 texto.textContent = desc.nombre;
-                texto.style.color = '#2e7d32';
-                texto.style.fontStyle = 'italic';
+                texto.classList.add('item-descuento-texto');
 
                 const precio = clon.querySelector('.item-subtotal');
                 precio.textContent = desc.valorVisual;
-                precio.style.color = '#2e7d32';
+                precio.classList.add('item-descuento-precio');
 
                 clon.querySelector('.btn-restar').style.display = 'none';
                 clon.querySelector('.btn-comentario').style.display = 'none';
 
-                const divIzquierdo = clon.querySelector('div[style*="align-items:center"]');
+                const divIzquierdo = clon.querySelector('.item-orden-izquierda');
                 const btnBasura = document.createElement('i');
-                btnBasura.className = 'fa-solid fa-trash';
-                btnBasura.style.color = '#cc0000';
-                btnBasura.style.cursor = 'pointer';
-                btnBasura.style.marginRight = '10px';
+                btnBasura.className = 'fa-solid fa-trash btn-quitar-descuento';
                 btnBasura.title = 'Eliminar descuento';
 
                 divIzquierdo.prepend(btnBasura);

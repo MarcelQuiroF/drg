@@ -291,7 +291,7 @@ const initReservas = async () => {
         }
     });
 
-    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:20px;">Cargando dragones...</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="6" class="texto-centrado p-20">Cargando dragones...</td></tr>';
 
     try {
         const response = await authFetch('/reservas');
@@ -299,11 +299,11 @@ const initReservas = async () => {
             const datos = await response.json();
             renderizarReservas(tbody, datos);
         } else {
-            tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;">Error al obtener reservas.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="6" class="texto-centrado">Error al obtener reservas.</td></tr>';
         }
     } catch (e) {
         console.error(e);
-        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;">Error de conexión.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" class="texto-centrado">Error de conexión.</td></tr>';
     }
 
     document.getElementById('btn-abrir-settings')?.addEventListener('click', abrirModalSettings);
@@ -433,7 +433,7 @@ const renderizarReservas = async (tbody, reservas) => {
 
     if (reservas.length === 0) {
         tbody.innerHTML =
-            '<tr><td colspan="6" style="text-align:center; padding: 30px;">No hay reservas programadas.</td></tr>';
+            '<tr><td colspan="6" class="texto-centrado p-30">No hay reservas programadas.</td></tr>';
         return;
     }
 
@@ -473,7 +473,7 @@ const renderizarReservas = async (tbody, reservas) => {
             : '';
         const personasHTML =
             personas == null
-                ? '<span style="color: var(--color-text-secondary)">—</span>'
+                ? '<span class="color-secundario">—</span>'
                 : `${escaparHTML(personas)}${marcaHTML}`;
 
         tr.innerHTML = `
@@ -486,16 +486,16 @@ const renderizarReservas = async (tbody, reservas) => {
             <td><span class="date-tag">${escaparHTML(fechaStr)}</span></td>
             <td><span class="hour-tag ${escaparHTML(timeClass)}">${escaparHTML(horaStr)}</span></td>
             <td>
-                <div style="font-weight: 500;">
+                <div class="peso-500">
                     ${escaparHTML(reserva.Mesa ? 'Mesa ' + reserva.Mesa.numero : 'No asignada')}
                 </div>
-                <small style="color: var(--color-text-secondary)">${escaparHTML(reserva.Mesa?.nombre || '')}</small>
+                <small class="color-secundario">${escaparHTML(reserva.Mesa?.nombre || '')}</small>
             </td>
             <td>${personasHTML}</td>
             <td>
                 <div class="action-buttons">
-                    <i class="fa-solid fa-pen-to-square btn-editar" style="cursor:pointer; color: #2e7d32; font-size: 1.2rem; margin-right:15px;" title="Editar"></i>
-                    <i class="fa-solid fa-trash btn-eliminar" style="cursor:pointer; color: #ff5a5e; font-size: 1.2rem;" title="Cancelar"></i>
+                    <i class="fa-solid fa-pen-to-square btn-editar" title="Editar"></i>
+                    <i class="fa-solid fa-trash btn-eliminar" title="Cancelar"></i>
                 </div>
             </td>
         `;

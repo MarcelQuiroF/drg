@@ -67,7 +67,7 @@
 
 
 
-                <div class="agregar-descuento" style="cursor: pointer;"> <span>Agregar Descuento</span>
+                <div class="agregar-descuento"> <span>Agregar Descuento</span>
                     <i class="fa-solid fa-circle-plus"></i>
                 </div>
 
@@ -96,34 +96,34 @@
     <template id="template-producto-card">
     <div class="producto-card">
         <div class="producto-info">
-            <img class="img-producto" src="" alt="Producto" style="width: 80px; height: 80px; object-fit: cover; margin-bottom: 10px; border-radius: 10px;">
+            <img class="img-producto" src="" alt="Producto">
             
             <h3 class="nombre-producto"></h3>
             <p class="precio-producto"></p>
             <!-- Etiqueta de color del tamaño del juego (#37) -->
             <span class="etiqueta-tamano" style="display: none;"></span>
             
-            <p class="detalle-juego" style="display: none; font-size: 0.7em; color: #888; margin-top: 5px;"></p>
+            <p class="detalle-juego" style="display: none;"></p>
         </div>
     </div>
 </template>
 
 <template id="template-item-orden">
-    <div class="item-orden" style="display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid #f0f0f0; font-size: 0.95em;">
+    <div class="item-orden">
         
-        <div style="display:flex; align-items:center; max-width: 65%;">
+        <div class="item-orden-izquierda">
             
-            <i class="fa-solid fa-circle-minus btn-restar" style="color: #ff5a5e; cursor: pointer; margin-right: 8px; font-size: 1.1em;" title="Restar 1"></i>
+            <i class="fa-solid fa-circle-minus btn-restar" title="Restar 1"></i>
 
-            <div style="display:flex; flex-direction:column;">
-                <span class="item-texto" style="color: #444;"></span>
-                <small class="item-comentario-texto" style="color: #e67e22; font-size: 0.8em; font-style: italic;"></small>
+            <div class="item-orden-textos">
+                <span class="item-texto"></span>
+                <small class="item-comentario-texto"></small>
             </div>
         </div>
 
-        <div style="display:flex; align-items:center; gap: 8px;">
-            <i class="fa-regular fa-comment-dots btn-comentario" style="cursor:pointer; color: #aaa; font-size: 1.1em;" title="Agregar comentario"></i>
-            <span class="item-subtotal" style="font-weight:bold;"></span>
+        <div class="item-orden-derecha">
+            <i class="fa-regular fa-comment-dots btn-comentario" title="Agregar comentario"></i>
+            <span class="item-subtotal"></span>
         </div>
     </div>
 </template>
@@ -204,7 +204,7 @@
             <span id="close-notification-modal" class="close-btn">&times;</span>
         </div>
         <div class="modal-body">
-            <p id="notification-message" style="text-align: center; padding: 15px 0;"></p>
+            <p id="notification-message" class="mensaje-modal"></p>
         </div>
         <div class="modal-footer">
             <button id="btn-close-notification" class="btn-primary">Aceptar</button>

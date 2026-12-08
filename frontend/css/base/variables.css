@@ -16,10 +16,12 @@
     --gris-5: #222222;
     --gris-6: #272727;
     --gris-7: #333333;
+    --gris-oscuro: #444444;
     --gris-8: #555555;
     --gris-9: #605f5f;
     --gris-10: #666666;
     --gris-11: #757575;
+    --gris-texto: #777777;
     --gris-medio: #808080;
     --gris-12: #888888;
     --gris-13: #999999;
@@ -38,6 +40,7 @@
     --blanco: #ffffff;
 
     /* Pizarra (grises azulados) */
+    --pizarra-azulada: #3f435d;
     --pizarra-1: #334155;
     --pizarra-2: #475569;
     --pizarra-3: #94a3b8;
@@ -79,11 +82,13 @@
     --azul-vivo: #2563eb;
     --azul-cielo: #0284c7;
     --azul-mesa-reservada: #38b6ff;
+    --azul-medio: #3b82f6;
     --indigo-fondo: #e0e7ff;
     --azul-cielo-fondo: #e0f2fe;
     --azul-fondo: #e3f2fd;
 
     /* Ámbar y beige */
+    --naranja: #e67e22;
     --ambar-oscuro: #b26a00;
     --ambar: #d97706;
     --beige-mesa-en-uso: #b29374;
@@ -113,6 +118,14 @@
     --verde-exito-a00: rgba(46, 125, 50, 0);
     --verde-exito-a30: rgba(46, 125, 50, 0.3);
     --verde-exito-a40: rgba(46, 125, 50, 0.4);
+
+    /* Tipografía. Poppins es la fuente del sistema; las demás son de pantallas puntuales. */
+    --fuente-base: 'Poppins', sans-serif;
+    --fuente-monoespaciada: monospace;
+    --fuente-ticket: 'Courier New', Courier, monospace;
+    --fuente-arial: Arial, sans-serif;
+    --fuente-montserrat: 'Montserrat', sans-serif;
+    --fuente-roboto: 'Roboto', sans-serif;
 
     /* Panel de administración */
     --bg-body: #f5f5f5;

@@ -30,7 +30,7 @@
 
     background-color: var(--rojo-accion);
     color: var(--blanco);
-    font-family: Arial, sans-serif;
+    font-family: var(--fuente-arial);
     font-size: 16px;
     font-weight: bold;
 
@@ -250,4 +250,10 @@
     transform: translateY(-10px);
     z-index: 100;
     box-shadow: 0 4px 10px var(--negro-a40);
+}
+
+.mesas-vacio {
+    padding: 20px;
+    text-align: center;
+    color: var(--gris-texto);
 }

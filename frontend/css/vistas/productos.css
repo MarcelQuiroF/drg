@@ -626,3 +626,117 @@
     font-weight: 700;
     border: 1px solid var(--negro-a15);
 }
+
+/* Plantilla de la cuenta (la lista de ítems de la orden) y estados de la lista de productos */
+.img-producto {
+    width: 80px;
+    height: 80px;
+    object-fit: cover;
+    margin-bottom: 10px;
+    border-radius: 10px;
+}
+
+.producto-card .detalle-juego {
+    font-size: 0.7em;
+    color: var(--gris-12);
+    margin-top: 5px;
+}
+
+.item-orden {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--gris-22);
+    font-size: 0.95em;
+}
+
+.item-orden-izquierda {
+    display: flex;
+    align-items: center;
+    max-width: 65%;
+}
+
+.item-orden-textos {
+    display: flex;
+    flex-direction: column;
+}
+
+.item-orden-derecha {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.item-orden .btn-restar {
+    color: var(--rojo-accion);
+    cursor: pointer;
+    margin-right: 8px;
+    font-size: 1.1em;
+}
+
+.item-orden .item-texto {
+    color: var(--gris-oscuro);
+}
+
+.item-orden .item-comentario-texto {
+    color: var(--naranja);
+    font-size: 0.8em;
+    font-style: italic;
+}
+
+.item-orden .btn-comentario {
+    cursor: pointer;
+    color: var(--gris-14);
+    font-size: 1.1em;
+}
+
+.item-orden .btn-comentario.con-comentario {
+    color: var(--naranja);
+}
+
+.item-orden .item-subtotal {
+    font-weight: bold;
+}
+
+.item-orden .item-descuento-texto {
+    color: var(--verde-exito);
+    font-style: italic;
+}
+
+.item-orden .item-descuento-precio {
+    color: var(--verde-exito);
+}
+
+.item-orden .btn-quitar-descuento {
+    color: var(--rojo-peligro);
+    cursor: pointer;
+    margin-right: 10px;
+}
+
+.cuenta-separador {
+    border-top: 1px dashed var(--gris-17);
+    margin: 10px 0;
+}
+
+.productos-cargando {
+    text-align: center;
+    width: 100%;
+}
+
+.productos-vacio {
+    padding: 20px;
+    text-align: center;
+}
+
+#payment-change-display.vuelto-positivo {
+    color: var(--verde-exito);
+}
+
+#payment-change-display.vuelto-cero {
+    color: var(--gris-7);
+}
+
+body[data-vista='productos'] .contenido {
+    flex-direction: row;
+}

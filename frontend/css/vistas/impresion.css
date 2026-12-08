@@ -22,7 +22,7 @@
     padding: 20px;
     box-shadow: 0 4px 15px var(--negro-a10);
     border: 1px solid var(--gris-19);
-    font-family: 'Courier New', Courier, monospace;
+    font-family: var(--fuente-ticket);
 }
 
 [data-vista='imprimir-comanda'] .ticket-header {

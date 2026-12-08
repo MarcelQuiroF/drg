@@ -123,7 +123,7 @@ const renderizarMesas = (mesas) => {
     actualizarContadoresMesas(mesas);
 
     if (mesas.length === 0) {
-        container.innerHTML = `<p style="padding:20px;text-align:center;color:#777;">No hay mesas en este piso.</p>`;
+        container.innerHTML = `<p class="mesas-vacio">No hay mesas en este piso.</p>`;
         return;
     }
 

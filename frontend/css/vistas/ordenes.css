@@ -81,3 +81,14 @@
     margin-top: 50px;
     font-size: 1.2em;
 }
+
+.ordenes-cargando {
+    color: var(--gris-12);
+    grid-column: 1 / -1;
+    text-align: center;
+}
+
+.ordenes-vacio .ordenes-vacio-icono {
+    font-size: 3em;
+    margin-bottom: 10px;
+}

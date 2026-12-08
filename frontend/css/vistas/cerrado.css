@@ -4,7 +4,7 @@ body.pagina-cerrado {
     margin: 0;
     padding: 0;
     background-color: var(--negro);
-    font-family: 'Roboto', sans-serif;
+    font-family: var(--fuente-roboto);
     display: flex;
     justify-content: center;
     align-items: center;

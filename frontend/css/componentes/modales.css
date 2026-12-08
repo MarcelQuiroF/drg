@@ -110,3 +110,17 @@
     outline: none;
     box-shadow: 0 0 5px var(--verde-exito-a30);
 }
+
+/* Mensaje del aviso (#notification-message) y color del título según sea error o éxito */
+.mensaje-modal {
+    text-align: center;
+    padding: 15px 0;
+}
+
+#notification-title.titulo-error {
+    color: var(--rojo-accion);
+}
+
+#notification-title.titulo-exito {
+    color: var(--verde-exito);
+}

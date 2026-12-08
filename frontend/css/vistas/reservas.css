@@ -87,7 +87,7 @@
 .client-phone {
     font-size: 0.8rem;
     color: var(--verde-exito);
-    font-family: 'Courier New', Courier, monospace;
+    font-family: var(--fuente-ticket);
 }
 
 .hour-tag {
@@ -137,4 +137,17 @@
 .supera-capacidad {
     color: var(--ambar-oscuro);
     cursor: help;
+}
+
+.dragon-table i.btn-editar {
+    cursor: pointer;
+    color: var(--verde-exito);
+    font-size: 1.2rem;
+    margin-right: 15px;
+}
+
+.dragon-table i.btn-eliminar {
+    cursor: pointer;
+    color: var(--rojo-accion);
+    font-size: 1.2rem;
 }

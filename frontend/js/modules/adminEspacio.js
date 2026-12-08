@@ -98,7 +98,7 @@ const renderGrilla = () => {
     });
 
     if (filtered.length === 0) {
-        container.innerHTML = `<p style="grid-column: 1/-1; text-align: center; color: #888; padding: 20px;">No se encontraron ${escaparHTML(currentTypeFilter)}s.</p>`;
+        container.innerHTML = `<p class="admin-sin-resultados">No se encontraron ${escaparHTML(currentTypeFilter)}s.</p>`;
         return;
     }
 

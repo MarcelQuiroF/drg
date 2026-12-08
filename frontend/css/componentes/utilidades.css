@@ -1,0 +1,108 @@
+/*
+ * Utilidades: una clase por cada ajuste suelto que antes iba en un atributo style="…".
+ * Se cargan al final para ganarle a las clases de los componentes, como lo hacía el style en línea.
+ * Lo que se repite en más de un lugar o es de una sola pantalla va en el componente o la vista, no aquí.
+ */
+
+.texto-centrado {
+    text-align: center;
+}
+
+.cursor-puntero {
+    cursor: pointer;
+}
+
+.flex-1 {
+    flex: 1;
+}
+
+.mt-10 {
+    margin-top: 10px;
+}
+
+.mt-15 {
+    margin-top: 15px;
+}
+
+.mt-20 {
+    margin-top: 20px;
+}
+
+.mb-15 {
+    margin-bottom: 15px;
+}
+
+.mb-20 {
+    margin-bottom: 20px;
+}
+
+.p-20 {
+    padding: 20px;
+}
+
+.p-30 {
+    padding: 30px;
+}
+
+.ancho-450 {
+    width: 450px;
+}
+
+.ancho-max-450 {
+    max-width: 450px;
+}
+
+.ancho-max-500 {
+    max-width: 500px;
+}
+
+.color-principal {
+    color: var(--color-text-primary);
+}
+
+.color-secundario {
+    color: var(--color-text-secondary);
+}
+
+.texto-blanco {
+    color: var(--blanco);
+}
+
+.peso-500 {
+    font-weight: 500;
+}
+
+/* Variantes de color para botones y cabeceras de modal */
+.btn-primary.btn-verde {
+    background-color: var(--verde-exito);
+}
+
+.btn-primary.btn-azul-gris {
+    background-color: var(--pizarra-azulada);
+}
+
+.btn-primary.btn-celeste {
+    background-color: var(--azul-mesa-reservada);
+}
+
+.btn-primary.btn-azul {
+    background-color: var(--azul-medio);
+}
+
+.btn-redondo-completo {
+    width: 100%;
+    border-radius: 25px;
+}
+
+.modal-header.modal-cabecera-azul-gris {
+    background-color: var(--pizarra-azulada);
+}
+
+.modal-header.modal-cabecera-celeste {
+    background-color: var(--azul-mesa-reservada);
+}
+
+.modal-header.modal-cabecera-azul-gris h3,
+.modal-header.modal-cabecera-azul-gris .close-btn {
+    color: var(--blanco);
+}

@@ -88,18 +88,6 @@ export const cargarHTML = (rutaHTML, callback) => {
             // clases compartidas solo mientras esa vista está activa, sin afectar a las demás.
             document.body.dataset.vista = rutaHTML.split('/').pop().replace('.html', '');
 
-            const contenido = cuerpo.querySelector('.contenido');
-
-            if (contenido) {
-                if (rutaHTML.includes('mesas')) {
-                    contenido.style.flexDirection = 'column';
-                } else if (rutaHTML.includes('admin-productos')) {
-                    contenido.style.flexDirection = 'column';
-                } else if (rutaHTML.includes('productos')) {
-                    contenido.style.flexDirection = 'row';
-                }
-            }
-
             if (typeof callback === 'function') callback();
         })
         .catch((err) => console.error('Error cargando HTML:', err));
@@ -123,7 +111,8 @@ export const mostrarNotificacion = (titulo, mensaje, esError = true) => {
 
     if (titleEl) {
         titleEl.textContent = titulo;
-        titleEl.style.color = esError ? '#ff5a5e' : '#2e7d32';
+        titleEl.classList.toggle('titulo-error', esError);
+        titleEl.classList.toggle('titulo-exito', !esError);
     }
     if (msgEl) msgEl.textContent = mensaje;
 

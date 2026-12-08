@@ -1,5 +1,5 @@
 body.pagina-login {
-    font-family: 'Montserrat', sans-serif;
+    font-family: var(--fuente-montserrat);
     display: flex;
     justify-content: center;
     align-items: center;

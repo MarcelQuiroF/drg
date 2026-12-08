@@ -102,29 +102,29 @@ const renderizarTablas = () => {
 
     if (contadorTurnos === 0) {
         tbodyTurnos.innerHTML =
-            '<tr><td colspan="5" style="text-align:center; padding: 20px; color: #888;">No hay turnos pendientes.</td></tr>';
+            '<tr><td colspan="5" class="celda-vacia">No hay turnos pendientes.</td></tr>';
     }
 
     if (asistenciasHoy.length === 0) {
         tbodyRegistros.innerHTML =
-            '<tr><td colspan="6" style="text-align:center; padding: 20px; color: #888;">Aún no hay asistencias registradas hoy.</td></tr>';
+            '<tr><td colspan="6" class="celda-vacia">Aún no hay asistencias registradas hoy.</td></tr>';
     } else {
         asistenciasHoy.forEach((asist) => {
             const tr = document.createElement('tr');
 
-            let colorEstado = '#3730a3';
-            if (asist.estado === 'FALTA') colorEstado = '#dc2626';
-            if (asist.estado === 'PERMISO') colorEstado = '#d97706';
+            let claseEstado = 'estado-asistencia-normal';
+            if (asist.estado === 'FALTA') claseEstado = 'estado-asistencia-falta';
+            if (asist.estado === 'PERMISO') claseEstado = 'estado-asistencia-permiso';
 
             const descuentoAtrasoHTML = etiquetaDescuento(asist.DescuentoAtraso);
-            const estadoHTML = `<span style="font-weight: bold; color: ${escaparHTML(colorEstado)}">${escaparHTML(asist.estado)}</span>${descuentoAtrasoHTML}`;
+            const estadoHTML = `<span class="estado-asistencia ${claseEstado}">${escaparHTML(asist.estado)}</span>${descuentoAtrasoHTML}`;
 
             const checkIconHTML = asist.aprobado
                 ? '<i class="fa-solid fa-circle-check status-aprobado" title="Aprobado"></i>'
                 : '<i class="fa-solid fa-clock status-pendiente" title="Pendiente de aprobación"></i>';
 
             const btnAprobarHTML = asist.aprobado
-                ? `<span style="color: #16a34a; font-size: 0.9em; margin-right: 5px;">Aprobado</span>`
+                ? `<span class="etiqueta-aprobado">Aprobado</span>`
                 : `<button class="btn-aprobar" data-id="${Number(asist.id)}">Aprobar</button>`;
 
             tr.innerHTML = `
@@ -132,7 +132,7 @@ const renderizarTablas = () => {
                 <td>${escaparHTML(asist.Empleado?.rol || '-')}</td>
                 <td>${escaparHTML(asist.Horario ? asist.Horario.hora_entrada.substring(0, 5) : '-')}</td>
                 <td>${estadoHTML}</td>
-                <td style="text-align:center;">${checkIconHTML}</td>
+                <td class="texto-centrado">${checkIconHTML}</td>
                 <td>
                     ${btnAprobarHTML}
                     <button class="btn-eliminar" data-id="${Number(asist.id)}" title="Anular registro"><i class="fa-solid fa-xmark"></i></button>

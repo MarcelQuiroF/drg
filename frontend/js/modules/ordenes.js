@@ -15,7 +15,7 @@ const cargarListaOrdenes = async (finalizadas = false) => {
     if (!contenedor) return;
 
     contenedor.className = 'contenido ordenes-grid';
-    contenedor.innerHTML = '<p style="color:#888; grid-column:1/-1; text-align:center;">Cargando...</p>';
+    contenedor.innerHTML = '<p class="ordenes-cargando">Cargando...</p>';
 
     try {
         const response = await authFetch(`/ordenes?finalizado=${finalizadas}`);
@@ -24,11 +24,11 @@ const cargarListaOrdenes = async (finalizadas = false) => {
             const ordenes = await response.json();
             renderizarOrdenes(contenedor, ordenes);
         } else {
-            contenedor.innerHTML = '<p style="text-align:center;">Error cargando órdenes.</p>';
+            contenedor.innerHTML = '<p class="texto-centrado">Error cargando órdenes.</p>';
         }
     } catch (error) {
         console.error('Error:', error);
-        contenedor.innerHTML = '<p style="text-align:center;">Error de conexión.</p>';
+        contenedor.innerHTML = '<p class="texto-centrado">Error de conexión.</p>';
     }
 };
 
@@ -42,7 +42,7 @@ const renderizarOrdenes = (contenedor, ordenes) => {
     if (ordenes.length === 0) {
         contenedor.innerHTML = `
             <div class="ordenes-vacio">
-                <i class='bx bx-coffee' style="font-size: 3em; margin-bottom: 10px;"></i>
+                <i class='bx bx-coffee ordenes-vacio-icono'></i>
                 <p>No hay órdenes activas en este momento.</p>
             </div>
         `;

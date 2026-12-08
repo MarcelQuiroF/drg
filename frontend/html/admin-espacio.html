@@ -5,7 +5,7 @@
             <i class='bx bx-search-alt-2'></i>
             <input type="text" id="admin-search-input" placeholder="Buscar piso o mesa...">
         </div>
-        <button class="btn-add btn-secondary" id="btn-nuevo-piso" style="background-color: var(--btn-pill-bg); color: var(--text-main); border: 1px solid #ddd;">
+        <button class="btn-add btn-secondary btn-pildora" id="btn-nuevo-piso">
             <i class='bx bx-plus'></i> Piso
         </button>
         <button class="btn-add" id="btn-nueva-mesa">
@@ -36,15 +36,15 @@
 
 <div id="modal-overlay" class="modal-overlay-hidden"></div>
 
-<div id="piso-modal" class="custom-modal-hidden" style="width: 500px;">
-    <div class="modal-content" style="max-width: 100%;">
+<div id="piso-modal" class="custom-modal-hidden modal-piso">
+    <div class="modal-content">
         <div class="modal-header">
             <h2 id="form-piso-title">Nuevo Piso</h2>
             <span id="close-piso-modal" class="close-btn">&times;</span>
         </div>
         
         <div class="modal-body-scroll">
-            <div class="fields-section" style="flex: 1;">
+            <div class="fields-section flex-1">
                 <div class="admin-form-group">
                     <label>Nombre del Piso:</label>
                     <input type="text" id="piso-nombre" placeholder="Ej: Planta Baja">
@@ -62,7 +62,7 @@
                         </select>
                     </div>
                 </div>
-                <p id="form-piso-error-msg" class="error-text-hidden" style="text-align: center; margin-top: 10px;"></p>
+                <p id="form-piso-error-msg" class="error-text-hidden texto-centrado mt-10"></p>
             </div>
         </div>
 
@@ -81,7 +81,7 @@
         </div>
         
         <div class="modal-body-scroll">
-            <div class="fields-section" style="flex: 1;">
+            <div class="fields-section flex-1">
                 <div class="admin-form-group">
                     <label>Nombre/Identificador:</label>
                     <input type="text" id="mesa-nombre" placeholder="Ej: Mesa Ventana 1">
@@ -111,7 +111,7 @@
                     </div>
                 </div>
 
-                <div class="admin-form-group" style="width: 50%;">
+                <div class="admin-form-group mitad">
                     <label>Estado Sistema:</label>
                     <select id="mesa-activo">
                         <option value="true">Activa</option>
@@ -119,7 +119,7 @@
                     </select>
                 </div>
 
-                <p id="form-mesa-error-msg" class="error-text-hidden" style="text-align: center; margin-top: 10px;"></p>
+                <p id="form-mesa-error-msg" class="error-text-hidden texto-centrado mt-10"></p>
             </div>
         </div>
 
@@ -130,17 +130,17 @@
     </div>
 </div>
 
-<div id="status-modal" class="custom-modal-hidden" style="width: 400px; max-width: 90%;">
-    <div class="modal-content" style="text-align: center;">
-        <div class="modal-header" style="border-bottom: none;">
+<div id="status-modal" class="custom-modal-hidden modal-confirmar">
+    <div class="modal-content">
+        <div class="modal-header">
             <h2 id="status-modal-title"></h2> 
             <span id="close-status-modal" class="close-btn">&times;</span>
         </div>
-        <div class="modal-body" style="padding: 10px 0 30px 0;">
-            <p id="status-modal-message" style="color: var(--text-grey); font-size: 1.1rem; line-height: 1.4;"></p>
+        <div class="modal-body">
+            <p id="status-modal-message" class="modal-confirmar-texto"></p>
         </div>
-        <div class="modal-footer" style="justify-content: center; border-top: none;">
-            <button class="btn-primary" id="btn-status-confirm" style="padding: 12px 50px; width: 100%; border-radius: 25px;">Confirmar</button>
+        <div class="modal-footer">
+            <button class="btn-primary" id="btn-status-confirm">Confirmar</button>
         </div>
     </div>
 </div>
@@ -154,8 +154,8 @@
         <div class="status-bar"></div>
         <div class="prod-info">
             <div class="prod-name"></div>
-            <div class="prod-cat" style="font-weight: 700; color: var(--accent-cyan);">PISO</div>
-            <div class="espacio-extra-text" style="font-size: 0.85rem; color: var(--text-grey); margin-top: 4px;"></div>
+            <div class="prod-cat prod-cat-destacado">PISO</div>
+            <div class="espacio-extra-text detalle-tarjeta"></div>
         </div>
         <div class="prod-footer">
             <button class="btn-toggle-status">Toggle</button>
@@ -166,14 +166,14 @@
 <template id="template-mesa-card">
     <div class="contenedor-producto">
         <i class='bx bxs-pencil btn-edit-float'></i>
-        <div class="espacio-icon-card" style="font-size: 4rem;">
-            <img src="../assets/imagenes/imagenMesaBeige.png" style="width: 80px; opacity: 0.7;">
+        <div class="espacio-icon-card">
+            <img src="../assets/imagenes/imagenMesaBeige.png" class="espacio-icon-mesa">
         </div>
         <div class="status-bar"></div>
         <div class="prod-info">
             <div class="prod-name"></div>
-            <div class="prod-cat" style="font-weight: 700; color: var(--text-main);"></div>
-            <div class="espacio-extra-text" style="font-size: 0.85rem; color: var(--text-grey); margin-top: 4px;"></div>
+            <div class="prod-cat prod-cat-destacado-texto"></div>
+            <div class="espacio-extra-text detalle-tarjeta"></div>
         </div>
         <div class="prod-footer">
             <button class="btn-toggle-status">Toggle</button>

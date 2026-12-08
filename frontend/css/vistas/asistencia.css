@@ -33,7 +33,7 @@
 .reloj-container h1 {
     font-size: 2rem;
     margin: 0;
-    font-family: monospace;
+    font-family: var(--fuente-monoespaciada);
     color: var(--primary-color, var(--azul-vivo));
 }
 
@@ -256,4 +256,52 @@ body.dark-mode .turnos-table td {
 
 body.dark-mode .turnos-table tr:hover {
     background-color: var(--blanco-a05);
+}
+
+.celda-vacia {
+    text-align: center;
+    padding: 20px;
+    color: var(--gris-12);
+}
+
+.etiqueta-aprobado {
+    color: var(--verde-medio);
+    font-size: 0.9em;
+    margin-right: 5px;
+}
+
+.estado-asistencia {
+    font-weight: bold;
+}
+
+.estado-asistencia-normal {
+    color: var(--indigo-oscuro);
+}
+
+.estado-asistencia-falta {
+    color: var(--rojo-600);
+}
+
+.estado-asistencia-permiso {
+    color: var(--ambar);
+}
+
+.form-grid-nota {
+    grid-column: 1 / -1;
+    margin: 0;
+}
+
+.form-actions-completa {
+    grid-column: 1 / -1;
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 20px;
+}
+
+.form-actions-modal {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 10px;
 }

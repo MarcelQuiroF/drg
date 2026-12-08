@@ -297,3 +297,7 @@ body.dark-mode .dark-mode-btn i:first-child {
     transform: translateY(-150%);
     transition: 0.3s ease;
 }
+
+.user-icon {
+    cursor: pointer;
+}

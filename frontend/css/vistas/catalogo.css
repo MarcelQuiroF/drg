@@ -91,6 +91,7 @@ body.pagina-catalogo {
 }
 
 .game-card {
+    cursor: pointer;
     background-color: var(--bg-card);
     border-radius: 16px;
     overflow: hidden;
@@ -166,4 +167,15 @@ body.pagina-catalogo {
     .games-container {
         grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
     }
+}
+
+.catalogo-aviso {
+    text-align: center;
+    margin-top: 20px;
+    color: var(--gris-14);
+}
+
+.catalogo-aviso.catalogo-aviso-vacio {
+    grid-column: 1 / -1;
+    color: var(--gris-12);
 }
