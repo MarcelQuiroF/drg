@@ -29,11 +29,26 @@ const MESAS = [
 
 const CATEGORIAS = ['Estrategia', 'Party Games', 'Cafetería', 'Comida'];
 
+// Tamaños de juego (#37): el precio del préstamo sale del tamaño. Son de DEMOSTRACIÓN, con los precios
+// que ya tenían los juegos del seed. ⚠ Los tamaños reales (nombre, precio y color de la etiqueta) los
+// da el dueño (P-23).
+const TAMANOS = [
+    { nombre: 'Grande', precio: 25.0, color: '#C62828' },
+    { nombre: 'Chico', precio: 10.0, color: '#2E7D32' }
+];
+
 const JUEGOS = [
-    { nombre: 'Catan', precio: 25.0, jugadores_min: 3, jugadores_max: 4, tiempo_partida: 90, categoria: 'Estrategia' },
+    {
+        nombre: 'Catan',
+        tamano: 'Grande',
+        jugadores_min: 3,
+        jugadores_max: 4,
+        tiempo_partida: 90,
+        categoria: 'Estrategia'
+    },
     {
         nombre: 'Exploding Kittens',
-        precio: 10.0,
+        tamano: 'Chico',
         jugadores_min: 2,
         jugadores_max: 5,
         tiempo_partida: 15,
@@ -157,12 +172,22 @@ module.exports = {
                 )
             );
 
+            const tamanos = porNombre(
+                await insertar(
+                    queryInterface,
+                    'tamano_juego',
+                    TAMANOS.map((t) => ({ ...t, activo: true })),
+                    transaction
+                )
+            );
+
             const juegos = porNombre(
                 await insertar(
                     queryInterface,
                     'juego',
-                    JUEGOS.map(({ categoria, ...j }) => ({
+                    JUEGOS.map(({ categoria, tamano, ...j }) => ({
                         ...j,
+                        tamano_id: tamanos[tamano],
                         activado: true
                     })),
                     transaction
@@ -294,6 +319,11 @@ module.exports = {
                 opciones
             );
             await queryInterface.bulkDelete('juego', { nombre: { [Op.in]: JUEGOS.map((j) => j.nombre) } }, opciones);
+            await queryInterface.bulkDelete(
+                'tamano_juego',
+                { nombre: { [Op.in]: TAMANOS.map((t) => t.nombre) } },
+                opciones
+            );
             await queryInterface.bulkDelete('categoria', { nombre: { [Op.in]: CATEGORIAS } }, opciones);
             await queryInterface.bulkDelete('mesa', { nombre: { [Op.in]: MESAS.map((m) => m.nombre) } }, opciones);
             await queryInterface.bulkDelete('piso', { nombre: { [Op.in]: PISOS.map((p) => p.nombre) } }, opciones);

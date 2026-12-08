@@ -50,6 +50,10 @@ db.Juego.belongsToMany(db.Categoria, {
     otherKey: 'categoria_id'
 });
 
+// Tamaño de cada juego (#37): de ahí sale el precio del préstamo
+db.TamanoJuego.hasMany(db.Juego, { foreignKey: 'tamano_id' });
+db.Juego.belongsTo(db.TamanoJuego, { as: 'tamano', foreignKey: 'tamano_id' });
+
 db.Categoria.belongsToMany(db.Producto, {
     through: db.ProductoCategoria,
     foreignKey: 'categoria_id',

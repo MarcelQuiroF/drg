@@ -6,7 +6,7 @@
 // desde ese día, para que el resultado no dependa del día ni de la hora en que corre la prueba
 // (#27). El mediodía evita los bordes de la zona horaria.
 const { comoRol, cobrarEnEfectivo } = require('../soporte/api');
-const { producto, juego, mesaLibre, fecharOrden } = require('../soporte/datos');
+const { producto, juego, tamano, mesaLibre, fecharOrden } = require('../soporte/datos');
 
 // Cada prueba usa su propia semana para no sumar las órdenes de las otras (la base se
 // reinicia una vez por archivo).
@@ -111,15 +111,15 @@ describe('Ingresos por comida y juegos', () => {
         const orden = await ordenDe61(); // 2 Cappuccino (18) y 1 Catan (25)
         expect((await cobrarEnEfectivo(mesero, orden.id)).status).toBe(201); // solo cuenta lo cobrado (#31)
         const cappuccino = await producto('Cappuccino');
-        const catan = await juego('Catan');
+        const grande = await tamano('Grande'); // el tamaño de Catan: de ahí sale su precio (#37)
         expect((await admin.put(`/productos/${cappuccino.id}`).send({ precio: 30 })).status).toBe(200);
-        expect((await admin.put(`/juegos/${catan.id}`).send({ precio: 99 })).status).toBe(200);
+        expect((await admin.put(`/tamanos-juego/${grande.id}`).send({ precio: 99 })).status).toBe(200);
         await fecharOrden(orden.id, mediodia('2026-02-15'));
         const { distribucion } = await dashboard('2026-02-15');
         expect(distribucion).toEqual({ comida: 36, juegos: 25 }); // antes 60 y 99: el precio actual
         // Deja los precios como estaban para las demás pruebas del archivo
         await admin.put(`/productos/${cappuccino.id}`).send({ precio: 18 });
-        await admin.put(`/juegos/${catan.id}`).send({ precio: 25 });
+        await admin.put(`/tamanos-juego/${grande.id}`).send({ precio: 25 });
     });
 });
 

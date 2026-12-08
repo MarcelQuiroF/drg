@@ -3,12 +3,14 @@
 // Catálogo (categorías, productos, juegos) y espacio (pisos, mesas), más el alta de empleados.
 // Casos F2, C1, C2, C3, T4, P1 y T16 del análisis, y el CRUD básico del ADMIN.
 const { comoRol, anonimo } = require('../soporte/api');
-const { sequelize, Producto, Juego, JuegoCategoria } = require('../../src/models');
+const { sequelize, Producto, Juego, JuegoCategoria, TamanoJuego } = require('../../src/models');
 
 let admin;
+let chico; // tamaño del seed, 10 Bs: el precio de un juego sale de su tamaño (#37)
 
 beforeAll(async () => {
     admin = await comoRol('ADMIN');
+    chico = await TamanoJuego.findOne({ where: { nombre: 'Chico' }, rejectOnEmpty: true });
 });
 
 // Sequelize no pluraliza "Categoria": la asociación llega como `Categoria` (un arreglo).
@@ -22,7 +24,7 @@ async function categoria(nombre) {
 
 const juegoValido = (datos = {}) => ({
     nombre: 'Dixit',
-    precio: 15,
+    tamano_id: chico.id,
     jugadores_min: 3,
     jugadores_max: 6,
     tiempo_partida: 30,
@@ -132,9 +134,9 @@ describe('Juegos', () => {
     test('el ADMIN crea un juego sin categorías, lo edita y lo elimina', async () => {
         const creado = await admin.post('/juegos').send(juegoValido());
         expect(creado.status).toBe(201);
-        const editado = await admin.put(`/juegos/${creado.body.id}`).send({ precio: 18 });
+        const editado = await admin.put(`/juegos/${creado.body.id}`).send({ nombre: 'Dixit Odyssey' });
         expect(editado.status).toBe(200);
-        expect(Number(editado.body.precio)).toBe(18);
+        expect(editado.body.nombre).toBe('Dixit Odyssey');
         expect((await admin.delete(`/juegos/${creado.body.id}`)).status).toBe(200);
     });
 
@@ -183,7 +185,7 @@ describe('Juegos', () => {
         expect(otraVez.status).toBe(200);
         expect(nombresDe(otraVez.body)).toEqual(['Cartas', 'Party']);
 
-        const editarSinCategorias = await admin.put(`/juegos/${j.id}`).send({ precio: 20 });
+        const editarSinCategorias = await admin.put(`/juegos/${j.id}`).send({ jugadores_max: 8 });
         expect(nombresDe(editarSinCategorias.body)).toEqual(['Cartas', 'Party']); // no las toca
 
         const ninguna = await admin.put(`/juegos/${j.id}`).send({ categorias: [] });

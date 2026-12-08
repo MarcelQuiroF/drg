@@ -4,7 +4,7 @@
 // 500 "Error en la base de datos"); los valores por defecto de la base coinciden con los modelos;
 // y un borrado físico no se lleva el historial en cascada.
 const { comoRol } = require('../soporte/api');
-const { producto, juego, mesaLibre } = require('../soporte/datos');
+const { producto, juego, tamano, mesaLibre } = require('../soporte/datos');
 const {
     Asistencia,
     Cliente,
@@ -65,17 +65,25 @@ describe('Campos obligatorios en la base', () => {
         ['un texto', 'mucho'],
         ['null', null]
     ])('C2 · un juego con tiempo_partida %s responde 400', async (_caso, tiempo) => {
-        const res = await admin
-            .post('/juegos')
-            .send({ nombre: 'Juego C2', precio: 10, jugadores_min: 2, jugadores_max: 4, tiempo_partida: tiempo });
+        const res = await admin.post('/juegos').send({
+            nombre: 'Juego C2',
+            tamano_id: (await tamano('Chico')).id,
+            jugadores_min: 2,
+            jugadores_max: 4,
+            tiempo_partida: tiempo
+        });
         expect(res.status).toBe(400);
         expect(res.body.message).toMatch(/tiempo de partida/i);
     });
 
     test('C2 · el juego con tiempo_partida se crea (lo que manda ahora el formulario del panel)', async () => {
-        const res = await admin
-            .post('/juegos')
-            .send({ nombre: 'Juego C2 ok', precio: 10, jugadores_min: 2, jugadores_max: 4, tiempo_partida: '45' });
+        const res = await admin.post('/juegos').send({
+            nombre: 'Juego C2 ok',
+            tamano_id: (await tamano('Chico')).id,
+            jugadores_min: 2,
+            jugadores_max: 4,
+            tiempo_partida: '45'
+        });
         expect(res.status).toBe(201);
         expect(res.body.tiempo_partida).toBe(45);
     });

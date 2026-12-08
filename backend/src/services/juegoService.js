@@ -1,4 +1,8 @@
-const { Juego, Categoria, sequelize } = require('../models');
+const { Juego, Categoria, TamanoJuego, sequelize } = require('../models');
+const { obtenerTamanoAsignable } = require('./tamanoJuegoService');
+
+// El tamaño viaja con cada juego (#37): de ahí sale el precio (Juego.toJSON) y el color de la etiqueta
+const conTamano = { model: TamanoJuego, as: 'tamano', attributes: ['id', 'nombre', 'precio', 'color', 'activo'] };
 
 // Ids de categoría sin repetir (un id repetido chocaría con la clave primaria de juego_categoria)
 const idsUnicos = (ids) => [...new Set(ids.map(Number))];
@@ -18,10 +22,12 @@ async function guardarCategorias(juego, idsCategorias, transaction) {
     await juego.setCategoria(ids, { transaction });
 }
 
-// Juego y categorías se guardan juntos: si algo falla no queda un juego a medias (#24)
+// Juego y categorías se guardan juntos: si algo falla no queda un juego a medias (#24).
+// El tamaño tiene que existir y estar activo (#37); el precio sale de él.
 async function crearJuego(datos, idsCategorias = []) {
     const nuevoJuego = await sequelize.transaction(async (t) => {
-        const juego = await Juego.create(datos, { transaction: t });
+        const tamano = await obtenerTamanoAsignable(datos.tamano_id, t);
+        const juego = await Juego.create({ ...datos, tamano_id: tamano.id }, { transaction: t });
         if (idsCategorias) await guardarCategorias(juego, idsCategorias, t);
         return juego;
     });
@@ -42,7 +48,7 @@ async function listarJuegos(categoriaId = null) {
     }
 
     return await Juego.findAll({
-        include: [includeOption],
+        include: [includeOption, conTamano],
         order: [['nombre', 'ASC']]
     });
 }
@@ -54,16 +60,23 @@ async function obtenerJuegoPorId(id) {
                 model: Categoria,
                 attributes: ['id', 'nombre'],
                 through: { attributes: [] }
-            }
+            },
+            conTamano
         ]
     });
 }
 
-// Si llegan categorías, reemplazan a las anteriores; todo en la misma transacción (#24)
+// Si llegan categorías, reemplazan a las anteriores; todo en la misma transacción (#24).
+// Si llega otro tamaño, tiene que existir y estar activo (#37).
 async function actualizarJuego(id, datos, idsCategorias) {
     const actualizado = await sequelize.transaction(async (t) => {
         const juego = await Juego.findByPk(id, { transaction: t });
         if (!juego) return null;
+
+        if (datos.tamano_id !== undefined) {
+            const tamano = await obtenerTamanoAsignable(datos.tamano_id, t);
+            datos = { ...datos, tamano_id: tamano.id };
+        }
 
         await juego.update(datos, { transaction: t });
         if (idsCategorias) await guardarCategorias(juego, idsCategorias, t);

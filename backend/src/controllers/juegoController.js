@@ -1,16 +1,20 @@
-// 1. IMPORTANTE: Agregar esta línea para poder usar los modelos en 'listar'
-const { Juego, Categoria } = require('../models');
-
 const juegoService = require('../services/juegoService');
 const httpCodes = require('../utils/httpCodes');
+
+// Desde #37 el precio de un juego sale de su tamaño. Si llega `precio`, se rechaza en lugar de
+// ignorarlo, para que nadie crea que lo guardó.
+const PRECIO_DEL_TAMANO = 'El precio de un juego sale de su tamaño: envíe tamano_id, no precio.';
 
 async function crear(req, res, next) {
     try {
         const { categorias, ...datosJuego } = req.body;
 
-        if (!datosJuego.nombre || !datosJuego.precio || !datosJuego.jugadores_min || !datosJuego.jugadores_max) {
+        if (datosJuego.precio !== undefined) {
+            return res.status(httpCodes.BAD_REQUEST.code).json({ message: PRECIO_DEL_TAMANO });
+        }
+        if (!datosJuego.nombre || !datosJuego.tamano_id || !datosJuego.jugadores_min || !datosJuego.jugadores_max) {
             return res.status(httpCodes.BAD_REQUEST.code).json({
-                message: 'Nombre, precio, jugadores mín. y máx. son obligatorios.'
+                message: 'Nombre, tamaño, jugadores mín. y máx. son obligatorios.'
             });
         }
 
@@ -38,15 +42,7 @@ async function obtenerPorId(req, res, next) {
 
 async function listar(req, res, next) {
     try {
-        const juegos = await Juego.findAll({
-            include: [
-                {
-                    model: Categoria,
-                    attributes: ['id', 'nombre'],
-                    through: { attributes: [] }
-                }
-            ]
-        });
+        const juegos = await juegoService.listarJuegos();
 
         res.status(httpCodes.OK.code).json(juegos);
     } catch (error) {
@@ -57,6 +53,9 @@ async function listar(req, res, next) {
 async function actualizar(req, res, next) {
     try {
         const { categorias, ...datos } = req.body;
+        if (datos.precio !== undefined) {
+            return res.status(httpCodes.BAD_REQUEST.code).json({ message: PRECIO_DEL_TAMANO });
+        }
         const actualizado = await juegoService.actualizarJuego(req.params.id, datos, categorias);
 
         if (!actualizado) {
