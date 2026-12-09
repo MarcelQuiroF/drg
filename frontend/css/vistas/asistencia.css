@@ -13,7 +13,7 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    background-color: var(--card-bg, var(--blanco));
+    background-color: var(--color-surface);
     padding: 10px 15px;
     border-radius: 8px;
     box-shadow: 0 2px 4px var(--negro-a05);
@@ -21,7 +21,7 @@
 
 .header-info h2 {
     margin: 0;
-    color: var(--text-color, var(--gris-7));
+    color: var(--color-text-primary);
     font-size: 1.5rem;
 }
 
@@ -34,11 +34,11 @@
     font-size: 2rem;
     margin: 0;
     font-family: var(--fuente-monoespaciada);
-    color: var(--primary-color, var(--azul-vivo));
+    color: var(--color-primario);
 }
 
 .turnos-section {
-    background-color: var(--card-bg, var(--blanco));
+    background-color: var(--color-surface);
     padding: 20px;
     border-radius: 8px;
     box-shadow: 0 2px 4px var(--negro-a05);
@@ -72,8 +72,8 @@
 }
 
 .turnos-table th {
-    background-color: var(--pizarra-7);
-    color: var(--pizarra-2);
+    background-color: var(--gris-25);
+    color: var(--gris-8);
     font-weight: 600;
     position: sticky;
     top: 0;
@@ -81,7 +81,7 @@
 }
 
 .turnos-table tr:hover {
-    background-color: var(--pizarra-6);
+    background-color: var(--gris-23);
 }
 
 .status-badge {
@@ -93,13 +93,13 @@
 }
 
 .status-ontime {
-    background-color: var(--verde-fondo);
-    color: var(--verde-oscuro);
+    background-color: var(--color-exito-fondo);
+    color: var(--color-exito-oscuro);
 }
 
 .status-late {
-    background-color: var(--rojo-fondo-100);
-    color: var(--rojo-800);
+    background-color: var(--color-error-fondo);
+    color: var(--color-error);
 }
 
 .status-registered {
@@ -108,12 +108,12 @@
 }
 
 .alerta-atraso {
-    background-color: var(--rojo-fondo-100);
-    color: var(--rojo-800);
+    background-color: var(--color-error-fondo);
+    color: var(--color-error);
     padding: 10px;
     border-radius: 6px;
     margin-top: 15px;
-    border-left: 4px solid var(--rojo-500);
+    border-left: 4px solid var(--color-error);
 }
 
 .asistencia-detalles p {
@@ -146,7 +146,7 @@
 }
 
 #modal-asistencia .modal-header {
-    background-color: var(--rojo-accion);
+    background-color: var(--color-primario);
     color: var(--blanco);
     margin: -20px -20px 20px -20px;
     padding: 15px 20px;
@@ -170,7 +170,7 @@
 }
 
 .status-aprobado {
-    color: var(--verde-medio);
+    color: var(--color-exito);
     font-size: 1.2rem;
 }
 
@@ -190,7 +190,7 @@
 }
 
 .btn-eliminar {
-    background-color: var(--rojo-500);
+    background-color: var(--color-error);
     color: var(--blanco);
     border: none;
     padding: 6px 10px;
@@ -199,7 +199,7 @@
 }
 
 .btn-eliminar:hover {
-    background-color: var(--rojo-600);
+    background-color: var(--color-error);
 }
 
 #modal-aprobar {
@@ -265,7 +265,7 @@ body.dark-mode .turnos-table tr:hover {
 }
 
 .etiqueta-aprobado {
-    color: var(--verde-medio);
+    color: var(--color-exito);
     font-size: 0.9em;
     margin-right: 5px;
 }
@@ -279,7 +279,7 @@ body.dark-mode .turnos-table tr:hover {
 }
 
 .estado-asistencia-falta {
-    color: var(--rojo-600);
+    color: var(--color-error);
 }
 
 .estado-asistencia-permiso {

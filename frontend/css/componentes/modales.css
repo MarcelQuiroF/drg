@@ -69,12 +69,12 @@
 }
 
 #cliente-modal {
-    border: 2px solid var(--verde-exito);
+    border: 2px solid var(--color-exito);
     z-index: 10001;
 }
 
 #cliente-modal .modal-header {
-    background-color: var(--verde-exito);
+    background-color: var(--color-exito);
     color: var(--blanco);
     margin: -20px -20px 20px -20px;
     padding: 15px 20px;
@@ -106,9 +106,9 @@
 }
 
 #cliente-modal input:focus {
-    border-color: var(--verde-exito);
+    border-color: var(--color-exito);
     outline: none;
-    box-shadow: 0 0 5px var(--verde-exito-a30);
+    box-shadow: 0 0 5px var(--color-exito-a30);
 }
 
 /* Mensaje del aviso (#notification-message) y color del título según sea error o éxito */
@@ -118,9 +118,9 @@
 }
 
 #notification-title.titulo-error {
-    color: var(--rojo-accion);
+    color: var(--color-primario);
 }
 
 #notification-title.titulo-exito {
-    color: var(--verde-exito);
+    color: var(--color-exito);
 }

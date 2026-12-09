@@ -165,3 +165,26 @@ test('todas las hojas enlazadas existen y ninguna hoja queda sin enlazar', () =>
     // fuentes.css la importa nadie: se enlaza desde las páginas principales como las demás
     assert.deepEqual(sinEnlazar, []);
 });
+
+test('toda variable que se usa está definida (en variables.css o en la misma hoja)', () => {
+    // Antes (#72) --color-text-light se usaba sin estar definida: el navegador la ignoraba en silencio
+    const globales = new Set(
+        [...hojas.find((h) => h.nombre === 'base/variables.css').texto.matchAll(/(--[a-z0-9-]+)\s*:/g)].map((m) => m[1])
+    );
+    const sinDefinir = [];
+    for (const h of hojas) {
+        const propias = new Set([...h.texto.matchAll(/(--[a-z0-9-]+)\s*:/g)].map((m) => m[1]));
+        for (const m of h.texto.matchAll(/var\((--[a-z0-9-]+)/g)) {
+            if (!globales.has(m[1]) && !propias.has(m[1])) sinDefinir.push(`${h.nombre}: ${m[1]}`);
+        }
+    }
+    assert.deepEqual(sinDefinir, []);
+});
+
+test('la única fuente de texto es Poppins; las otras son la del ticket y la monoespaciada', () => {
+    const vars = readFileSync(join(CSS, 'base/variables.css'), 'utf8');
+    const familias = [...vars.matchAll(/--fuente-[a-z-]+\s*:\s*([^;]+);/g)].map((m) => m[1]);
+    assert.equal(familias.length, 3);
+    assert.ok(familias.some((f) => f.includes('Poppins')));
+    for (const nombre of ['Roboto', 'Montserrat', 'Arial']) assert.ok(!vars.includes(nombre), `sobra ${nombre}`);
+});

@@ -11,15 +11,15 @@
 }
 
 .botones button {
-    background-color: var(--color-border);
-    color: var(--color-text-primary);
+    background-color: var(--pizarra-azulada);
+    color: var(--blanco);
     transition:
         transform 0.2s,
         box-shadow 0.2s;
 }
 
 .botones button:hover {
-    background-color: var(--color-text-secondary);
+    background-color: var(--color-primario);
     transition: 0.3s;
     transform: translateY(-3px);
     box-shadow: 0 4px 8px var(--negro-a20);
@@ -43,23 +43,23 @@
 }
 
 .botones .confirmar {
-    background-color: var(--rojo-vino);
+    background-color: var(--color-primario);
 }
 
 .botones .confirmar:hover {
-    background-color: var(--rojo-vino-oscuro);
+    background-color: var(--color-primario-hover);
 }
 
 .botones .atras {
-    background-color: var(--rojo-vino);
+    background-color: var(--color-primario);
 }
 
 .botones .atras:hover {
-    background-color: var(--rojo-vino-oscuro);
+    background-color: var(--color-primario-hover);
 }
 
 .btn-primary {
-    background-color: var(--rojo-accion);
+    background-color: var(--color-primario);
     color: var(--blanco);
     border: none;
     padding: 10px 20px;
@@ -80,7 +80,7 @@
 }
 
 .btn-plus {
-    background-color: var(--verde-exito);
+    background-color: var(--color-exito);
     color: var(--blanco);
     border: none;
     padding: 0 15px;

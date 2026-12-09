@@ -86,7 +86,7 @@
 
 .client-phone {
     font-size: 0.8rem;
-    color: var(--verde-exito);
+    color: var(--color-exito);
     font-family: var(--fuente-ticket);
 }
 
@@ -101,8 +101,8 @@
 
 .hour-tag.time-tolerance {
     color: var(--blanco) !important;
-    background-color: var(--rojo-accion) !important;
-    box-shadow: 0 0 10px var(--rojo-accion-a40);
+    background-color: var(--color-primario) !important;
+    box-shadow: 0 0 10px var(--color-primario-a40);
 }
 
 .hour-tag.time-early {
@@ -112,7 +112,7 @@
 }
 
 .btn-nueva-reserva-dragon {
-    background-color: var(--rojo-vino);
+    background-color: var(--color-primario);
     color: var(--blanco);
     border: none;
     padding: 15px 35px;
@@ -121,11 +121,11 @@
     border-radius: 10px;
     cursor: pointer;
     transition: all 0.3s ease;
-    box-shadow: 0 4px 15px var(--rojo-vino-a30);
+    box-shadow: 0 4px 15px var(--color-primario-a30);
 }
 
 .btn-nueva-reserva-dragon:hover {
-    background-color: var(--rojo-vino-oscuro);
+    background-color: var(--color-primario-hover);
     transform: translateY(-2px);
 } /* Reservas: cantidad de personas mayor a la capacidad de la mesa (#40) */
 .aviso-capacidad:not([hidden]) {
@@ -141,13 +141,13 @@
 
 .dragon-table i.btn-editar {
     cursor: pointer;
-    color: var(--verde-exito);
+    color: var(--color-exito);
     font-size: 1.2rem;
     margin-right: 15px;
 }
 
 .dragon-table i.btn-eliminar {
     cursor: pointer;
-    color: var(--rojo-accion);
+    color: var(--color-primario);
     font-size: 1.2rem;
 }

@@ -2,11 +2,34 @@
  * Única hoja de variables del frontend: aquí está el único :root y el único lugar donde se
  * escriben los colores. El resto de las hojas usan var(--nombre).
  *
- * Los colores de la paleta se nombran por familia y tono. Todavía son los que había en las
- * pantallas, sin unificar: elegir una paleta común es la issue #72.
+ * Paleta unificada en #72 (guía en docs/03_diseno/guia-visual.md): la marca (--color-primario)
+ * y los estados (error, éxito) tienen nombre propio; los neutros siguen la escala --gris-N.
  */
 
 :root {
+    /* Marca: el rojo del logo (#d01820 ≈ #d11d22) sobre fondo blanco. Es el único color de marca. */
+    --color-primario: #d11d22;
+    --color-primario-hover: #a8161b;
+    --color-primario-oscuro: #7f1115;
+    --color-primario-suave: #ffb4b4;
+    --color-primario-a10: rgba(209, 29, 34, 0.1);
+    --color-primario-a20: rgba(209, 29, 34, 0.2);
+    --color-primario-a30: rgba(209, 29, 34, 0.3);
+    --color-primario-a40: rgba(209, 29, 34, 0.4);
+
+    /* Estados: error (rojo más oscuro que la marca, para no confundirlo con una acción) y éxito */
+    --color-error: #b91c1c;
+    --color-error-fondo: #fdecec;
+    --color-exito: #2e7d32;
+    --color-exito-oscuro: #1b5e20;
+    --color-exito-fondo: #e8f5e9;
+    --color-exito-a00: rgba(46, 125, 50, 0);
+    --color-exito-a30: rgba(46, 125, 50, 0.3);
+    --color-exito-a40: rgba(46, 125, 50, 0.4);
+
+    /* Texto sobre las mesas "en uso" (beige) y "reservada" (celeste): negro, porque el blanco no llega al contraste AA */
+    --color-texto-estado: #111111;
+
     /* Neutros */
     --negro: #000000;
     --gris-1: #111111;
@@ -38,48 +61,11 @@
     --gris-24: #f6f6f6;
     --gris-25: #f9f9f9;
     --blanco: #ffffff;
-
-    /* Pizarra (grises azulados) */
     --pizarra-azulada: #3f435d;
-    --pizarra-1: #334155;
-    --pizarra-2: #475569;
-    --pizarra-3: #94a3b8;
-    --pizarra-4: #cbd5e1;
-    --pizarra-5: #e2e8f0;
-    --pizarra-6: #f1f5f9;
-    --pizarra-7: #f8fafc;
-
-    /* Rojos */
-    --rojo-muy-oscuro: #7a0000;
-    --rojo-oscuro: #a30000;
-    --rojo-peligro: #cc0000;
-    --rojo-800: #991b1b;
-    --rojo-vino-oscuro: #8a2a2a;
-    --rojo-logo: #d01820;
-    --rojo-principal: #d11d22;
-    --rojo-vino: #a33333;
-    --rojo-600: #dc2626;
-    --rojo-alerta: #c0392b;
-    --rojo-500: #ef4444;
-    --rojo-accion-hover: #e0484d;
-    --rojo-cerrar: #d9534f;
-    --rojo-accion: #ff5a5e;
-    --rojo-suave: #ffb4b4;
-    --rojo-fondo-100: #fee2e2;
-    --rojo-fondo: #fdecec;
-    --rojo-fondo-claro: #fff1f1;
-
-    /* Verdes */
-    --verde-oscuro: #166534;
-    --verde-exito: #2e7d32;
-    --verde-medio: #16a34a;
-    --verde-fondo: #dcfce7;
-    --verde-fondo-suave: #eef8ee;
 
     /* Azules */
     --indigo-oscuro: #3730a3;
     --azul-oscuro: #1565c0;
-    --azul-vivo: #2563eb;
     --azul-cielo: #0284c7;
     --azul-mesa-reservada: #38b6ff;
     --azul-medio: #3b82f6;
@@ -95,7 +81,6 @@
     --amarillo-suave: #ffd27a;
 
     /* Sombras y velos (negro, blanco y colores con transparencia) */
-    --azul-admin-a20: rgba(0, 168, 255, 0.2);
     --azul-mesa-reservada-a40: rgba(56, 182, 255, 0.4);
     --blanco-a05: rgba(255, 255, 255, 0.05);
     --blanco-a20: rgba(255, 255, 255, 0.2);
@@ -110,35 +95,22 @@
     --negro-a50: rgba(0, 0, 0, 0.5);
     --negro-a60: rgba(0, 0, 0, 0.6);
     --negro-a70: rgba(0, 0, 0, 0.7);
-    --rojo-accion-a10: rgba(255, 90, 94, 0.1);
-    --rojo-accion-a40: rgba(255, 90, 94, 0.4);
-    --rojo-principal-a20: rgba(209, 29, 34, 0.2);
-    --rojo-principal-a30: rgba(209, 29, 34, 0.3);
-    --rojo-vino-a30: rgba(163, 51, 51, 0.3);
-    --verde-exito-a00: rgba(46, 125, 50, 0);
-    --verde-exito-a30: rgba(46, 125, 50, 0.3);
-    --verde-exito-a40: rgba(46, 125, 50, 0.4);
 
-    /* Tipografía. Poppins es la fuente del sistema; las demás son de pantallas puntuales. */
+    /* Tipografía. Poppins es la única fuente de texto del sistema (se carga en fuentes.css). */
     --fuente-base: 'Poppins', sans-serif;
     --fuente-monoespaciada: monospace;
     --fuente-ticket: 'Courier New', Courier, monospace;
-    --fuente-arial: Arial, sans-serif;
-    --fuente-montserrat: 'Montserrat', sans-serif;
-    --fuente-roboto: 'Roboto', sans-serif;
 
     /* Panel de administración */
     --bg-body: #f5f5f5;
     --bg-card: #ffffff;
     --text-main: #333333;
     --text-grey: #666666;
-    --accent-cyan: #00a8ff;
-    --accent-red: #ff3838;
     --btn-pill-bg: #eeeeee;
     --input-bg: #ffffff;
 
     /* Estructura principal */
-    --color-bg: #ebecf2;
+    --color-bg: #f4f5f8;
     --color-surface: #ffffff;
     --color-border: #9a9eb2;
     --color-text-primary: #000;
