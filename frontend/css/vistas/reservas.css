@@ -86,8 +86,8 @@
 
 .client-phone {
     font-size: 0.8rem;
-    color: #2e7d32; 
-    font-family: 'Courier New', Courier, monospace;
+    color: var(--verde-exito);
+    font-family: var(--fuente-ticket);
 }
 
 .hour-tag {
@@ -100,20 +100,20 @@
 }
 
 .hour-tag.time-tolerance {
-    color: #ffffff !important;
-    background-color: #ff5a5e !important;
-    box-shadow: 0 0 10px rgba(255, 90, 94, 0.4);
+    color: var(--blanco) !important;
+    background-color: var(--rojo-accion) !important;
+    box-shadow: 0 0 10px var(--rojo-accion-a40);
 }
 
 .hour-tag.time-early {
-    color: #ffffff !important;
-    background-color: #38b6ff !important; 
-    box-shadow: 0 0 10px rgba(56, 182, 255, 0.4);
+    color: var(--blanco) !important;
+    background-color: var(--azul-mesa-reservada) !important;
+    box-shadow: 0 0 10px var(--azul-mesa-reservada-a40);
 }
 
 .btn-nueva-reserva-dragon {
-    background-color: #a33333;
-    color: white;
+    background-color: var(--rojo-vino);
+    color: var(--blanco);
     border: none;
     padding: 15px 35px;
     font-size: 1rem;
@@ -121,10 +121,33 @@
     border-radius: 10px;
     cursor: pointer;
     transition: all 0.3s ease;
-    box-shadow: 0 4px 15px rgba(163, 51, 51, 0.3);
+    box-shadow: 0 4px 15px var(--rojo-vino-a30);
 }
 
 .btn-nueva-reserva-dragon:hover {
-    background-color: #8a2a2a;
+    background-color: var(--rojo-vino-oscuro);
     transform: translateY(-2px);
+} /* Reservas: cantidad de personas mayor a la capacidad de la mesa (#40) */
+.aviso-capacidad:not([hidden]) {
+    display: block;
+    margin-top: 4px;
+    color: var(--ambar-oscuro);
+}
+
+.supera-capacidad {
+    color: var(--ambar-oscuro);
+    cursor: help;
+}
+
+.dragon-table i.btn-editar {
+    cursor: pointer;
+    color: var(--verde-exito);
+    font-size: 1.2rem;
+    margin-right: 15px;
+}
+
+.dragon-table i.btn-eliminar {
+    cursor: pointer;
+    color: var(--rojo-accion);
+    font-size: 1.2rem;
 }

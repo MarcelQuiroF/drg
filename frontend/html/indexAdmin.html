@@ -4,22 +4,33 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Administración - DRG</title>
-    <link rel="stylesheet" href="../css/style.css">
-    <link rel="stylesheet" href="../css/admin-espacio.css">
-    <link rel="stylesheet" href="../css/admin-registros.css">
-    <link href='https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css' rel='stylesheet'>
+    <link rel="stylesheet" href="../css/base/variables.css">
+    <link rel="stylesheet" href="../css/base/fuentes.css">
+    <link rel="stylesheet" href="../css/base/reset.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link rel="stylesheet" href="../css/componentes/barra-lateral.css">
+    <link rel="stylesheet" href="../css/componentes/pagina.css">
+    <link rel="stylesheet" href="../css/componentes/botones.css">
+    <link rel="stylesheet" href="../css/componentes/modales.css">
+    <link rel="stylesheet" href="../css/componentes/formularios.css">
+    <link rel="stylesheet" href="../css/componentes/admin.css">
+    <link rel="stylesheet" href="../css/vistas/admin-registros.css">
+    <link rel="stylesheet" href="../css/vistas/admin-espacio.css">
+    <link rel="stylesheet" href="../css/vistas/admin-empleados.css">
+    <link rel="stylesheet" href="../css/vistas/admin-descuentos.css">
+    <link rel="stylesheet" href="../css/vistas/admin-importacion.css">
+    <link rel="stylesheet" href="../css/componentes/utilidades.css">
 </head>
-<body>
+<body class="app">
     <div class="dark-mode-btn" id="dark-mode-btn">
-        <i class='bx bx-moon' style='color:#000000'></i> 
-        <i class='bx bxs-sun' style='color:#000000'></i> 
+        <i class='fa-solid fa-moon icono-negro'></i> 
+        <i class='fa-solid fa-sun icono-negro'></i> 
     </div>
 
     <div class="sidebar" id="sidebar">
         <div class="header">
             <div class="menu-btn" id="menu-btn">
-                <i class='bx bx-caret-left' style='color:#000000'></i>
+                <i class='fa-solid fa-caret-left icono-negro'></i>
             </div>
             <div class="brand">
                 <img src="../assets/iconos/iconoDragon.png" alt="logo">
@@ -31,37 +42,37 @@
             <ul class="menu">
                 <li class="menu-item menu-item-static active">
                     <a href="#" class="menu-link" id="menu-admin-registros">
-                        <i class='bx bxs-bar-chart-alt-2'></i> 
+                        <i class='fa-solid fa-chart-column'></i> 
                         <span>Ver registros</span>
                     </a>
                 </li>
                 <li class="menu-item menu-item-static">
                     <a href="#" class="menu-link" id="menu-admin-empleados">
-                        <i class='bx bxs-user-detail'></i> 
+                        <i class='fa-solid fa-address-card'></i> 
                         <span>Gestionar empleado</span>
                     </a>
                 </li>
                 <li class="menu-item menu-item-static">
                     <a href="#" class="menu-link" id="menu-admin-productos">
-                        <i class='bx bxs-package'></i> 
+                        <i class='fa-solid fa-box'></i> 
                         <span>Gestionar productos</span>
                     </a>
                 </li>
                 <li class="menu-item menu-item-static">
                     <a href="#" class="menu-link" id="menu-admin-espacio">
-                        <i class='bx bxs-map-alt'></i> 
+                        <i class='fa-solid fa-map'></i> 
                         <span>Gestionar espacio</span>
                     </a>
                 </li>
                 <li class="menu-item menu-item-static">
                     <a href="#" class="menu-link" id="menu-admin-importacion">
-                        <i class='bx bx-cloud-upload'></i> 
+                        <i class='fa-solid fa-cloud-arrow-up'></i> 
                         <span>Importar Excel</span>
                     </a>
                 </li>
                 <li class="menu-item menu-item-static">
                     <a href="#" class="menu-link" id="menu-admin-descuentos">
-                        <i class='bx bxs-discount'></i> 
+                        <i class='fa-solid fa-percent'></i> 
                         <span>Control de descuentos</span>
                     </a>
                 </li>
@@ -74,8 +85,8 @@
                     <span class="name" id="user-name">Cargando...</span>
                     <span class="email" id="user-role">ADMIN</span>
                 </div>
-                <div class="user-icon" id="logout-btn" style="cursor: pointer;">
-                    <i class='bx bxs-arrow-out-right-square-half'></i> 
+                <div class="user-icon" id="logout-btn">
+                    <i class='fa-solid fa-right-from-bracket'></i> 
                 </div>
             </div>
         </div>
@@ -85,17 +96,17 @@
 
     <div id="modal-overlay" class="modal-overlay-hidden"></div>
 
-    <div id="notification-modal" class="custom-modal-hidden" style="width: 400px; max-width: 90%;">
-        <div class="modal-content" style="text-align: center; padding: 20px;">
-            <div class="modal-header" style="border-bottom: none; display: flex; justify-content: space-between; align-items: center;">
-                <h2 id="notification-title" style="font-size: 1.4rem; margin: 0;"></h2>
-                <span id="close-notification-modal" class="close-btn" style="cursor: pointer; font-size: 1.6rem; line-height: 1;">&times;</span>
+    <div id="notification-modal" class="custom-modal-hidden modal-aviso">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="notification-title" class="modal-aviso-titulo"></h2>
+                <span id="close-notification-modal" class="close-btn">&times;</span>
             </div>
-            <div class="modal-body" style="padding: 20px 0;">
-                <p id="notification-message" style="color: var(--text-grey); font-size: 1rem; line-height: 1.4; margin: 0;"></p>
+            <div class="modal-body">
+                <p id="notification-message" class="modal-aviso-mensaje"></p>
             </div>
-            <div class="modal-footer" style="border-top: none; justify-content: center; padding: 0;">
-                <button class="btn-primary" id="btn-close-notification" style="width: 100%; border-radius: 25px; padding: 12px;">Aceptar</button>
+            <div class="modal-footer">
+                <button class="btn-primary" id="btn-close-notification">Aceptar</button>
             </div>
         </div>
     </div>

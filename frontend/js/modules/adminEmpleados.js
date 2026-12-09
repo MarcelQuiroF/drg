@@ -97,8 +97,7 @@ const renderEmployees = () => {
     });
 
     if (filtered.length === 0) {
-        container.innerHTML =
-            '<p style="grid-column: 1/-1; text-align: center; color: #888; padding: 20px;">No se encontraron empleados.</p>';
+        container.innerHTML = '<p class="admin-sin-resultados">No se encontraron empleados.</p>';
         return;
     }
 
@@ -163,8 +162,7 @@ const renderScheduleTags = () => {
     if (!container) return;
 
     if (localSchedules.length === 0) {
-        container.innerHTML =
-            '<span style="font-size: 0.8rem; color:#888; text-align:center;">Sin horarios asignados</span>';
+        container.innerHTML = '<span class="sin-horarios">Sin horarios asignados</span>';
         return;
     }
 

@@ -1,0 +1,259 @@
+/* Vista Mesas: cabecera con la leyenda, selector de piso y tarjetas de mesas. */
+
+.contenedorMesa {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    padding: 0px 0px;
+}
+
+.contenedorMesa img {
+    width: 70px;
+    height: 50px;
+    overflow: hidden;
+}
+
+.contenedorMesa p {
+    font-size: 1.2em;
+    font-weight: 700;
+    color: var(--color-text-primary);
+    padding: 0px 15px;
+}
+
+.dropDownPiso {
+    appearance: none;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+
+    border: none;
+    border-radius: 8px;
+
+    background-color: var(--rojo-accion);
+    color: var(--blanco);
+    font-family: var(--fuente-arial);
+    font-size: 16px;
+    font-weight: bold;
+
+    padding: 10px 50px 10px 15px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23FFFFFF' width='24px' height='24px'%3E%3Cpath d='M7 10l5 5 5-5z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    background-size: 35px 35px;
+}
+
+.dropDownPiso:focus {
+    outline: none;
+}
+
+.dropDownPiso:hover {
+    filter: brightness(1.1);
+    cursor: pointer;
+    background-color: var(--rojo-principal);
+}
+
+#mesas-container {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 20px;
+    padding: 0;
+    margin-top: 0px;
+}
+
+.mesa-card {
+    padding: 15px;
+    border: 1px solid var(--gris-19);
+    border-radius: 5px;
+    box-shadow: 1px 1px 3px var(--negro-a10);
+    background-color: var(--blanco);
+
+    display: flex;
+    flex-direction: column;
+    min-height: 200px;
+    transition:
+        transform 0.2s,
+        box-shadow 0.2s;
+    cursor: pointer;
+}
+.mesa-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 4px 8px var(--negro-a20);
+}
+
+.estado-1 {
+    background-color: var(--color-bg);
+    border-color: var(--gris-19);
+    color: var(--color-text-primary);
+}
+.estado-1 .mesa-header {
+    color: var(--color-text-primary);
+}
+
+.mesa-header {
+    font-weight: bold;
+    font-size: 1em;
+    padding-bottom: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.estado-2 {
+    background-color: var(--beige-mesa-en-uso);
+    border-color: var(--beige-mesa-en-uso);
+    color: var(--color-text-light);
+}
+.estado-2 .mesa-header,
+.estado-2 .mesa-nombre,
+.estado-2 .capacidad-texto {
+    color: var(--color-text-light);
+}
+
+.estado-3 {
+    background-color: var(--azul-mesa-reservada);
+    border-color: var(--azul-mesa-reservada);
+    color: var(--color-text-light);
+}
+.estado-3 .mesa-header,
+.estado-3 .mesa-nombre,
+.estado-3 .capacidad-texto {
+    color: var(--color-text-light);
+}
+
+.mesa-header {
+    font-weight: bold;
+    font-size: 1em;
+    padding-bottom: 10px;
+}
+
+.mesa-cuerpo {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-grow: 1;
+}
+
+.mesa-icono {
+    width: 150px;
+    height: 120px;
+    object-fit: contain;
+}
+
+.mesa-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-top: 10px;
+    margin-top: 5px;
+    border-top: 1px solid var(--color-text-secondary);
+}
+
+.estado-2 .mesa-footer,
+.estado-3 .mesa-footer {
+    border-top: 1px solid var(--color-tooltip-bg);
+}
+
+.mesa-nombre {
+    font-weight: 600;
+    font-size: 1.1em;
+    margin: 0;
+}
+
+.mesa-capacidad {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.9em;
+    margin: 0;
+}
+
+.icono-persona {
+    width: 26px;
+    height: 26px;
+    align-items: center;
+    justify-content: center;
+}
+
+.mesa-reloj-container {
+    position: relative;
+    cursor: help;
+    font-size: 1.1rem;
+    transition: transform 0.2s;
+}
+
+.mesa-reloj-container:hover {
+    transform: scale(1.2);
+}
+
+.mesa-reloj-container::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    top: 130%;
+    right: 0;
+    background-color: var(--gris-7);
+    color: var(--blanco);
+    padding: 6px 10px;
+    border-radius: 6px;
+    font-size: 0.75rem;
+    white-space: nowrap;
+    font-weight: normal;
+
+    opacity: 0;
+    visibility: hidden;
+    transition:
+        opacity 0.3s,
+        transform 0.3s;
+    transform: translateY(-10px);
+    z-index: 100;
+    box-shadow: 0 4px 6px var(--negro-a30);
+}
+
+.mesa-reloj-container::before {
+    content: '';
+    position: absolute;
+    top: 115%;
+    right: 8px;
+    border: 6px solid transparent;
+    border-bottom-color: var(--gris-7);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.3s;
+    z-index: 100;
+}
+
+.mesa-reloj-container:hover::after,
+.mesa-reloj-container:hover::before {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+}
+
+.mesa-reloj-container::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    top: 130%;
+    right: 0;
+    background-color: var(--gris-7);
+    color: var(--blanco);
+    padding: 8px 12px;
+    border-radius: 6px;
+    font-size: 0.8rem;
+
+    white-space: pre;
+
+    line-height: 1.4;
+    text-align: left;
+    opacity: 0;
+    visibility: hidden;
+    transition:
+        opacity 0.3s,
+        transform 0.3s;
+    transform: translateY(-10px);
+    z-index: 100;
+    box-shadow: 0 4px 10px var(--negro-a40);
+}
+
+.mesas-vacio {
+    padding: 20px;
+    text-align: center;
+    color: var(--gris-texto);
+}

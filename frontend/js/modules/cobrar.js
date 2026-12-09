@@ -234,7 +234,8 @@ function recalcular() {
     estado.pago = r;
     $('cobro-efectivo-registrar').textContent = textoBs(r.efectivo);
     $('payment-change-display').textContent = textoBs(r.vuelto);
-    $('payment-change-display').style.color = r.vuelto > 0 ? '#2e7d32' : '#333';
+    $('payment-change-display').classList.toggle('vuelto-positivo', r.vuelto > 0);
+    $('payment-change-display').classList.toggle('vuelto-cero', r.vuelto <= 0);
 
     if (r.qrSupera) {
         mostrarError(

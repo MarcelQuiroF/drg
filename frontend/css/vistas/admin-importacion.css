@@ -1,0 +1,96 @@
+/* Vista Importación masiva (Excel). */
+.contenido.importacion-contenido {
+    flex-direction: row;
+    gap: 20px;
+    align-items: flex-start;
+    flex-wrap: wrap;
+}
+
+.kpi-card.importacion-referencia {
+    flex: 1;
+    min-width: 300px;
+    max-height: 500px;
+    overflow-y: auto;
+}
+
+.kpi-card .importacion-titulo {
+    color: var(--color-text-primary);
+}
+
+.kpi-card .importacion-titulo-referencia {
+    color: var(--color-text-primary);
+    margin-bottom: 10px;
+}
+
+.importacion-ayuda {
+    font-size: 0.85em;
+    color: var(--text-grey);
+}
+
+.importacion-ayuda.importacion-ayuda-referencia {
+    margin-bottom: 15px;
+}
+
+.importacion-ayuda.importacion-ayuda-formato {
+    margin: 5px 0 10px 0;
+}
+
+.importacion-lista-referencia {
+    list-style: none;
+    padding: 0;
+}
+
+.importacion-columna {
+    flex: 2;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    min-width: 350px;
+}
+
+.kpi-card.importacion-tarjeta-productos {
+    border-top: 4px solid var(--rojo-accion);
+}
+
+.kpi-card.importacion-tarjeta-juegos {
+    border-top: 4px solid var(--azul-medio);
+}
+
+.btn-secondary.importacion-btn-plantilla {
+    margin-bottom: 15px;
+    font-size: 0.85em;
+    padding: 5px 10px;
+}
+
+.importacion-formulario {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+}
+
+.importacion-formulario .importacion-archivo {
+    flex: 1;
+    padding: 8px;
+    border: 1px dashed var(--text-grey);
+    border-radius: 5px;
+}
+
+.importacion-categoria {
+    padding: 8px 0;
+    border-bottom: 1px solid var(--gris-21);
+    display: flex;
+    justify-content: space-between;
+}
+
+.importacion-categoria .importacion-categoria-nombre {
+    color: var(--color-text-primary);
+    font-weight: bold;
+}
+
+.importacion-categoria .importacion-categoria-id {
+    background: var(--pizarra-5);
+    color: var(--gris-7);
+    padding: 2px 8px;
+    border-radius: 12px;
+    font-size: 0.8em;
+}

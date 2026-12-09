@@ -84,22 +84,9 @@ export const cargarHTML = (rutaHTML, callback) => {
         .then((res) => res.text())
         .then((html) => {
             cuerpo.innerHTML = html;
-
-            const contenido = cuerpo.querySelector('.contenido');
-
-            if (contenido) {
-                if (getComputedStyle(contenido).display !== 'flex') {
-                    contenido.style.display = 'flex';
-                }
-
-                if (rutaHTML.includes('mesas')) {
-                    contenido.style.flexDirection = 'column';
-                } else if (rutaHTML.includes('admin-productos')) {
-                    contenido.style.flexDirection = 'column';
-                } else if (rutaHTML.includes('productos')) {
-                    contenido.style.flexDirection = 'row';
-                }
-            }
+            // El nombre de la vista (productos, admin-productos…) deja que las hojas de css/vistas/ pisen
+            // clases compartidas solo mientras esa vista está activa, sin afectar a las demás.
+            document.body.dataset.vista = rutaHTML.split('/').pop().replace('.html', '');
 
             if (typeof callback === 'function') callback();
         })
@@ -124,7 +111,8 @@ export const mostrarNotificacion = (titulo, mensaje, esError = true) => {
 
     if (titleEl) {
         titleEl.textContent = titulo;
-        titleEl.style.color = esError ? '#ff5a5e' : '#2e7d32';
+        titleEl.classList.toggle('titulo-error', esError);
+        titleEl.classList.toggle('titulo-exito', !esError);
     }
     if (msgEl) msgEl.textContent = mensaje;
 

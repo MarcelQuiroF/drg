@@ -8,7 +8,7 @@
         </div>
     </header>
 
-    <section class="turnos-section" style="margin-bottom: 20px;">
+    <section class="turnos-section mb-20">
         <div class="section-header">
             <h3>Empleados con turno programado para hoy</h3>    
         </div>
@@ -67,8 +67,8 @@
         <p class="nota-atraso">El atraso y el descuento los calcula el sistema con la hora del servidor al confirmar.</p>
     </div>
     
-    <form id="form-asistencia" class="form-grid" style="margin-top: 15px;">
-        <p style="grid-column: 1 / -1; margin: 0;">El empleado escribe su CI y su contraseña para registrar su llegada.</p>
+    <form id="form-asistencia" class="form-grid mt-15">
+        <p class="form-grid-nota">El empleado escribe su CI y su contraseña para registrar su llegada.</p>
         <div class="form-group">
             <label for="asistencia-ci">CI del empleado</label>
             <input type="text" id="asistencia-ci" class="form-input" required autocomplete="off">
@@ -86,7 +86,7 @@
             </select>
         </div>
 
-        <div class="form-actions" style="grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px;">
+        <div class="form-actions form-actions-completa">
             <button type="button" id="btn-cerrar-asistencia" class="btn-secondary">Cancelar</button>
             <button type="submit" class="btn-primary">Confirmar</button>
         </div>
@@ -94,25 +94,25 @@
 </div>
 
 <div id="modal-aprobar" class="custom-modal-hidden">
-    <div class="modal-header" style="background-color: #38b6ff;">
+    <div class="modal-header modal-cabecera-celeste">
         <h3 id="modal-aprobar-titulo">Aprobar Registro</h3>
     </div>
     <div class="asistencia-detalles">
-        <p id="modal-aprobar-texto" style="text-align: center; margin-bottom: 15px;">Ingresa tus credenciales de Administrador o Cajero para validar este registro.</p>
+        <p id="modal-aprobar-texto" class="texto-centrado mb-15">Ingresa tus credenciales de Administrador o Cajero para validar este registro.</p>
         
         <form id="form-aprobar" class="form-grid">
-            <div class="form-group" style="margin-bottom: 15px;">
+            <div class="form-group mb-15">
                 <label>CI / Usuario</label>
                 <input type="text" id="admin-ci" class="form-input" required autocomplete="off">
             </div>
-            <div class="form-group" style="margin-bottom: 15px;">
+            <div class="form-group mb-15">
                 <label>Contraseña</label>
                 <input type="password" id="admin-password" class="form-input" required>
             </div>
             
-            <div class="form-actions" style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 10px;">
+            <div class="form-actions form-actions-modal">
                 <button type="button" id="btn-cerrar-aprobar" class="btn-secondary">Cancelar</button>
-                <button type="submit" id="btn-firmar-aprobar" class="btn-primary" style="background-color: #38b6ff;">Aprobar</button>
+                <button type="submit" id="btn-firmar-aprobar" class="btn-primary btn-celeste">Aprobar</button>
             </div>
         </form>
     </div>

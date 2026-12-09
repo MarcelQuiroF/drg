@@ -16,6 +16,7 @@ La documentación está ordenada **por disciplina**, en el mismo orden en que av
 - [Guía de instalación](04_implementacion/instalacion.md)
 - [Dependencias: cómo revisarlas y actualizarlas](04_implementacion/dependencias.md)
 - [Endpoints de la API](03_diseno/endpoints.md)
+- [Organización de los estilos del frontend](03_diseno/estilos-frontend.md)
 - [Arquitectura](03_diseno/arquitectura.md) *(por completar)*
 - [Modelo de datos](03_diseno/modelo-datos.md) *(por completar)*
 - [Plantilla de ADR](03_diseno/adr/000-plantilla.md)

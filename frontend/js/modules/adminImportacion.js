@@ -16,9 +16,9 @@ const cargarCategoriasReferencia = async () => {
 
             categorias.forEach((cat) => {
                 ul.innerHTML += `
-                    <li style="padding: 8px 0; border-bottom: 1px solid #eee; display: flex; justify-content: space-between;">
-                        <span style="color: var(--color-text-primary); font-weight: bold;">${escaparHTML(cat.nombre)}</span>
-                        <span style="background: #e2e8f0; color: #333; padding: 2px 8px; border-radius: 12px; font-size: 0.8em;">ID: ${Number(cat.id)}</span>
+                    <li class="importacion-categoria">
+                        <span class="importacion-categoria-nombre">${escaparHTML(cat.nombre)}</span>
+                        <span class="importacion-categoria-id">ID: ${Number(cat.id)}</span>
                     </li>
                 `;
             });

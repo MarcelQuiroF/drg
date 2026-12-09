@@ -1,5 +1,3 @@
-@import url('admin-productos.css');
-
 .espacio-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
@@ -12,15 +10,14 @@
     align-items: center;
     padding: 15px 0;
     font-size: 5rem;
-    color: #cbd5e1;
+    color: var(--pizarra-4);
     height: 120px;
 }
-
 
 .chart-container {
     position: relative;
     width: 100%;
-    height: 280px;     
+    height: 280px;
     margin: 0 auto;
 }
 

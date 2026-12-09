@@ -1,14 +1,12 @@
-<link rel="stylesheet" href="../css/admin-empleados.css">
-
 <header class="main-header">
     <h1>Gestión de Empleados</h1>
     <div class="header-right">
         <div class="search-box">
-            <i class='bx bx-search-alt-2'></i>
+            <i class='fa-solid fa-magnifying-glass'></i>
             <input type="text" id="admin-search-input" placeholder="Buscar por nombre o CI...">
         </div>
         <button class="btn-add" id="btn-nuevo-empleado">
-            <i class='bx bx-plus'></i> Agregar Empleado
+            <i class='fa-solid fa-plus'></i> Agregar Empleado
         </button>
     </div>
 </header>
@@ -57,11 +55,11 @@
             <div class="form-content-flex">
                 <div class="image-upload-section">
                     <div class="avatar-placeholder">
-                        <i class='bx bxs-user-badge' style="font-size: 5rem; color: #aaa;"></i>
+                        <i class='fa-solid fa-id-badge empleado-sin-foto'></i>
                     </div>
                     
-                    <button class="btn-upload" id="btn-abrir-horarios" style="margin-top: 15px;">
-                        <i class='bx bx-calendar-event'></i> Asignar Horario
+                    <button class="btn-upload mt-15" id="btn-abrir-horarios">
+                        <i class='fa-solid fa-calendar-days'></i> Asignar Horario
                     </button>
                     
                     <div class="schedule-summary-title">Horarios de Entrada:</div>
@@ -94,7 +92,7 @@
                     <div class="admin-form-group">
                         <label>Contraseña:</label>
                         <input type="password" id="emp-contrasenia" placeholder="Ingresa una contraseña segura">
-                        <small id="pass-help-text" style="color: #888; font-size: 0.75rem; margin-top: 4px; display: none;">Dejar en blanco para no modificar.</small>
+                        <small id="pass-help-text" class="ayuda-clave" style="display: none;">Dejar en blanco para no modificar.</small>
                     </div>
 
                     <div class="admin-form-row">
@@ -115,7 +113,7 @@
                         </div>
                     </div>
 
-                    <p id="form-error-msg" class="error-text-hidden" style="text-align: center; margin-top: 10px;"></p>
+                    <p id="form-error-msg" class="error-text-hidden texto-centrado mt-10"></p>
                 </div>
             </div>
         </div>
@@ -127,15 +125,15 @@
     </div>
 </div>
 
-<div id="schedule-modal" class="custom-modal-hidden sub-modal" style="width: 450px">
-    <div class="modal-content" style="width: 450px;">
-        <div class="modal-header" style="border-bottom: 1px solid #eee; padding-bottom: 10px;">
+<div id="schedule-modal" class="custom-modal-hidden sub-modal ancho-450">
+    <div class="modal-content ancho-450">
+        <div class="modal-header modal-header-linea">
             <h2>Planificar Horarios</h2>
             <span id="close-schedule-modal" class="close-btn">&times;</span>
         </div>
         
         <div class="sub-modal-body-scroll">
-            <p style="font-size: 0.85rem; color: #666; margin-bottom: 15px;">
+            <p class="ayuda-modal">
                 Selecciona los días laborables e ingresa su respectiva hora de entrada:
             </p>
             
@@ -185,40 +183,40 @@
             </div>
         </div>
         
-        <div class="modal-footer" style="border-top: 1px solid #eee; padding-top: 15px;">
-            <button class="btn-primary" id="btn-guardar-horarios" style="width: 100%; border-radius: 25px;">
+        <div class="modal-footer modal-footer-linea">
+            <button class="btn-primary btn-redondo-completo" id="btn-guardar-horarios">
                 Confirmar Agenda
             </button>
         </div>
     </div>
 </div>
 
-<div id="status-modal" class="custom-modal-hidden" style="width: 400px; max-width: 90%;">
-    <div class="modal-content" style="text-align: center;">
-        <div class="modal-header" style="border-bottom: none;">
+<div id="status-modal" class="custom-modal-hidden modal-confirmar">
+    <div class="modal-content">
+        <div class="modal-header">
             <h2 id="status-modal-title"></h2> 
             <span id="close-status-modal" class="close-btn">&times;</span>
         </div>
-        <div class="modal-body" style="padding: 10px 0 30px 0;">
-            <p id="status-modal-message" style="color: var(--text-grey); font-size: 1.1rem; line-height: 1.4;"></p>
+        <div class="modal-body">
+            <p id="status-modal-message" class="modal-confirmar-texto"></p>
         </div>
-        <div class="modal-footer" style="justify-content: center; border-top: none;">
-            <button class="btn-primary" id="btn-status-confirm" style="padding: 12px 50px; width: 100%; border-radius: 25px;">Confirmar</button>
+        <div class="modal-footer">
+            <button class="btn-primary" id="btn-status-confirm">Confirmar</button>
         </div>
     </div>
 </div>
 
 <template id="template-employee-card">
     <div class="contenedor-producto">
-        <i class='bx bxs-pencil btn-edit-float'></i>
+        <i class='fa-solid fa-pencil btn-edit-float'></i>
         <div class="employee-avatar-card">
-            <i class='bx bxs-user-circle'></i>
+            <i class='fa-solid fa-circle-user'></i>
         </div>
         <div class="status-bar"></div>
         <div class="prod-info">
             <div class="prod-name"></div>
-            <div class="prod-cat" style="font-weight: 700; color: var(--accent-cyan);"></div>
-            <div class="employee-ci-text" style="font-size: 0.85rem; color: var(--text-grey); margin-top: 4px;"></div>
+            <div class="prod-cat prod-cat-destacado"></div>
+            <div class="employee-ci-text detalle-tarjeta"></div>
         </div>
         <div class="prod-footer">
             <button class="btn-toggle-status">Toggle</button>

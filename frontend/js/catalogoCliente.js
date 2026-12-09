@@ -23,8 +23,7 @@ async function cargarJuegos() {
         renderizarJuegos(todosLosJuegos);
     } catch (error) {
         console.error(error);
-        contenedor.innerHTML =
-            '<p style="text-align:center; margin-top:20px; color:#aaa;">No se pudieron cargar los juegos.</p>';
+        contenedor.innerHTML = '<p class="catalogo-aviso">No se pudieron cargar los juegos.</p>';
     }
 }
 
@@ -64,8 +63,7 @@ function renderizarJuegos(juegos) {
     contenedor.innerHTML = '';
 
     if (juegos.length === 0) {
-        contenedor.innerHTML =
-            '<p style="grid-column: 1/-1; text-align:center; color: #888; margin-top: 20px;">No hay juegos en esta categoría.</p>';
+        contenedor.innerHTML = '<p class="catalogo-aviso catalogo-aviso-vacio">No hay juegos en esta categoría.</p>';
         return;
     }
 
@@ -89,7 +87,6 @@ function renderizarJuegos(juegos) {
         clon.querySelector('.players-txt').textContent = `${minP}-${maxP}`;
         clon.querySelector('.time-txt').textContent = `${tiempo}m`;
 
-        card.style.cursor = 'pointer';
         card.addEventListener('click', () => {
             // Solo se abren enlaces http(s): un enlace "javascript:…" correría en el catálogo (#23)
             const enlace = urlSegura(juego.enlace);
