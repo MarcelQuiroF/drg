@@ -28,9 +28,9 @@
     border: none;
     border-radius: 8px;
 
-    background-color: var(--rojo-accion);
+    background-color: var(--color-primario);
     color: var(--blanco);
-    font-family: var(--fuente-arial);
+    font-family: var(--fuente-base);
     font-size: 16px;
     font-weight: bold;
 
@@ -48,7 +48,7 @@
 .dropDownPiso:hover {
     filter: brightness(1.1);
     cursor: pointer;
-    background-color: var(--rojo-principal);
+    background-color: var(--color-primario);
 }
 
 #mesas-container {
@@ -100,23 +100,23 @@
 .estado-2 {
     background-color: var(--beige-mesa-en-uso);
     border-color: var(--beige-mesa-en-uso);
-    color: var(--color-text-light);
+    color: var(--color-texto-estado);
 }
 .estado-2 .mesa-header,
 .estado-2 .mesa-nombre,
 .estado-2 .capacidad-texto {
-    color: var(--color-text-light);
+    color: var(--color-texto-estado);
 }
 
 .estado-3 {
     background-color: var(--azul-mesa-reservada);
     border-color: var(--azul-mesa-reservada);
-    color: var(--color-text-light);
+    color: var(--color-texto-estado);
 }
 .estado-3 .mesa-header,
 .estado-3 .mesa-nombre,
 .estado-3 .capacidad-texto {
-    color: var(--color-text-light);
+    color: var(--color-texto-estado);
 }
 
 .mesa-header {

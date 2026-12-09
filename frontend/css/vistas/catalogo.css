@@ -4,8 +4,8 @@ body.pagina-catalogo {
     --bg-card: var(--gris-3);
     --text-main: var(--blanco);
     --text-sec: var(--gris-14);
-    --accent: var(--rojo-principal);
-    --accent-glow: var(--rojo-principal-a30);
+    --accent: var(--color-primario);
+    --accent-glow: var(--color-primario-a30);
 
     background-color: var(--bg-app);
     color: var(--text-main);
@@ -104,7 +104,7 @@ body.pagina-catalogo {
 }
 .game-card:hover {
     transform: translateY(-8px) scale(1.02);
-    box-shadow: 0 12px 20px var(--rojo-principal-a20);
+    box-shadow: 0 12px 20px var(--color-primario-a20);
 }
 
 .game-card:active {

@@ -1,10 +1,9 @@
-@import url('https://fonts.googleapis.com/css2?family=Roboto:wght@400;700;900&display=swap');
 
 body.pagina-cerrado {
     margin: 0;
     padding: 0;
     background-color: var(--negro);
-    font-family: var(--fuente-roboto);
+    font-family: var(--fuente-base);
     display: flex;
     justify-content: center;
     align-items: center;
@@ -181,7 +180,7 @@ body.pagina-cerrado {
 .aviso-ordenes {
     margin: 0 auto 20px;
     max-width: 360px;
-    color: var(--rojo-suave);
+    color: var(--color-primario-suave);
     text-align: left;
 }
 
@@ -207,7 +206,7 @@ body.pagina-cerrado {
 }
 
 .error-dia {
-    color: var(--rojo-accion);
+    color: var(--color-primario);
     margin: 0;
     font-size: 0.9rem;
 }

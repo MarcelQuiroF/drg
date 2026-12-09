@@ -1,5 +1,5 @@
 body.pagina-login {
-    font-family: var(--fuente-montserrat);
+    font-family: var(--fuente-base);
     display: flex;
     justify-content: center;
     align-items: center;
@@ -104,14 +104,14 @@ input[type='password']:focus {
     margin-right: auto;
     display: flex;
     align-items: center;
-    background-color: var(--rojo-peligro);
+    background-color: var(--color-primario);
     color: var(--blanco);
     border-radius: 30px;
     justify-content: center;
 }
 
 .primary-btn:hover {
-    background-color: var(--rojo-oscuro);
+    background-color: var(--color-primario-hover);
 }
 
 .google-btn {
@@ -188,9 +188,9 @@ input[type='password']:focus {
 .aviso-login {
     margin: 0 0 16px;
     padding: 10px 14px;
-    border-left: 4px solid var(--rojo-peligro);
+    border-left: 4px solid var(--color-error);
     border-radius: 6px;
-    background-color: var(--rojo-fondo);
-    color: var(--rojo-muy-oscuro);
+    background-color: var(--color-error-fondo);
+    color: var(--color-primario-oscuro);
     font-size: 0.95rem;
 }

@@ -74,7 +74,7 @@
 }
 
 [data-vista='imprimir-comanda'] .btn-imprimir-todo {
-    background-color: var(--verde-exito);
+    background-color: var(--color-exito);
     font-size: 1.2em;
     padding: 15px 30px;
     width: 100%;

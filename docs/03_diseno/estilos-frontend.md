@@ -25,10 +25,5 @@ Orden de enlace en cada HTML: `base/` → Font Awesome → `componentes/` → `v
 ## Cómo agregar estilos
 
 - ¿Lo usan varias pantallas? → `componentes/`. ¿Una sola? → su hoja en `vistas/`.
-- ¿Necesitas un color nuevo? → agrégalo como variable en `variables.css`. Unificar la paleta es la issue #72.
+- ¿Necesitas un color nuevo? → agrégalo como variable en `variables.css`. La paleta está en [`guia-visual.md`](guia-visual.md) (#72): reutiliza `--color-primario`, `--color-error` y `--color-exito` en vez de crear otro rojo o verde.
 - Si una clase de componente no gana por especificidad, usa un selector compuesto o `[data-vista]`; no `!important`.
-
-## Pendientes conocidos (para #72)
-
-- `--color-text-light` no está definida: el texto de las mesas en estado 2/3 no sale blanco.
-- Montserrat se declara pero nunca se carga.

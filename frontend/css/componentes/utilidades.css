@@ -74,7 +74,7 @@
 
 /* Variantes de color para botones y cabeceras de modal */
 .btn-primary.btn-verde {
-    background-color: var(--verde-exito);
+    background-color: var(--color-exito);
 }
 
 .btn-primary.btn-azul-gris {
@@ -82,11 +82,11 @@
 }
 
 .btn-primary.btn-celeste {
-    background-color: var(--azul-mesa-reservada);
+    background-color: var(--color-exito);
 }
 
 .btn-primary.btn-azul {
-    background-color: var(--azul-medio);
+    background-color: var(--pizarra-azulada);
 }
 
 .btn-redondo-completo {
@@ -99,7 +99,7 @@
 }
 
 .modal-header.modal-cabecera-celeste {
-    background-color: var(--azul-mesa-reservada);
+    background-color: var(--color-exito);
 }
 
 .modal-header.modal-cabecera-azul-gris h3,

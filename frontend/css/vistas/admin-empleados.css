@@ -10,18 +10,18 @@
     align-items: center;
     padding: 15px 0;
     font-size: 4.5rem;
-    color: var(--pizarra-4);
+    color: var(--gris-19);
 }
 
 .avatar-placeholder {
     width: 120px;
     height: 120px;
-    background: var(--pizarra-6);
+    background: var(--gris-23);
     border-radius: 50%;
     display: flex;
     justify-content: center;
     align-items: center;
-    border: 1px solid var(--pizarra-5);
+    border: 1px solid var(--gris-21);
 }
 
 .select-wrapper-filter select {
@@ -55,9 +55,9 @@
 }
 
 [data-vista='admin-empleados'] .image-upload-section .tag {
-    background-color: var(--pizarra-6);
-    color: var(--pizarra-1);
-    border: 1px solid var(--pizarra-4);
+    background-color: var(--gris-23);
+    color: var(--gris-7);
+    border: 1px solid var(--gris-19);
     font-size: 0.8rem;
     justify-content: space-between;
     box-shadow: none;
@@ -68,7 +68,7 @@
     justify-content: space-between;
     align-items: center;
     padding: 10px 15px;
-    border-bottom: 1px solid var(--pizarra-6);
+    border-bottom: 1px solid var(--gris-23);
 }
 
 .checkbox-container {
@@ -82,16 +82,16 @@
 
 .time-input {
     padding: 5px 8px;
-    border: 1px solid var(--pizarra-4);
+    border: 1px solid var(--gris-19);
     border-radius: 6px;
     font-family: inherit;
     outline: none;
 }
 
 .time-input:disabled {
-    background: var(--pizarra-7);
-    color: var(--pizarra-3);
-    border-color: var(--pizarra-5);
+    background: var(--gris-25);
+    color: var(--gris-14);
+    border-color: var(--gris-21);
 }
 
 .sub-modal {
@@ -109,10 +109,10 @@
 }
 
 .sub-modal-body-scroll::-webkit-scrollbar-thumb {
-    background-color: var(--pizarra-4);
+    background-color: var(--gris-19);
     border-radius: 4px;
 }
 
 .sub-modal-body-scroll::-webkit-scrollbar-thumb:hover {
-    background-color: var(--pizarra-3);
+    background-color: var(--gris-14);
 }

@@ -243,7 +243,7 @@
 }
 
 [data-vista='productos'] .close-btn:hover {
-    color: var(--rojo-cerrar);
+    color: var(--color-primario);
 }
 
 [data-vista='productos'] #notepad-textarea {
@@ -323,7 +323,7 @@
 }
 
 [data-vista='productos'] .btn-danger {
-    background: var(--rojo-accion);
+    background: var(--color-primario);
     color: var(--blanco);
     border: none;
     padding: 8px 16px;
@@ -334,7 +334,7 @@
 }
 
 [data-vista='productos'] .btn-danger:hover {
-    background: var(--rojo-accion-hover);
+    background: var(--color-primario-hover);
 }
 
 [data-vista='productos'] #delete-modal-message {
@@ -385,9 +385,9 @@
 
 [data-vista='productos'] .error-text-visible {
     display: block;
-    color: var(--rojo-accion);
-    background-color: var(--rojo-fondo-claro);
-    border: 1px solid var(--rojo-accion);
+    color: var(--color-primario);
+    background-color: var(--color-error-fondo);
+    border: 1px solid var(--color-primario);
     padding: 8px;
     border-radius: 4px;
     font-size: 0.85em;
@@ -410,13 +410,13 @@
 
 @keyframes pulse-green {
     0% {
-        box-shadow: 0 0 0 0 var(--verde-exito-a40);
+        box-shadow: 0 0 0 0 var(--color-exito-a40);
     }
     70% {
-        box-shadow: 0 0 0 10px var(--verde-exito-a00);
+        box-shadow: 0 0 0 10px var(--color-exito-a00);
     }
     100% {
-        box-shadow: 0 0 0 0 var(--verde-exito-a00);
+        box-shadow: 0 0 0 0 var(--color-exito-a00);
     }
 }
 /* Mover la orden a otra mesa (#38) */
@@ -449,7 +449,7 @@
 }
 
 [data-vista='productos'] .mover-orden-error {
-    color: var(--rojo-logo);
+    color: var(--color-primario);
     margin: 0;
 }
 
@@ -468,7 +468,7 @@
 }
 
 [data-vista='productos'] #mover-orden-confirmar {
-    background: var(--rojo-logo);
+    background: var(--color-primario);
     color: var(--blanco);
 }
 
@@ -479,7 +479,7 @@
 
 /* Cobrar por persona (#36) */
 [data-vista='productos'] .informacion-falta {
-    color: var(--rojo-alerta);
+    color: var(--color-error);
     display: flex;
     justify-content: space-between;
     font-size: 0.9em;
@@ -597,23 +597,23 @@
 }
 [data-vista='productos'] .btn-anular-cobro {
     background: none;
-    border: 1px solid var(--rojo-peligro);
-    color: var(--rojo-peligro);
+    border: 1px solid var(--color-error);
+    color: var(--color-error);
     border-radius: 4px;
     padding: 2px 8px;
     cursor: pointer;
 }
 [data-vista='productos'] .btn-cobrar-confirmar {
-    background-color: var(--verde-exito);
+    background-color: var(--color-exito);
 }
 [data-vista='productos'] .btn-cobrar-confirmar:disabled {
     opacity: 0.5;
     cursor: not-allowed;
 }
 [data-vista='productos'] .error-text-visible.cobro-aviso-ok {
-    color: var(--verde-exito);
-    background-color: var(--verde-fondo-suave);
-    border-color: var(--verde-exito);
+    color: var(--color-exito);
+    background-color: var(--color-exito-fondo);
+    border-color: var(--color-exito);
 }
 
 /* Etiqueta de color del tamaño del juego (#37). El color de fondo lo pone el JS (tamanos.js). */
@@ -669,7 +669,7 @@
 }
 
 .item-orden .btn-restar {
-    color: var(--rojo-accion);
+    color: var(--color-primario);
     cursor: pointer;
     margin-right: 8px;
     font-size: 1.1em;
@@ -700,16 +700,16 @@
 }
 
 .item-orden .item-descuento-texto {
-    color: var(--verde-exito);
+    color: var(--color-exito);
     font-style: italic;
 }
 
 .item-orden .item-descuento-precio {
-    color: var(--verde-exito);
+    color: var(--color-exito);
 }
 
 .item-orden .btn-quitar-descuento {
-    color: var(--rojo-peligro);
+    color: var(--color-error);
     cursor: pointer;
     margin-right: 10px;
 }
@@ -730,7 +730,7 @@
 }
 
 #payment-change-display.vuelto-positivo {
-    color: var(--verde-exito);
+    color: var(--color-exito);
 }
 
 #payment-change-display.vuelto-cero {

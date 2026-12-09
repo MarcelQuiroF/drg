@@ -50,7 +50,7 @@
     padding: 20px;
     border-radius: 10px;
     box-shadow: 0 2px 5px var(--negro-a05);
-    border-top: 4px solid var(--rojo-accion);
+    border-top: 4px solid var(--color-primario);
 }
 
 .kpi-card h3 {
@@ -77,8 +77,8 @@
     border-radius: 4px;
 }
 .cash-tag {
-    color: var(--verde-medio);
-    background: var(--verde-fondo);
+    color: var(--color-exito);
+    background: var(--color-exito-fondo);
     padding: 2px 6px;
     border-radius: 4px;
 }
@@ -131,7 +131,7 @@
 }
 .ranking-qty {
     font-weight: bold;
-    color: var(--rojo-accion);
+    color: var(--color-primario);
 }
 
 .kpi-card .kpi-detalle {
