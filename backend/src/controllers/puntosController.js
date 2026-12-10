@@ -3,6 +3,7 @@
 // Dragomonedas (#164). Los controladores solo pasan los datos y la sesión al servicio; las reglas y
 // los bloqueos están en services/puntosService.js.
 const puntosService = require('../services/puntosService');
+const puntosAdminService = require('../services/puntosAdminService');
 const httpCodes = require('../utils/httpCodes');
 
 // Una operación nueva responde 201; un reintento con la misma clave, 200 con `repetida: true`
@@ -78,6 +79,30 @@ async function actualizarConfiguracion(req, res, next) {
     }
 }
 
+async function listarClientes(req, res, next) {
+    try {
+        res.json(await puntosAdminService.listarClientes(req.query));
+    } catch (error) {
+        next(error);
+    }
+}
+
+async function listarMovimientos(req, res, next) {
+    try {
+        res.json(await puntosAdminService.listarMovimientos(req.params.id, req.query));
+    } catch (error) {
+        next(error);
+    }
+}
+
+async function listarOperaciones(req, res, next) {
+    try {
+        res.json(await puntosAdminService.listarOperaciones(req.query));
+    } catch (error) {
+        next(error);
+    }
+}
+
 module.exports = {
     consultarSaldos,
     asignar,
@@ -86,5 +111,8 @@ module.exports = {
     estadoCargaMasiva,
     cargaMasiva,
     obtenerConfiguracion,
-    actualizarConfiguracion
+    actualizarConfiguracion,
+    listarClientes,
+    listarMovimientos,
+    listarOperaciones
 };

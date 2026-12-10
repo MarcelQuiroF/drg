@@ -2115,4 +2115,12 @@ Es la **única ruta de DRG sin sesión que lee datos de clientes**: la usa la PW
 
 ### I-6 del plan de puntos: pantallas del administrador
 
-Todavía no implementado: `GET /puntos/clientes`, `GET /puntos/clientes/:id/movimientos` y `GET /puntos/operaciones` (`puntos.ver`).
+Las tres consultas de **Dragomonedas** (#175) exigen `puntos.ver` (solo ADMIN). Responden **200** con `pagina` (entero positivo, por defecto 1), `total` (cantidad con los filtros aplicados) y hasta 20 resultados. Una página fuera del total devuelve una lista vacía. El orden es de más reciente a más antiguo, con el ID descendente en caso de empate. Los parámetros inválidos devuelven **400**.
+
+| Ruta | Parámetros | Resultados |
+|------|------------|------------|
+| `GET /api/v1/puntos/clientes` | `busqueda` opcional (parte del número o nombre, sin distinguir mayúsculas) y `pagina` | `clientes: [{ id, telefono, nombre, puntos, ultima_actividad }]`. Incluye clientes vigentes con al menos un movimiento, incluso si su saldo es 0. |
+| `GET /api/v1/puntos/clientes/:id/movimientos` | ID del cliente y `pagina` | `cliente: { id, telefono, nombre, puntos }` y `movimientos: [{ id, fecha, tipo, puntos, saldo_resultante, empleado, cobro_id, motivo, revierte_a, revertido }]`. Devuelve **404** si el cliente no existe o ya no está vigente. |
+| `GET /api/v1/puntos/operaciones` | `desde` y `hasta` (ambas o ninguna, `AAAA-MM-DD`, días completos de Bolivia), `empleado_id`, `tipo` (`ASIGNACION`, `AJUSTE`, `CARGA_MASIVA`, `REVERSION`) y `pagina` | `operaciones: [{ id, fecha, tipo, empleado, cobro_id, motivo, lineas: [{ telefono, puntos }] }]`. Los filtros de empleado y tipo son opcionales. |
+
+`empleado` contiene el nombre de quien registró la operación o `null` si no consta. El control devuelve también `empleados: [{ id, nombre }]` con los autores del historial para el selector, independientemente de los filtros aplicados. El administrador ve el número completo. Los ajustes y reversiones usan las rutas de escritura de esta sección con `puntos.ajustar`, motivo obligatorio y la misma `clave` al reintentar.

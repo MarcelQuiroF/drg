@@ -1,0 +1,45 @@
+[data-vista="admin-puntos"] .contenido-puntos {
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+}
+
+[data-vista="admin-puntos"] .acciones-puntos {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 12px 0;
+}
+
+[data-vista="admin-puntos"] [aria-pressed="true"] {
+    border-color: var(--color-primario);
+    color: var(--color-primario);
+    font-weight: 600;
+}
+
+[data-vista="admin-puntos"] .dialogo-puntos {
+    margin: auto;
+    width: min(420px, calc(100% - 24px));
+    padding: 20px;
+    border: 1px solid var(--gris-17);
+    border-radius: 12px;
+}
+
+[data-vista="admin-puntos"] .dialogo-puntos label {
+    display: grid;
+    gap: 4px;
+    margin: 12px 0;
+}
+
+[data-vista="admin-puntos"] .dialogo-puntos input,
+[data-vista="admin-puntos"] .dialogo-puntos textarea {
+    padding: 8px 10px;
+    border: 1px solid var(--gris-17);
+    border-radius: 8px;
+}
+
+[data-vista="admin-puntos"] .dialogo-puntos fieldset {
+    border: 0;
+    padding: 0;
+}

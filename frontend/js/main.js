@@ -14,6 +14,7 @@ import { initAdminEspacio } from './modules/adminEspacio.js';
 import { initAdminEmpleados } from './modules/adminEmpleados.js';
 import { initAdminImportacion } from './modules/adminImportacion.js';
 import { initAdminDescuentos } from './modules/adminDescuentos.js';
+import { initAdminPuntos } from './modules/adminPuntos.js';
 
 const token = localStorage.getItem('token_drg');
 const rol = localStorage.getItem('usuario_rol');
@@ -103,6 +104,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         // Control de descuentos (#39, RF-49)
         document.getElementById('menu-admin-descuentos')?.addEventListener('click', () => {
             cargarHTML('../html/admin-descuentos.html', initAdminDescuentos);
+        });
+        document.getElementById('menu-admin-puntos')?.addEventListener('click', () => {
+            cargarHTML('../html/admin-puntos.html', initAdminPuntos);
         });
     } else {
         cargarHTML('../html/mesas.html', initMesas);
