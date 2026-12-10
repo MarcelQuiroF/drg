@@ -1,0 +1,65 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { armarLote, calcularSaldos, esRechazoDefinitivo, leerLista } from '../js/modules/cargaMasivaPuntos.js';
+
+const borrador = {
+    filas: [{ telefono: '+591 7001-7501', puntos: '-5' }],
+    lista: '61234567, +8',
+    comunes: '',
+    motivo: '  Torneo  '
+};
+
+test('lee la lista pegada con números formateados, puntos con signo y líneas vacías', () => {
+    assert.deepEqual(leerLista('\r\n +591 7001 7501 \r\n61234567, -10\n72345678 +5\n'), [
+        { telefono: '+591 7001 7501', puntos: '' },
+        { telefono: '61234567', puntos: '-10' },
+        { telefono: '72345678', puntos: '+5' }
+    ]);
+});
+
+test('arma el lote con filas manuales, lista pegada y motivo recortado', () => {
+    assert.deepEqual(armarLote('clave', borrador), {
+        clave: 'clave',
+        motivo: 'Torneo',
+        lineas: [
+            { telefono: '70017501', puntos: -5 },
+            { telefono: '61234567', puntos: 8 }
+        ]
+    });
+    assert.deepEqual(
+        armarLote('clave', { ...borrador, lista: '61234567', comunes: '12' }).lineas.map(({ puntos }) => puntos),
+        [12, 12]
+    );
+});
+
+test('valida tamaño del lote, celulares, números repetidos, puntos y motivo', () => {
+    const armar = (cambios) => armarLote('clave', { ...borrador, ...cambios });
+    const filas = Array.from({ length: 50 }, (_, i) => ({ telefono: String(70000000 + i), puntos: '1' }));
+    assert.equal(armar({ filas, lista: '' }).lineas.length, 50);
+    assert.throws(() => armar({ filas }), /1 a 50/);
+    assert.throws(() => armar({ filas: [], lista: '' }), /1 a 50/);
+    assert.throws(() => armar({ lista: '123, 10' }), /celular/);
+    assert.throws(() => armar({ lista: '70017501, 10' }), /repetido/);
+    for (const lista of ['61234567', '61234567, 0', '61234567, 1.5', '61234567, 1000001']) {
+        assert.throws(() => armar({ lista }), /entero/);
+    }
+    for (const motivo of [' ', 'a'.repeat(201)]) assert.throws(() => armar({ motivo }), /motivo/);
+});
+
+test('calcula la proyección por número con el saldo devuelto por la API', () => {
+    const { lineas } = armarLote('clave', borrador);
+    const saldos = [
+        { telefono: '61234567', puntos: 0, nuevo: true },
+        { telefono: '70017501', puntos: 3 }
+    ];
+    assert.deepEqual(calcularSaldos(lineas, saldos), [
+        { telefono: '70017501', actual: 3, saldo: -2 },
+        { telefono: '61234567', actual: 0, saldo: 8 }
+    ]);
+    assert.throws(() => calcularSaldos(lineas, saldos.slice(0, 1)), /saldos/);
+});
+
+test('una respuesta 4xx libera el formulario y un fallo de red o 5xx permite reintentar', () => {
+    for (const estado of [400, 403, 409, 499]) assert.equal(esRechazoDefinitivo(estado), true);
+    for (const estado of [undefined, 201, 500, 503]) assert.equal(esRechazoDefinitivo(estado), false);
+});
