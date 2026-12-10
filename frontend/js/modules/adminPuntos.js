@@ -58,16 +58,67 @@ function pintarPaginacion(contenedor, { pagina, total }, cargar) {
     contenedor.replaceChildren(anterior, `Página ${pagina} de ${paginas} · ${total} resultados`, siguiente);
 }
 
-async function solicitar(ruta) {
-    const res = await authFetch(ruta);
+async function solicitar(ruta, opciones) {
+    const res = await authFetch(ruta, opciones);
     const datos = await res.json().catch(() => null);
     if (!res.ok || !datos) throw new Error(datos?.message || 'No se pudieron cargar los datos.');
     return datos;
 }
 
+function iniciarConfiguracion(formulario, estado, recargar) {
+    const campos = formulario.querySelector('fieldset');
+    const { carga_masiva_cajero: interruptor, max_por_numero: porNumero, max_numeros: porCobro } = formulario.elements;
+    const ruta = '/puntos/configuracion';
+
+    function mostrar(datos) {
+        interruptor.checked = datos.carga_masiva_cajero;
+        porNumero.value = datos.max_por_numero;
+        porCobro.value = datos.max_numeros;
+    }
+
+    async function cargar() {
+        recargar.hidden = true;
+        estado.textContent = 'Cargando configuración…';
+        try {
+            mostrar(await solicitar(ruta));
+            campos.disabled = false;
+            estado.textContent = '';
+        } catch (error) {
+            estado.textContent = error.message;
+            recargar.hidden = false;
+        }
+    }
+
+    recargar.addEventListener('click', cargar);
+    formulario.addEventListener('submit', async (evento) => {
+        evento.preventDefault();
+        campos.disabled = true;
+        estado.textContent = 'Guardando configuración…';
+        try {
+            mostrar(
+                await solicitar(ruta, {
+                    method: 'PUT',
+                    body: JSON.stringify({
+                        carga_masiva_cajero: interruptor.checked,
+                        max_por_numero: porNumero.valueAsNumber,
+                        max_numeros: porCobro.valueAsNumber
+                    })
+                })
+            );
+            estado.textContent = 'Configuración guardada.';
+        } catch (error) {
+            estado.textContent = error.message;
+        } finally {
+            campos.disabled = false;
+        }
+    });
+    void cargar();
+}
+
 export async function initAdminPuntos() {
     const raiz = document.getElementById('admin-puntos');
     const $ = (nombre) => raiz.querySelector(`#puntos-${nombre}`);
+    iniciarConfiguracion($('configuracion'), $('estado-configuracion'), $('recargar-configuracion'));
     const dialogo = $('dialogo');
     const formulario = $('correccion');
     const ajuste = $('datos-ajuste');

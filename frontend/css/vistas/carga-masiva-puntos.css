@@ -1,0 +1,89 @@
+[data-vista="carga-masiva-puntos"] #carga-masiva-puntos {
+    gap: 16px;
+    min-width: 0;
+    color: var(--color-text-primary);
+}
+
+[data-vista="carga-masiva-puntos"] #carga-formulario,
+[data-vista="carga-masiva-puntos"] #carga-resumen {
+    width: min(100%, 720px);
+}
+
+[data-vista="carga-masiva-puntos"] #carga-campos,
+[data-vista="carga-masiva-puntos"] #carga-filas {
+    display: grid;
+    gap: 12px;
+}
+
+[data-vista="carga-masiva-puntos"] #carga-campos {
+    min-width: 0;
+    padding: 16px;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+}
+
+[data-vista="carga-masiva-puntos"] #carga-agregar {
+    justify-self: start;
+}
+
+[data-vista="carga-masiva-puntos"] .carga-fila,
+[data-vista="carga-masiva-puntos"] .carga-acciones {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 8px;
+}
+
+[data-vista="carga-masiva-puntos"] .carga-acciones {
+    margin-top: 12px;
+}
+
+[data-vista="carga-masiva-puntos"] .carga-acciones .btn-primary {
+    width: auto;
+}
+
+[data-vista="carga-masiva-puntos"] #carga-formulario label {
+    display: grid;
+    gap: 4px;
+}
+
+[data-vista="carga-masiva-puntos"] #carga-formulario input,
+[data-vista="carga-masiva-puntos"] #carga-formulario textarea {
+    max-width: 100%;
+    padding: 8px;
+    border: 1px solid var(--color-border);
+    border-radius: 6px;
+    background: var(--color-bg);
+    color: var(--color-text-primary);
+    font: inherit;
+}
+
+[data-vista="carga-masiva-puntos"] .carga-fila input {
+    width: 10rem;
+}
+
+[data-vista="carga-masiva-puntos"] #carga-formulario button:disabled {
+    opacity: 0.55;
+    cursor: default;
+}
+
+[data-vista="carga-masiva-puntos"] #carga-error {
+    color: var(--color-error);
+}
+
+[data-vista="carga-masiva-puntos"] #carga-masiva-puntos p:empty {
+    display: none;
+}
+
+[data-vista="carga-masiva-puntos"] #carga-resumen table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 8px;
+}
+
+[data-vista="carga-masiva-puntos"] #carga-resumen th,
+[data-vista="carga-masiva-puntos"] #carga-resumen td {
+    padding: 8px;
+    border-bottom: 1px solid var(--color-border);
+    text-align: left;
+}

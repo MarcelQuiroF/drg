@@ -12,6 +12,17 @@
     margin: 12px 0;
 }
 
+[data-vista="admin-puntos"] #puntos-configuracion fieldset {
+    border: 0;
+    margin: 12px 0;
+}
+
+[data-vista="admin-puntos"] #puntos-configuracion label:has([role="switch"]) {
+    flex-direction: row;
+    align-items: center;
+    align-self: center;
+}
+
 [data-vista="admin-puntos"] [aria-pressed="true"] {
     border-color: var(--color-primario);
     color: var(--color-primario);

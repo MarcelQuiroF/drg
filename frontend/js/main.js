@@ -7,6 +7,7 @@ import { cargarProductosPage } from './modules/productos.js';
 import { cargarOrdenesPage } from './modules/ordenes.js';
 import { cargarAsistenciaPage } from './modules/asistencia.js';
 import { cargarReservasPage } from './modules/reservas.js';
+import { initCargaMasivaPuntos } from './modules/cargaMasivaPuntos.js';
 
 import { initAdminDashboard } from './modules/adminDashboard.js';
 import { initAdminProductos } from './modules/adminProductos.js';
@@ -71,6 +72,18 @@ async function verificarDiaAbierto() {
     if (!abierta) window.location.href = 'cerrado.html';
 }
 
+async function habilitarMenuPuntos() {
+    const enlace = document.getElementById('menu-puntos');
+    try {
+        const res = await authFetch('/puntos/carga-masiva', { avisarSinPermiso: false });
+        if (!res.ok || (await res.json()).puede_usar !== true) return;
+        enlace.closest('.menu-item').hidden = false;
+        enlace.addEventListener('click', () => cargarHTML('../html/carga-masiva-puntos.html', initCargaMasivaPuntos));
+    } catch {
+        // El menú queda oculto si no se puede comprobar el permiso.
+    }
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
     const sidebar = document.getElementById('sidebar');
     const menuBtn = document.getElementById('menu-btn');
@@ -128,6 +141,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         });
 
         document.getElementById('menu-reservar')?.addEventListener('click', cargarReservasPage);
+        void habilitarMenuPuntos();
 
         // "Cerrar día" lleva a cerrado.html, que cierra en el servidor con el CI y la contraseña (#34).
         // Con el día cerrado (aquí o desde otro navegador), la pantalla principal manda ahí.

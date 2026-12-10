@@ -15,9 +15,9 @@ const sinRespuesta = () => new Promise(() => {});
 // Reglas de sesión para todas las respuestas de la API (#26):
 // - 401: la sesión no vale (sin token, token inválido o vencido). Se borra la sesión y se vuelve
 //   al login con el motivo, que login.js muestra.
-// - 403: la sesión vale, pero el rol no tiene permiso. Se avisa y la vista decide qué hacer.
+// - 403: la sesión vale, pero el rol no tiene permiso. Por defecto se muestra una notificación.
 // Devuelve la misma respuesta, o una promesa que no termina si hay que ir al login.
-export async function manejarSesion(response) {
+export async function manejarSesion(response, avisarSinPermiso = true) {
     if (response.status === 401) {
         const cuerpo = await response.json().catch(() => ({}));
         localStorage.removeItem('token_drg');
@@ -27,7 +27,7 @@ export async function manejarSesion(response) {
         return sinRespuesta();
     }
 
-    if (response.status === 403) {
+    if (response.status === 403 && avisarSinPermiso) {
         const cuerpo = await response
             .clone()
             .json()
@@ -38,7 +38,7 @@ export async function manejarSesion(response) {
     return response;
 }
 
-export async function authFetch(endpoint, options = {}) {
+export async function authFetch(endpoint, { avisarSinPermiso = true, ...options } = {}) {
     const token = getToken();
 
     if (!token) {
@@ -59,5 +59,5 @@ export async function authFetch(endpoint, options = {}) {
         headers
     });
 
-    return manejarSesion(response);
+    return manejarSesion(response, avisarSinPermiso);
 }

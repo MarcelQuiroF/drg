@@ -1,0 +1,43 @@
+<header class="main-header">
+    <h1>Carga masiva de Dragomonedas</h1>
+</header>
+
+<div class="contenido" id="carga-masiva-puntos">
+    <form id="carga-formulario">
+        <fieldset id="carga-campos">
+            <legend>Números y puntos</legend>
+            <div id="carga-filas"></div>
+            <button type="button" class="btn-secondary" id="carga-agregar">Agregar número</button>
+            <label>O pega una lista
+                <textarea name="lista" rows="4" aria-describedby="carga-ayuda-lista"></textarea>
+            </label>
+            <small id="carga-ayuda-lista">Un número por línea. Puedes escribir los puntos después de una coma (ej. 71234567, 10). Hasta 50 números en total.</small>
+            <label>Puntos para todos (opcional)
+                <input name="comunes" type="number" step="1" aria-describedby="carga-ayuda-comunes">
+            </label>
+            <small id="carga-ayuda-comunes">Si ingresas un valor aquí, se usará para todos los números del lote.</small>
+            <label>Motivo <textarea name="motivo" rows="2" required maxlength="200"></textarea></label>
+        </fieldset>
+        <div class="carga-acciones">
+            <button type="submit" class="btn-primary" id="carga-revisar">Revisar</button>
+            <button type="button" class="btn-primary" id="carga-aplicar" disabled>Aplicar</button>
+            <button type="button" class="btn-secondary" id="carga-descartar" hidden>Descartar lote pendiente</button>
+        </div>
+    </form>
+    <p id="carga-estado" role="status"></p>
+    <p id="carga-error" role="alert"></p>
+    <section id="carga-resumen" aria-labelledby="carga-titulo-resumen" hidden>
+        <h2 id="carga-titulo-resumen"></h2>
+        <table>
+            <thead><tr><th scope="col">Número</th><th scope="col" id="carga-actual">Saldo actual</th><th scope="col" id="carga-nuevo">Saldo nuevo</th></tr></thead>
+            <tbody id="carga-saldos"></tbody>
+        </table>
+    </section>
+    <template id="carga-plantilla">
+        <div class="carga-fila">
+            <label>Número <input name="telefono" type="tel"></label>
+            <label>Puntos <input name="puntos" type="number" step="1"></label>
+            <button type="button" class="btn-secondary">Quitar</button>
+        </div>
+    </template>
+</div>
