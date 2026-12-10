@@ -83,6 +83,22 @@ module.exports = [
         }
     },
     {
+        files: ['frontend/puntos/**/*.js'],
+        languageOptions: {
+            ecmaVersion: 2022,
+            sourceType: 'module',
+            globals: { ...globals.browser }
+        },
+        rules: { ...reglasComunes, ...reglasFrontend }
+    },
+    {
+        files: ['frontend/puntos/sw.js'],
+        languageOptions: {
+            sourceType: 'script',
+            globals: { ...globals.browser, ...globals.serviceworker }
+        }
+    },
+    {
         // sequelize-cli llama a up/down con (queryInterface, Sequelize) aunque no se usen los dos.
         files: ['backend/src/migrations/**/*.js', 'backend/src/seeders/**/*.js'],
         rules: {

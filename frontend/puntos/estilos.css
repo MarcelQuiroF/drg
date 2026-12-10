@@ -1,0 +1,205 @@
+@font-face {
+    font-family: 'Pirata One';
+    src: url('./fuentes/pirata-one.woff2') format('woff2');
+    font-weight: 400;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: Cinzel;
+    src: url('./fuentes/cinzel.woff2') format('woff2');
+    font-weight: 600 700;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: Quicksand;
+    src: url('./fuentes/quicksand.woff2') format('woff2');
+    font-weight: 500 700;
+    font-display: swap;
+}
+
+:root {
+    color-scheme: dark;
+    --fondo-exterior: #100a0c;
+    --fondo: #1b1114;
+    --tarjeta: #26191d;
+    --texto: #dfc8a0;
+    --texto-secundario: #b9a583;
+    --dorado: #dda14e;
+    --dorado-saldo: #f4c542;
+    --vino: #6b1a30;
+    --campo: #32264d;
+    --linea: #4a3a3e;
+    --borde-campo: #8e7989;
+    --radio: 14px;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+body {
+    margin: 0;
+    background: var(--fondo-exterior);
+    color: var(--texto);
+    font: 600 1rem / 1.5 Quicksand, system-ui, sans-serif;
+}
+
+.aplicacion {
+    max-width: 430px;
+    min-height: 100vh;
+    margin-inline: auto;
+    padding: 0 16px 24px;
+    background: var(--fondo);
+}
+
+.cabecera {
+    margin: 0 -16px;
+    padding: 0 16px 16px;
+    text-align: center;
+}
+
+.cabecera::before {
+    display: block;
+    height: 200px;
+    margin-inline: -16px;
+    background:
+        linear-gradient(0deg, var(--fondo), transparent 55%),
+        var(--fondo) url('./img/dragon.webp') no-repeat 50% 32% / cover;
+    content: '';
+}
+
+.logo {
+    display: block;
+    width: min(100%, 250px);
+    height: auto;
+    margin-inline: auto;
+    margin-top: -48px;
+    position: relative;
+}
+
+h1 {
+    margin: 12px 0 0;
+    color: var(--dorado);
+    font: 400 clamp(2.25rem, 11vw, 3.5rem) / 1.1 'Pirata One', Georgia, serif;
+}
+
+.tarjeta {
+    border: 1px solid var(--linea);
+    border-radius: var(--radio);
+    padding: 18px;
+    background: var(--tarjeta);
+}
+
+form,
+#acciones-saldo {
+    display: grid;
+    gap: 12px;
+}
+
+label[for='telefono'],
+.etiqueta {
+    font: 700 0.92rem / 1.5 Cinzel, Georgia, serif;
+    text-transform: uppercase;
+}
+
+input[type='tel'],
+button {
+    width: 100%;
+    min-height: 52px;
+    border: 1px solid;
+    border-radius: var(--radio);
+    padding: 8px 12px;
+    color: var(--texto);
+    font: inherit;
+}
+
+input[type='tel'] {
+    border-color: var(--borde-campo);
+    background: var(--campo);
+}
+
+input::placeholder {
+    color: var(--texto-secundario);
+}
+
+button {
+    border-color: var(--dorado);
+    background: var(--vino);
+    font-weight: 700;
+    cursor: pointer;
+}
+
+button:disabled {
+    border-color: var(--borde-campo);
+    background: var(--tarjeta);
+    color: var(--texto-secundario);
+    cursor: default;
+}
+
+.secundario {
+    background: var(--fondo);
+    color: var(--dorado);
+}
+
+:focus-visible {
+    outline: 3px solid var(--dorado-saldo);
+    outline-offset: 3px;
+}
+
+[aria-invalid='true'] {
+    outline: 2px solid var(--dorado);
+    outline-offset: 2px;
+}
+
+#estado {
+    margin: 12px 0 0;
+}
+
+#saldo {
+    margin-bottom: 16px;
+    text-align: center;
+}
+
+#saldo p,
+.instalacion p {
+    margin: 0;
+}
+
+#cantidad {
+    color: var(--dorado-saldo);
+    font: 400 clamp(3rem, 13vw, 5.5rem) / 1.1 'Pirata One', Georgia, serif;
+    overflow-wrap: anywhere;
+}
+
+.recordar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    cursor: pointer;
+}
+
+.recordar input {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    accent-color: var(--dorado);
+}
+
+.instalacion {
+    margin-top: 12px;
+}
+
+footer {
+    margin-top: 20px;
+    color: var(--texto-secundario);
+    font-size: 0.875rem;
+    text-align: center;
+}
