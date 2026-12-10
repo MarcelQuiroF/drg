@@ -26,5 +26,8 @@ router.get('/configuracion', requierePermiso('puntos.ajustar'), puntosController
 router.put('/configuracion', requierePermiso('puntos.ajustar'), puntosController.actualizarConfiguracion);
 
 // --- I-6: clientes, historial y control de operaciones del administrador (puntos.ver) ---
+router.get('/clientes', requierePermiso('puntos.ver'), puntosController.listarClientes);
+router.get('/clientes/:id/movimientos', requierePermiso('puntos.ver'), puntosController.listarMovimientos);
+router.get('/operaciones', requierePermiso('puntos.ver'), puntosController.listarOperaciones);
 
 module.exports = router;
