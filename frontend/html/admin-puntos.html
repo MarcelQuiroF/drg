@@ -1,0 +1,81 @@
+<header class="main-header">
+    <h1>Dragomonedas</h1>
+</header>
+
+<div class="contenido contenido-puntos" id="admin-puntos">
+    <nav class="acciones-puntos" aria-label="Secciones de Dragomonedas">
+        <button type="button" class="btn-limpiar" id="puntos-ver-clientes" aria-controls="puntos-clientes" aria-pressed="true">Clientes</button>
+        <button type="button" class="btn-limpiar" id="puntos-ver-control" aria-controls="puntos-control" aria-pressed="false">Control</button>
+    </nav>
+    <p role="status" id="puntos-aviso" hidden></p>
+    <section id="puntos-clientes" aria-label="Clientes">
+        <form id="puntos-buscar" class="filtros-descuentos">
+            <label>Número o nombre <input type="search" name="busqueda"></label>
+            <button type="submit" class="btn-add">Buscar</button>
+            <button type="button" class="btn-limpiar" id="puntos-ajustar">Ajustar</button>
+        </form>
+        <div class="tabla-descuentos-contenedor">
+            <table class="tabla-descuentos" aria-label="Saldos de clientes">
+                <thead><tr><th>Número</th><th>Nombre</th><th>Saldo</th><th>Última actividad</th></tr></thead>
+                <tbody id="puntos-filas-clientes"></tbody>
+            </table>
+        </div>
+        <nav class="acciones-puntos" id="puntos-paginas-clientes" aria-label="Páginas de clientes"></nav>
+
+        <section id="puntos-historial" aria-labelledby="puntos-cliente" hidden>
+            <h2 id="puntos-cliente"></h2>
+            <div class="tabla-descuentos-contenedor">
+                <table class="tabla-descuentos" aria-label="Historial de Dragomonedas">
+                    <thead><tr><th>Fecha</th><th>Tipo</th><th>Puntos</th><th>Saldo</th><th>Empleado</th><th>Cobro</th><th>Motivo</th><th>Reversión</th></tr></thead>
+                    <tbody id="puntos-filas-historial"></tbody>
+                </table>
+            </div>
+            <nav class="acciones-puntos" id="puntos-paginas-historial" aria-label="Páginas del historial"></nav>
+        </section>
+    </section>
+
+    <section id="puntos-control" aria-label="Control" hidden>
+        <form id="puntos-filtros" class="filtros-descuentos">
+            <label>Desde <input type="date" name="desde"></label>
+            <label>Hasta <input type="date" name="hasta"></label>
+            <label>Empleado
+                <select name="empleado_id" id="puntos-empleado"><option value="">Todos</option></select>
+            </label>
+            <label>Tipo
+                <select name="tipo">
+                    <option value="">Todos</option>
+                    <option value="ASIGNACION">Asignación</option>
+                    <option value="AJUSTE">Ajuste</option>
+                    <option value="CARGA_MASIVA">Carga masiva</option>
+                    <option value="REVERSION">Reversión</option>
+                </select>
+            </label>
+            <button type="submit" class="btn-add">Filtrar</button>
+            <button type="button" class="btn-limpiar" id="puntos-limpiar">Ver todo</button>
+        </form>
+        <div class="tabla-descuentos-contenedor">
+            <table class="tabla-descuentos" aria-label="Operaciones de Dragomonedas">
+                <thead><tr><th>Fecha</th><th>Tipo</th><th>Empleado</th><th>Cobro</th><th>Motivo</th><th>Números y puntos</th></tr></thead>
+                <tbody id="puntos-filas-control"></tbody>
+            </table>
+        </div>
+        <nav class="acciones-puntos" id="puntos-paginas-control" aria-label="Páginas de operaciones"></nav>
+    </section>
+
+    <dialog class="dialogo-puntos" id="puntos-dialogo" aria-labelledby="puntos-dialogo-titulo">
+        <form id="puntos-correccion">
+            <h2 id="puntos-dialogo-titulo"></h2>
+            <p id="puntos-dialogo-detalle" hidden></p>
+            <fieldset id="puntos-datos-ajuste">
+                <label>Número <input name="telefono" type="tel" required></label>
+                <label>Puntos (negativos para restar) <input name="puntos" type="number" step="1" required></label>
+            </fieldset>
+            <label>Motivo <textarea name="motivo" required maxlength="200"></textarea></label>
+            <p class="error-descuentos" id="puntos-error-correccion" role="alert" hidden></p>
+            <div class="acciones-puntos">
+                <button type="button" class="btn-limpiar" id="puntos-cancelar">Cancelar</button>
+                <button type="submit" class="btn-add" id="puntos-confirmar">Confirmar</button>
+            </div>
+        </form>
+    </dialog>
+</div>
