@@ -15,6 +15,7 @@ La documentación está ordenada **por disciplina**, en el mismo orden en que av
 
 - [Guía de instalación](04_implementacion/instalacion.md)
 - [Dependencias: cómo revisarlas y actualizarlas](04_implementacion/dependencias.md)
+- [Despliegue en la nube: HTTPS, firewall, respaldos y actualización](04_implementacion/despliegue-nube.md)
 - [Endpoints de la API](03_diseno/endpoints.md)
 - [Organización de los estilos del frontend](03_diseno/estilos-frontend.md)
 - [Guía visual: paleta, tipografía y componentes](03_diseno/guia-visual.md)

@@ -203,6 +203,7 @@ El resto (`node -e …`, `npm install`, `npm run db:preparar`, `npm start`, `npm
 
 ## 8. Fuera de esta guía
 
+- **Servidor en la nube con HTTPS** (ADR-010): [guía de despliegue en la nube](despliegue-nube.md).
 - **Docker Compose** (backend + PostgreSQL + Nginx) y la instalación en la PC del local: Etapa 7 (ADR-003). `backend/docker-compose.yml` todavía está vacío.
 - **Respaldos** de la base: ADR-004 y #75 (Etapa 7).
 - El **manual de usuario** (mesero, cajero, administrador): Etapa 7, en `docs/06_proyecto/`.
