@@ -151,7 +151,7 @@
 |------|--------|
 | RF-04 Plano de mesas | La vista de mesas como tarjetas ya fue aceptada en un semestre anterior |
 | RF-05 Estado "sucia" | No se usa en el local |
-| RF-16 Pantalla de cocina | Cocina y cafetería solo usan la comanda impresa |
+| RF-16 Pantalla de cocina | Cocina y cafetería solo usaban la comanda impresa. El 10/12/2026 se reemplazó por RF-64 a RF-66 (PWA del personal, ADR-012), que todavía no entran en los conteos de esta matriz |
 
 ## Reglas de negocio frente al sistema
 

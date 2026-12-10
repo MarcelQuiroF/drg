@@ -1,6 +1,6 @@
 # ADR-005: Cliente móvil para meseros
 
-- **Estado:** Aceptado (25/11/2026, aprobado por Marcelo)
+- **Estado:** Reemplazado por [ADR-012](012-pwa-del-personal.md) (10/12/2026, pendiente de aprobación de Marcelo). Estuvo Aceptado desde el 25/11/2026. Se conserva como historia: el motivo para descartar la PWA (no había HTTPS) desapareció con el ADR-010
 - **Fecha:** 2026-11-25
 - **Issue:** #10
 
