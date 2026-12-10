@@ -3,6 +3,19 @@
 </header>
 
 <div class="contenido contenido-puntos" id="admin-puntos">
+    <section aria-labelledby="puntos-titulo-configuracion">
+        <h2 id="puntos-titulo-configuracion">Configuración</h2>
+        <form id="puntos-configuracion">
+            <fieldset class="filtros-descuentos" disabled>
+                <label><input type="checkbox" role="switch" name="carga_masiva_cajero"> Permitir carga masiva al cajero</label>
+                <label>Tope por número <input type="number" name="max_por_numero" min="1" max="1000000" step="1" required></label>
+                <label>Tope de números por cobro <input type="number" name="max_numeros" min="1" max="50" step="1" required></label>
+                <button type="submit" class="btn-add">Guardar configuración</button>
+            </fieldset>
+            <p id="puntos-estado-configuracion" role="status"></p>
+            <button id="puntos-recargar-configuracion" type="button" class="btn-limpiar" hidden>Volver a cargar configuración</button>
+        </form>
+    </section>
     <nav class="acciones-puntos" aria-label="Secciones de Dragomonedas">
         <button type="button" class="btn-limpiar" id="puntos-ver-clientes" aria-controls="puntos-clientes" aria-pressed="true">Clientes</button>
         <button type="button" class="btn-limpiar" id="puntos-ver-control" aria-controls="puntos-control" aria-pressed="false">Control</button>
