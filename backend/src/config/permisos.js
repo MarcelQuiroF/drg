@@ -33,7 +33,11 @@ const CATALOGO = Object.freeze({
     'configuracion.editar': 'Cambiar los tiempos de reserva y otros valores',
     'importacion.usar': 'Importar desde Excel y descargar las plantillas',
     'dia.abrir_cerrar': 'Ver el estado del día, abrirlo y cerrarlo (con CI y contraseña)',
-    'dia.reabrir': 'Reabrir el último día cerrado (con CI, contraseña y un motivo)'
+    'dia.reabrir': 'Reabrir el último día cerrado (con CI, contraseña y un motivo)',
+    'puntos.asignar': 'Asignar Dragomonedas después de un cobro y ver el saldo de un número',
+    'puntos.carga_masiva': 'Usar la carga masiva de Dragomonedas (el cajero, solo si el administrador la habilitó)',
+    'puntos.ver': 'Ver los saldos y el historial de Dragomonedas de los clientes, y el control de operaciones',
+    'puntos.ajustar': 'Ajustar y revertir Dragomonedas y cambiar su configuración'
 });
 
 const ROL_ADMIN = 'ADMIN';
@@ -53,15 +57,19 @@ const OPERACION = [
     'reservas.gestionar',
     'asistencia.registrar',
     'configuracion.editar',
-    'dia.abrir_cerrar'
+    'dia.abrir_cerrar',
+    // #164: el mesero también asigna, porque también cobra (D5 del plan de puntos)
+    'puntos.asignar'
 ];
 
 // El ADMIN no figura: tiene siempre TODOS los permisos del catálogo, también los que se agreguen
 // después, y no se le puede quitar ninguno (RN-17). Un rol que no está aquí no tiene ninguno.
 // dia.reabrir no está en ningún rol: solo el ADMIN reabre un día (RF-56, ⚠ valor de prueba, P-09).
 const PERMISOS_POR_ROL = Object.freeze({
-    // ⚠ Las dos diferencias con el mesero se confirman con el dueño el 10/12 (P-22)
-    CAJERO: Object.freeze([...OPERACION, 'pagos.anular', 'asistencia.aprobar']),
+    // ⚠ Las diferencias con el mesero se confirman con el dueño el 10/12 (P-22)
+    // ⚠ puntos.carga_masiva: el cajero la usa solo si el administrador la habilitó (se revisa en el
+    // servicio, I-4 del plan de puntos); el mesero no la tiene (valor de prueba)
+    CAJERO: Object.freeze([...OPERACION, 'pagos.anular', 'asistencia.aprobar', 'puntos.carga_masiva']),
     MESERO: Object.freeze([...OPERACION])
 });
 

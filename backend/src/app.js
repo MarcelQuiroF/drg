@@ -24,6 +24,7 @@ const reportesRoute = require('./routes/reportesRoute');
 const descuentoRoute = require('./routes/descuentoRoute');
 const configuracionRoutes = require('./routes/configuracionRoutes');
 const importacionRoute = require('./routes/importacionRoute');
+const puntosRoute = require('./routes/puntosRoute');
 
 const app = express();
 
@@ -63,6 +64,7 @@ app.use(`${API_PREFIX}/reportes`, reportesRoute);
 app.use(`${API_PREFIX}/descuentos`, descuentoRoute);
 app.use(`${API_PREFIX}/configuracion`, configuracionRoutes);
 app.use(`${API_PREFIX}/importacion`, importacionRoute);
+app.use(`${API_PREFIX}/puntos`, puntosRoute);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

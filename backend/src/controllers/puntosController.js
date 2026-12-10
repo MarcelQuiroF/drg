@@ -1,0 +1,46 @@
+'use strict';
+
+// Dragomonedas (#164). Los controladores solo pasan los datos y la sesión al servicio; las reglas y
+// los bloqueos están en services/puntosService.js.
+const puntosService = require('../services/puntosService');
+const httpCodes = require('../utils/httpCodes');
+
+// Una operación nueva responde 201; un reintento con la misma clave, 200 con `repetida: true`
+const estadoDe = (resultado) => (resultado.repetida ? httpCodes.OK.code : httpCodes.CREATED.code);
+
+async function consultarSaldos(req, res, next) {
+    try {
+        res.status(httpCodes.OK.code).json(await puntosService.consultarSaldos(req.body));
+    } catch (error) {
+        next(error);
+    }
+}
+
+async function asignar(req, res, next) {
+    try {
+        const resultado = await puntosService.asignar(req.body, req.empleado.id);
+        res.status(estadoDe(resultado)).json(resultado);
+    } catch (error) {
+        next(error);
+    }
+}
+
+async function ajustar(req, res, next) {
+    try {
+        const resultado = await puntosService.ajustar(req.body, req.empleado.id);
+        res.status(estadoDe(resultado)).json(resultado);
+    } catch (error) {
+        next(error);
+    }
+}
+
+async function revertirMovimiento(req, res, next) {
+    try {
+        const resultado = await puntosService.revertirMovimiento(req.params.id, req.body, req.empleado.id);
+        res.status(estadoDe(resultado)).json(resultado);
+    } catch (error) {
+        next(error);
+    }
+}
+
+module.exports = { consultarSaldos, asignar, ajustar, revertirMovimiento };

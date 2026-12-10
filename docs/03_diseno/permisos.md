@@ -61,8 +61,14 @@ Las rutas no se protegen por **rol**, sino por **permiso** (ADR-008): cada ruta 
 | `importacion.usar` | Importar desde Excel y descargar las plantillas | ❌ | ❌ |
 | `dia.abrir_cerrar` | Ver el estado del día, abrirlo y cerrarlo (con CI y contraseña) | ✅ | ✅ |
 | `dia.reabrir` | Reabrir el último día cerrado (con CI, contraseña y un motivo) | ❌ ⚠ | ❌ |
+| `puntos.asignar` | Asignar Dragomonedas después de un cobro y ver el saldo de un número | ✅ | ✅ |
+| `puntos.carga_masiva` | Usar la carga masiva de Dragomonedas (el cajero, solo si el administrador la habilitó) | ✅ ⚠ | ❌ ⚠ |
+| `puntos.ver` | Ver los saldos y el historial de Dragomonedas de los clientes, y el control de operaciones | ❌ | ❌ |
+| `puntos.ajustar` | Ajustar y revertir Dragomonedas y cambiar su configuración | ❌ | ❌ |
 
 ⚠ `ordenes.eliminar` está pendiente de P-21; `pagos.anular` y `asistencia.aprobar` son las dos diferencias entre cajero y mesero que hay que confirmar con el dueño (ver *Diferencias entre CAJERO y MESERO*).
+
+Los cuatro permisos `puntos.*` (Dragomonedas) entraron juntos en #164, aunque `puntos.carga_masiva` y `puntos.ver` los usan rutas de issues posteriores del plan de puntos (la carga masiva y las pantallas del administrador). ⚠ `puntos.carga_masiva`: tenerlo no alcanza; el cajero la usa solo si el administrador la habilitó (`puntos_carga_masiva_cajero`), y eso lo revisa el servicio dentro de su transacción, no un middleware. Que el mesero no la tenga es un valor de prueba.
 
 **Permisos previstos** por el backlog (se agregan al catálogo cuando se implementen): `productos.disponibilidad` (pendiente de P-12, #53) y `permisos.gestionar` (solo ADMIN, fijo, #87).
 
@@ -161,13 +167,22 @@ Desde #36 no existe el módulo `/pagos` (`GET`, `POST /pagos` y `DELETE /pagos/:
 |--------|------|---------|:-----:|:------:|:------:|-------|
 | GET | `/clientes` | `clientes.gestionar` | ✅ | ✅ | ✅ | RN-03: las reservas siempre las registra el personal |
 | POST | `/clientes` | `clientes.gestionar` | ✅ | ✅ | ✅ | |
-| PUT | `/clientes/:id` | `clientes.gestionar` | ✅ | ✅ | ✅ | CI duplicado al editar (#64) |
-| DELETE | `/clientes/:id` | `clientes.eliminar` | ✅ | ❌ | ❌ | |
+| PUT | `/clientes/:id` | `clientes.gestionar` | ✅ | ✅ | ✅ | CI duplicado al editar (#64). No cambia las Dragomonedas del cliente (#164) |
+| DELETE | `/clientes/:id` | `clientes.eliminar` | ✅ | ❌ | ❌ | ⚠ 409 si el cliente tiene Dragomonedas (#164, D10 del plan de puntos) |
 | GET | `/reservas` | `reservas.gestionar` | ✅ | ✅ | ✅ | |
 | GET | `/reservas/:id` | `reservas.gestionar` | ✅ | ✅ | ✅ | |
 | POST | `/reservas` | `reservas.gestionar` | ✅ | ✅ | ✅ | |
 | PUT | `/reservas/:id` | `reservas.gestionar` | ✅ | ✅ | ✅ | |
 | DELETE | `/reservas/:id` | `reservas.gestionar` | ✅ | ✅ | ✅ | Tiene que cancelar, no borrar (#50) |
+
+### Dragomonedas (puntos de fidelidad)
+
+| Método | Ruta | Permiso | ADMIN | CAJERO | MESERO | Notas |
+|--------|------|---------|:-----:|:------:|:------:|-------|
+| POST | `/puntos/saldos` | `puntos.asignar` | ✅ | ✅ | ✅ | Saldo de 1 a 50 números. `POST` para que los números no queden en la URL (#164) |
+| POST | `/puntos/asignaciones` | `puntos.asignar` | ✅ | ✅ | ✅ | Después de un cobro del día abierto, a uno o varios números. D5 del plan: el mesero también, porque también cobra (#164) |
+| POST | `/puntos/ajustes` | `puntos.ajustar` | ✅ | ❌ | ❌ | Sumar o restar con un motivo (#164) |
+| POST | `/puntos/movimientos/:id/reversion` | `puntos.ajustar` | ✅ | ❌ | ❌ | Deshacer un movimiento, por ejemplo un número mal escrito (#164) |
 
 ### Comandas
 
@@ -202,7 +217,7 @@ Desde #36 no existe el módulo `/pagos` (`GET`, `POST /pagos` y `DELETE /pagos/:
 | GET | `/descuentos` | `descuentos.controlar` | ✅ | ❌ | ❌ | RF-49: control de los descuentos, que no tienen tope ni autorización (RN-06, #39) |
 | GET | `/configuracion` | solo sesión | ✅ | ✅ | ✅ | La pantalla de reservas lee las ventanas de tiempo |
 | GET | `/configuracion/descuentos-atraso` | `asistencia.registrar` | ✅ | ✅ | ✅ | Lo usa la pantalla de asistencia |
-| PUT | `/configuracion` | `configuracion.editar` | ✅ | ✅ | ✅ | RN-16: el cajero y el mesero ajustan los tiempos de reserva desde su pantalla. **T2 deja de ser un bug.** Desde #25 valida los valores: enteros ≥ 0 y solo claves que existen (400) |
+| PUT | `/configuracion` | `configuracion.editar` | ✅ | ✅ | ✅ | RN-16: el cajero y el mesero ajustan los tiempos de reserva desde su pantalla. **T2 deja de ser un bug.** Desde #25 valida los valores: enteros ≥ 0 y solo claves que existen (400). Las claves `puntos_*` responden 400 aunque las mande el ADMIN: las cambia solo el administrador con su propia ruta (#164) |
 | POST | `/importacion/productos` | `importacion.usar` | ✅ | ❌ | ❌ | |
 | POST | `/importacion/juegos` | `importacion.usar` | ✅ | ❌ | ❌ | |
 | GET | `/importacion/plantillas/productos` | `importacion.usar` | ✅ | ❌ | ❌ | T17 |
@@ -218,8 +233,9 @@ Por RN-16 son pocas. Las dos quedan marcadas con ⚠ para confirmarlas con el du
 |--------|:------:|:------:|--------|
 | Aprobar o anular una asistencia (`PUT /asistencias/:id/aprobar`, `DELETE /asistencias/:id`) | ✅ | ❌ | RN-10: la llegada la confirma otro usuario; valor de prueba, el cajero |
 | Anular un cobro (`DELETE /ordenes/:id/cobros/:cobroId`, antes `DELETE /pagos/:id`) | ✅ | ❌ | Ya es así hoy; corrige dinero cobrado |
+| Usar la carga masiva de Dragomonedas (`puntos.carga_masiva`) | ✅ ⚠ | ❌ ⚠ | Plan de puntos: el cajero, solo si el administrador la habilitó. Todavía no tiene ruta (#164 deja el permiso listo) |
 
-Lo que solo puede hacer el ADMIN (empleados, catálogo, mesas, dashboard, importación y reabrir el día) no cambia.
+Lo que solo puede hacer el ADMIN (empleados, catálogo, mesas, dashboard, importación, reabrir el día y ajustar o revertir Dragomonedas) no cambia.
 
 ## Lo que cambió con #25
 
@@ -252,6 +268,9 @@ Antes de #25 las rutas se protegían por rol con `authorize([...])` y algunas no
 | Marcar un producto agotado (#53) | `productos.disponibilidad` | ✅ | ⚠ | ⚠ | Pendiente (P-12) |
 | Reporte mensual de atrasos (#62) | `reportes.ver` | ✅ | ❌ | ❌ | RF-45 |
 | Operaciones por empleado (#47) | `reportes.ver` | ✅ | ❌ | ❌ | RF-50 |
+| `GET` y `POST /puntos/carga-masiva` | `puntos.carga_masiva` | ✅ | ✅ ⚠ | ❌ ⚠ | Plan de puntos (I-4); el cajero, solo si está habilitada |
+| `GET` y `PUT /puntos/configuracion` | `puntos.ajustar` | ✅ | ❌ | ❌ | Plan de puntos (I-4): el interruptor y los topes |
+| `GET /puntos/clientes`, `GET /puntos/clientes/:id/movimientos` y `GET /puntos/operaciones` | `puntos.ver` | ✅ | ❌ | ❌ | Plan de puntos (I-6) |
 
 ## Cómo se mantiene esta matriz
 

@@ -34,8 +34,13 @@ describe('Largos de las columnas varchar: 400 en lugar de 500', () => {
         expect(largo.status).toBe(400); // antes 500
         expect(largo.body.message).toMatch(/teléfono.*20/);
 
-        const ok = await mesero.post('/clientes').send({ nombre: 'Tel justo', telefono: texto(20) });
+        // Desde #164 el teléfono tiene que ser un número (CHECK cliente_telefono_formato): 20 caracteres con
+        // separadores y el prefijo, que se guardan normalizados
+        const justo = '+591 7-1-2-3-4-5-6-7';
+        expect(justo).toHaveLength(20);
+        const ok = await mesero.post('/clientes').send({ nombre: 'Tel justo', telefono: justo });
         expect(ok.status).toBe(201);
+        expect(ok.body.telefono).toBe('71234567');
         const editado = await mesero.put(`/clientes/${ok.body.id ?? ok.body.data?.id}`).send({ telefono: texto(25) });
         expect(editado.status).toBe(400);
     });

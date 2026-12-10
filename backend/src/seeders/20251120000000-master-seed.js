@@ -117,6 +117,23 @@ const CONFIGURACION = [
         clave: 'ventana_bloqueo',
         valor: 120,
         descripcion: 'Separación mínima en minutos entre dos reservas de la misma mesa (RN-12, valor de prueba)'
+    },
+    // Dragomonedas (#164). También las inserta su migración, porque en producción el seed no se corre;
+    // por eso esta tabla se inserta ignorando las claves que ya existen.
+    {
+        clave: 'puntos_max_por_numero',
+        valor: 100,
+        descripcion: 'Máximo de Dragomonedas a un número en un cobro (valor de prueba, P-24)'
+    },
+    {
+        clave: 'puntos_max_numeros',
+        valor: 10,
+        descripcion: 'Máximo de números que reciben Dragomonedas en un cobro (valor de prueba, P-24)'
+    },
+    {
+        clave: 'puntos_carga_masiva_cajero',
+        valor: 0,
+        descripcion: 'El cajero puede usar la carga masiva de Dragomonedas: 1 sí, 0 no'
     }
 ];
 
@@ -256,7 +273,11 @@ module.exports = {
                 DESCUENTOS_ATRASO.map((d) => ({ ...d, descuento: 0 })),
                 transaction
             );
-            await insertar(queryInterface, 'configuracion', CONFIGURACION, transaction);
+            await queryInterface.bulkInsert(
+                'configuracion',
+                CONFIGURACION.map((f) => ({ ...f, ...fechas() })),
+                { transaction, ignoreDuplicates: true }
+            );
             await insertar(queryInterface, 'cliente', CLIENTES, transaction);
         });
     },

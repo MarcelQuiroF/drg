@@ -1,12 +1,44 @@
-const { Cliente } = require('../models');
+const { Cliente, sequelize } = require('../models');
 const { Op } = require('sequelize');
+const { normalizarTelefono, esTelefonoValido } = require('../utils/telefono');
+const { errorConEstado } = require('../utils/orderUtils');
+
+// Lo único que se escribe por POST y PUT /clientes. `puntos` NO: el saldo lo cambia solo puntosService,
+// junto con su movimiento en el historial (#164); si no, cualquiera con clientes.gestionar podría
+// regalar Dragomonedas sin que quede registrado.
+const CAMPOS_EDITABLES = ['nombre', 'ci', 'telefono'];
+
+// Teléfono normalizado (#164): solo dígitos, sin el 591. Un número = un cliente vigente (índice único
+// cliente_telefono_unico): el duplicado lo responde errorHandler como 409, también si dos pedidos
+// llegan a la vez (una comprobación antes de guardar no alcanzaría).
+function prepararDatos(datos = {}) {
+    const limpios = {};
+    for (const campo of CAMPOS_EDITABLES) {
+        if (Object.prototype.hasOwnProperty.call(datos, campo)) limpios[campo] = datos[campo];
+    }
+    if (Object.prototype.hasOwnProperty.call(limpios, 'telefono')) {
+        const original = limpios.telefono;
+        if (typeof original === 'string' && original.length > 20) {
+            throw errorConEstado(400, 'El teléfono puede tener como máximo 20 caracteres.');
+        }
+        const telefono = normalizarTelefono(original);
+        if (telefono !== null && !esTelefonoValido(telefono)) {
+            throw errorConEstado(
+                400,
+                'El teléfono tiene que ser un número de 7 a 15 dígitos (se aceptan espacios, guiones y el prefijo +591).'
+            );
+        }
+        limpios.telefono = telefono;
+    }
+    return limpios;
+}
 
 async function crearCliente(datos) {
     if (datos.ci) {
         const existe = await Cliente.findOne({ where: { ci: datos.ci } });
         if (existe) throw new Error('Ya existe un cliente con ese CI.');
     }
-    return await Cliente.create(datos);
+    return await Cliente.create(prepararDatos(datos), { fields: CAMPOS_EDITABLES });
 }
 
 async function listarClientes(busqueda = '') {
@@ -26,16 +58,30 @@ async function obtenerCliente(id) {
 }
 
 async function actualizarCliente(id, datos) {
+    const limpios = prepararDatos(datos);
     const cliente = await Cliente.findByPk(id);
     if (!cliente) return null;
-    return await cliente.update(datos);
+    return await cliente.update(limpios, { fields: CAMPOS_EDITABLES });
 }
 
+// ⚠ Un cliente con Dragomonedas no se borra (D10 del plan de puntos, valor de prueba): un borrado por
+// error haría perder sus puntos sin que nadie lo note. Se bloquea la fila: una asignación al mismo
+// cliente (que también la bloquea) espera, y no se cuela entre la comprobación y el borrado.
 async function eliminarCliente(id) {
-    const cliente = await Cliente.findByPk(id);
-    if (!cliente) return null;
-    await cliente.destroy();
-    return true;
+    return sequelize.transaction(async (t) => {
+        const cliente = await Cliente.findByPk(id, { transaction: t, lock: t.LOCK.UPDATE });
+        if (!cliente) return null;
+        if (cliente.puntos > 0) {
+            const error = errorConEstado(
+                409,
+                `El cliente tiene ${cliente.puntos} Dragomonedas: no se puede borrar mientras tenga saldo.`
+            );
+            error.datos = { codigo: 'CLIENTE_CON_PUNTOS' };
+            throw error;
+        }
+        await cliente.destroy({ transaction: t });
+        return true;
+    });
 }
 
 module.exports = {
