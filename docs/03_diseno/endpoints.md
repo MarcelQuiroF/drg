@@ -16,7 +16,7 @@ Desde #26 las rutas protegidas distinguen dos errores, para que el frontend web 
 
 | Código | Cuándo | Qué hace el cliente |
 |--------|--------|---------------------|
-| **401** | Sin cabecera `Authorization: Bearer …`, token con otra firma, token mal formado o **vencido**. La respuesta trae `WWW-Authenticate: Bearer` (sin token) o `Bearer error="invalid_token"` (token que no sirve) | Borrar la sesión y volver al login. El `message` dice el motivo: *"La sesión venció. Vuelva a iniciar sesión."* o *"Token inválido. Vuelva a iniciar sesión."* |
+| **401** | Sin cabecera `Authorization: Bearer …`, token con otra firma, token mal formado o **vencido**, o un token válido de un empleado **desactivado o borrado** (#60). La respuesta trae `WWW-Authenticate: Bearer` (sin token) o `Bearer error="invalid_token"` (token que no sirve) | Borrar la sesión y volver al login. El `message` dice el motivo: *"La sesión venció. Vuelva a iniciar sesión."*, *"Token inválido. Vuelva a iniciar sesión."* o *"La sesión ya no es válida: el usuario fue desactivado o ya no existe. Hable con el administrador."* |
 | **403** | La sesión es válida, pero el rol no tiene el permiso de la ruta (la respuesta trae `permiso`, el que faltó, #25), o la firma de un supervisor que pide la ruta no sirve (aprobar asistencia) | Mostrar el `message` y quedarse en la pantalla |
 
 ```json
@@ -28,6 +28,8 @@ Desde #26 las rutas protegidas distinguen dos errores, para que el frontend web 
 ```
 
 `POST /auth/login` con credenciales incorrectas sigue respondiendo 401: ahí no hay sesión que borrar.
+
+**El token solo identifica al empleado (#60, ADR-008).** En cada petición el servidor lee de la base si el empleado sigue activo y qué rol tiene; el `rol` que trae el token no se usa. Una desactivación responde 401 y un cambio de rol cambia los permisos (403 o 200) desde la siguiente petición, sin esperar a que el token venza.
 
 ---
 
@@ -88,6 +90,7 @@ Gestión de perfiles de usuarios y personal del restaurante. Todas las rutas de 
 
 * **Ruta:** `GET /api/v1/empleados/perfil`
 * **Acceso:** Autenticado (Cualquier Rol)
+* Los datos (`id`, `nombre`, `ci`, `rol`) y los `permisos` salen de la base, no del token (#60): si el administrador le cambió el rol, aquí ya sale el nuevo. La web lo usa para actualizar el menú.
 * **Respuesta Exitosa (200 OK):**
 ```json
 {
@@ -146,6 +149,7 @@ Gestión de perfiles de usuarios y personal del restaurante. Todas las rutas de 
 
 * `rol`: `ADMIN`, `CAJERO` o `MESERO`, escrito así (#109). Cualquier otro valor, incluido el texto vacío, responde **400** y no crea el empleado.
 * `direccion` (opcional, hasta 255 caracteres) se guarda desde #28; antes se descartaba (C3). Largos máximos: `nombre` 100, `ci` 20, `telefono` 20 y `correo` 100 (si no, 400).
+* Formatos (#60), al crear y al editar: `ci` se guarda sin los espacios de los bordes y es único (repetido → **400**). `telefono` (opcional) se guarda normalizado con la misma regla que el de los clientes: solo dígitos, sin separadores ni el prefijo `591`, de 7 a 15 dígitos (si no, **400**). `correo` (opcional) tiene que ser un correo válido (si no, **400**). Un `telefono` o `correo` vacío se guarda como `null`.
 
 * **Respuesta Exitosa (201 Created):**
 ```json
@@ -178,6 +182,8 @@ Gestión de perfiles de usuarios y personal del restaurante. Todas las rutas de 
 
 * Solo se cambian los campos que vienen en el cuerpo. Una `contrasenia` vacía no cambia la actual. Si viene `horarios`, reemplaza la agenda completa.
 * `rol` (si viene): `ADMIN`, `CAJERO` o `MESERO`; otro valor → **400** (#109). `activo` (si viene): `true` o `false`; otro valor → **400**.
+* `ci`, `telefono` y `correo`: los mismos formatos que al crear (#60). El `telefono` solo se revisa si cambia, para que un número guardado antes con otro formato no impida editar lo demás.
+* Desactivar a un empleado o cambiarle el rol se aplica a su sesión abierta desde su siguiente petición (#60).
 * **409** si el cambio le quita el rol `ADMIN` o desactiva al **último administrador activo** (RN-18, #109). No se guarda ningún cambio.
 * **404** si el empleado no existe.
 

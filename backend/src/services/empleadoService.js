@@ -1,4 +1,5 @@
 const { Empleado, Horario, sequelize } = require('../models');
+const { normalizarTelefono, esTelefonoValido } = require('../utils/telefono');
 
 // Roles del sistema (ADR-008). Cocina y cafetería no tienen usuario: reciben la comanda impresa.
 const ROLES = ['ADMIN', 'CAJERO', 'MESERO'];
@@ -13,6 +14,36 @@ function validarRol(rol) {
     if (!ROLES.includes(rol)) {
         throw errorConEstado(400, `Rol inválido: "${rol ?? ''}". Los roles del sistema son ${ROLES.join(', ')}.`);
     }
+}
+
+// CI, teléfono y correo (#60). El CI único lo garantiza la base (empleado_ci_key) y el modelo
+// responde 400 con su mensaje; aquí se le quitan los espacios de los bordes para que "1234567LP " no
+// pase como un CI distinto.
+function limpiarCi(ci) {
+    const texto = String(ci).trim();
+    if (texto === '') throw errorConEstado(400, 'El CI es obligatorio.');
+    return texto;
+}
+
+// El teléfono se guarda normalizado, con la misma regla que el de los clientes (utils/telefono.js):
+// solo dígitos, sin el prefijo 591, de 7 a 15 dígitos. Vacío = sin teléfono.
+function limpiarTelefono(telefono) {
+    const normalizado = normalizarTelefono(telefono);
+    if (normalizado === null) return null;
+    if (!esTelefonoValido(normalizado)) {
+        throw errorConEstado(
+            400,
+            'El teléfono tiene que tener de 7 a 15 dígitos (se aceptan espacios, guiones y +591).'
+        );
+    }
+    return normalizado;
+}
+
+// El formato lo revisa el modelo (isEmail); aquí solo se trata el texto vacío como "sin correo"
+function limpiarCorreo(correo) {
+    if (correo === null || correo === undefined) return null;
+    const texto = String(correo).trim();
+    return texto === '' ? null : texto;
 }
 
 function sinContrasenia(empleado) {
@@ -40,9 +71,9 @@ async function crearEmpleado(datos) {
 
     const nuevoEmpleado = await Empleado.create({
         nombre,
-        ci,
-        telefono,
-        correo,
+        ci: limpiarCi(ci),
+        telefono: limpiarTelefono(telefono),
+        correo: limpiarCorreo(correo),
         contrasenia,
         rol,
         direccion,
@@ -94,9 +125,11 @@ async function actualizarEmpleado(id, datos) {
 
         // Solo se cambia lo que viene en el cuerpo
         if (nombre !== undefined) empleado.nombre = nombre;
-        if (ci !== undefined) empleado.ci = ci;
-        if (telefono !== undefined) empleado.telefono = telefono;
-        if (correo !== undefined) empleado.correo = correo || null;
+        if (ci !== undefined) empleado.ci = limpiarCi(ci);
+        // El formulario manda siempre el teléfono guardado: si no cambió, no se revisa, para que un
+        // número viejo con otro formato no impida editar lo demás (por ejemplo, desactivar)
+        if (telefono !== undefined && telefono !== empleado.telefono) empleado.telefono = limpiarTelefono(telefono);
+        if (correo !== undefined) empleado.correo = limpiarCorreo(correo);
         if (rol !== undefined) empleado.rol = rol;
         if (activo !== undefined) empleado.activo = activo;
 
