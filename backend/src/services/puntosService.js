@@ -30,6 +30,7 @@ const { Cliente, Cobro, Configuracion, OperacionPuntos, MovimientoPuntos, sequel
 const { bloquearDiaAbierto } = require('../utils/jornada');
 const { bloquearOrden, errorConEstado } = require('../utils/orderUtils');
 const { normalizarTelefono, esCelularBoliviano } = require('../utils/telefono');
+const { tienePermiso } = require('../config/permisos');
 
 const TIPO = Object.freeze({
     ASIGNACION: 'ASIGNACION',
@@ -540,4 +541,205 @@ async function revertirDeCobro(cobroId, empleadoId, transaction) {
     );
 }
 
-module.exports = { TIPO, consultarSaldos, asignar, ajustar, revertirMovimiento, revertirDeCobro };
+// ---------------------------------------------------------------------------------------------
+// #167 (I-4): carga masiva y configuración de los puntos
+// ---------------------------------------------------------------------------------------------
+
+// Números por lote de la carga masiva: límite técnico del plan (§5), como el de POST /puntos/saldos
+const MAX_LINEAS_CARGA = 50;
+
+// La configuración de los puntos: nombre en la API → clave de la tabla configuracion (#164 las inserta)
+const CLAVES_CONFIGURACION = Object.freeze({
+    carga_masiva_cajero: 'puntos_carga_masiva_cajero',
+    max_por_numero: CLAVES_TOPES.porNumero,
+    max_numeros: CLAVES_TOPES.numeros
+});
+
+// Quien puede ajustar (el administrador, puntos.ajustar) usa la carga masiva siempre, puede restar y no
+// tiene el tope por número: es el que corrige. Los demás roles con puntos.carga_masiva (el cajero), solo
+// con el interruptor encendido, solo suman y con el tope. Se decide por permiso y no por rol (ADR-008).
+const esAdministradorDePuntos = (rol) => tienePermiso(rol, 'puntos.ajustar');
+
+async function leerConfiguracion(transaction) {
+    const filas = await Configuracion.findAll({
+        where: { clave: Object.values(CLAVES_CONFIGURACION) },
+        transaction
+    });
+    const valor = (clave) => {
+        const fila = filas.find((f) => f.clave === clave);
+        if (!fila) throw new Error(`Falta la clave de configuración "${clave}" (la inserta la migración de #164).`);
+        return fila.valor;
+    };
+    return {
+        carga_masiva_cajero: valor(CLAVES_CONFIGURACION.carga_masiva_cajero) === 1,
+        max_por_numero: valor(CLAVES_CONFIGURACION.max_por_numero),
+        max_numeros: valor(CLAVES_CONFIGURACION.max_numeros)
+    };
+}
+
+/**
+ * GET /puntos/configuracion (administrador): el interruptor de la carga masiva y los topes.
+ */
+async function obtenerConfiguracion() {
+    return leerConfiguracion();
+}
+
+/**
+ * PUT /puntos/configuracion (administrador). Cambia uno o varios valores; o cambian todos o ninguno.
+ * - `carga_masiva_cajero`: true o false (D6: un sí/no).
+ * - `max_por_numero`: de 1 a 1 000 000 (el límite técnico de los ajustes).
+ * - `max_numeros`: de 1 a 50, porque el diálogo del POS consulta los saldos de todos los números de una
+ *   vez y POST /puntos/saldos acepta 50 como máximo.
+ * Los valores son de prueba (⚠ P-24): el dueño decide los topes; esta ruta solo los guarda.
+ */
+async function actualizarConfiguracion(datos) {
+    if (datos === null || typeof datos !== 'object' || Array.isArray(datos) || Object.keys(datos).length === 0) {
+        throw errorConEstado(
+            400,
+            'Mande al menos uno de estos valores: carga_masiva_cajero, max_por_numero o max_numeros.'
+        );
+    }
+    const limites = { max_por_numero: MAX_PUNTOS_AJUSTE, max_numeros: MAX_LINEAS_CARGA };
+    const cambios = Object.entries(datos).map(([nombre, valor]) => {
+        const clave = CLAVES_CONFIGURACION[nombre];
+        if (!clave) throw errorConEstado(400, `"${nombre}" no es un valor de la configuración de Dragomonedas.`);
+        if (nombre === 'carga_masiva_cajero') {
+            if (typeof valor !== 'boolean')
+                throw errorConEstado(400, '"carga_masiva_cajero" tiene que ser true o false.');
+            return { clave, valor: valor ? 1 : 0 };
+        }
+        const numero = leerEntero(valor);
+        if (numero === null || numero < 1 || numero > limites[nombre]) {
+            throw errorConEstado(400, `"${nombre}" tiene que ser un entero de 1 a ${limites[nombre]}.`);
+        }
+        return { clave, valor: numero };
+    });
+
+    return sequelize.transaction(async (t) => {
+        for (const { clave, valor } of cambios) {
+            await Configuracion.update({ valor }, { where: { clave }, transaction: t });
+        }
+        return leerConfiguracion(t);
+    });
+}
+
+/**
+ * GET /puntos/carga-masiva: si quien pregunta puede usar la carga masiva ahora. El frontend muestra la
+ * opción "Puntos" solo con `puede_usar`. Es solo para la pantalla: POST la vuelve a revisar.
+ */
+async function estadoCargaMasiva(rol) {
+    const { carga_masiva_cajero: habilitada } = await leerConfiguracion();
+    return { puede_usar: esAdministradorDePuntos(rol) || habilitada, habilitada_para_cajero: habilitada };
+}
+
+// Líneas de la carga masiva: [{ telefono, puntos }], con puntos distinto de 0 y con signo, ordenadas
+// por número y sin números repetidos
+function leerLineasCarga(lineas) {
+    if (!Array.isArray(lineas) || lineas.length === 0 || lineas.length > MAX_LINEAS_CARGA) {
+        throw errorConEstado(
+            400,
+            `"lineas" tiene que ser una lista de 1 a ${MAX_LINEAS_CARGA} números con sus puntos.`
+        );
+    }
+    const vistas = new Set();
+    const limpias = lineas.map((linea) => {
+        const telefono = leerCelular(linea?.telefono);
+        if (vistas.has(telefono)) {
+            throw errorConEstado(400, `El número ${telefono} está dos veces: júntelo en una sola línea.`);
+        }
+        vistas.add(telefono);
+        const puntos = leerEntero(linea?.puntos);
+        if (puntos === null || puntos === 0 || Math.abs(puntos) > MAX_PUNTOS_AJUSTE) {
+            throw errorConEstado(
+                400,
+                `Los puntos del número ${telefono} tienen que ser un entero distinto de 0 (hasta ${MAX_PUNTOS_AJUSTE}, con signo).`
+            );
+        }
+        return { telefono, puntos };
+    });
+    return limpias.sort((a, b) => a.telefono.localeCompare(b.telefono));
+}
+
+/**
+ * POST /puntos/carga-masiva. Suma (o, el administrador, también resta) puntos a varios números en un
+ * solo lote, con un motivo. TODO O NADA: una sola transacción; si una línea falla (por ejemplo, dejaría
+ * un saldo negativo: 409 SALDO_INSUFICIENTE), no se aplica ninguna.
+ * - El administrador la usa siempre. El cajero, solo con el interruptor encendido: si no, 403
+ *   CARGA_MASIVA_DESHABILITADA. El interruptor se lee DENTRO de la transacción (no en un middleware):
+ *   si el administrador lo apaga, el siguiente lote ya se rechaza.
+ * - ⚠ El cajero solo suma (P-25): una línea negativa, 403 RESTA_SOLO_ADMIN.
+ * - ⚠ Al cajero se le aplica el tope por número de la asignación (`puntos_max_por_numero`, P-24): 400
+ *   TOPE_DE_PUNTOS. El administrador no lo tiene: con esto se cargarían, por ejemplo, los puntos que ya
+ *   existan en papel (P-28).
+ * - No pide el día abierto: no depende de un cobro, igual que un ajuste.
+ * - Bloquea a los clientes ordenados por id (bloquearClientes): dos lotes con los mismos números en otro
+ *   orden se esperan y no quedan en deadlock.
+ */
+async function cargaMasiva(datos = {}, empleado) {
+    const clave = leerClave(datos.clave);
+    const motivo = leerMotivo(datos.motivo);
+    const lineas = leerLineasCarga(datos.lineas);
+    const administrador = esAdministradorDePuntos(empleado.rol);
+    if (!administrador) {
+        const resta = lineas.find((l) => l.puntos < 0);
+        if (resta) {
+            throw errorConCodigo(
+                403,
+                `Solo el administrador puede restar Dragomonedas (el ${resta.telefono} tiene ${resta.puntos}).`,
+                'RESTA_SOLO_ADMIN'
+            );
+        }
+    }
+    const huella = huellaDe({ tipo: TIPO.CARGA_MASIVA, motivo, lineas });
+
+    return conIdempotencia(clave, huella, empleado.id, async (t, revisar) => {
+        if (!administrador) {
+            const configuracion = await leerConfiguracion(t);
+            if (!configuracion.carga_masiva_cajero) {
+                throw errorConCodigo(
+                    403,
+                    'El administrador no habilitó la carga masiva de Dragomonedas para el cajero.',
+                    'CARGA_MASIVA_DESHABILITADA'
+                );
+            }
+            const pasada = lineas.find((l) => l.puntos > configuracion.max_por_numero);
+            if (pasada) {
+                throw errorConCodigo(
+                    400,
+                    `Se pueden dar ${configuracion.max_por_numero} Dragomonedas por número como máximo (el ${pasada.telefono} tiene ${pasada.puntos}).`,
+                    'TOPE_DE_PUNTOS',
+                    { tope: configuracion.max_por_numero }
+                );
+            }
+        }
+
+        // Se crean también los números de las líneas que restan: si no tenían saldo, aplicarOperacion
+        // responde 409 SALDO_INSUFICIENTE y la transacción se deshace entera, con los creados incluidos
+        const clientes = await bloquearClientes(
+            lineas.map((l) => l.telefono),
+            t,
+            { crear: true }
+        );
+        const repetida = await revisar(t);
+        if (repetida) return repetida;
+
+        return aplicarOperacion(
+            { clave, huella, tipo: TIPO.CARGA_MASIVA, motivo, empleadoId: empleado.id },
+            lineas.map((l) => ({ cliente: clientes.get(l.telefono), puntos: l.puntos })),
+            t
+        );
+    });
+}
+
+module.exports = {
+    TIPO,
+    consultarSaldos,
+    asignar,
+    ajustar,
+    revertirMovimiento,
+    revertirDeCobro,
+    obtenerConfiguracion,
+    actualizarConfiguracion,
+    estadoCargaMasiva,
+    cargaMasiva
+};

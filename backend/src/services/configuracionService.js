@@ -19,7 +19,7 @@ function valorValido(valor) {
 // Las claves de las Dragomonedas (#164: los topes de la asignación y el interruptor de la carga
 // masiva) no se cambian por aquí, ni siquiera el ADMIN: PUT /configuracion lo pueden usar el cajero y
 // el mesero (configuracion.editar), y así podrían subirse el tope o habilitarse la carga masiva. Las
-// cambia solo el administrador con su propia ruta (puntos.ajustar, I-4 del plan de puntos).
+// cambia solo el administrador con su propia ruta (PUT /puntos/configuracion, puntos.ajustar, #167).
 const esClaveDePuntos = (clave) => clave.startsWith('puntos_');
 
 // Cambia varias claves a la vez (#25). Se valida todo antes de guardar y se guarda en una

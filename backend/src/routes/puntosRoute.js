@@ -17,7 +17,13 @@ router.post('/asignaciones', requierePermiso('puntos.asignar'), puntosController
 router.post('/ajustes', requierePermiso('puntos.ajustar'), puntosController.ajustar);
 router.post('/movimientos/:id/reversion', requierePermiso('puntos.ajustar'), puntosController.revertirMovimiento);
 
-// --- I-4: carga masiva y configuración de los puntos (puntos.carga_masiva, puntos.ajustar) ---
+// --- #167 (I-4): carga masiva y configuración de los puntos (puntos.carga_masiva, puntos.ajustar) ---
+// El cajero tiene puntos.carga_masiva, pero solo la usa si el administrador la habilitó: eso lo revisa
+// el servicio dentro de la transacción del lote, no un middleware (AGENTS.md)
+router.get('/carga-masiva', requierePermiso('puntos.carga_masiva'), puntosController.estadoCargaMasiva);
+router.post('/carga-masiva', requierePermiso('puntos.carga_masiva'), puntosController.cargaMasiva);
+router.get('/configuracion', requierePermiso('puntos.ajustar'), puntosController.obtenerConfiguracion);
+router.put('/configuracion', requierePermiso('puntos.ajustar'), puntosController.actualizarConfiguracion);
 
 // --- I-6: clientes, historial y control de operaciones del administrador (puntos.ver) ---
 

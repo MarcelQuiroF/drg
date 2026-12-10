@@ -43,4 +43,48 @@ async function revertirMovimiento(req, res, next) {
     }
 }
 
-module.exports = { consultarSaldos, asignar, ajustar, revertirMovimiento };
+// --- #167 (I-4): carga masiva y configuración ---
+
+async function estadoCargaMasiva(req, res, next) {
+    try {
+        res.status(httpCodes.OK.code).json(await puntosService.estadoCargaMasiva(req.empleado.rol));
+    } catch (error) {
+        next(error);
+    }
+}
+
+async function cargaMasiva(req, res, next) {
+    try {
+        const resultado = await puntosService.cargaMasiva(req.body, req.empleado);
+        res.status(estadoDe(resultado)).json(resultado);
+    } catch (error) {
+        next(error);
+    }
+}
+
+async function obtenerConfiguracion(req, res, next) {
+    try {
+        res.status(httpCodes.OK.code).json(await puntosService.obtenerConfiguracion());
+    } catch (error) {
+        next(error);
+    }
+}
+
+async function actualizarConfiguracion(req, res, next) {
+    try {
+        res.status(httpCodes.OK.code).json(await puntosService.actualizarConfiguracion(req.body));
+    } catch (error) {
+        next(error);
+    }
+}
+
+module.exports = {
+    consultarSaldos,
+    asignar,
+    ajustar,
+    revertirMovimiento,
+    estadoCargaMasiva,
+    cargaMasiva,
+    obtenerConfiguracion,
+    actualizarConfiguracion
+};
