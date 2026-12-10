@@ -73,6 +73,12 @@ erDiagram
     cliente ||--o{ reserva : "cliente_id"
     mesa ||--o{ reserva : "mesa_id"
     tamano_juego |o--o{ juego : "tamano_id"
+    cliente ||--o{ movimiento_puntos : "cliente_id"
+    operacion_puntos ||--o{ movimiento_puntos : "operacion_id"
+    movimiento_puntos |o--o| movimiento_puntos : "revierte_a"
+    cobro |o--o{ operacion_puntos : "cobro_id"
+    cobro |o--o{ movimiento_puntos : "cobro_id"
+    empleado |o--o{ operacion_puntos : "registrado_por"
     asistencia {
         int id PK
         int empleado_id FK
@@ -89,9 +95,28 @@ erDiagram
     }
     cliente {
         int id PK
-        varchar nombre
+        varchar nombre "NULL"
         varchar ci "NULL"
         varchar telefono "NULL"
+        int puntos
+    }
+    operacion_puntos {
+        int id PK
+        uuid clave UK
+        char huella
+        varchar tipo
+        int cobro_id FK "NULL"
+        varchar motivo "NULL"
+        int registrado_por FK "NULL"
+    }
+    movimiento_puntos {
+        int id PK
+        int operacion_id FK
+        int cliente_id FK
+        int puntos
+        int saldo_resultante
+        int cobro_id FK "NULL"
+        int revierte_a FK "NULL, UK"
     }
     configuracion {
         int id PK
@@ -322,8 +347,17 @@ erDiagram
 
 | Tabla | Para qué | Notas |
 |-------|----------|-------|
-| `cliente` | Clientes que reservan | `nombre`, `ci` y `telefono` opcionales. **El CI no es único en la base**: solo lo valida el servicio, y solo al crear (#64) |
+| `cliente` | Clientes que reservan y que juntan Dragomonedas (desde #164 son la misma tabla) | `nombre`, `ci` y `telefono` opcionales (`nombre` admite nulos desde #164: la caja crea clientes solo con su número; `POST /clientes` lo sigue exigiendo). **El CI no es único en la base**: solo lo valida el servicio, y solo al crear (#64). `telefono` (#164): **normalizado** (solo dígitos, sin el prefijo 591; `utils/telefono.js`), `CHECK cliente_telefono_formato` (de 7 a 15 dígitos) y **único entre los clientes vigentes** (índice único parcial `cliente_telefono_unico`, `WHERE "deletedAt" IS NULL AND telefono IS NOT NULL`; el duplicado responde 409). `puntos` (#164): el saldo de Dragomonedas, entero, `CHECK cliente_puntos_no_negativos` (≥ 0); lo escribe solo el servicio de puntos, junto con su movimiento |
 | `reserva` | Reserva de una mesa | `hora` (`timestamptz`), `estado` ENUM `PENDIENTE`, `LLEGO`, `CANCELADA`, `EXPIRADA`. `cantidad_personas` (desde #40, RF-25): opcional, entero mayor a 0 (`CHECK reserva_personas_positiva`); puede superar la capacidad de la mesa (solo se avisa) |
+
+### Dragomonedas (puntos de fidelidad, #164)
+
+El saldo está en `cliente.puntos`; la **verdad** es el historial. Los dos se escriben en la misma transacción, y una prueba comprueba después de cada caso que `puntos = SUM(movimiento_puntos.puntos)`. El historial **nunca se edita ni se borra**: una corrección es otro movimiento de signo contrario (como un asiento de reversa en contabilidad). Migración `20261210100000-agregar-puntos-a-cliente`.
+
+| Tabla | Para qué | Notas |
+|-------|----------|-------|
+| `operacion_puntos` | Cada vez que alguien mueve puntos: `ASIGNACION` (después de un cobro), `AJUSTE` (el administrador), `CARGA_MASIVA` (I-4 del plan de puntos) o `REVERSION` | `clave` UUID **única** (`operacion_puntos_clave_unica`): la genera el navegador y hace que un reintento no sume dos veces. `huella`: SHA-256 del contenido, para saber si un reintento trae lo mismo. `tipo` (`CHECK operacion_puntos_tipo`). `cobro_id` (FK a `cobro`): obligatorio en `ASIGNACION` (`CHECK operacion_puntos_asignacion_con_cobro`); en la `REVERSION` automática, el cobro anulado. `motivo` (hasta 200): obligatorio en `AJUSTE` y `CARGA_MASIVA` (`CHECK operacion_puntos_con_motivo`) y en la `REVERSION` manual (`CHECK operacion_puntos_reversion_con_cobro_o_motivo`). `registrado_por` (FK a `empleado`), desde la sesión. Solo `createdAt` |
+| `movimiento_puntos` | Una línea por número de una operación | `puntos` (positivo suma, negativo resta; `CHECK movimiento_puntos_no_cero`: distinto de 0, salvo una reversión de 0 cuando el cliente ya no tenía nada que revertir) y `saldo_resultante` (`CHECK` ≥ 0). `cobro_id`: copia del cobro, **solo en las líneas de `ASIGNACION`**, para el índice único parcial `movimiento_puntos_un_numero_por_cobro` `(cobro_id, cliente_id)`: un número recibe puntos una sola vez por cobro (un índice no puede mirar otra tabla). `revierte_a` (FK a sí misma, **única**: un movimiento se revierte una vez). Un número aparece una vez por operación (`UNIQUE (operacion_id, cliente_id)`). Índice `(cliente_id, id DESC)` para el historial. Solo `createdAt` |
 
 ### Personal
 
@@ -338,7 +372,7 @@ erDiagram
 
 | Tabla | Para qué | Notas |
 |-------|----------|-------|
-| `configuracion` | Valores que el personal puede ajustar | `clave` única, `valor` entero. Claves en uso: `ventana_bloqueo`, `minutos_tolerancia` y `ventana_llegada`. El seed las carga con 120, 30 y 30 minutos (valor de prueba de RN-12, RN-02 y decisión de Marcelo del 25/11, #13 y #98); si no existen, el código usa 120, 20 y 30 minutos (#51) |
+| `configuracion` | Valores que el personal puede ajustar | `clave` única, `valor` entero. Claves en uso: `ventana_bloqueo`, `minutos_tolerancia` y `ventana_llegada`. El seed las carga con 120, 30 y 30 minutos (valor de prueba de RN-12, RN-02 y decisión de Marcelo del 25/11, #13 y #98); si no existen, el código usa 120, 20 y 30 minutos (#51). Dragomonedas (#164, ⚠ valores de prueba, P-24): `puntos_max_por_numero` (100), `puntos_max_numeros` (10) y `puntos_carga_masiva_cajero` (0 = no). Las inserta la migración (en producción no se corre el seed) y también el seed; `PUT /configuracion` no las cambia (400) |
 | `jornada` | El día de trabajo, abierto y cerrado en el servidor (#34) | `fecha` (día de Bolivia en que se abrió, única: `jornada_un_dia_por_fecha`), `abierta_por` / `abierta_en`, `cerrada_por` / `cerrada_en` (nulos mientras está abierta; `CHECK jornada_cierre_completo`: los dos o ninguno) y `resumen` (JSONB congelado al cerrar: órdenes, total, efectivo, QR y descuentos; valor de prueba de P-09). **Un solo día abierto a la vez:** índice único parcial `jornada_una_abierta` sobre `(true)` `WHERE cerrada_en IS NULL`. Con el día cerrado, abrir órdenes, agregar ítems y cobrar responden 409. **Reabrir** (#35) vuelve a poner abierta la misma fila (`cerrada_por`, `cerrada_en` y `resumen` en NULL), así que el índice la sigue protegiendo |
 | `jornada_reapertura` | Cada vez que se reabrió un día cerrado (#35, RF-56) | `jornada_id`, quién reabrió (`reabierta_por`, el ADMIN que firmó), `reabierta_en` y `motivo` (obligatorio, hasta 255; `CHECK jornada_reapertura_motivo`: no vacío), y el cierre que se deshizo: `cierre_anterior_por`, `cierre_anterior_en` y `resumen_anterior` (el resumen congelado de ese cierre; al volver a cerrar, el de `jornada` se recalcula). Una tabla y no columnas en `jornada`: un día se puede reabrir más de una vez. Migración `20261208100000-crear-jornada-reapertura` |
 | `registro`, `registro_orden`, `registro_reserva`, `registro_asistencia` | Pensadas como bitácora | **Nada las llena** (#66). En `registro_asistencia` la clave hacia `asistencia` se llama `atraso_id`, un nombre confuso |
@@ -371,6 +405,10 @@ Desde la migración `20261125160000-alinear-base-con-modelos` (#28), lo que es *
 | `empleado` | los `descuento` que aplicó | `RESTRICT` (#39) |
 | `producto`, `juego`, `categoria` | sus relaciones en `producto_categoria` y `juego_categoria` | `CASCADE` |
 | `tamano_juego` | los `juego` de ese tamaño | `RESTRICT` (#37; la API no borra tamaños, los desactiva) |
+| `cliente` | sus `movimiento_puntos` | `RESTRICT` (historial, #164). La API borra clientes con borrado lógico, y ⚠ no borra uno con saldo (409, D10 del plan de puntos) |
+| `operacion_puntos` o `movimiento_puntos` (el revertido) | los `movimiento_puntos` que dependen de ellos | `RESTRICT` (#164: el historial no se borra) |
+| `cobro` | las `operacion_puntos` y `movimiento_puntos` de ese cobro | `RESTRICT` (#164; anular un cobro es borrado lógico) |
+| `empleado` | las `operacion_puntos` que registró | `RESTRICT` (#164) |
 
 ## 5. Diferencias entre la base y los modelos de Sequelize
 
@@ -395,6 +433,7 @@ Siguen sin lista de valores en la base `asistencia.estado`, `contenedor_transacc
 | `juego.tamano_id` pasa a obligatorio y se elimina `juego.precio` (paso 4 del ADR-007, después de verificar la migración de #37 con los datos reales) | #158, ADR-007 |
 | Empleado que abre la orden y que registra cada pago o descuento | #46 |
 | Número de mesa único por piso | #48 |
+| Canje y vencimiento de Dragomonedas (un movimiento negativo de tipo `CANJE`, sin migrar los datos) | ⚠ pendiente de definir con el dueño |
 | Tabla de tickets de impresión | ADR-006, #67 |
 
 ## Historial

@@ -65,7 +65,7 @@ cd backend && npm install && npm test # pruebas del backend
 - **Dinero:** el precio cobrado se guarda en el ítem (`precio_unitario`). Los totales nunca se recalculan con el precio actual del catálogo.
 - **Concurrencia:**
   - Una regla del tipo "no puede haber dos" (una llegada por día, un día abierto a la vez) va como **restricción única en la base**.
-  - Una operación que lee y después escribe filas que ya existen **bloquea esas filas dentro de su transacción** (`SELECT … FOR UPDATE`), siempre en el mismo orden: **jornada → orden → mesa(s) por id**.
+  - Una operación que lee y después escribe filas que ya existen **bloquea esas filas dentro de su transacción** (`SELECT … FOR UPDATE`), siempre en el mismo orden: **jornada → orden → mesa(s) → cliente(s), cada grupo por id** (los clientes, desde las Dragomonedas, #164).
   - **Todas** las consultas de esa operación usan la transacción; si no, el pool se agota.
   - La comprobación no va en un middleware: entre comprobar y escribir se cuela otra petición.
 - **Fechas:** el "día" es el de Bolivia. Usar `backend/src/utils/fechas.js` en el backend y `fechaLocalISO` / `horaLocal` de `frontend/js/utils.js` en el frontend.
@@ -94,7 +94,7 @@ Reglas para la revisión automática de PRs. Los comentarios de la revisión se 
 
 - Marcar una operación que lee y después escribe una orden, una mesa o la jornada sin bloquear la fila dentro de una transacción.
 - Marcar una consulta dentro de una transacción que no recibe esa transacción.
-- Marcar bloqueos en un orden distinto de jornada → orden → mesa(s) por id (riesgo de *deadlock*).
+- Marcar bloqueos en un orden distinto de jornada → orden → mesa(s) → cliente(s) por id (riesgo de *deadlock*).
 
 ### Permisos y seguridad
 

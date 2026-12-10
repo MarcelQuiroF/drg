@@ -661,11 +661,14 @@ Registro de la clientela para control de reservas, consumos y cuentas recurrente
     "id": 12,
     "nombre": "Juan Pérez",
     "ci": "10203040",
-    "telefono": "70012345"
+    "telefono": "70012345",
+    "puntos": 0
   }
 ]
 
 ```
+
+* Desde #164 la lista incluye a los clientes que creó la caja al asignar Dragomonedas: tienen `nombre: null`. `puntos` es su saldo de Dragomonedas.
 
 
 
@@ -698,6 +701,8 @@ Registro de la clientela para control de reservas, consumos y cuentas recurrente
 ```
 
 * Largos máximos (los de la base): `nombre` 100, `ci` 20 y `telefono` 20 caracteres. Uno más largo responde **400** al crear y al editar (antes 500, #28).
+* **Teléfono (#164):** se guarda **normalizado**: sin espacios, guiones, puntos ni paréntesis, y sin el prefijo `+591`, `591` o `00591` (`"+591 7509-8765"` se guarda `"75098765"`). Tiene que quedar un número de 7 a 15 dígitos (**400** si no). **Un número = un cliente vigente:** un teléfono que ya tiene otro cliente responde **409** *"Ya existe un cliente con ese teléfono."*, al crear y al editar (antes se guardaba repetido).
+* `puntos` no se escribe por aquí: se ignora al crear y al editar (las Dragomonedas se mueven solo con `/puntos`, sección 20).
 
 ### Actualizar Información del Cliente
 
@@ -725,10 +730,13 @@ Registro de la clientela para control de reservas, consumos y cuentas recurrente
 
 
 
+* `nombre` es opcional en la base desde #164, pero aquí no se puede vaciar: `"nombre": null` o `""` responde **400**.
+
 ### Eliminar Cliente (Borrado Lógico)
 
 * **Ruta:** `DELETE /api/v1/clientes/:id`
 * **Acceso:** `ADMIN`
+* ⚠ Un cliente con Dragomonedas no se borra: **409** `CLIENTE_CON_PUNTOS` (#164, D10 del plan de puntos, valor de prueba).
 * **Respuesta Exitosa (200 OK):**
 ```json
 {
@@ -896,6 +904,7 @@ Desde #36 hay **un solo flujo de cobro** (RF-18, RF-20, RN-07, RN-14). Reemplaza
 * Anula el cobro y sus líneas de pago (borrado lógico, con `cobro.anulado_por` de la sesión) y libera sus unidades. Si la orden estaba cobrada y ahora falta más de 0.50, **se reabre** (`finalizado` false, `cobrada_en` NULL) y la mesa vuelve a ocupada.
 * ⚠ Solo se anulan cobros **del día abierto** (valor de prueba, decisión de Marcelo del 07/12): el resumen de un día cerrado está congelado; un cobro de un día cerrado se corrige reabriendo ese día (#35). ⚠ No pide motivo (pendiente con el dueño, P-02).
 * Bloquea jornada → orden → **mesa** antes de contar las órdenes abiertas de la mesa: así una orden nueva que se abre a la vez en la misma mesa no queda junto a la reabierta.
+* **Revierte las Dragomonedas del cobro** (#164) en la misma transacción (bloquea después a esos clientes, por id): una operación `REVERSION` con una línea negativa por cada número que las recibió y que todavía no se revirtió. Si el cliente ya tiene menos de lo que recibió, se revierte lo que tiene (aunque sea 0) y **la anulación no falla**. La respuesta no cambia.
 * **Respuesta Exitosa (200 OK):** `{ "message": "Cobro anulado.", "cuenta": { … } }`
 * **Errores:** `400` id inválido; `403` sin `pagos.anular` (MESERO); `404` la orden no existe, o el cobro no existe, no es de esa orden o ya está anulado; `409` `DIA_CERRADO`, `COBRO_DE_DIA_CERRADO` (el cobro es de un día ya cerrado) o `MESA_OCUPADA` (la orden se reabriría y su mesa ya tiene otra orden abierta).
 
@@ -1136,7 +1145,7 @@ Ajustes operativos globales del negocio y parámetros de penalizaciones. Requier
 }
 
 ```
-* **Errores:** `400` si falta la lista o está vacía, una clave no existe o un valor no es un entero ≥ 0 (antes se guardaba cualquier valor y una clave nueva creaba una fila, #25).
+* **Errores:** `400` si falta la lista o está vacía, una clave no existe o un valor no es un entero ≥ 0 (antes se guardaba cualquier valor y una clave nueva creaba una fila, #25). También `400` con una clave `puntos_*` (Dragomonedas, #164), **aunque la mande el ADMIN**: esta ruta la usan el cajero y el mesero, y así podrían subirse el tope o habilitarse la carga masiva. Esas claves las cambia solo el administrador con su propia ruta (I-4 del plan de puntos).
 
 
 ## 10. Módulo de Categorías (`/api/v1/categorias`)
@@ -1941,3 +1950,89 @@ Cada importación corre dentro de una **transacción**: si una fila tiene un err
 * **Respuesta Exitosa (200 OK):** archivo `Plantilla_Importacion_Juegos.xlsx` con los encabezados `nombre`, `tamano`, `jugadores_min`, `jugadores_max`, `tiempo_partida`, `enlace`, `imagen`, `categoria_id` (desde #37, `tamano` en lugar de `precio`).
 
 El límite de tamaño del archivo y el reemplazo de la librería `xlsx` se tratan en #57.
+
+## 20. Módulo de Dragomonedas (`/api/v1/puntos`)
+
+Puntos de fidelidad (plan de puntos v2). Cada cliente se identifica por su **número de celular** (`cliente.telefono`, sección 6) y tiene un saldo (`cliente.puntos`) y un historial (`movimiento_puntos`) que nunca se edita ni se borra ([modelo de datos](modelo-datos.md)). Cada issue del plan documenta sus rutas en su propia subsección.
+
+**Reglas comunes**
+
+* **Número:** el servidor lo normaliza como en la sección 6 y, para los puntos, exige un **celular boliviano**: 8 dígitos que empiezan con 6 o 7 (⚠ valor de prueba, P-27: si se aceptan números extranjeros lo decide el dueño). Si no, **400** `NUMERO_INVALIDO`.
+* **Idempotencia (`clave`):** toda ruta que escribe pide una `clave` UUID que genera la pantalla (`crypto.randomUUID()`), **una por diálogo**, y que se reusa en cada reintento. Si la misma clave llega otra vez con el mismo contenido y del mismo empleado, responde **200** con el resultado original y `"repetida": true`, sin sumar nada (la conexión se cortó después de guardar). Con otro contenido u otro empleado, **409** `CLAVE_USADA`.
+* **Respuesta de una operación** (201, o 200 si `repetida`):
+```json
+{
+  "operacion": { "id": 8, "clave": "1b4e28ba-2fa1-11d2-883f-0016d3cca427", "tipo": "ASIGNACION", "cobro_id": 41,
+                 "motivo": null, "registrado_por": 2, "createdAt": "2026-12-10T22:15:00.000Z" },
+  "lineas": [
+    { "movimiento_id": 15, "cliente_id": 9, "telefono": "71234567", "puntos": 5, "saldo": 12, "revierte_a": null }
+  ],
+  "repetida": false
+}
+```
+* **Bloqueos:** jornada → orden → mesa(s) → cliente(s) por id, como todo el backend (`AGENTS.md`). Los números nuevos se crean con `INSERT … ON CONFLICT DO NOTHING`: dos cajas que crean el mismo número a la vez no fallan.
+
+### #164: saldos, asignación después del cobro, ajustes y reversiones
+
+#### Consultar saldos
+
+* **Ruta:** `POST /api/v1/puntos/saldos` (permiso `puntos.asignar`: ADMIN, CAJERO y MESERO). Es `POST` para que los números no queden en la URL ni en los registros del servidor. Solo lee: no crea clientes.
+* **Cuerpo:** `{ "telefonos": ["7123 4567", "61112222"] }` (de 1 a 50).
+* **Respuesta (200 OK):**
+```json
+{ "saldos": [ { "telefono": "71234567", "puntos": 12, "nuevo": false },
+              { "telefono": "61112222", "puntos": 0, "nuevo": true } ] }
+```
+  `nuevo: true`: el número todavía no es cliente (el diálogo del POS muestra "número nuevo", para que el cajero note un número mal escrito).
+* **Errores:** `400` sin números, más de 50 o un número inválido.
+
+#### Asignar después de un cobro
+
+* **Ruta:** `POST /api/v1/puntos/asignaciones` (permiso `puntos.asignar`: ADMIN, CAJERO y MESERO; D5 del plan: el mesero también, porque también cobra).
+* Va en **otra petición, después** de `POST /ordenes/:id/cobros`: `registrarCobro` no cambia, y un error en los puntos nunca deshace un cobro. Cerrar una orden sin pago no crea un cobro, así que no da puntos.
+* **Cuerpo:**
+```json
+{ "clave": "1b4e28ba-2fa1-11d2-883f-0016d3cca427", "cobro_id": 41,
+  "lineas": [ { "telefono": "71234567", "puntos": 5 }, { "telefono": "+591 6111 2222", "puntos": 5 } ] }
+```
+  Un número que todavía no es cliente se crea sin nombre. Quién asigna sale de la sesión.
+* **Respuesta (201 Created):** la operación (ver arriba), con el saldo nuevo de cada número.
+* **Errores** (en ninguno se guarda nada; todo o nada):
+
+| Código | Cuándo | `codigo` |
+|--------|--------|----------|
+| 400 | Falta la `clave` o no es un UUID; `cobro_id` inválido; sin líneas; un número repetido en la misma operación; puntos que no son un entero ≥ 1 | — |
+| 400 | Un número que no es celular boliviano | `NUMERO_INVALIDO` |
+| 400 | ⚠ Más números que `puntos_max_numeros` (prueba: 10, P-24). Trae `tope` | `TOPE_DE_NUMEROS` |
+| 400 | ⚠ Más puntos a un número que `puntos_max_por_numero` (prueba: 100, P-24). Trae `tope` | `TOPE_DE_PUNTOS` |
+| 404 | El cobro no existe o está anulado | — |
+| 409 | El día está cerrado | `DIA_CERRADO` |
+| 409 | El cobro es de un día ya cerrado (se corrige con un ajuste del administrador) | `COBRO_DE_DIA_CERRADO` |
+| 409 | Un número ya recibió puntos en ese cobro (⚠ propuesta del plan: una vez por cobro). Trae `telefonos` | `NUMERO_YA_RECIBIO` |
+| 409 | La `clave` ya se usó con otro contenido | `CLAVE_USADA` |
+
+* Bloquea la **misma orden** que `DELETE /ordenes/:id/cobros/:cobroId`: una asignación y una anulación del mismo cobro se esperan, así nunca quedan puntos vivos en un cobro anulado.
+
+#### Ajustar (administrador)
+
+* **Ruta:** `POST /api/v1/puntos/ajustes` (permiso `puntos.ajustar`: solo ADMIN).
+* **Cuerpo:** `{ "clave": "…", "telefono": "71234567", "puntos": -3, "motivo": "Se cargó de más" }`. `puntos`: entero distinto de 0, con signo (hasta 1 000 000, un límite técnico para que no se desborde la columna). `motivo`: obligatorio, hasta 200 caracteres.
+* No pide el día abierto: con un ajuste se corrigen, por ejemplo, los puntos de un cobro de un día ya cerrado. Un ajuste positivo a un número que no es cliente lo crea.
+* **Respuesta (201 Created):** la operación, de tipo `AJUSTE`.
+* **Errores:** `400` datos inválidos; `409` `SALDO_INSUFICIENTE` si dejaría el saldo negativo (trae `telefono` y `saldo`; no cambia nada); `409` `CLAVE_USADA`.
+
+#### Revertir un movimiento (administrador)
+
+* **Ruta:** `POST /api/v1/puntos/movimientos/:id/reversion` (permiso `puntos.ajustar`: solo ADMIN).
+* **Cuerpo:** `{ "clave": "…", "motivo": "Número mal escrito" }`.
+* Crea un movimiento de signo contrario que apunta al original (`revierte_a`). Sirve, por ejemplo, para un número mal escrito: se revierte y se asigna al número correcto con un ajuste. Un número que ya recibió en un cobro no vuelve a recibir en ese cobro, aunque se haya revertido.
+* **Respuesta (201 Created):** la operación, de tipo `REVERSION`.
+* **Errores:** `400` id, clave o motivo inválidos; `404` el movimiento no existe; `409` `YA_REVERTIDO` (un movimiento se revierte una sola vez), `ES_REVERSION` (una reversión no se revierte), `SALDO_INSUFICIENTE` (el cliente ya no tiene esos puntos) o `CLAVE_USADA`.
+
+### I-4 del plan de puntos: carga masiva y configuración
+
+Todavía no implementado: `GET` y `POST /puntos/carga-masiva` (`puntos.carga_masiva`) y `GET` y `PUT /puntos/configuracion` (`puntos.ajustar`).
+
+### I-6 del plan de puntos: pantallas del administrador
+
+Todavía no implementado: `GET /puntos/clientes`, `GET /puntos/clientes/:id/movimientos` y `GET /puntos/operaciones` (`puntos.ver`).
