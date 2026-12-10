@@ -157,3 +157,81 @@ describe('Último administrador activo (#109)', () => {
         expect((await admin.put(`/empleados/${cajero.id}`).send({ rol: 'CAJERO' })).status).toBe(200);
     });
 });
+
+describe('CI, teléfono y correo (#60)', () => {
+    test('el teléfono se guarda normalizado: sin espacios, guiones ni el prefijo +591', async () => {
+        const emp = await crear('MESERO', { telefono: '+591 7123-4567' });
+        expect(emp.telefono).toBe('71234567');
+    });
+
+    test('un teléfono con letras o con menos de 7 dígitos responde 400 y no crea al empleado', async () => {
+        const antes = await Empleado.count();
+        for (const telefono of ['7123abc', '12345', '1234567890123456']) {
+            const res = await admin
+                .post('/empleados')
+                .send({ nombre: 'Teléfono malo', ci: `T${telefono}`, contrasenia: 'x', rol: 'MESERO', telefono });
+            expect(res.status).toBe(400);
+            expect(res.body.message).toMatch(/teléfono/);
+        }
+        expect(await Empleado.count()).toBe(antes);
+    });
+
+    test('al editar, un teléfono inválido responde 400 y no cambia nada', async () => {
+        const emp = await crear('MESERO', { telefono: '70000099' });
+        const res = await admin.put(`/empleados/${emp.id}`).send(cuerpoDelFormulario(emp, { telefono: 'no tengo' }));
+        expect(res.status).toBe(400);
+        expect((await Empleado.findByPk(emp.id)).telefono).toBe('70000099');
+    });
+
+    test('un teléfono viejo con otro formato no impide editar lo demás si no se cambia', async () => {
+        const emp = await crear('MESERO');
+        await Empleado.update({ telefono: '7-AB' }, { where: { id: emp.id } });
+        const guardado = await Empleado.findByPk(emp.id);
+
+        const res = await admin.put(`/empleados/${emp.id}`).send(cuerpoDelFormulario(guardado, { activo: false }));
+        expect(res.status).toBe(200);
+        expect((await Empleado.findByPk(emp.id)).activo).toBe(false);
+    });
+
+    test('teléfono y correo vacíos quedan como "sin dato" (null)', async () => {
+        const emp = await crear('MESERO', { telefono: '', correo: '' });
+        expect(emp.telefono).toBeNull();
+        expect(emp.correo).toBeNull();
+    });
+
+    test('un correo con formato inválido responde 400, al crear y al editar', async () => {
+        const res = await admin
+            .post('/empleados')
+            .send({ nombre: 'Correo malo', ci: 'C-1', contrasenia: 'x', rol: 'MESERO', correo: 'no-es-correo' });
+        expect(res.status).toBe(400);
+        expect(res.body.message).toMatch(/correo/);
+
+        const emp = await crear('MESERO', { correo: 'bien@mesadragon.test' });
+        const edit = await admin.put(`/empleados/${emp.id}`).send(cuerpoDelFormulario(emp, { correo: 'mal@' }));
+        expect(edit.status).toBe(400);
+        expect((await Empleado.findByPk(emp.id)).correo).toBe('bien@mesadragon.test');
+    });
+
+    test('el CI es único: repetirlo, aunque sea con espacios alrededor, responde 400', async () => {
+        const emp = await crear('MESERO');
+        for (const ci of [emp.ci, `  ${emp.ci} `]) {
+            const res = await admin
+                .post('/empleados')
+                .send({ nombre: 'Repetido', ci, contrasenia: 'x', rol: 'MESERO' });
+            expect(res.status).toBe(400);
+            expect(res.body.message).toMatch(/ya está registrada/);
+        }
+
+        const otro = await crear('MESERO');
+        const edit = await admin.put(`/empleados/${otro.id}`).send(cuerpoDelFormulario(otro, { ci: ` ${emp.ci}` }));
+        expect(edit.status).toBe(400);
+    });
+
+    test('un CI de solo espacios responde 400', async () => {
+        const res = await admin
+            .post('/empleados')
+            .send({ nombre: 'Sin CI', ci: '   ', contrasenia: 'x', rol: 'MESERO' });
+        expect(res.status).toBe(400);
+        expect(res.body.message).toMatch(/CI/);
+    });
+});

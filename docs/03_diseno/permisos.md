@@ -90,7 +90,7 @@ La columna **Permiso** dice qué permiso pide la ruta (ver el catálogo): `🌐 
 | Método | Ruta | Permiso | ADMIN | CAJERO | MESERO | Notas |
 |--------|------|---------|:-----:|:------:|:------:|-------|
 | POST | `/auth/login` | 🌐 público | 🌐 | 🌐 | 🌐 | Falta límite de intentos (#69) |
-| GET | `/empleados/perfil` | solo sesión | ✅ | ✅ | ✅ | Devuelve el contenido del token, no la BD (#60) |
+| GET | `/empleados/perfil` | solo sesión | ✅ | ✅ | ✅ | Devuelve los datos y el rol de la base, no del token (#60) |
 | GET | `/empleados` | `asistencia.registrar` | ✅ | ✅ | ✅ | La usa la pantalla de asistencia (RN-16) |
 | POST | `/empleados` | `empleados.gestionar` | ✅ | ❌ | ❌ | |
 | PUT | `/empleados/:id` | `empleados.gestionar` | ✅ | ❌ | ❌ | |
