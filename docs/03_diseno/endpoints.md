@@ -2073,6 +2073,35 @@ Puntos de fidelidad (plan de puntos v2). Cada cliente se identifica por su **nú
 * **Cuerpo de `PUT`:** uno o varios de esos valores; los que no llegan no cambian. `carga_masiva_cajero`: `true` o `false`. `max_por_numero`: entero de 1 a 1 000 000. `max_numeros`: entero de 1 a 50 (el diálogo del POS consulta los saldos de todos los números de una vez, y `POST /puntos/saldos` acepta 50 como máximo).
 * **Errores:** `400` sin valores, con un nombre que no existe o con un valor inválido (no cambia ninguno, ni los válidos que venían junto); `403` el CAJERO y el MESERO.
 
+### Consulta pública del saldo (sin sesión, #170)
+
+Es la **única ruta de DRG sin sesión que lee datos de clientes**: la usa la PWA del cliente (I-9). Por eso se cuida aparte (plan de puntos, §7). Vive en `routes/publicoRoute.js`, no en `/puntos`.
+
+* **Ruta:** `POST /api/v1/publico/puntos`. **Sin sesión**: no lleva `Authorization` y no pide permiso (fila en [permisos.md](permisos.md)). Solo `POST`: el número no viaja en la URL, que queda en los registros del servidor y en el historial del navegador. Un `GET` responde 404.
+* **Pedido:** `Content-Type: application/json` y un cuerpo de **128 bytes como máximo**:
+```json
+{ "telefono": "7123 4567" }
+```
+  El número se normaliza como en la sección 20 (sin espacios, guiones ni `+591`) y tiene que ser un celular boliviano de 8 dígitos que empiece con 6 o 7 (⚠ P-27).
+* **Respuesta (200 OK):** solo el saldo.
+```json
+{ "puntos": 12 }
+```
+  Un número que **no es cliente** responde `{ "puntos": 0 }`, igual que un cliente con saldo 0: la ruta no revela quién es cliente. No devuelve nombre, id ni el número. Consultar no crea clientes ni cambia nada.
+* **Cabeceras de la respuesta (también en los errores):** `Cache-Control: no-store` y `Referrer-Policy: no-referrer`. El saldo no se cachea en el navegador ni en un proxy.
+* **Límites** (⚠ valores técnicos de prueba, plan §7): **30 consultas por minuto por IP** y **6 por minuto por IP y número**. Al pasarlos, **429** con `Retry-After` (segundos) y `codigo: "DEMASIADAS_CONSULTAS"`. Cada consulta cuenta para la IP aunque el número sea inválido. La cuenta vive en memoria (DRG corre como un solo proceso) y sus claves son HMAC: no queda ninguna IP ni número en claro. Nginx agrega su propio límite (`limit_req`) en el despliegue (S-1).
+* **IP real:** detrás de Nginx, Express lee la IP del cliente de `X-Forwarded-For` (`trust proxy` limitado a un proxy local, `loopback`). Nginx tiene que mandar esa cabecera; una IP de afuera no puede cambiar la suya con ella.
+* **Errores:**
+
+| Código | Cuándo | `codigo` |
+|--------|--------|----------|
+| 400 | Falta el número o no es un celular boliviano (también si es una lista u objeto); JSON mal escrito | `NUMERO_INVALIDO` (el primero) |
+| 413 | El cuerpo pasa los 128 bytes | — |
+| 415 | El `Content-Type` no es `application/json` | — |
+| 429 | Pasó el límite por IP o por IP y número. Trae `Retry-After` | `DEMASIADAS_CONSULTAS` |
+
+* **Contrato para la PWA (I-9):** mandar `{ telefono }` con `fetch` y `Content-Type: application/json`, mismo origen (la PWA se sirve desde `/puntos/` de la misma instancia). Mostrar `puntos`; con 429, "Demasiadas consultas, intenta en un minuto" y esperar `Retry-After`; con 400, avisar que revise su número; con cualquier otro error o sin conexión, "Servicio no disponible". La respuesta nunca debe guardarse en el *service worker*.
+
 ### I-6 del plan de puntos: pantallas del administrador
 
 Todavía no implementado: `GET /puntos/clientes`, `GET /puntos/clientes/:id/movimientos` y `GET /puntos/operaciones` (`puntos.ver`).

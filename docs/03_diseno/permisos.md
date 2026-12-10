@@ -187,6 +187,7 @@ Desde #36 no existe el módulo `/pagos` (`GET`, `POST /pagos` y `DELETE /pagos/:
 | POST | `/puntos/carga-masiva` | `puntos.carga_masiva` | ✅ | ✅ ⚠ | ❌ ⚠ | Todo o nada, hasta 50 números. El cajero, solo con el interruptor encendido (si no, 403 `CARGA_MASIVA_DESHABILITADA`, lo revisa el servicio), solo suma y con el tope por número (⚠ P-24, P-25) (#167) |
 | GET | `/puntos/configuracion` | `puntos.ajustar` | ✅ | ❌ | ❌ | El interruptor de la carga masiva y los topes (#167) |
 | PUT | `/puntos/configuracion` | `puntos.ajustar` | ✅ | ❌ | ❌ | La única ruta que cambia las claves `puntos_*` (#167) |
+| POST | `/publico/puntos` | 🌐 público | 🌐 | 🌐 | 🌐 | Consulta del saldo para la PWA del cliente. Solo devuelve el saldo; límite de 30 consultas por minuto por IP y 6 por IP y número (⚠ valores de prueba) (#170) |
 
 ### Comandas
 
