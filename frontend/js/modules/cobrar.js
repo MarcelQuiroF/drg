@@ -272,6 +272,13 @@ async function confirmar() {
             return;
         }
         const conVuelto = vuelto > 0 ? ` Vuelto: ${textoBs(vuelto)}.` : '';
+        if (datos.cobro) {
+            void import('./puntosTrasCobro.js')
+                .then(({ abrirPuntosTrasCobro }) =>
+                    abrirPuntosTrasCobro(datos.cobro.id, `${datos.message}${conVuelto}`, Boolean(conVuelto))
+                )
+                .catch((error) => console.error('No se pudo abrir Asignar Dragomonedas:', error));
+        }
         if (datos.cuenta.estado === 'COBRADA') {
             const { acciones } = estado;
             cerrarModalCobro();
