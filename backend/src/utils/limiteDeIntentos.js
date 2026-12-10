@@ -1,7 +1,7 @@
 'use strict';
 
 // Limitador de intentos en memoria (#170, I-8 del plan de puntos). Lo usa la consulta pública del saldo
-// y lo va a reusar el login (S-1, #69).
+// y lo reusa el login y las firmas con CI y contraseña (S-1, #174).
 //
 // - Ventana fija: cada clave tiene `maximo` intentos por `ventanaMs`. El primero abre la ventana; al
 //   vencer, el contador vuelve a 0. Es simple y predecible; el borde (el doble de intentos justo entre
@@ -73,7 +73,29 @@ function crearLimitador({ maximo, ventanaMs, maxClaves = MAX_CLAVES, ahora = Dat
         };
     }
 
-    return { registrar, reiniciar: () => ventanas.clear(), tamano: () => ventanas.size };
+    /**
+     * Mira sin contar: dice si la clave ya llegó al máximo. Sirve para los límites que cuentan solo los
+     * fallos (login, S-1): se consulta antes de comprobar la contraseña y se llama a `registrar` solo si falló.
+     * @returns {{ permitido: boolean, reintentarEnSegundos: number }}
+     */
+    function consultar(...partes) {
+        const t = ahora();
+        const ventana = ventanas.get(hmac(partes));
+        if (!ventana || t - ventana.desde >= ventanaMs || ventana.cuenta < maximo) {
+            return { permitido: true, reintentarEnSegundos: 0 };
+        }
+        return {
+            permitido: false,
+            reintentarEnSegundos: Math.max(1, Math.ceil((ventana.desde + ventanaMs - t) / 1000))
+        };
+    }
+
+    /** Borra el contador de una clave (por ejemplo, tras un inicio de sesión correcto). */
+    function olvidar(...partes) {
+        ventanas.delete(hmac(partes));
+    }
+
+    return { registrar, consultar, olvidar, reiniciar: () => ventanas.clear(), tamano: () => ventanas.size };
 }
 
 module.exports = { crearLimitador };

@@ -11,7 +11,7 @@ async function loginHandler(req, res, next) {
     }
 
     try {
-        const result = await authService.login(ci, contrasenia);
+        const result = await authService.login(ci, contrasenia, req.ip);
 
         if (!result) {
             return res.status(httpCodes.UNAUTHORIZED.code).json({

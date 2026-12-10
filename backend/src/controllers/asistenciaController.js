@@ -111,7 +111,7 @@ async function aprobarAsistencia(req, res, next) {
         }
 
         // 1. Validar la firma del supervisor
-        const supervisor = await firmaDeSupervisor(ci, contrasenia);
+        const supervisor = await firmaDeSupervisor(ci, contrasenia, req.ip);
         if (!supervisor) return firmaRechazada(res);
 
         // 2. Aprobar asistencia
@@ -131,8 +131,8 @@ async function aprobarAsistencia(req, res, next) {
 
 // Firma de quien aprueba o anula: un empleado activo con el permiso asistencia.aprobar (ADMIN y
 // CAJERO hoy, ADR-008). Devuelve el empleado o null.
-async function firmaDeSupervisor(ci, contrasenia) {
-    const supervisor = await verificarCredenciales(ci, contrasenia);
+async function firmaDeSupervisor(ci, contrasenia, ip) {
+    const supervisor = await verificarCredenciales(ci, contrasenia, ip);
     return supervisor && tienePermiso(supervisor.rol, 'asistencia.aprobar') ? supervisor : null;
 }
 
@@ -166,7 +166,7 @@ async function eliminarAsistencia(req, res, next) {
                     message: 'La asistencia ya está aprobada: para anularla hace falta la firma de un supervisor.'
                 });
             }
-            const supervisor = await firmaDeSupervisor(ci, contrasenia);
+            const supervisor = await firmaDeSupervisor(ci, contrasenia, req.ip);
             if (!supervisor) return firmaRechazada(res);
             anuladaPor = supervisor.id;
         }

@@ -2,8 +2,12 @@ const { Empleado } = require('../models');
 const { permisosDe } = require('../config/permisos');
 const { comparePassword } = require('../utils/bcrypt');
 const { generateToken } = require('../utils/jwt');
+const limite = require('../utils/limiteDeCredenciales');
 
-async function login(ci, contrasenia) {
+// `ip` es req.ip. Con los intentos fallidos agotados lanza un 429 (#174): va fuera del try para que
+// no se convierta en un 500.
+async function login(ci, contrasenia, ip) {
+    limite.exigirCupo(ip, ci);
     try {
         console.log('--- Login Attempt ---');
         console.log('Searching for CI:', ci);
@@ -14,6 +18,7 @@ async function login(ci, contrasenia) {
 
         if (!empleado) {
             console.log('Empleado no encontrado');
+            limite.registrarFallo(ip, ci);
             return null;
         }
 
@@ -23,13 +28,17 @@ async function login(ci, contrasenia) {
         const isPasswordValid = await comparePassword(contrasenia, empleado.contrasenia);
 
         if (!isPasswordValid) {
+            limite.registrarFallo(ip, ci);
             return null;
         }
 
         if (!empleado.activo) {
             console.log('Empleado inactivo');
+            limite.registrarFallo(ip, ci);
             return null;
         }
+
+        limite.registrarExito(ip, ci);
 
         const tokenPayload = {
             id: empleado.id,
