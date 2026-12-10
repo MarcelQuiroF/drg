@@ -1,6 +1,6 @@
 # ADR-003: Despliegue en la PC local del café con Docker Compose
 
-- **Estado:** Aceptado (25/11/2026, aprobado por Marcelo)
+- **Estado:** Aceptado (25/11/2026, aprobado por Marcelo). ⚠ [ADR-010](010-despliegue-internet.md) propone reemplazarlo; cuando se acepte, este pasa a "Reemplazado por ADR-010". Mientras tanto sigue vigente.
 - **Fecha:** 2026-11-25
 - **Issue:** #10
 
