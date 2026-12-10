@@ -1,0 +1,16 @@
+{
+    "id": "./",
+    "name": "Consulta de saldo · Mesa Dragón",
+    "short_name": "Mesa Dragón",
+    "lang": "es-BO",
+    "start_url": "./",
+    "scope": "./",
+    "display": "standalone",
+    "background_color": "#100a0c",
+    "theme_color": "#1b1114",
+    "icons": [
+        { "src": "./img/icono-192.png", "sizes": "192x192", "type": "image/png" },
+        { "src": "./img/icono-512.png", "sizes": "512x512", "type": "image/png" },
+        { "src": "./img/icono-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    ]
+}

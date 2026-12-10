@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="es-BO">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#1b1114">
+    <meta name="referrer" content="no-referrer">
+    <title>Consulta de saldo · Mesa Dragón</title>
+    <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="icon" href="./img/icono-192.png">
+    <link rel="apple-touch-icon" href="./img/apple-touch-icon.png">
+    <link rel="stylesheet" href="./estilos.css">
+    <script type="module" src="./puntos.js"></script>
+</head>
+<body>
+    <main class="aplicacion">
+        <header class="cabecera">
+            <img class="logo" src="./img/logo.webp" alt="Mesa Dragón" width="640" height="363">
+            <h1 id="nombre-puntos">Consulta de saldo</h1>
+        </header>
+
+        <section class="tarjeta consulta" aria-label="Consulta de saldo">
+            <form id="consulta">
+                <label for="telefono">Tu número de celular</label>
+                <input id="telefono" type="tel" inputmode="numeric" autocomplete="off"
+                    placeholder="Ej. 71234567" aria-describedby="mensaje">
+                <button id="consultar" type="submit" disabled>Ver mi saldo</button>
+            </form>
+
+            <div id="mensaje" role="status" aria-live="polite" aria-atomic="true">
+                <p id="estado" hidden></p>
+                <div id="saldo" hidden>
+                    <p class="etiqueta">Tu saldo</p>
+                    <p id="cantidad"></p>
+                    <p id="unidad"></p>
+                </div>
+            </div>
+
+            <div id="acciones-saldo" hidden>
+                <label class="recordar">
+                    <input id="recordar" type="checkbox">
+                    Recordar mi número en este celular
+                </label>
+                <button id="otra-consulta" class="secundario" type="button">Consultar otro número</button>
+            </div>
+        </section>
+
+        <section id="instalacion" class="tarjeta instalacion" aria-label="Instalación" hidden>
+            <button id="instalar" class="secundario" type="button" hidden>Guardar en mi celular</button>
+            <p id="instrucciones-ios" hidden>En Safari, toca <strong>Compartir</strong> y luego
+                <strong>Agregar a inicio</strong>.</p>
+        </section>
+
+        <footer>Solo usamos tu número para mostrarte tu saldo.</footer>
+    </main>
+</body>
+</html>

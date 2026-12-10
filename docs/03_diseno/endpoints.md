@@ -2088,6 +2088,8 @@ Puntos de fidelidad (plan de puntos v2). Cada cliente se identifica por su **nú
 
 Es la **única ruta de DRG sin sesión que lee datos de clientes**: la usa la PWA del cliente (I-9). Por eso se cuida aparte (plan de puntos, §7). Vive en `routes/publicoRoute.js`, no en `/puntos`.
 
+La PWA se abre en `/puntos/` y puede instalarse desde el navegador. Su cáscara abre sin conexión y la consulta del saldo requiere internet.
+
 * **Ruta:** `POST /api/v1/publico/puntos`. **Sin sesión**: no lleva `Authorization` y no pide permiso (fila en [permisos.md](permisos.md)). Solo `POST`: el número no viaja en la URL, que queda en los registros del servidor y en el historial del navegador. Un `GET` responde 404.
 * **Pedido:** `Content-Type: application/json` y un cuerpo de **128 bytes como máximo**:
 ```json
