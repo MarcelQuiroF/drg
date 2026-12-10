@@ -256,13 +256,14 @@ unset CLAVE_DB
 
 ## 5. Primer arranque, con el servidor todavía cerrado
 
-Este orden es deliberado. Las contraseñas del seed (`drg-desarrollo`) son **públicas**, porque el repo es público; los bots recorren todas las IP de internet todo el tiempo. Por eso el sistema solo se abre a internet **después** de cambiarlas, y hasta entonces solo se entra por un túnel SSH.
+Este orden es deliberado. Las contraseñas del seed (`drg-desarrollo`) son **públicas**, porque el repo es público; los bots recorren todas las IP de internet todo el tiempo. Por eso **en el servidor no se carga el seed**: el seed se niega a correr sin `PERMITIR_SEED=1` (que el `.env` de la sección 4.5 no lleva) y con `NODE_ENV=production` (#188). El primer administrador se crea con `npm run admin:crear`, y hasta abrir el sistema solo se entra por un túnel SSH.
 
 ### 5.1 Crear las tablas y arrancar
 
 ```bash
 cd ~/drg/backend
-npm run db:preparar        # crea tablas, aplica migraciones y carga el seed SOLO porque la base está vacía
+npm run db:preparar        # crea tablas y aplica migraciones; NO carga el seed (avisa que no hay usuarios)
+npm run admin:crear        # pide CI, nombre y contraseña (sin mostrarla) y crea al administrador real
 pm2 start src/server.js --name drg --cwd ~/drg/backend
 pm2 save
 pm2 startup systemd -u ubuntu --hp /home/ubuntu     # imprime una línea "sudo env PATH=..."
@@ -277,9 +278,11 @@ curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3000/    # 200
 sudo ss -ltnp | grep 3000           # Node escucha en todas las interfaces: por eso el 3000 no se abre jamás (sección 8)
 ```
 
-> **Sobre el seed:** `db:preparar` carga el seed cuando la base no tiene empleados. Es el **único** momento en que se corre en este servidor, y ocurre con el servidor cerrado. Después, `db:preparar` nunca lo vuelve a cargar mientras haya empleados. **Nunca se corre `db:seed:all` a mano ni se reinicia la base «de fábrica» en un servidor con datos reales.** ⚠ Hoy no existe un comando que cree el primer administrador sin cargar el seed: si se quiere, es una issue aparte.
+> **Sobre el seed:** en este servidor **no se corre nunca**. Sin `PERMITIR_SEED=1` en el `.env`, `db:preparar` no lo carga y `db:seed:all` falla con un mensaje claro, sin tocar la base. **No agregues `PERMITIR_SEED` al `.env` del servidor ni copies el `.env.example`** (lo trae para desarrollo). `npm run admin:crear` también sirve para **cambiar la contraseña** de un administrador existente (mismo CI) y no necesita el servidor abierto.
+>
+> ⚠ **Pendiente (se descubrió en #188):** el seed también cargaba la configuración de reservas (`configuracion`) y la tabla de descuentos por atraso, que no vienen de ninguna migración. Sin seed, el servidor arranca sin esas filas (el código usa 20 y 30 minutos por defecto, pero el panel no puede editar claves que no existen) y sin pisos, mesas ni catálogo. Falta una forma de cargar esos datos base reales; es una issue aparte.
 
-### 5.2 Entrar por un túnel SSH y limpiar el seed
+### 5.2 Entrar por un túnel SSH y cargar los datos reales
 
 En tu PC, en PowerShell (déjala abierta):
 
@@ -289,11 +292,10 @@ ssh -i $env:USERPROFILE\.ssh\drg-nube -L 8080:127.0.0.1:3000 ubuntu@IP_SERVIDOR
 
 Abre **`http://localhost:8080`**. Es el sistema real, pero por el túnel cifrado de SSH y directo a Node (todavía no hay Nginx).
 
-1. Entra como `ADMIN` con la CI y la contraseña del seed (en [`instalacion.md`, sección 4](instalacion.md#4-primer-ingreso-y-contraseñas-iniciales)).
-2. **Gestionar empleado** → lápiz → escribe una contraseña nueva → **Guardar Empleado**. Hazlo con **los tres** usuarios del seed (ADMIN, CAJERO, MESERO) con contraseñas que **no uses en ningún otro lado**. Es el paso más importante de la guía.
-3. Cierra sesión y comprueba que la contraseña vieja ya no entra.
-4. Los empleados reales los crea el ADMIN desde el mismo panel. Los tres del seed se **desactivan** o se reemplazan (el sistema no deja desactivar al último administrador activo: crea primero al administrador real).
-5. El seed también deja **datos de prueba** (clientes, productos, juegos, mesas y pisos ficticios). Se revisan y se reemplazan por los reales desde el panel antes de abrir. ⚠ Qué se borra y qué se deja lo decide Marcelo con el dueño.
+1. Entra como `ADMIN` con la CI y la contraseña que pusiste en `npm run admin:crear`.
+2. Los empleados reales los crea el ADMIN desde **Gestionar empleado**, cada uno con una contraseña que **no uses en ningún otro lado**.
+3. Los pisos, mesas, catálogo y clientes reales se cargan desde el panel. ⚠ Qué datos base hacen falta y cómo se cargan sin el seed: ver el pendiente de la sección 5.1.
+4. **Si el seed ya se cargó alguna vez en este servidor** (una instalación anterior a #188): **desactiva o borra** a los tres usuarios de prueba (CI `1234567LP`, `2345678LP` y `3456789LP`) después de crear al administrador real (el sistema no deja desactivar al último administrador activo, por eso se crea primero el real), y revisa los datos ficticios (clientes, productos, juegos, mesas y pisos). ⚠ Qué se borra y qué se deja lo decide Marcelo con el dueño.
 
 ## 6. Nginx: HTTPS, límites y la IP real
 
@@ -812,7 +814,7 @@ Se **renombra** la base vieja en lugar de borrarla: si algo sale mal, está ahí
 sudo -u postgres psql -c "DROP DATABASE mesa_dragon_anterior"
 ```
 
-> **En un servidor nuevo y vacío** (se perdió todo el servidor): repite las secciones 3 a 4, **no corras `db:preparar` antes** de restaurar (cargaría el seed con las contraseñas públicas), crea la base vacía y restaura con `pg_restore` como arriba. Como el respaldo trae la tabla de migraciones, `db:preparar` después ya no carga el seed (hay empleados) y solo aplica lo que falte. Hay que **recrear `backend/.env`** (el `JWT_SECRET` nuevo cierra las sesiones abiertas, y no pasa nada) y volver a hacer los DNS y el certificado.
+> **En un servidor nuevo y vacío** (se perdió todo el servidor): repite las secciones 3 a 4, **no corras `db:preparar` antes** de restaurar (dejaría las tablas creadas y `pg_restore` chocaría), crea la base vacía y restaura con `pg_restore` como arriba. Como el respaldo trae la tabla de migraciones, `db:preparar` después solo aplica lo que falte. El seed no se carga en ningún caso (#188). Hay que **recrear `backend/.env`** (el `JWT_SECRET` nuevo cierra las sesiones abiertas, y no pasa nada) y volver a hacer los DNS y el certificado.
 
 ## 11. Actualizar después de un merge
 
@@ -837,7 +839,7 @@ git --no-pager log --oneline "$ANTES..HEAD"
 
 cd backend
 npm ci
-npm run db:preparar                   # solo aplica migraciones pendientes; no vuelve a cargar el seed
+npm run db:preparar                   # solo aplica migraciones pendientes; nunca carga el seed
 pm2 reload drg
 sleep 2
 curl -fsS -o /dev/null -w "Respuesta local: %{http_code}\n" http://127.0.0.1:3000/
@@ -865,10 +867,10 @@ Cosas a saber:
 
 ### 12.1 Cuentas y claves
 
-- [ ] **Cambiadas las contraseñas de los tres usuarios del seed** (sección 5.2), y comprobado que las viejas ya no entran.
-- [ ] Los usuarios del seed están desactivados o reemplazados por empleados reales; hay al menos **un administrador real** con una contraseña que no se usa en ningún otro lado.
-- [ ] El seed **no se vuelve a correr** (no hay `db:seed:all` en ninguna parte, y nadie «reinicia la base de fábrica»).
-- [ ] Los datos ficticios del seed (clientes, productos, mesas) fueron revisados o reemplazados.
+- [ ] El administrador real se creó con `npm run admin:crear` (sección 5.1), con una contraseña que no se usa en ningún otro lado, y **el seed nunca se cargó** en este servidor.
+- [ ] `backend/.env` **no** tiene `PERMITIR_SEED`. Comprobado: `grep PERMITIR_SEED backend/.env` no imprime nada.
+- [ ] Si el seed se cargó alguna vez: los tres usuarios de prueba (`1234567LP`, `2345678LP`, `3456789LP`) están desactivados o borrados, y se comprobó que `drg-desarrollo` ya no entra.
+- [ ] No hay datos ficticios (clientes, productos, mesas) en el servidor, o fueron revisados y reemplazados.
 - [ ] `backend/.env` tiene permisos `600` y `JWT_SECRET` y la clave de la base son **de este servidor** (no copiadas del `.env` de desarrollo ni de la demo).
 - [ ] La verificación en dos pasos está activa en las cuentas de Oracle y de Cloudflare.
 

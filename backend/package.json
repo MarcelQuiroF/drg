@@ -8,7 +8,8 @@
     "test:cobertura": "jest --coverage",
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
-    "db:preparar": "node scripts/prepararBase.js"
+    "db:preparar": "node scripts/prepararBase.js",
+    "admin:crear": "node scripts/crearAdmin.js"
   },
   "keywords": [],
   "author": "",

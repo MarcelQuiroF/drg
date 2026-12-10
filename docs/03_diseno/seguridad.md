@@ -64,7 +64,8 @@ Cuerpo máximo: 1 MB en el sistema (10 MB en la importación), 1 KB en el subdom
 
 - SSH solo con llave, sin contraseñas ni login de root; `fail2ban` opcional; actualizaciones automáticas (`unattended-upgrades`).
 - **Subdominios separados:** el público (`puntos.`) solo deja pasar la PWA y una ruta de la API; el login y el panel no se alcanzan desde ahí.
-- **Contraseñas del seed:** son públicas (el repo es público). Se cambian antes de abrir y el seed no se corre en producción.
+- **Contraseñas del seed:** son públicas (el repo es público), por eso **el seed se niega a correr** (#188): solo corre con `PERMITIR_SEED=1` y nunca con `NODE_ENV=production`. Se exige una variable explícita porque la guía de despliegue deja `NODE_ENV` sin definir a propósito, y comprobar solo `NODE_ENV` no protegería ese servidor. `backend/.env.example` trae `PERMITIR_SEED=1` para desarrollo; el `.env` del servidor se escribe a mano y **no lo lleva**. `npm run db:preparar` respeta la misma regla.
+- **Primer administrador real:** `npm run admin:crear` (CI, nombre y contraseña por terminal sin eco, o por `ADMIN_*`). Crea o reemplaza al ADMIN sin pasar por el seed y no imprime la contraseña ni el hash. Largo mínimo 8 (⚠ valor de prueba, #190).
 - **Respaldos:** `pg_dump` diario; la copia que sale del servidor va **cifrada con una llave pública** (la privada se guarda fuera del servidor). Se conservan 14 diarios y 12 mensuales (⚠ valores de prueba del ADR-004, pendientes con el dueño).
 - Los datos personales (CI y teléfonos) no se escriben en logs (#70, pendiente) ni en el repo.
 

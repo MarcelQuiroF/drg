@@ -55,6 +55,7 @@ Abrir `backend/.env` y completar:
 | `PORT` | Opcional (3000 por defecto) | `3000` |
 | `JWT_EXPIRATION` | Opcional (8 h por defecto) | `8h` |
 | `CORS_ORIGINS` | Opcional. Otros orígenes que pueden llamar a la API desde un navegador, separados por comas y sin ruta ni `*`. La web propia no lo necesita (se sirve desde la misma API). Sin esta variable solo se aceptan `localhost` y `127.0.0.1` en el `PORT`. Un valor inválido detiene el arranque | `https://mesadragon.example` |
+| `PERMITIR_SEED` | Solo en desarrollo. Ya viene como `1` en `.env.example`: es el permiso para que el paso 3.4 cargue el seed. **Nunca** se pone en un servidor real (ver la sección 4) | `1` |
 | `DATABASE_URL_TEST` | Solo para las pruebas automáticas (sección 5). Otra base, terminada en `_test` | `postgres://postgres:mi_clave@localhost:5432/mesa_dragon_test` |
 
 ```bash
@@ -81,7 +82,7 @@ El script (`backend/scripts/prepararBase.js`) hace tres cosas:
 
 1. **Crea la base** de `DATABASE_URL` si no existe. No hace falta `psql` ni pgAdmin.
 2. **Aplica las migraciones** pendientes (`sequelize-cli db:migrate`).
-3. **Carga el seed** de desarrollo, solo si la base todavía no tiene empleados.
+3. **Carga el seed** de desarrollo, solo si la base todavía no tiene empleados **y** `backend/.env` tiene `PERMITIR_SEED=1` (#188). Sin esa variable, o con `NODE_ENV=production`, no lo carga y avisa cómo crear el administrador (`npm run admin:crear`).
 
 Termina con `Base lista. Siguiente paso: npm start`.
 
@@ -116,7 +117,18 @@ El seed carga datos **ficticios** (pisos, mesas, catálogo, tabla de descuentos 
 | `CAJERO` | `2345678LP` | `drg-desarrollo` | Pantalla operativa |
 | `MESERO` | `3456789LP` | `drg-desarrollo` | Pantalla operativa |
 
-Estas contraseñas están publicadas en el repositorio: **sirven solo para desarrollo** y hay que cambiarlas si el sistema va a usarse con datos reales.
+Estas contraseñas están publicadas en el repositorio: **sirven solo para desarrollo**. Por eso el seed **se niega a correr** si falta `PERMITIR_SEED=1` en `backend/.env` o si `NODE_ENV=production` (#188). Si tu `backend/.env` es anterior a ese cambio, agrega la línea `PERMITIR_SEED=1` (está en `.env.example`) antes de `npm run db:preparar` en una base nueva.
+
+### Crear el administrador real sin el seed: `npm run admin:crear`
+
+Para un sistema con datos reales (un servidor), el primer administrador se crea así, sin pasar por las contraseñas públicas:
+
+```bash
+cd backend
+npm run admin:crear
+```
+
+Pide la CI, el nombre y la contraseña (dos veces; no se ve al escribirla ni queda en el historial de la terminal). También acepta las variables `ADMIN_CI`, `ADMIN_NOMBRE` y `ADMIN_CONTRASENIA` para usarlo sin terminal. Si ya existe un empleado con esa CI (aunque esté desactivado), pasa a ser `ADMIN` activo con la contraseña nueva. La contraseña tiene al menos 8 caracteres (⚠ valor de prueba, #190) y no puede ser la del seed.
 
 ### Cambiar una contraseña
 
