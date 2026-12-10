@@ -1,5 +1,6 @@
 const { verifyToken } = require('../utils/jwt');
 const httpCodes = require('../utils/httpCodes');
+const { empleadoDeLaSesion } = require('../services/authService');
 
 // 401 = "no sé quién eres" (sin token, token inválido o vencido): el cliente tiene que volver a
 // iniciar sesión. 403 = "sé quién eres, pero no tienes permiso" (requierePermiso, permisoMiddleware.js). Antes un token
@@ -10,26 +11,42 @@ function noAutenticado(res, mensaje, errorBearer) {
     return res.status(httpCodes.UNAUTHORIZED.code).set('WWW-Authenticate', desafio).json({ message: mensaje });
 }
 
-function authenticate(req, res, next) {
-    const authHeader = req.headers.authorization;
+async function authenticate(req, res, next) {
+    try {
+        const authHeader = req.headers.authorization;
 
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-        return noAutenticado(res, 'Acceso denegado. Se requiere un token de autenticación (Bearer).');
+        if (!authHeader || !authHeader.startsWith('Bearer ')) {
+            return noAutenticado(res, 'Acceso denegado. Se requiere un token de autenticación (Bearer).');
+        }
+
+        const token = authHeader.split(' ')[1];
+        const { payload, vencido } = verifyToken(token);
+
+        if (!payload) {
+            const mensaje = vencido
+                ? 'La sesión venció. Vuelva a iniciar sesión.'
+                : 'Token inválido. Vuelva a iniciar sesión.';
+            return noAutenticado(res, mensaje, 'invalid_token');
+        }
+
+        // El token solo identifica al empleado: si sigue activo y su rol se leen de la base (#60,
+        // ADR-008). Antes se usaba el rol del token, y un empleado desactivado o con otro rol seguía
+        // operando hasta que el token vencía (8 h).
+        const empleado = await empleadoDeLaSesion(payload);
+        if (!empleado) {
+            return noAutenticado(
+                res,
+                'La sesión ya no es válida: el usuario fue desactivado o ya no existe. Hable con el administrador.',
+                'invalid_token'
+            );
+        }
+
+        req.empleado = empleado;
+
+        next();
+    } catch (error) {
+        next(error);
     }
-
-    const token = authHeader.split(' ')[1];
-    const { payload, vencido } = verifyToken(token);
-
-    if (!payload) {
-        const mensaje = vencido
-            ? 'La sesión venció. Vuelva a iniciar sesión.'
-            : 'Token inválido. Vuelva a iniciar sesión.';
-        return noAutenticado(res, mensaje, 'invalid_token');
-    }
-
-    req.empleado = payload;
-
-    next();
 }
 
 module.exports = {

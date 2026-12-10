@@ -156,6 +156,13 @@ document.addEventListener('DOMContentLoaded', async () => {
             const rolEl = document.getElementById('user-role');
             if (nombreEl) nombreEl.textContent = data.empleado.nombre;
             if (rolEl) rolEl.textContent = data.empleado.rol;
+            // El perfil trae el rol de la base (#60). Si el administrador lo cambió después del login,
+            // se guarda el nuevo y se recarga la pantalla que le toca, para que el menú coincida con lo
+            // que el servidor le deja hacer
+            if (data.empleado.rol && data.empleado.rol !== rol) {
+                localStorage.setItem('usuario_rol', data.empleado.rol);
+                window.location.href = data.empleado.rol === 'ADMIN' ? 'indexAdmin.html' : 'index.html';
+            }
         }
     } catch (error) {
         console.error(error);

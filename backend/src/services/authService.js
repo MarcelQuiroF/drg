@@ -64,6 +64,29 @@ async function login(ci, contrasenia, ip) {
     }
 }
 
+// El empleado de una sesión, leído de la base en cada petición autenticada (#60, ADR-008). El token
+// solo dice QUIÉN es (su id); si sigue activo y qué rol tiene lo dice la base, así una
+// desactivación, un borrado o un cambio de rol se aplican desde la siguiente petición.
+// Devuelve null si el empleado ya no existe (también si se borró: el modelo es paranoid) o si está
+// inactivo.
+//
+// Es una consulta por clave primaria, de las más baratas que hay. Por eso no lleva caché: una caché
+// volvería a abrir la ventana en la que un empleado desactivado sigue operando. Si algún día los
+// permisos pasan a la base (#87), la caché corta del ADR-008 sería para el mapa rol → permisos.
+//
+// #191 (cierre de sesión real) puede agregar aquí la comparación de la versión de sesión del token
+// con la de la base, sin tocar las rutas.
+async function empleadoDeLaSesion(payload) {
+    const id = Number(payload?.id);
+    if (!Number.isInteger(id) || id <= 0) return null;
+
+    const empleado = await Empleado.findByPk(id, { attributes: ['id', 'nombre', 'ci', 'rol', 'activo'] });
+    if (!empleado || !empleado.activo) return null;
+
+    return { id: empleado.id, nombre: empleado.nombre, ci: empleado.ci, rol: empleado.rol };
+}
+
 module.exports = {
-    login
+    login,
+    empleadoDeLaSesion
 };

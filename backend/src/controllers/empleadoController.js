@@ -14,6 +14,8 @@ async function crearEmpleado(req, res, next) {
     }
 }
 
+// Los datos vienen de la base (authenticate, #60), no del token: si el admin le cambió el rol, aquí
+// ya sale el nuevo
 async function obtenerPerfil(req, res, next) {
     try {
         if (!req.empleado) {
