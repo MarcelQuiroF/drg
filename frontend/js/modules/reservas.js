@@ -7,6 +7,7 @@ import {
     fechaLocalISO,
     horaLocal
 } from '../utils.js';
+import { coincideCliente, nombreVisible } from '../cliente.js';
 
 let RESERVA_ID_PARA_ELIMINAR = null;
 let ID_RESERVA_EDICION = null;
@@ -23,16 +24,15 @@ const filtrarClientes = (termino) => {
         return;
     }
 
-    const filtrados = TODOS_LOS_CLIENTES.filter(
-        (c) => c.nombre.toLowerCase().includes(query) || (c.telefono && c.telefono.includes(query))
-    );
+    // Un cliente creado en la caja (Dragomonedas, #164) puede no tener nombre: se busca y se muestra por su número
+    const filtrados = TODOS_LOS_CLIENTES.filter((c) => coincideCliente(c, query));
 
     if (filtrados.length > 0) {
         resultsContainer.innerHTML = filtrados
             .map(
                 (c) => `
-            <div class="search-option-item" data-id="${Number(c.id)}" data-nombre="${escaparHTML(c.nombre)}" data-telf="${escaparHTML(c.telefono || '')}">
-                ${escaparHTML(c.nombre)}
+            <div class="search-option-item" data-id="${Number(c.id)}" data-nombre="${escaparHTML(nombreVisible(c))}" data-telf="${escaparHTML(c.telefono || '')}">
+                ${escaparHTML(nombreVisible(c))}
                 <span>(${escaparHTML(c.telefono || 'Sin teléfono')})</span>
             </div>
         `
@@ -46,7 +46,7 @@ const filtrarClientes = (termino) => {
 };
 
 const seleccionarCliente = (id, nombre, telf) => {
-    const displayTelf = telf ? ` (${telf})` : '';
+    const displayTelf = telf && telf !== nombre ? ` (${telf})` : '';
     document.getElementById('cliente-search').value = `${nombre}${displayTelf}`;
     document.getElementById('cliente-select-id').value = id;
 
@@ -111,7 +111,7 @@ const abrirModalReserva = async (idReserva = null) => {
                 const data = await res.json();
 
                 if (data.Cliente) {
-                    const textoCliente = `${data.Cliente.nombre} (${data.Cliente.telefono || 'Sin tel.'})`;
+                    const textoCliente = `${nombreVisible(data.Cliente)} (${data.Cliente.telefono || 'Sin tel.'})`;
                     document.getElementById('cliente-search').value = textoCliente;
                     document.getElementById('cliente-select-id').value = data.cliente_id;
                 }
@@ -403,7 +403,7 @@ async function actualizarListaClientes(idParaSeleccionar = null) {
             if (idParaSeleccionar) {
                 const nuevo = TODOS_LOS_CLIENTES.find((c) => c.id === Number(idParaSeleccionar));
                 if (nuevo) {
-                    seleccionarCliente(nuevo.id, nuevo.nombre, nuevo.telefono);
+                    seleccionarCliente(nuevo.id, nombreVisible(nuevo), nuevo.telefono);
                 }
             }
         }
@@ -476,7 +476,7 @@ const renderizarReservas = async (tbody, reservas) => {
         tr.innerHTML = `
             <td>
                 <div class="client-info-cell">
-                    <span class="client-name">${escaparHTML(reserva.Cliente ? reserva.Cliente.nombre : 'Sin Nombre')}</span>
+                    <span class="client-name">${escaparHTML(reserva.Cliente ? nombreVisible(reserva.Cliente) : 'Sin Nombre')}</span>
                     <span class="client-phone">(${escaparHTML(reserva.Cliente ? reserva.Cliente.telefono : 'N/A')})</span>
                 </div>
             </td>
@@ -499,7 +499,7 @@ const renderizarReservas = async (tbody, reservas) => {
 
         tr.querySelector('.btn-editar').addEventListener('click', () => abrirModalReserva(reserva.id));
         tr.querySelector('.btn-eliminar').addEventListener('click', () =>
-            prepararEliminacionReserva(reserva.id, reserva.Cliente?.nombre)
+            prepararEliminacionReserva(reserva.id, reserva.Cliente ? nombreVisible(reserva.Cliente) : '')
         );
         tbody.appendChild(tr);
     });

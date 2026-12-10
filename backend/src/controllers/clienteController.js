@@ -25,6 +25,11 @@ async function listar(req, res, next) {
 
 async function actualizar(req, res, next) {
     try {
+        // El nombre es opcional desde #164 (la caja crea clientes solo con su número), pero el que
+        // ya tiene uno no se puede vaciar desde la pantalla de clientes.
+        if (req.body && 'nombre' in req.body && !req.body.nombre) {
+            return res.status(httpCodes.BAD_REQUEST.code).json({ message: 'El nombre no puede quedar vacío.' });
+        }
         const actualizado = await clienteService.actualizarCliente(req.params.id, req.body);
         if (!actualizado) return res.status(httpCodes.NOT_FOUND.code).json({ message: 'Cliente no encontrado.' });
         res.status(httpCodes.OK.code).json(actualizado);

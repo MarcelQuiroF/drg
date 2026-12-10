@@ -7,7 +7,9 @@ const REGLAS_UNICAS = {
     asistencia_una_llegada_por_dia: 'El empleado ya registró su llegada hoy.',
     // RF-22, #34: un solo día abierto a la vez y una jornada por fecha
     jornada_una_abierta: 'Ya hay un día abierto.',
-    jornada_un_dia_por_fecha: 'El día de hoy ya se abrió. Para corregir un día cerrado, el administrador lo reabre.'
+    jornada_un_dia_por_fecha: 'El día de hoy ya se abrió. Para corregir un día cerrado, el administrador lo reabre.',
+    // #164: un número de teléfono = un cliente vigente
+    cliente_telefono_unico: 'Ya existe un cliente con ese teléfono.'
 };
 
 function notFoundHandler(req, res, next) {
