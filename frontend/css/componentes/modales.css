@@ -124,3 +124,97 @@
 #notification-title.titulo-exito {
     color: var(--color-exito);
 }
+
+/* El diálogo de puntos vive fuera de la vista del POS y usa la capa superior del navegador. */
+.puntos-tras-cobro {
+    margin: auto;
+    width: min(95%, 34rem);
+    max-height: 90dvh;
+    padding: 20px;
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    background-color: var(--color-surface);
+    color: var(--color-text-primary);
+    box-shadow: 0 10px 30px var(--negro-a30);
+}
+
+.puntos-tras-cobro::backdrop {
+    background-color: var(--negro-a60);
+}
+
+.puntos-aviso-cobro {
+    margin-block: 8px 12px;
+    color: var(--color-text-secondary);
+}
+
+.puntos-aviso-con-vuelto {
+    padding: 10px;
+    border-inline-start: 4px solid var(--color-exito);
+    border-radius: 4px;
+    background-color: var(--color-exito-fondo);
+    color: var(--color-text-primary);
+    font-weight: 600;
+}
+
+.puntos-tras-cobro fieldset {
+    border: 0;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+}
+
+.puntos-filas {
+    display: grid;
+    gap: 12px;
+    margin: 12px 0;
+}
+
+.puntos-fila {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 4px 8px;
+}
+
+.puntos-fila input {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    padding: 8px;
+    border: 1px solid var(--color-border);
+    border-radius: 6px;
+    background-color: var(--color-bg);
+    color: var(--color-text-primary);
+}
+
+.puntos-fila small {
+    grid-column: 1 / -1;
+    color: var(--color-text-secondary);
+}
+
+.puntos-fila button {
+    margin: 0;
+}
+
+.puntos-resumen ul {
+    padding-inline-start: 1.5em;
+}
+
+.puntos-acciones {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 16px;
+}
+
+.puntos-acciones .btn-primary {
+    width: auto;
+}
+
+dialog.puntos-tras-cobro [hidden] {
+    display: none;
+}
+
+.puntos-tras-cobro button:disabled {
+    cursor: default;
+    opacity: 0.65;
+}

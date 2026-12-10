@@ -241,6 +241,36 @@
         </div>
 </div>
 
+    <template id="plantilla-puntos-tras-cobro">
+        <dialog class="puntos-tras-cobro" aria-labelledby="puntos-tras-cobro-titulo" aria-describedby="puntos-aviso-cobro">
+            <h2 id="puntos-tras-cobro-titulo">Asignar Dragomonedas</h2>
+            <p id="puntos-aviso-cobro" class="puntos-aviso-cobro"></p>
+            <form novalidate>
+                <fieldset aria-label="Números y puntos">
+                    <div class="puntos-filas"></div>
+                    <button type="button" class="btn-secondary puntos-agregar">+ Otro número</button>
+                </fieldset>
+                <p class="error-text-visible" role="alert" hidden></p>
+                <div class="puntos-resumen" hidden>
+                    <h3>Dragomonedas asignadas</h3>
+                    <ul></ul>
+                </div>
+                <div class="puntos-acciones">
+                    <button type="button" class="btn-secondary puntos-cerrar">Omitir</button>
+                    <button type="submit" class="btn-primary">Guardar</button>
+                </div>
+            </form>
+        </dialog>
+    </template>
+    <template id="plantilla-puntos-fila">
+        <div class="puntos-fila">
+            <label>Celular <input type="tel" name="telefono"></label>
+            <label>Puntos <input type="number" name="puntos" min="1" step="1" inputmode="numeric"></label>
+            <button type="button" class="btn-secondary">Quitar</button>
+            <small role="status"></small>
+        </div>
+    </template>
+
     <script type="module" src="../js/main.js"></script>
 </body>
 </html>
