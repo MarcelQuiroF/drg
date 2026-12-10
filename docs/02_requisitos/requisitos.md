@@ -1,6 +1,6 @@
 # Requisitos de DRG – Mesa Dragón
 
-> **Versión 0.4 · 25/11/2026 · Estado: revisado por Marcelo; pendiente de validar con el dueño (presentación del MVP, 10/12/2026).**
+> **Versión 0.5 · 10/12/2026 · Estado: revisado por Marcelo; pendiente de validar con el dueño (presentación del MVP, 10/12/2026).**
 > Reconstruidos a partir de los documentos del equipo original (ver [Fuentes en el contexto del negocio](../01_negocio/contexto.md#fuentes)). Se reescribieron para que cada requisito sea **uno solo, verificable y con su fuente**. Donde los documentos se contradicen o falta un dato, el requisito remite a una pregunta (`P-xx`) de [`preguntas-dueno.md`](preguntas-dueno.md).
 > El estado de cada requisito en el sistema actual está en [`matriz-brechas.md`](matriz-brechas.md).
 
@@ -129,6 +129,18 @@
 | RF-58 | El administrador activa o desactiva los **permisos** del cajero y del mesero desde el panel de administración, sin cambiar el código. Los cambios quedan registrados (RN-17) | M1 | D | pendiente (P-22) |
 | RF-54 | La base de datos se respalda de forma automática; el administrador ve la fecha del último respaldo y puede lanzar uno a mano (P-14) | E2 (admin 11) | I | pendiente |
 
+### 1.11 Dragomonedas (puntos de fidelidad)
+
+> Módulo nuevo (P-17). El núcleo (RF-59 y RF-60 en parte) ya está en `main` desde #164. Las pantallas, la carga masiva y la consulta del cliente están planeadas y todavía no existen. **Todo lo de esta sección es un valor de prueba** hasta que el dueño responda (P-24 a P-28 en [`preguntas-dueno.md`](preguntas-dueno.md)). El nombre "Dragomonedas" también está por confirmar; en el código todo se llama `puntos`. Decisión de diseño: [ADR-011](../03_diseno/adr/011-historial-de-puntos.md).
+
+| Código | Requisito | Fuente | Prioridad | Validado |
+|--------|-----------|--------|:---------:|----------|
+| RF-59 | **Después de un cobro**, el cajero o el mesero puede sumar Dragomonedas a **uno o varios números de celular**, con una cantidad de puntos para cada uno, o tocar "Omitir". Asignar puntos nunca cambia ni deshace el cobro (ADR-011). El administrador también puede asignar | Marcelo 09/12 (P-17) | D | prueba |
+| RF-60 | Toda Dragomoneda queda registrada en un **historial que nunca se edita ni se borra**: quién la movió, cuándo, a qué número y a qué cobro. El administrador **ajusta** el saldo de un número (sumar o restar, con motivo) y **revierte** un movimiento; una corrección es siempre otro movimiento. Un saldo nunca queda negativo | Marcelo 09/12 (P-17) | D | prueba |
+| RF-61 | El administrador decide con un **sí/no** si el cajero puede usar la **carga masiva**: la opción "Puntos" de la pantalla del cajero, para sumar puntos a varios números de una vez sin que haya un cobro (por ejemplo, los participantes de un torneo). El administrador siempre puede usarla. Apagada por defecto | Marcelo 09/12 (P-17) | D | prueba (Marcelo 09/12). ⚠ ¿El cajero solo suma o también resta? (P-25) |
+| RF-62 | El administrador ve la lista de clientes con su saldo, el historial de cada uno y un **control de operaciones** (quién asignó cuántos puntos y a qué cobro), para detectar abusos del personal | Marcelo 09/12 (P-17) | D | prueba |
+| RF-63 | El cliente consulta **su saldo** desde su celular, con su número y sin iniciar sesión, en una **aplicación web instalable (PWA)** con el estilo de la landing. Solo ve el saldo: ni nombre ni historial. Depende de que el sistema esté accesible desde internet (ADR-010) | Marcelo 09/12 (P-17) | D | prueba (Marcelo 09/12). ⚠ ¿Basta el número o hace falta un PIN? (P-26) |
+
 ---
 
 ## 2. Reglas de negocio
@@ -153,6 +165,11 @@
 | RN-16 | **El mesero y el cajero tienen casi los mismos permisos:** cualquiera de los dos tiene que poder abrir el sistema, cobrar y cambiar los tiempos de reserva si el otro se atrasa. Las diferencias son pocas y están listadas en la [matriz de permisos](../03_diseno/permisos.md) | M1 | Marcelo 25/11 |
 | RN-17 | **El administrador tiene siempre todos los permisos** y no se le puede quitar ninguno, ni siquiera él mismo. Un permiso nuevo lo tiene automáticamente | M1 | Marcelo 25/11 |
 | RN-18 | **Siempre hay al menos un administrador activo:** no se le puede quitar el rol `ADMIN` ni desactivar al último administrador activo. Para cambiar de administrador, primero se le da el rol a otro empleado (#109) | M1 | Marcelo 25/11 |
+| RN-19 | **Los puntos los pone una persona, no una fórmula:** no hay una regla de "X puntos por cada Bs pagado". Quien asigna escribe la cantidad por número, con un tope por número y un tope de números por cobro. Valores de prueba: **100 puntos** y **10 números** (se cambian en `configuracion`, solo el administrador) | Marcelo 09/12 (P-17) | prueba (P-24) |
+| RN-20 | **Sin canje y sin vencimiento:** por ahora las Dragomonedas solo se acumulan. No se pueden canjear y no vencen. Para qué servirán (premios, descuentos) queda sin definir. El modelo permite agregar el canje después sin migrar datos | Marcelo 09/12 (P-17) | Marcelo 09/12. ⚠ pendiente de definir con el dueño (para qué sirven los puntos) |
+| RN-21 | **Un puntaje, un cobro real:** las Dragomonedas de una asignación salen de un **cobro del día abierto y no anulado**. Un número recibe puntos **una sola vez por cobro**, aunque después se revierta. Cobrar sin pago (cerrar una cuenta en cero) no da puntos. Un cobro de un día ya cerrado se compensa con un ajuste del administrador | Marcelo 09/12 (P-17) | prueba (propuesta del plan) |
+| RN-22 | **Anular un cobro revierte sus puntos**, en la misma operación. Si el cliente ya tiene menos de lo que recibió, se revierte lo que tiene y la anulación se hace igual: **un saldo de puntos nunca impide corregir dinero** | Marcelo 09/12 (P-17) | prueba (propuesta del plan) |
+| RN-23 | **Un cliente es su número de celular:** se guarda sin espacios ni prefijo (`71234567`), un número es un solo cliente (el mismo que usa para reservar) y, para los puntos, tiene que ser un **celular boliviano de 8 dígitos** que empieza con 6 o 7. Un cliente con Dragomonedas no se borra. La consulta del cliente solo devuelve el saldo, y un número que no existe responde 0 para no revelar quién es cliente | Marcelo 09/12 (P-17) | prueba (P-26, P-27) |
 
 ---
 
@@ -181,7 +198,8 @@
 | Proveedores, compras e inventario de cocina (stock) | Excluido en DW. IR §5.1 hablaba de "validar stock", pero el negocio no lleva inventario: se usa el estado "agotado" (RF-33) |
 | Facturación | El negocio no factura (E1). Confirmado: totalmente fuera de la primera entrega (RF-24) |
 | Reservas hechas por el propio cliente | RN-03: las registra el personal. CU del TECII ("Solicitar reserva de mesa" por el cliente) se descarta salvo que el dueño diga lo contrario |
-| Calificaciones, ruleta, "dragomonedas" | Ideas sueltas de la entrevista, no requisitos (P-17) |
+| Calificaciones y ruleta | Ideas sueltas de la entrevista, no requisitos (P-17) |
+| Canje y vencimiento de Dragomonedas, dar de baja un número a pedido del cliente, avisos por WhatsApp | Marcelo 09/12: por ahora solo se acumulan (RN-20). Dependen de qué quiera el dueño para los puntos (P-17) |
 
 ## Historial
 
@@ -191,3 +209,4 @@
 | 0.2 | 25/11/2026 | Respuestas de Marcelo (fuente M1): nueva tabla de atrasos (RN-01), tamaños de juego (RF-57), mover órdenes (RF-55), reabrir el día (RF-56), descuentos sin tope (RN-06); descartados RF-04, RF-05 y RF-16 |
 | 0.3 | 25/11/2026 | Matriz de permisos (issue #9): nuevas RN-16 (mesero y cajero con casi los mismos permisos) y RN-17 (el administrador tiene todos los permisos); RF-17 y RF-22 incluyen al mesero; nuevo RF-58 (editar permisos desde el panel, pendiente de P-22) |
 | 0.4 | 25/11/2026 | Nueva RN-18 (siempre hay al menos un administrador activo), decidida por Marcelo en #109 |
+| 0.5 | 10/12/2026 | Módulo de Dragomonedas (issue #166): RF-59 a RF-63 y RN-19 a RN-23, con valores de prueba hasta confirmarlos con el dueño (P-24 a P-28). El núcleo está en `main` desde #164 |

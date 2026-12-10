@@ -140,11 +140,41 @@ Mostrarle la lista de requisitos marcados como **I** (imprescindibles) y pedirle
 - ¿Quiere registrar clientes solo para reservas, o también para saber quién viene seguido?
 - ¿Qué son las "dragomonedas"? ¿Es un programa de puntos que le interesa tener en el sistema?
 *Por qué:* el análisis de frecuencia de visitas (DW) necesita identificar al cliente; hoy no se hace.
+- ⚠ **Respuesta provisional de Marcelo** *(09/12/2026)*: sí, un programa de puntos, las **Dragomonedas**, con las reglas de RF-59 a RF-63 y RN-19 a RN-23. Se confirman con el dueño el 10/12 junto con las preguntas P-24 a P-28 y el **nombre** ("Dragomonedas" sale de la entrevista; si el dueño prefiere otro, es un texto que se cambia en un solo lugar).
+- ⚠ **Para qué servirían los puntos** (canje por qué y cuántos): sin definir, a propósito. Por ahora solo se acumulan (RN-20) y eso define la siguiente etapa.
+- ⚠ **El sistema en internet** (ADR-010): la consulta del cliente (RF-63) solo funciona si el sistema está accesible desde internet. El dueño tiene que aceptar que cobrar dependa de internet y decidir quién paga y es dueño del servidor y del dominio (ya está en P-13).
 
 **P-18 · Catálogo de juegos por QR**
 - ¿El cliente debe ver también los juegos que no están disponibles (por ejemplo, prestados o en reparación)?
 - ¿El QR de la mesa debería mostrar también el menú de comida, o el menú sigue en Canva/PDF?
 *Por qué:* RF-40 y RN-13.
+
+**P-24 · Topes de las Dragomonedas** *(agregada el 10/12/2026)*
+- ¿Cuántos puntos como máximo se le pueden dar a **un número en un cobro**? ¿Y a cuántos **números** a la vez en un cobro?
+*Por qué:* RN-19. No hay una fórmula por Bs: el cajero escribe la cantidad, y el tope evita que un error de tipeo regale 1000 puntos.
+*Propuesta (valor de prueba):* 100 puntos por número y 10 números por cobro. Son claves de configuración que cambia el administrador.
+
+**P-25 · Carga masiva de Dragomonedas** *(agregada el 10/12/2026)*
+- Cuando el administrador habilita la carga masiva para el cajero, ¿el cajero solo **suma** puntos, o también puede **restar**?
+- ¿Para qué se usaría? (torneos, premios, tarjetas de papel…)
+*Por qué:* RF-61. Restar es más delicado: es la forma de quitarle puntos a un cliente.
+*Propuesta:* el cajero solo suma; restar es del administrador.
+
+**P-26 · Privacidad de las Dragomonedas** *(agregada el 10/12/2026)*
+- ¿Basta con el número de celular para consultar el saldo, o prefiere un **PIN** corto?
+- ¿Aprueba el aviso de qué se guarda y para qué? (el cajero pregunta "¿quiere sumar Dragomonedas a su número?" y la PWA lo explica)
+*Por qué:* RF-63 y RN-23. Con solo el número, alguien podría probar números ajenos para ver su saldo; el límite de consultas lo hace muy lento y lo único que obtiene es un número de puntos.
+*Propuesta:* solo el número, sin nombre ni historial en la consulta, y un aviso corto que el dueño aprueba.
+
+**P-27 · Números extranjeros** *(agregada el 10/12/2026)*
+- ¿Se aceptan números de otro país para las Dragomonedas (turistas), o solo celulares bolivianos?
+*Por qué:* RN-23. Las reservas ya aceptan cualquier número de 7 a 15 dígitos (llegan por WhatsApp), pero los puntos aceptan solo un celular boliviano de 8 dígitos que empieza con 6 o 7.
+*Propuesta:* solo celulares bolivianos.
+
+**P-28 · Puntos que ya existen hoy** *(agregada el 10/12/2026)*
+- ¿Ya hay Dragomonedas en papel, tarjetas o en el Excel que haya que cargar al empezar?
+*Por qué:* si existen, se cargan con la carga masiva (RF-61) al arrancar y hace falta saber de dónde salen para anotarlo en el motivo.
+*Propuesta:* arrancar todos en cero.
 
 ## F. Control y entrega
 
@@ -188,13 +218,18 @@ Mostrarle la lista de requisitos marcados como **I** (imprescindibles) y pedirle
 | P-14 Respaldos | Pendiente | — | — |
 | P-15 Excel actuales | Pendiente | — | — |
 | P-16 Mesas | Las mesas como tarjetas ya fueron aceptadas en un semestre anterior: **no hace falta plano**. El estado "sucia" no se usa. Cantidad de pisos y mesas: pendiente | M | RF-04 y RF-05 descartados |
-| P-17 Clientes frecuentes | Pendiente | — | — |
+| P-17 Clientes frecuentes | Programa de puntos (Dragomonedas), con las reglas de RF-59 a RF-63. Nombre y para qué sirven los puntos: pendiente | Prueba (Marcelo 09/12) | RF-59 a RF-63, RN-19 a RN-23 |
 | P-18 Catálogo por QR | Pendiente | — | — |
 | P-19 Bitácora | Pendiente | — | — |
 | P-20 Piloto y entrega | Pendiente | — | — |
 | P-21 Quién borra órdenes | Pendiente. Mientras tanto, los 3 roles (como hoy). Relacionado: Marcelo decidió que **el mesero también cobra** y que mesero y cajero tienen casi los mismos permisos | M (cobro) · resto pendiente | RF-17, RF-22, **RN-16 nueva**, RF-52 |
 | P-22 Editar permisos desde el panel | Pendiente | — | RF-58, RN-16, RN-17 |
 | P-23 Juegos con precio distinto al de su etiqueta | Pendiente. Mientras tanto, sin excepciones (ADR-007) | Prueba | RF-57, RN-04 |
+| P-24 Topes de las Dragomonedas | Pendiente. Mientras tanto, 100 puntos por número y 10 números por cobro | Prueba | RN-19 |
+| P-25 Carga masiva: ¿el cajero resta? | Pendiente. Mientras tanto, el cajero solo suma | Prueba | RF-61 |
+| P-26 Privacidad: ¿número o PIN? | Pendiente. Mientras tanto, solo el número | Prueba | RF-63, RN-23 |
+| P-27 Números extranjeros | Pendiente. Mientras tanto, solo celulares bolivianos | Prueba | RN-23 |
+| P-28 Puntos que ya existen | Pendiente. Mientras tanto, todos en cero | Prueba | RF-61 |
 
 **Requisito nuevo sin pregunta:** mover una orden abierta a otra mesa (RF-55), para cuando un grupo chico ocupa una mesa grande y llega un grupo más grande. La mesa de destino tiene que estar libre y sin reserva próxima (RN-15).
 
@@ -215,4 +250,5 @@ Lista corta para la presentación del MVP al dueño, en orden de importancia:
 11. **P-13 a P-15** · Equipos del local, respaldos y los Excel actuales.
 12. **P-16** · ¿Cuántos pisos y mesas hay hoy?
 13. **P-17 a P-20** · Clientes frecuentes, catálogo por QR, bitácora, piloto y entrega.
+    - **Dragomonedas (P-17, P-24 a P-28):** confirmar las reglas de RF-59 a RF-63 y RN-19 a RN-23: el nombre, los topes (prueba: 100 puntos por número y 10 números por cobro), si el cajero resta en la carga masiva, si basta el número o hace falta un PIN, si se aceptan números extranjeros y si ya hay puntos que cargar. Y para qué servirán los puntos (por ahora no hay canje).
 14. **Confirmar con el dueño** las respuestas de Marcelo, sobre todo la tabla de atrasos (RN-01) y los descuentos sin tope (RN-06).
