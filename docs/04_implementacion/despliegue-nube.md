@@ -1,0 +1,956 @@
+# Guía de despliegue en la nube (accesible desde internet)
+
+> Versión 0.1 · 10/12/2026 · Issue #182 · S-3 del [ADR-010](../03_diseno/adr/010-despliegue-internet.md)
+> **Estado:** borrador. Los comandos de Ubuntu y Oracle Cloud (secciones 3, 4 y 8) salen de una instancia de prueba que sí se montó y se probó en vivo. La **configuración de Nginx** se probó contra una aplicación de mentira (límites, redirecciones, 404, la IP real) y los **scripts** pasaron `shellcheck`, pero **nada se ejecutó todavía en un servidor real con certificado y base de datos**: la sección 15 lista lo que falta probar. Hasta entonces, léela como una receta por verificar, no como una receta garantizada.
+
+Esta guía deja DRG funcionando en **un servidor en la nube con HTTPS**, junto con la landing y la PWA de Dragomonedas, y explica **por qué** se hace cada cosa. No reemplaza a la [guía de instalación](instalacion.md): esa deja el sistema corriendo en una PC de desarrollo; esta lo prepara para que lo vea internet.
+
+> Todo lo que parezca un dato real (dominio, IP, contraseñas, llaves) es un **marcador de lugar**. **Nunca** se escribe un dato real en este repositorio: el repo es público.
+
+## Índice
+
+0. [Qué decide el dueño y qué decidimos nosotros](#0-qué-decide-el-dueño-y-qué-decidimos-nosotros)
+1. [Cómo queda armado](#1-cómo-queda-armado)
+2. [Dominio, subdominios y DNS](#2-dominio-subdominios-y-dns)
+3. [Crear el servidor (Oracle Cloud)](#3-crear-el-servidor-oracle-cloud)
+4. [Instalar lo que necesita DRG](#4-instalar-lo-que-necesita-drg)
+5. [Primer arranque, con el servidor todavía cerrado](#5-primer-arranque-con-el-servidor-todavía-cerrado)
+6. [Nginx: HTTPS, límites y la IP real](#6-nginx-https-límites-y-la-ip-real)
+7. [Servir el sistema, la landing y la PWA de puntos](#7-servir-el-sistema-la-landing-y-la-pwa-de-puntos)
+8. [Firewall en dos capas](#8-firewall-en-dos-capas)
+9. [Respaldos de PostgreSQL](#9-respaldos-de-postgresql)
+10. [Restaurar un respaldo](#10-restaurar-un-respaldo)
+11. [Actualizar después de un merge](#11-actualizar-después-de-un-merge)
+12. [Antes de abrir al público](#12-antes-de-abrir-al-público)
+13. [Mantenimiento y si algo falla](#13-mantenimiento-y-si-algo-falla)
+14. [Pausar o eliminar el servidor](#14-pausar-o-eliminar-el-servidor)
+15. [Qué falta probar en un servidor real](#15-qué-falta-probar-en-un-servidor-real)
+
+---
+
+## 0. Qué decide el dueño y qué decidimos nosotros
+
+El ADR-010 sigue en estado **Propuesto**: mientras el dueño no lo acepte, el que rige es el ADR-003 (PC del local, sin internet). Esta guía se puede seguir para una instancia de prueba con datos ficticios, pero **no para datos reales** hasta que esto esté respondido:
+
+| Tema | Estado |
+|------|--------|
+| ¿El dueño acepta que cobrar dependa de internet? (si se corta, se cobra en Excel hasta que vuelva) | ⚠ pendiente de definir con el dueño |
+| ¿De quién son el servidor y el dominio, y quién paga? | ⚠ pendiente de definir con el dueño |
+| Dominio definitivo (puede ser `orelqu.com` de Marcelo mientras tanto, o uno del negocio) | ⚠ pendiente de definir con el dueño |
+| Dónde se guarda la copia de los respaldos y quién la revisa (P-14) | ⚠ pendiente de definir con el dueño |
+| Cuántos respaldos se conservan (la guía usa 14 diarios y 12 mensuales, valores de prueba del ADR-004) | ⚠ pendiente de definir con el dueño |
+| Qué hace el café si se corta internet (sección 12.4) | ⚠ pendiente de definir con el dueño |
+
+Lo técnico sí está decidido en el ADR-010: servidor en la nube, HTTPS, Nginx delante de Node, PostgreSQL solo en `localhost`, firewall en dos capas.
+
+## 1. Cómo queda armado
+
+```
+                 Internet
+                    │
+        ┌───────────┴────────────┐
+        │  NSG del proveedor     │  capa 1: solo 22, 80 y 443
+        │  iptables de Ubuntu    │  capa 2: lo mismo, dentro del servidor
+        └───────────┬────────────┘
+                    │
+              Nginx (:80 → redirige a :443)
+                    │ HTTPS (:443)
+   ┌────────────────┼──────────────────────────┐
+   │                │                          │
+drg.<dominio>   puntos.<dominio>       <dominio> (landing)
+ sistema          solo /puntos/          archivos estáticos
+ (personal)       y 1 ruta de la API     en /var/www/landing
+   │                │
+   └───────┬────────┘
+           ▼
+   Node/Express con pm2 (127.0.0.1:3000)
+           │
+   PostgreSQL 16 (127.0.0.1:5432)
+```
+
+| Decisión | Por qué |
+|----------|---------|
+| **Nginx delante, Node en `127.0.0.1:3000`** | Solo Nginx recibe tráfico de internet. Nginx termina el HTTPS, pone los límites de ritmo y tamaño y es quien manda `Strict-Transport-Security`. |
+| **Un solo servidor y un solo proceso de DRG para el sistema y la PWA** | Es lo que se decidió el 09/12: la PWA lee la misma base, así que no hay copia ni sincronización que mantener. |
+| **Subdominios distintos para el personal y para el público** | El subdominio público (`puntos.`) solo deja pasar `/puntos/` y la ruta de saldo; el login y el panel no se alcanzan desde ahí. Así, aunque alguien comparta o escanee el enlace público, la superficie expuesta es mínima. |
+| **Nube gris (solo DNS) en Cloudflare** | El certificado lo pone Let's Encrypt en nuestro Nginx, y Nginx ve la IP real del visitante. Con la nube naranja habría que configurar las IP de Cloudflare como confiables y repetir el cuidado de la sección 6.3. |
+| **`iptables` y no `ufw`** | La imagen de Ubuntu de Oracle ya trae reglas de `iptables`; mezclar `ufw` encima crea dos conjuntos de reglas que se pisan. |
+| **PostgreSQL 16, Node 26** | Son las versiones del CI y del repo (`.nvmrc`, `engines`). |
+| **pm2 como usuario normal, no root** | Reinicia la app si se cae o si se reinicia el servidor, y un fallo no corre con permisos de root. |
+| **No `NODE_ENV=production`** | DRG usa la misma configuración en desarrollo y producción: se corre exactamente el camino que prueba el CI. |
+
+## 2. Dominio, subdominios y DNS
+
+Nombres que usa esta guía (reemplázalos al copiar):
+
+| Para qué | Nombre en la guía | Ejemplo con el dominio de Marcelo |
+|----------|-------------------|-----------------------------------|
+| Sistema del personal (POS, admin) | `drg.midominio.example` | `drg.orelqu.com` |
+| PWA de Dragomonedas (clientes) | `puntos.midominio.example` | `puntos.orelqu.com` |
+| Landing | `midominio.example` | `mesadragon.orelqu.com` mientras el dominio sea el de Marcelo |
+
+- Usa **subdominios de un solo nivel** (`algo.orelqu.com`). Un subdominio de dos niveles (`a.b.orelqu.com`) no lo cubre el certificado gratis de Cloudflare; con la nube gris y Let's Encrypt no importa, pero evita complicaciones.
+- ⚠ Si el dominio definitivo es el del negocio, los nombres cambian y nada más: toda la guía usa los tres nombres de arriba.
+
+**Registros DNS** (en Cloudflare: **DNS → Records → Add record**), los tres de tipo `A`, con la **IP pública reservada** del servidor (sección 3) y la **nube gris** (*DNS only*):
+
+| Tipo | Nombre | Valor | Proxy |
+|------|--------|-------|-------|
+| A | `drg` | IP del servidor | gris |
+| A | `puntos` | IP del servidor | gris |
+| A | `mesadragon` (o el nombre de la landing) | IP del servidor | gris |
+
+Comprueba con `nslookup drg.<dominio>` que ya responde con la IP (puede tardar unos minutos). Let's Encrypt necesita esto **antes** de emitir el certificado (sección 6.2).
+
+**Cuidado con los registros colgados:** si algún día borras el servidor o liberas la IP, borra **antes o junto con eso** los tres registros. Un nombre que apunta a una IP que el proveedor le da después a otra persona es un riesgo real.
+
+**La cuenta de Cloudflare es parte de la seguridad:** quien entre a ella controla adónde apuntan todos los subdominios. Activa la verificación en dos pasos.
+
+## 3. Crear el servidor (Oracle Cloud)
+
+Los pasos de consola ya se probaron en vivo en una instancia de prueba. Aquí van resumidos y con lo que se aprendió; si la consola cambió de nombres, vale la idea, no el menú.
+
+1. **Llave SSH propia** para esta instancia (en Windows, PowerShell):
+
+   ```powershell
+   ssh-keygen -t ed25519 -f $env:USERPROFILE\.ssh\drg-nube -C "drg-nube"
+   ```
+
+   *Porqué:* Ubuntu en Oracle solo acepta llaves, no contraseñas, y una llave por instancia se puede revocar sin afectar a las demás. La privada no se comparte ni se sube a ningún lado.
+
+2. **NSG propio y vacío** (`drg-nube`) en la VCN del proyecto. *Porqué vacío:* el puerto 80 y el 443 no deben existir hacia internet hasta la sección 12. Las reglas del NSG se **suman** a las de la Security List (que trae 22 e ICMP), no se anulan.
+
+3. **Crear la instancia:**
+
+   | Campo | Valor |
+   |-------|-------|
+   | Imagen | **Canonical Ubuntu 24.04** (para ARM, la versión *aarch64*). **La normal, no la «Minimal»**: la Minimal trae menos programas y esta guía asume la normal. |
+   | Shape | `VM.Standard.A1.Flex`, **1 OCPU y 6 GB** alcanzan para DRG, PostgreSQL y Nginx |
+   | Subred | la pública, con el NSG `drg-nube` marcado |
+   | SSH | pegar la llave **pública** (`drg-nube.pub`) |
+
+   Si sale «Out of capacity», reintentar con la OCI CLI. El usuario de Ubuntu se llama **`ubuntu`** y tiene `sudo` sin contraseña.
+
+4. **Reservar la IP pública.** Una IP automática se pierde si se termina la instancia; la reservada no, y es la que apuntan los DNS. En la VNIC primaria → IPv4 addresses → editar → *Reserved public IP* → crear una nueva (`drg-nube-ip`). Anota la IP (en esta guía, `IP_SERVIDOR`).
+
+5. Comprueba la conexión:
+
+   ```powershell
+   ssh -i $env:USERPROFILE\.ssh\drg-nube ubuntu@IP_SERVIDOR
+   ```
+
+### 3.1 Endurecer el acceso por SSH
+
+Ya dentro del servidor:
+
+```bash
+sudo sshd -T | grep -Ei '^(passwordauthentication|permitrootlogin)'
+```
+
+Debe decir `passwordauthentication no` y `permitrootlogin` en `no` o `prohibit-password`. Si no, créale un archivo en `/etc/ssh/sshd_config.d/` con `PasswordAuthentication no` y `PermitRootLogin no`, y recarga con `sudo systemctl reload ssh`. *Porqué:* con el servidor en internet, el puerto 22 recibe intentos de contraseña de bots todo el día; sin contraseñas habilitadas, ese ruido no puede entrar.
+
+Opcional pero recomendable: `sudo apt-get install -y fail2ban` (su configuración por defecto ya vigila SSH y bloquea por un rato a quien falla varias veces).
+
+## 4. Instalar lo que necesita DRG
+
+Todo esto se hace con el servidor **todavía cerrado** a internet (solo el 22 abierto).
+
+### 4.1 Paquetes y actualizaciones
+
+```bash
+sudo apt-get update
+sudo DEBIAN_FRONTEND=noninteractive apt-get -y upgrade
+sudo DEBIAN_FRONTEND=noninteractive apt-get -y install \
+  nginx postgresql postgresql-contrib git curl openssl nano xz-utils ca-certificates \
+  build-essential python3 iptables-persistent certbot gnupg
+```
+
+Si pregunta por `iptables-persistent` (guardar las reglas actuales), responde **Yes**.
+
+*Porqué `build-essential` y `python3`:* `bcrypt` puede necesitar compilarse en ARM. *Porqué `certbot`:* es el cliente de Let's Encrypt (sección 6.2).
+
+Las actualizaciones de seguridad automáticas ya vienen activas en Ubuntu (`unattended-upgrades`). Compruébalo:
+
+```bash
+systemctl is-enabled unattended-upgrades    # debe decir "enabled"
+```
+
+*Porqué es importante:* con el servidor en internet, un parche de OpenSSL, Nginx o del kernel no puede esperar a que alguien se acuerde. No se activa el reinicio automático; algunos parches (el kernel) piden reiniciar, y eso se revisa en la sección 13.
+
+### 4.2 Node 26 (con verificación del checksum)
+
+Ubuntu 24.04 trae un Node viejo. El repo exige **26.x**. Se instala desde nodejs.org verificando el checksum, para no depender de repositorios de terceros:
+
+```bash
+cd /tmp
+BASE=https://nodejs.org/dist/latest-v26.x
+curl -fsSLO "$BASE/SHASUMS256.txt"
+ARCH=$(dpkg --print-architecture)               # arm64 en Oracle ARM, amd64 en Intel/AMD
+case "$ARCH" in arm64) NODE_ARCH=arm64 ;; amd64) NODE_ARCH=x64 ;; esac
+ARCHIVO=$(grep -o "node-v26[^ ]*-linux-${NODE_ARCH}\.tar\.xz" SHASUMS256.txt | head -1)
+curl -fsSLO "$BASE/$ARCHIVO"
+grep " $ARCHIVO\$" SHASUMS256.txt | sha256sum -c -      # tiene que decir: OK
+sudo tar -xJf "$ARCHIVO" -C /usr/local --strip-components=1
+rm -f "$ARCHIVO" SHASUMS256.txt
+node -v && npm -v
+sudo npm install -g pm2
+```
+
+### 4.3 PostgreSQL 16, solo en `localhost`
+
+El PostgreSQL de Ubuntu 24.04 es el 16, la versión del ADR-003 y del CI. Crea un **rol propio, sin superusuario, dueño de su base**:
+
+```bash
+CLAVE_DB=$(openssl rand -hex 16)
+sudo -u postgres psql -v ON_ERROR_STOP=1 -c "CREATE ROLE drg LOGIN PASSWORD '$CLAVE_DB'"
+sudo -u postgres psql -v ON_ERROR_STOP=1 -c "CREATE DATABASE mesa_dragon OWNER drg"
+echo "$CLAVE_DB"      # cópiala para el .env del paso 4.5; no la guardes en ningún otro lado
+```
+
+Comprueba que la base **solo escucha en el propio servidor**:
+
+```bash
+sudo ss -ltnp | grep 5432      # debe mostrar 127.0.0.1:5432 (y ::1), nunca 0.0.0.0
+```
+
+*Porqué:* es la regla que más importa para los datos. Si PostgreSQL escucha hacia afuera y alguien abre el puerto por error, la base queda expuesta. Por defecto en Ubuntu escucha solo en `localhost`; **no se cambia `listen_addresses`**, y el 5432 no se abre en ningún firewall.
+*Porqué un rol sin superusuario:* DRG no necesita más. Si alguien explota la app, no puede tocar el resto del servidor de PostgreSQL.
+
+### 4.4 El código
+
+```bash
+git clone https://github.com/MarcelQuiroF/drg.git ~/drg
+cd ~/drg/backend
+npm ci
+```
+
+- `npm ci` instala **exactamente** lo del `package-lock.json` (reproducible, a diferencia de `npm install`).
+- Se instala **con** las dependencias de desarrollo a propósito: `npm run db:preparar` usa `sequelize-cli` (migraciones y seed), que el repo declara como dependencia de desarrollo. Con `--omit=dev` falla con «Cannot find module 'sequelize-cli'» (se descubrió al probar la instancia de prueba).
+- Con npm 11 puede salir un aviso sobre los *install scripts* de `bcrypt` y `@parcel/watcher` (compilan código nativo). Si el login falla después con un error de `bcrypt`, corre `npm install-scripts approve bcrypt` y luego `npm rebuild bcrypt`.
+
+### 4.5 El archivo `.env`
+
+```bash
+cd ~/drg/backend
+cat > .env <<EOF
+PORT=3000
+DATABASE_URL=postgres://drg:${CLAVE_DB}@127.0.0.1:5432/mesa_dragon
+JWT_SECRET=$(openssl rand -hex 32)
+JWT_EXPIRATION=8h
+EOF
+chmod 600 .env
+unset CLAVE_DB
+```
+
+| Variable | Qué se pone | Porqué |
+|----------|-------------|--------|
+| `DATABASE_URL` | la base local del paso 4.3 | Solo `127.0.0.1`. Es obligatoria. |
+| `JWT_SECRET` | 64 caracteres al azar, **generados en el servidor** | Firma las sesiones. Es obligatoria. Quien la conozca puede fabricar tokens: nunca pasa por el repo ni por un chat. |
+| `JWT_EXPIRATION` | `8h` (un turno) | Es el valor por defecto; aquí queda a la vista. |
+| `CORS_ORIGINS` | **vacía** (no se escribe) | Ver abajo. |
+| `PORT` | `3000` | Nginx le hace proxy a este puerto, que **no se abre** en ningún firewall. |
+
+**`CORS_ORIGINS`.** Con este despliegue **no hace falta**: el sistema y la PWA llaman a la API desde su propio origen (Nginx le pasa cada subdominio a la misma app), y CORS solo interviene cuando *otro* origen llama a la API. Sin la variable, solo se aceptan `localhost` y `127.0.0.1`, que en el servidor no sirven a nadie de afuera: es lo más seguro. Si algún día otro sitio tiene que llamar a la API desde el navegador (la landing con datos de la API, o una app web aparte), se agrega **solo ese origen**, completo y sin ruta: `CORS_ORIGINS=https://puntos.midominio.example`. Un valor mal escrito (con ruta, con `*`) detiene el arranque con un mensaje claro, a propósito.
+
+`backend/.env` está en `.gitignore`. **No se copia al repo ni se pega en una conversación.**
+
+## 5. Primer arranque, con el servidor todavía cerrado
+
+Este orden es deliberado. Las contraseñas del seed (`drg-desarrollo`) son **públicas**, porque el repo es público; los bots recorren todas las IP de internet todo el tiempo. Por eso el sistema solo se abre a internet **después** de cambiarlas, y hasta entonces solo se entra por un túnel SSH.
+
+### 5.1 Crear las tablas y arrancar
+
+```bash
+cd ~/drg/backend
+npm run db:preparar        # crea tablas, aplica migraciones y carga el seed SOLO porque la base está vacía
+pm2 start src/server.js --name drg --cwd ~/drg/backend
+pm2 save
+pm2 startup systemd -u ubuntu --hp /home/ubuntu     # imprime una línea "sudo env PATH=..."
+```
+
+Copia y ejecuta **tal cual** la línea `sudo env PATH=...` que imprime el último comando, y luego:
+
+```bash
+pm2 save
+pm2 status                          # "drg" debe decir online
+curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3000/    # 200
+sudo ss -ltnp | grep 3000           # Node escucha en todas las interfaces: por eso el 3000 no se abre jamás (sección 8)
+```
+
+> **Sobre el seed:** `db:preparar` carga el seed cuando la base no tiene empleados. Es el **único** momento en que se corre en este servidor, y ocurre con el servidor cerrado. Después, `db:preparar` nunca lo vuelve a cargar mientras haya empleados. **Nunca se corre `db:seed:all` a mano ni se reinicia la base «de fábrica» en un servidor con datos reales.** ⚠ Hoy no existe un comando que cree el primer administrador sin cargar el seed: si se quiere, es una issue aparte.
+
+### 5.2 Entrar por un túnel SSH y limpiar el seed
+
+En tu PC, en PowerShell (déjala abierta):
+
+```powershell
+ssh -i $env:USERPROFILE\.ssh\drg-nube -L 8080:127.0.0.1:3000 ubuntu@IP_SERVIDOR
+```
+
+Abre **`http://localhost:8080`**. Es el sistema real, pero por el túnel cifrado de SSH y directo a Node (todavía no hay Nginx).
+
+1. Entra como `ADMIN` con la CI y la contraseña del seed (en [`instalacion.md`, sección 4](instalacion.md#4-primer-ingreso-y-contraseñas-iniciales)).
+2. **Gestionar empleado** → lápiz → escribe una contraseña nueva → **Guardar Empleado**. Hazlo con **los tres** usuarios del seed (ADMIN, CAJERO, MESERO) con contraseñas que **no uses en ningún otro lado**. Es el paso más importante de la guía.
+3. Cierra sesión y comprueba que la contraseña vieja ya no entra.
+4. Los empleados reales los crea el ADMIN desde el mismo panel. Los tres del seed se **desactivan** o se reemplazan (el sistema no deja desactivar al último administrador activo: crea primero al administrador real).
+5. El seed también deja **datos de prueba** (clientes, productos, juegos, mesas y pisos ficticios). Se revisan y se reemplazan por los reales desde el panel antes de abrir. ⚠ Qué se borra y qué se deja lo decide Marcelo con el dueño.
+
+## 6. Nginx: HTTPS, límites y la IP real
+
+### 6.1 Ajustes generales
+
+Crea el archivo de límites, que va en el contexto `http` (por eso está en `conf.d`):
+
+```bash
+sudo tee /etc/nginx/conf.d/drg-limites.conf >/dev/null <<'NGX'
+# Límites de ritmo por IP (zonas compartidas de 10 MB: cabe información de unas 160.000 IP cada una)
+limit_req_zone $binary_remote_addr zone=drg_login:10m   rate=10r/m;
+limit_req_zone $binary_remote_addr zone=drg_publico:10m rate=60r/m;
+limit_req_zone $binary_remote_addr zone=drg_api:10m     rate=30r/s;
+
+# Cuando se pasa del límite: 429 (la app también responde 429 en sus límites)
+limit_req_status 429;
+
+# No anunciar la versión de Nginx en las respuestas ni en las páginas de error
+server_tokens off;
+NGX
+```
+
+**Por qué hay límites en Nginx si la app ya limita** (`limiteDeIntentos` en el login y en la consulta pública, #174 y #170): son **dos capas**. Nginx corta el ritmo bruto **antes** de que la petición llegue a Node, así que un bot que manda miles de peticiones por segundo no gasta CPU de la app ni de PostgreSQL. La app, que conoce las reglas de negocio, sigue haciendo el límite fino (por CI, por número, con espera creciente). Los límites de Nginx son generosos a propósito:
+
+| Zona | Dónde se usa | Valor | Porqué |
+|------|--------------|-------|--------|
+| `drg_login` | `/api/v1/auth/` | 10 por minuto por IP, con ráfaga de 10 | Un empleado inicia sesión pocas veces al día; todo el personal del café comparte **una sola IP pública**, así que no puede ser muy bajo. |
+| `drg_publico` | `/api/v1/publico/puntos` | 60 por minuto por IP, con ráfaga de 20 | La app ya limita a 30 por minuto por IP y 6 por IP y número; Nginx es el techo grueso. ⚠ Los celulares con datos móviles pueden compartir IP (CGNAT): si clientes reales reciben 429, se sube. |
+| `drg_api` | el resto de `/api/v1/` | 30 por segundo por IP, con ráfaga de 60 | Muy por encima del uso humano de un POS; solo frena a un script. |
+
+⚠ Todos son **valores técnicos de prueba**, no reglas del negocio: se ajustan mirando el uso real (`sudo grep ' 429 ' /var/log/nginx/access.log`).
+
+Crea el fragmento que usan todos los `proxy_pass`:
+
+```bash
+sudo mkdir -p /etc/nginx/snippets
+sudo tee /etc/nginx/snippets/drg-proxy.conf >/dev/null <<'NGX'
+proxy_http_version 1.1;
+proxy_set_header Host $host;
+proxy_set_header X-Real-IP $remote_addr;
+# SOBRESCRIBE X-Forwarded-For con la IP que vio Nginx (no la "agrega" a lo que mande el cliente)
+proxy_set_header X-Forwarded-For $remote_addr;
+proxy_set_header X-Forwarded-Proto $scheme;
+proxy_read_timeout 60s;
+NGX
+```
+
+**Cómo se conectan Nginx y la app para saber la IP real** (esto es lo que más se rompe en silencio):
+
+- La app tiene `app.set('trust proxy', 'loopback')` (`backend/src/app.js`, #172). Significa: *solo si la petición llega desde la propia máquina (Nginx), me creo el `X-Forwarded-For`*. Así `req.ip` es la IP del visitante y los límites por IP (login, consulta pública, firma con credenciales) funcionan por visitante.
+- Si Nginx **no** mandara la cabecera, `req.ip` sería siempre `127.0.0.1` y **todos los visitantes compartirían un solo contador**: un bot bloquearía a todo el mundo, incluido el cajero.
+- `X-Forwarded-For $remote_addr` (en lugar de `$proxy_add_x_forwarded_for`) **descarta** lo que el cliente haya escrito en esa cabecera. Un atacante podría mandar `X-Forwarded-For: 1.2.3.4` para cambiar de «IP» en cada petición y esquivar el límite; así no puede.
+- Node escucha en todas las interfaces, pero el puerto 3000 **no está abierto** en el NSG ni en `iptables` (sección 8): nadie de afuera puede llegarle directo y saltarse a Nginx. Ese cierre es parte de esta defensa.
+
+### 6.2 Certificado de Let's Encrypt
+
+Let's Encrypt comprueba que controlas el nombre pidiendo un archivo por HTTP en el puerto 80 (*HTTP-01*). Por eso, **solo para este paso**, se abre el 80 en el NSG y en `iptables` (sección 8), con un Nginx que **no** sirve la app: solo responde a Let's Encrypt y redirige lo demás.
+
+1. Abre el **puerto 80** (sección 8, pasos 1 y 2). Todavía no el 443.
+2. Crea la carpeta de las pruebas de Let's Encrypt y el sitio provisional (cambia los tres nombres por los tuyos, sección 2):
+
+   ```bash
+   sudo mkdir -p /var/www/certbot
+   sudo tee /etc/nginx/sites-available/drg >/dev/null <<'NGX'
+   server {
+       listen 80 default_server;
+       server_name drg.midominio.example puntos.midominio.example midominio.example;
+       location /.well-known/acme-challenge/ { root /var/www/certbot; }
+       location / { return 404; }
+   }
+   NGX
+   sudo ln -sf /etc/nginx/sites-available/drg /etc/nginx/sites-enabled/drg
+   sudo rm -f /etc/nginx/sites-enabled/default
+   sudo nginx -t && sudo systemctl reload nginx
+   ```
+
+3. Pide **un solo certificado para los tres nombres**:
+
+   ```bash
+   sudo certbot certonly --webroot -w /var/www/certbot \
+     -d midominio.example -d drg.midominio.example -d puntos.midominio.example \
+     --deploy-hook "systemctl reload nginx" \
+     -m CORREO_QUE_REVISAS --agree-tos --no-eff-email
+   ```
+
+   Los archivos quedan en `/etc/letsencrypt/live/midominio.example/` (el nombre es el del **primer** `-d`). El correo es para los avisos de vencimiento: pon uno que revises.
+
+4. Comprueba que la **renovación automática** funciona (los certificados duran 90 días y `certbot` instala un temporizador que renueva solo):
+
+   ```bash
+   systemctl list-timers | grep certbot
+   sudo certbot renew --dry-run
+   ```
+
+*Porqué `certonly --webroot` y no `certbot --nginx`:* el complemento de Nginx **reescribe** tus archivos de configuración. Con `certonly` solo obtiene el certificado y la configuración final (6.3 y sección 7) queda en el repo y en tu control, reproducible.
+
+### 6.3 El sitio final
+
+Cuando el certificado exista, la sección 7 da el contenido final de `/etc/nginx/sites-available/drg` (reemplaza al provisional). Allí están, por cada subdominio:
+
+- La redirección de HTTP a HTTPS.
+- **HSTS** (`Strict-Transport-Security`), que se pone **en Nginx y no en la app**, a propósito: lo decidió el PR #180 porque Nginx es quien termina el HTTPS, y si lo mandaran los dos habría dos cabeceras iguales.
+- Los límites de la sección 6.1.
+
+Lo demás (CSP, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`) **ya lo manda la app** con `helmet` (#179). Nginx **no las repite** en los sitios que son la app. Solo en la landing, que Nginx sirve directo desde archivos, hay que ponerlas aquí.
+
+**HSTS, con cuidado.** Esta cabecera le dice al navegador «no entres a este sitio nunca por HTTP» durante el tiempo que indiques, y **no se puede deshacer desde el servidor** hasta que ese tiempo pase.
+
+- Empieza con `max-age=300` (5 minutos). Cuando todo funcione, súbelo a `max-age=31536000` (un año).
+- **No pongas `includeSubDomains` ni `preload`** mientras el dominio sea `orelqu.com`: ese dominio también sirve otros proyectos y sus subdominios quedarían forzados a HTTPS. Si el dominio es del negocio y solo se usa para esto, se reconsidera.
+
+## 7. Servir el sistema, la landing y la PWA de puntos
+
+### 7.1 Las tres piezas
+
+| Subdominio | Qué sirve | Quién entra |
+|------------|-----------|-------------|
+| `drg.midominio.example` | Todo DRG: login, POS, admin, la API completa | El personal |
+| `puntos.midominio.example` | **Solo** `/puntos/` (la PWA, que sirve Express desde `frontend/puntos/`) y `POST /api/v1/publico/puntos` | Los clientes |
+| `midominio.example` | La landing, como archivos estáticos desde `/var/www/landing`, sin Node | El público |
+
+*Porqué `puntos.` no deja pasar el resto:* la PWA solo necesita sus archivos y **una** ruta anónima. Todo lo demás (login, panel, importación de Excel) no tiene por qué existir para un cliente, y lo que no está expuesto no se ataca. Nginx devuelve 404 a cualquier otra ruta de ese subdominio.
+
+*Porqué no hay CORS aquí:* la PWA llama a `/api/v1/publico/puntos` **en su propio subdominio** (mismo origen), así que el navegador no hace una consulta entre orígenes. Por eso `CORS_ORIGINS` sigue vacía. La CSP de la app ya trae `connect-src 'self'`, que es lo que se necesita.
+
+### 7.2 El archivo de Nginx
+
+Reemplaza el sitio provisional. Los tres nombres de ejemplo se cambian con un solo comando al final:
+
+```bash
+sudo tee /etc/nginx/sites-available/drg >/dev/null <<'NGX'
+# ───── Cualquier otro nombre o la IP pelada: no se sirve nada ─────
+server {
+    listen 80 default_server;
+    server_name _;
+    return 444;
+}
+server {
+    listen 443 ssl default_server;
+    server_name _;
+    ssl_reject_handshake on;
+}
+
+# ───── HTTP: solo Let's Encrypt, y todo lo demás a HTTPS ─────
+server {
+    listen 80;
+    server_name drg.midominio.example puntos.midominio.example midominio.example;
+    location /.well-known/acme-challenge/ { root /var/www/certbot; }
+    location / { return 301 https://$host$request_uri; }
+}
+
+# ───── Sistema del personal ─────
+server {
+    listen 443 ssl;
+    server_name drg.midominio.example;
+
+    ssl_certificate     /etc/letsencrypt/live/midominio.example/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/midominio.example/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_cache shared:SSL:10m;
+    ssl_session_timeout 1d;
+
+    # Súbelo a 31536000 cuando todo funcione (sección 6.3)
+    add_header Strict-Transport-Security "max-age=300" always;
+
+    client_max_body_size 1m;
+
+    # Login y firma con credenciales
+    location /api/v1/auth/ {
+        limit_req zone=drg_login burst=10 nodelay;
+        proxy_pass http://127.0.0.1:3000;
+        include snippets/drg-proxy.conf;
+    }
+
+    # Importación de Excel: el único lugar donde se aceptan archivos grandes
+    location /api/v1/importacion/ {
+        client_max_body_size 10m;
+        limit_req zone=drg_api burst=60 nodelay;
+        proxy_pass http://127.0.0.1:3000;
+        include snippets/drg-proxy.conf;
+    }
+
+    location /api/v1/ {
+        limit_req zone=drg_api burst=60 nodelay;
+        proxy_pass http://127.0.0.1:3000;
+        include snippets/drg-proxy.conf;
+    }
+
+    # El frontend (HTML, CSS y JS) lo sirve la misma app
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        include snippets/drg-proxy.conf;
+    }
+}
+
+# ───── PWA de Dragomonedas (clientes) ─────
+server {
+    listen 443 ssl;
+    server_name puntos.midominio.example;
+
+    ssl_certificate     /etc/letsencrypt/live/midominio.example/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/midominio.example/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_cache shared:SSL:10m;
+    ssl_session_timeout 1d;
+
+    add_header Strict-Transport-Security "max-age=300" always;
+
+    client_max_body_size 1k;
+
+    location = / { return 302 /puntos/; }
+
+    # La PWA (archivos estáticos que sirve Express)
+    location /puntos/ {
+        limit_req zone=drg_api burst=60 nodelay;
+        limit_except GET HEAD { deny all; }
+        proxy_pass http://127.0.0.1:3000;
+        include snippets/drg-proxy.conf;
+    }
+
+    # La única ruta anónima de la API: solo POST
+    location = /api/v1/publico/puntos {
+        limit_req zone=drg_publico burst=20 nodelay;
+        limit_except POST { deny all; }
+        proxy_pass http://127.0.0.1:3000;
+        include snippets/drg-proxy.conf;
+    }
+
+    # Todo lo demás no existe para el público
+    location / { return 404; }
+}
+
+# ───── Landing (archivos estáticos) ─────
+server {
+    listen 443 ssl;
+    server_name midominio.example;
+
+    ssl_certificate     /etc/letsencrypt/live/midominio.example/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/midominio.example/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_cache shared:SSL:10m;
+    ssl_session_timeout 1d;
+
+    root /var/www/landing;
+    index index.html;
+
+    # Aquí no hay helmet: Nginx sirve los archivos, así que las cabeceras de seguridad van aquí.
+    # (add_header de un location anula las del server: si agregas uno, repite estas.)
+    add_header Strict-Transport-Security "max-age=300" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    # ⚠ Falta una Content-Security-Policy: depende de lo que cargue la landing (fuentes, imágenes, scripts)
+    # y hay que definirla mirándola en el navegador antes de ponerla.
+
+    location / { try_files $uri $uri/ /index.html; }
+}
+NGX
+```
+
+Después reemplaza los tres nombres de ejemplo por los tuyos (con el ejemplo de la sección 2). **El orden importa**: primero los subdominios largos y al final el nombre corto, porque `midominio.example` también está dentro de los otros dos:
+
+```bash
+SISTEMA=drg.orelqu.com; PUNTOS=puntos.orelqu.com; LANDING=mesadragon.orelqu.com
+sudo sed -i \
+  -e "s/drg\.midominio\.example/$SISTEMA/g" \
+  -e "s/puntos\.midominio\.example/$PUNTOS/g" \
+  -e "s/midominio\.example/$LANDING/g" \
+  /etc/nginx/sites-available/drg
+grep -n 'server_name\|letsencrypt/live' /etc/nginx/sites-available/drg     # revisa el resultado
+```
+
+`LANDING` tiene que ser el **mismo nombre que pusiste primero en `certbot -d`**: certbot nombra la carpeta `/etc/letsencrypt/live/…/` con él, y el archivo de Nginx la busca con ese nombre. El mismo `sed` sirve para el sitio provisional de la sección 6.2.
+
+Antes de recargar, **prueba la sintaxis** y luego recarga:
+
+```bash
+sudo mkdir -p /var/www/landing
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+> **Si la landing está en `/var/www/landing` y aún no la has subido**, Nginx responde 404 en ese nombre; no afecta al resto.
+
+### 7.3 Publicar la landing
+
+La landing es un proyecto aparte (repo de quien la mantiene). Se **construye en tu PC** y se sube la carpeta ya construida, así el servidor no necesita herramientas de compilación:
+
+```powershell
+# en tu PC, en la carpeta de la landing (⚠ confirmar el comando de build en su repo; con Vite suele ser:)
+npm ci
+npm run build
+scp -i $env:USERPROFILE\.ssh\drg-nube -r dist\* ubuntu@IP_SERVIDOR:/tmp/landing-nueva/
+```
+
+```bash
+# en el servidor
+sudo rsync -a --delete /tmp/landing-nueva/ /var/www/landing/
+sudo chown -R root:root /var/www/landing
+rm -rf /tmp/landing-nueva
+```
+
+### 7.4 La PWA
+
+La PWA vive en el repo (`frontend/puntos/`) y la sirve la misma app: **no hay nada que publicar aparte**. Cada `git pull` (sección 11) la actualiza junto con el resto.
+
+- El *service worker* tiene alcance `/puntos/` y guarda solo la «cáscara» de la PWA, nunca respuestas de la API: el saldo de un cliente no queda en el celular de otro.
+- La PWA solo se puede instalar con **HTTPS**: por eso no se abre a internet sin la sección 6.
+- ⚠ **Comprobar cuando se mergee la PWA (I-9):** abrir `https://puntos.<dominio>/puntos/` con las herramientas del navegador (pestaña *Red*) y ver que **todo** lo que pide (fuentes, logo, íconos, `manifest`) está bajo `/puntos/`. Si pide algo fuera de esa carpeta, aparecerá como 404 y hay que agregar su `location` en el bloque de `puntos.`.
+- El enlace para los clientes (un QR en la mesa o en la caja, o un botón en la landing) es `https://puntos.<dominio>/puntos/`.
+
+## 8. Firewall en dos capas
+
+Dos capas independientes: si una se configura mal un día, la otra sigue protegiendo.
+
+| Puerto | Para qué | Capa 1: NSG de Oracle | Capa 2: `iptables` de Ubuntu |
+|--------|----------|-----------------------|------------------------------|
+| **22** | SSH | ya lo trae la Security List; si tu IP es fija, restringe el origen a `TU_IP/32` | ya viene abierto |
+| **80** | HTTP (redirige y Let's Encrypt) | regla de entrada, `0.0.0.0/0`, TCP | abrir |
+| **443** | HTTPS | regla de entrada, `0.0.0.0/0`, TCP | abrir |
+| 3000 | Node | **nunca** | **nunca** |
+| 5432 | PostgreSQL | **nunca** | **nunca** |
+
+**Paso 1 — NSG.** ☰ → Networking → tu VCN → Security → *Network security groups* → `drg-nube` → *Security rules* → *Add rules*: **Ingress**, origen CIDR `0.0.0.0/0`, TCP, *Destination port range* `80`, no *stateless*. Repite con `443`. (Para el §6.2 abre primero solo el 80; el 443 se abre cuando el certificado ya existe.)
+
+**Paso 2 — `iptables`.** Las imágenes de Ubuntu de Oracle traen reglas que **rechazan todo menos SSH**, por eso aunque el NSG abra el 80, hay que abrirlo también aquí. Mira primero las reglas:
+
+```bash
+sudo iptables -L INPUT -n --line-numbers
+```
+
+Verás `ACCEPT` para estados establecidos, ICMP, loopback y el 22, y al final un `REJECT all`. **Inserta las reglas ARRIBA del `REJECT`**: si las pones al final (con `-A`), nunca se aplican, porque el `REJECT` ya cortó antes. Si el `REJECT` está en la línea 6, usa `6`; la del 443 va en la misma posición, que queda empujando al `REJECT` una línea más abajo:
+
+```bash
+sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 80  -j ACCEPT
+sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 443 -j ACCEPT
+sudo netfilter-persistent save
+sudo iptables -L INPUT -n --line-numbers      # el 80 y el 443 deben quedar arriba del REJECT
+```
+
+**Paso 3 — Comprobar desde afuera** (desde tu celular con datos móviles, no tu Wi-Fi, o con `nmap`/un escáner de puertos en línea): deben responder el 80 y el 443; el 22 solo si lo dejaste abierto; el 3000 y el 5432 **no**.
+
+*Porqué no `ufw`:* ver sección 1. *Porqué no se abre el 3000 ni el 5432:* solo Nginx debe ser alcanzable. Node escucha en todas las interfaces, así que **el firewall es lo único** que lo mantiene fuera de internet.
+
+## 9. Respaldos de PostgreSQL
+
+Implementa el [ADR-004](../03_diseno/adr/004-respaldos.md) para el servidor en la nube. El ADR dice que la copia **no puede quedar solo en la misma máquina**: si el servidor se pierde o alguien lo ataca, se pierde también el respaldo.
+
+> Esto es la parte manual. El respaldo automático desde el panel del admin, con la fecha del último respaldo y un aviso, es la issue **#75** (RF-54) y no está hecho todavía: por ahora se vigila a mano (sección 13).
+
+### 9.1 El script
+
+```bash
+mkdir -p ~/scripts && cat > ~/scripts/respaldar-drg.sh <<'EOF'
+#!/usr/bin/env bash
+# Respaldo de la base de DRG: archivo local (14 días + uno por mes) y copia CIFRADA fuera del servidor.
+set -euo pipefail
+
+DESTINO=/var/backups/drg
+RECEPTOR_GPG=${RECEPTOR_GPG:-drg-respaldos}      # nombre de la llave PÚBLICA importada en el paso 9.2
+UMBRAL_DIAS=14
+MESES=12
+
+umask 077
+sudo mkdir -p "$DESTINO/mensuales"
+sudo chown -R "$USER": "$DESTINO"
+chmod 700 "$DESTINO"
+
+URL=$(grep -E '^DATABASE_URL=' ~/drg/backend/.env | cut -d= -f2-)
+SELLO=$(date +%Y%m%d-%H%M%S)
+ARCHIVO="$DESTINO/drg-$SELLO.dump"
+
+# Formato "custom" (-Fc): comprimido y restaurable con pg_restore, incluso tabla por tabla
+pg_dump -Fc --dbname="$URL" --file="$ARCHIVO"
+
+# Comprobar que el archivo se puede leer: un respaldo que no se puede abrir no sirve
+pg_restore --list "$ARCHIVO" >/dev/null
+
+# Copia cifrada que sale del servidor (la local queda en claro: está en el mismo disco que la base)
+gpg --batch --yes --trust-model always --encrypt --recipient "$RECEPTOR_GPG" \
+    --output "$ARCHIVO.gpg" "$ARCHIVO"
+# ⚠ Aquí va el comando que sube "$ARCHIVO.gpg" fuera del servidor (sección 9.3). Si falla, el script se detiene.
+"$HOME/scripts/subir-respaldo.sh" "$ARCHIVO.gpg"
+rm -f "$ARCHIVO.gpg"
+
+# Uno por mes: el primer respaldo de cada mes se conserva 12 meses
+MES=$(date +%Y%m)
+if ! ls "$DESTINO/mensuales/drg-$MES"*.dump >/dev/null 2>&1; then
+    cp "$ARCHIVO" "$DESTINO/mensuales/"
+fi
+
+# Limpieza local
+find "$DESTINO" -maxdepth 1 -name 'drg-*.dump' -mtime +"$UMBRAL_DIAS" -delete
+find "$DESTINO/mensuales" -name 'drg-*.dump' -mtime +"$((MESES * 31))" -delete
+
+# Marca de "último respaldo bueno": para revisar de un vistazo (sección 13)
+date -Is > "$DESTINO/ULTIMO_OK"
+echo "Respaldo listo: $ARCHIVO ($(du -h "$ARCHIVO" | cut -f1))"
+EOF
+chmod 700 ~/scripts/respaldar-drg.sh
+```
+
+*Porqué `-Fc`:* es el formato custom de `pg_dump`: un solo archivo comprimido, que `pg_restore` puede restaurar completo o por partes. Con el volumen de un café pesa pocos megas.
+*Porqué la copia local en claro y la externa cifrada:* la local está en el mismo disco que la base, así que cifrarla no agrega protección. La que **sale** del servidor tiene datos personales (CI y teléfonos de empleados, teléfonos de clientes) y viaja a una cuenta ajena: esa sí va cifrada.
+
+### 9.2 Cifrar con una llave pública (la privada nunca está en el servidor)
+
+Hay dos maneras de cifrar. **Con una contraseña** (`gpg --symmetric`) obliga a guardar la contraseña en el servidor para que el script corra solo, y quien entre al servidor se lleva contraseña y copias. **Con una llave pública** el servidor solo puede *cifrar*; para *abrir* hace falta la llave privada, que se guarda **fuera** del servidor. Es la que elegimos.
+
+En **tu PC** (no en el servidor):
+
+```bash
+gpg --quick-generate-key "drg-respaldos" default default never    # pide una frase de contraseña: guárdala bien
+gpg --export --armor drg-respaldos > drg-respaldos.pub.asc         # SOLO la pública
+gpg --export-secret-keys --armor drg-respaldos > drg-respaldos.privada.asc   # guárdala fuera de la PC: gestor de contraseñas o USB
+```
+
+Copia **solo** `drg-respaldos.pub.asc` al servidor e impórtala:
+
+```bash
+gpg --import ~/drg-respaldos.pub.asc && rm ~/drg-respaldos.pub.asc
+```
+
+> **Si se pierde la llave privada (o su frase), las copias cifradas no se pueden abrir nunca.** Guarda la privada en dos lugares, y que el dueño sepa dónde está (⚠ quién la guarda lo decide el dueño, P-14). La llave privada **nunca** va al repo ni al servidor.
+
+### 9.3 Subir la copia fuera del servidor
+
+El script llama a `~/scripts/subir-respaldo.sh`. **El destino depende de lo que decida el dueño (P-14).** Dos opciones razonables, elige una:
+
+**Opción A · Object Storage de Oracle** (mismo proveedor, entra en el cupo gratuito):
+
+1. Crea un *bucket* privado (por ejemplo `drg-respaldos`).
+2. Autoriza al servidor **sin guardar llaves en el disco**, con *instance principal*: un grupo dinámico con la instancia, y una política que le permita **solo crear objetos en ese bucket** (si alguien toma el servidor, puede subir copias pero no borrar las anteriores). ⚠ Verifica la sintaxis exacta de la política en la consola; el permiso a usar es `OBJECT_CREATE`.
+3. Instala la OCI CLI en el servidor y crea el script:
+
+   ```bash
+   cat > ~/scripts/subir-respaldo.sh <<'EOF'
+   #!/usr/bin/env bash
+   set -euo pipefail
+   oci os object put --auth instance_principal \
+       --bucket-name drg-respaldos --file "$1" --name "$(basename "$1")" --force
+   EOF
+   chmod 700 ~/scripts/subir-respaldo.sh
+   ```
+
+   Pon en el bucket una regla de ciclo de vida que borre los objetos de más de N días (⚠ N lo define el dueño).
+
+**Opción B · Google Drive con `rclone`**: cuenta del dueño, un remoto `drive:` de `rclone` configurado una vez y `rclone copy "$1" drive:respaldos-drg/`. El token de `rclone` queda en el disco del servidor, así que conviene una carpeta aparte y una cuenta que no sea la principal.
+
+**Opción C · A mano**, con el USB o disco externo del local (`scp` desde la PC una vez por semana). Es la más simple y la que más depende de que alguien se acuerde; si se elige, el script se queda sin la llamada a `subir-respaldo.sh`.
+
+Hasta que haya un destino, `subir-respaldo.sh` puede ser un script que solo diga `echo "⚠ sin destino externo"; exit 1`: así el respaldo **falla a la vista** en lugar de aparentar que hay copia externa.
+
+### 9.4 Programarlo
+
+El servidor trabaja en **UTC** (compruébalo con `timedatectl`): Bolivia es UTC-4. Una hora de la madrugada en Bolivia, cuando el café está cerrado:
+
+```bash
+( crontab -l 2>/dev/null; echo '15 8 * * * $HOME/scripts/respaldar-drg.sh >> $HOME/respaldo.log 2>&1' ) | crontab -
+```
+
+Eso corre a las 08:15 UTC, que son las **04:15** en Bolivia. Prueba el script a mano **una vez** antes de confiar en cron:
+
+```bash
+~/scripts/respaldar-drg.sh
+```
+
+Cuando exista el cierre del día en el servidor (#34), el ADR-004 pide respaldar también al cerrar el día: por ahora, el respaldo diario de la madrugada cubre el día anterior completo. Y **antes de cada actualización** se respalda (sección 11).
+
+## 10. Restaurar un respaldo
+
+Un respaldo que nunca se restauró es una esperanza, no un respaldo (RNF-07). **Se prueba la restauración antes de abrir al público y después cada cierto tiempo** (⚠ cada cuánto, a definir; propuesta: una vez al mes).
+
+### 10.1 Probar la restauración sin tocar la base viva
+
+```bash
+# 1. Una base nueva, aparte
+sudo -u postgres psql -v ON_ERROR_STOP=1 -c "CREATE DATABASE mesa_dragon_prueba OWNER drg"
+
+# 2. Restaurar el respaldo en ella. Elige el archivo (el más reciente):
+ARCHIVO=$(ls -t /var/backups/drg/drg-*.dump | head -1)
+URL=$(grep -E '^DATABASE_URL=' ~/drg/backend/.env | cut -d= -f2- | sed 's#/mesa_dragon$#/mesa_dragon_prueba#')
+pg_restore --no-owner --no-privileges --exit-on-error --dbname="$URL" "$ARCHIVO"
+
+# 3. Comprobar que tiene datos (compara con la base viva)
+psql "$URL" -c "SELECT count(*) AS empleados FROM empleado;"
+psql "$URL" -c "SELECT count(*) AS migraciones FROM \"SequelizeMeta\";"
+
+# 4. Borrar la de prueba
+sudo -u postgres psql -c "DROP DATABASE mesa_dragon_prueba"
+```
+
+Si una copia vino cifrada desde afuera, primero se abre **en tu PC** (que tiene la llave privada): `gpg --decrypt drg-AAAAMMDD-HHMMSS.dump.gpg > drg.dump`, y se sube a un servidor para restaurar.
+
+*Detalle:* `pg_restore` restaura en la misma versión de PostgreSQL o en una más nueva, nunca en una más vieja.
+
+### 10.2 Restaurar de verdad (la base se perdió o se dañó)
+
+Esto **reemplaza** la base viva con el respaldo: lo trabajado después del respaldo se pierde (el ADR-004 acepta hasta un día).
+
+```bash
+pm2 stop drg
+sudo -u postgres psql -v ON_ERROR_STOP=1 \
+  -c "ALTER DATABASE mesa_dragon RENAME TO mesa_dragon_anterior" \
+  -c "CREATE DATABASE mesa_dragon OWNER drg"
+ARCHIVO=/var/backups/drg/drg-AAAAMMDD-HHMMSS.dump        # el que quieras
+URL=$(grep -E '^DATABASE_URL=' ~/drg/backend/.env | cut -d= -f2-)
+pg_restore --no-owner --no-privileges --exit-on-error --dbname="$URL" "$ARCHIVO"
+cd ~/drg/backend && npm run db:preparar     # aplica migraciones pendientes si el código es más nuevo que el respaldo
+pm2 start drg
+curl -fsS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3000/
+```
+
+Se **renombra** la base vieja en lugar de borrarla: si algo sale mal, está ahí. Se borra cuando todo se comprobó:
+
+```bash
+sudo -u postgres psql -c "DROP DATABASE mesa_dragon_anterior"
+```
+
+> **En un servidor nuevo y vacío** (se perdió todo el servidor): repite las secciones 3 a 4, **no corras `db:preparar` antes** de restaurar (cargaría el seed con las contraseñas públicas), crea la base vacía y restaura con `pg_restore` como arriba. Como el respaldo trae la tabla de migraciones, `db:preparar` después ya no carga el seed (hay empleados) y solo aplica lo que falte. Hay que **recrear `backend/.env`** (el `JWT_SECRET` nuevo cierra las sesiones abiertas, y no pasa nada) y volver a hacer los DNS y el certificado.
+
+## 11. Actualizar después de un merge
+
+Equivale en el servidor a lo que `CONTRIBUTING.md` pide en cada máquina: `git pull` y, si hubo migraciones, `npm run db:preparar`. Con respaldo antes, porque una migración puede cambiar datos.
+
+```bash
+cat > ~/scripts/actualizar-drg.sh <<'EOF'
+#!/usr/bin/env bash
+# Trae lo último de main, respalda, aplica migraciones nuevas y reinicia la app.
+set -euo pipefail
+
+echo "==> Respaldo antes de actualizar"
+"$HOME/scripts/respaldar-drg.sh"
+
+cd ~/drg
+ANTES=$(git rev-parse --short HEAD)
+git fetch origin
+git checkout main
+git pull --ff-only origin main        # falla (en vez de mezclar) si el servidor tiene cambios locales
+echo "==> Cambios de $ANTES a $(git rev-parse --short HEAD):"
+git --no-pager log --oneline "$ANTES..HEAD"
+
+cd backend
+npm ci
+npm run db:preparar                   # solo aplica migraciones pendientes; no vuelve a cargar el seed
+pm2 reload drg
+sleep 2
+curl -fsS -o /dev/null -w "Respuesta local: %{http_code}\n" http://127.0.0.1:3000/
+git -C ~/drg log -1 --format="Versión instalada: %h %s"
+EOF
+chmod 700 ~/scripts/actualizar-drg.sh
+```
+
+Para actualizar, cada vez (desde tu PC):
+
+```powershell
+ssh -i $env:USERPROFILE\.ssh\drg-nube ubuntu@IP_SERVIDOR "~/scripts/actualizar-drg.sh"
+```
+
+Cosas a saber:
+
+- **Quién puede mergear** es solo Marcelo; **quién actualiza el servidor** también. Un merge no cambia el servidor solo: pasa cuando se corre este script.
+- El **frontend y la PWA** son archivos que sirve la app: no hay paso de compilación. La **landing** se actualiza aparte (sección 7.3).
+- Si `db:preparar` falla, la app **sigue corriendo con la versión anterior** (`pm2 reload` viene después), pero la base pudo quedar a medias de una migración. Para volver atrás, lo seguro es **restaurar el respaldo de este mismo script** (sección 10.2) y volver al commit anterior (`git checkout <ANTES>`). No improvises con `db:migrate:undo`: solo se usa si la migración lo permite y se probó su `down`.
+- Cuando un PR traiga una variable de entorno nueva (como `CORS_ORIGINS` en #179), el PR lo dice y se agrega al `.env` **antes** de actualizar: una variable inválida detiene el arranque a propósito.
+
+## 12. Antes de abrir al público
+
+**Esta lista es la puerta.** Hasta que todo esté marcado, el servidor no se abre con datos reales (el ADR-010 lo exige). Marca cada línea en tu copia de trabajo, no en este archivo.
+
+### 12.1 Cuentas y claves
+
+- [ ] **Cambiadas las contraseñas de los tres usuarios del seed** (sección 5.2), y comprobado que las viejas ya no entran.
+- [ ] Los usuarios del seed están desactivados o reemplazados por empleados reales; hay al menos **un administrador real** con una contraseña que no se usa en ningún otro lado.
+- [ ] El seed **no se vuelve a correr** (no hay `db:seed:all` en ninguna parte, y nadie «reinicia la base de fábrica»).
+- [ ] Los datos ficticios del seed (clientes, productos, mesas) fueron revisados o reemplazados.
+- [ ] `backend/.env` tiene permisos `600` y `JWT_SECRET` y la clave de la base son **de este servidor** (no copiadas del `.env` de desarrollo ni de la demo).
+- [ ] La verificación en dos pasos está activa en las cuentas de Oracle y de Cloudflare.
+
+### 12.2 Vulnerabilidades de las dependencias
+
+El 10/12/2026, `npm audit` reportaba **26 vulnerabilidades, entre ellas 1 alta y 1 crítica** (las cifras cambian cada día). El job *Dependencias* del CI pasa porque solo falla con críticas *de lo que va a producción*, así que **no son un bloqueo automático: hay que mirarlas a mano** antes de abrir. Detalle del proceso en [`dependencias.md`](dependencias.md).
+
+```bash
+cd ~/drg/backend
+npm audit --omit=dev          # lo que realmente corre en producción: lo que importa antes de abrir
+npm audit                     # todo, con las herramientas de pruebas
+```
+
+- [ ] Se revisó **cada** vulnerabilidad alta y crítica: ¿está en lo que corre en producción (`--omit=dev`) o solo en herramientas de desarrollo (Jest, nodemon, sequelize-cli)? Las de desarrollo no ponen en riesgo al servidor, pero el servidor las instala con `npm ci` (sección 4.4): por eso se anota cuáles son.
+- [ ] Para las de producción: se actualizó, se reemplazó el paquete o se **documentó por escrito** por qué no es explotable aquí (qué ruta lo usa y quién puede alcanzarla). Ejemplo ya documentado: `xlsx` (alta, sin arreglo), que solo usa la importación de Excel, que es de ADMIN, y cuyo cambio está en #57.
+- [ ] **No se usó `npm audit fix --force`.** Sube dependencias a versiones con cambios incompatibles sin revisarlas, y a veces el «arreglo» es una versión *más vieja*. Se usa `npm audit fix` (sin `--force`), que respeta los rangos de `package.json`, en una issue y PR aparte (`chore`), con las pruebas en verde.
+- [ ] Las que queden sin arreglar están escritas en `dependencias.md` con el motivo.
+
+### 12.3 Red y servidor
+
+- [ ] HTTPS funcionando en los tres nombres, `sudo certbot renew --dry-run` sin errores, y HSTS subido de `max-age=300` a `31536000` (sección 6.3).
+- [ ] Desde afuera: el 80 redirige a HTTPS; el 443 responde; **el 3000 y el 5432 no**; entrar por la **IP pelada** no muestra nada (sección 7.2).
+- [ ] `https://puntos.<dominio>/` **no** muestra el login, y `https://puntos.<dominio>/api/v1/empleados` da 404.
+- [ ] Prueba del límite: 12 inicios de sesión fallidos seguidos desde tu PC terminan en `429` (de Nginx o de la app), y desde otra red sigues pudiendo entrar con la contraseña correcta.
+- [ ] La IP que ve la app es la real: después de la prueba anterior, un inicio de sesión desde **otra red** (el celular con datos móviles) sigue funcionando. Si fallara también, todos comparten un solo contador y falta el `X-Forwarded-For` (sección 6.1).
+- [ ] Una **restauración de prueba** se hizo con éxito (sección 10.1) y la copia externa llega de verdad al destino (se abrió una en tu PC con la llave privada).
+- [ ] `unattended-upgrades` activo, `sshd` sin contraseñas, `fail2ban` (si se instaló) corriendo.
+
+### 12.4 Si se corta el internet del café ⚠
+
+Cobrar depende de internet (ADR-010). ⚠ **Qué hace el personal mientras no haya conexión lo define el dueño.** Lo que ya se puede dejar escrito sin inventar reglas: que el personal sepa que existe el problema, que las ventas del corte se anoten en un registro en papel o en Excel, y que se carguen en el sistema cuando vuelva la conexión. El detalle (quién lo carga, cómo se concilia la caja del día) se agrega a esta guía después de la reunión con el dueño.
+
+### 12.5 Lo que el dueño tiene que haber aceptado
+
+- [ ] ADR-010 aceptado por el dueño (que cobrar dependa de internet, costos, quién es dueño del servidor y del dominio, sección 0). Marcelo pasa el ADR a *Aceptado* y se actualiza RNF-01 en `requisitos.md`.
+- [ ] Texto del aviso de privacidad de la PWA aprobado (P-26 del plan de puntos).
+
+## 13. Mantenimiento y si algo falla
+
+**Cada semana (5 minutos):**
+
+```bash
+cat /var/backups/drg/ULTIMO_OK            # ¿el último respaldo bueno es de ayer o de hoy?
+pm2 status
+df -h /                                    # el disco no debe pasar del 80 %
+[ -f /var/run/reboot-required ] && echo "Hay que reiniciar el servidor (parches del kernel)"
+```
+
+**Cada mes:** `npm audit --omit=dev` (sección 12.2), una restauración de prueba (sección 10.1) y revisar la facturación del proveedor (que siga en 0 si se usa solo el cupo gratuito).
+
+**Registros:** `pm2 logs drg --lines 100` (la app), `sudo tail -f /var/log/nginx/error.log` y `sudo tail -f /var/log/nginx/access.log` (Nginx). Para que los registros de pm2 no llenen el disco: `pm2 install pm2-logrotate`.
+
+| Síntoma | Qué mirar |
+|---------|-----------|
+| `ssh` no conecta | Instancia *Running*; usuario `ubuntu` y la llave correcta (`-i`); si restringiste el 22 a tu IP, quizá cambió. |
+| El sitio no carga, pero por el túnel sí | Casi siempre es el NSG (sección 8, paso 1) o `iptables` (paso 2): `curl -I https://127.0.0.1 -k` desde el servidor responde, entonces es la red. |
+| 502 Bad Gateway | La app no corre: `pm2 status` y `pm2 logs drg --lines 50`. |
+| 429 para todos los clientes | Un límite muy bajo o muchos clientes detrás de la misma IP (CGNAT): `grep ' 429 ' /var/log/nginx/access.log`; sube el valor de la zona. |
+| 429 para todo el personal en el café | Todos comparten **una IP**: se acumularon intentos. Espera unos minutos; si pasa seguido, se sube el límite de `drg_login`. |
+| «No se pudo verificar» el certificado / HTTPS caduca | `sudo certbot renew` y `sudo systemctl reload nginx`; `systemctl list-timers \| grep certbot`. |
+| Todos los usuarios con la misma IP en los límites (`::1` o `127.0.0.1`) | Falta el `X-Forwarded-For` de Nginx o `trust proxy` (sección 6.1). |
+| Error de `bcrypt` al hacer login o `npm ci` | `npm install-scripts approve bcrypt` y `npm rebuild bcrypt`. |
+| Se reinició el servidor y la app no volvió | Repite `pm2 startup systemd -u ubuntu --hp /home/ubuntu` (sección 5.1) y `pm2 save`. |
+| `Faltan variables de entorno` o `CORS_ORIGINS: …` al arrancar | Falta o está mal una variable del `.env`; el mensaje dice cuál. |
+
+## 14. Pausar o eliminar el servidor
+
+- **Pausar para liberar el cupo** (una instancia *detenida* sigue contando): terminarla **conservando el boot volume**, dejar la IP reservada y los DNS como están; para volver, se crea una instancia desde ese volumen y se reasigna la IP.
+- **Eliminar del todo**, en este orden: **primero los tres registros DNS** (sección 2), luego terminar la instancia **borrando** el boot volume (borra la base y todo lo que haya dentro: antes, un respaldo cifrado a un lugar seguro), la IP reservada, la regla y el NSG, y el bucket y la política de respaldos si los hay. Revisa después que no queden volúmenes sueltos y que la facturación esté en 0.
+
+## 15. Qué falta probar en un servidor real
+
+Esta guía **no se ejecutó de punta a punta**. Lo ya probado y lo pendiente:
+
+| Parte | Estado |
+|-------|--------|
+| Instancia Ubuntu 24.04 ARM normal, `npm ci` con dependencias de desarrollo, `db:preparar`, pm2, regla de `iptables` arriba del `REJECT`, IP reservada (secciones 3, 4, 5.1, 8) | ✅ Probado en vivo en una instancia de prueba (por HTTP) |
+| Configuración de Nginx (secciones 6 y 7) | 🔶 Probada con Nginx 1.24 (el de Ubuntu 24.04), un certificado autofirmado y un servidor Node de mentira: `nginx -t` correcto, HTTP redirige a HTTPS, `puntos.` solo deja pasar `/puntos/` y el `POST` de saldo (el resto da 404 o 403), la IP pelada no recibe nada, `X-Forwarded-For` llega con la IP vista por Nginx y los límites responden 429 pasada la ráfaga. **No se probó con la app real, con tráfico real ni con un certificado de Let's Encrypt** |
+| Scripts de respaldo, restauración y actualización (secciones 9, 10 y 11) | 🔶 Revisados con `shellcheck`. **No se ejecutaron contra una base real** |
+| Certificado de Let's Encrypt y su renovación | ⬜ Pendiente |
+| Destino externo de los respaldos (9.3) y la política de Oracle | ⬜ Pendiente, depende de P-14 |
+| PWA bajo `puntos.` (7.4) | ⬜ Pendiente: la PWA (I-9) todavía no está en `main` |
+| Landing en `/var/www/landing` (7.3) | ⬜ Pendiente: ⚠ confirmar cómo se construye |
+
+Al probarla de verdad, cada corrección va a esta guía en un PR aparte (con su issue).
