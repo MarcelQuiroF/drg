@@ -1,6 +1,7 @@
 'use strict';
 
 const path = require('path');
+const { leerOrigenesPermitidos } = require('./cors');
 
 // Carga backend/.env sin importar desde qué carpeta se ejecute el proceso
 // (npm start, sequelize-cli o un script suelto). Las variables que ya
@@ -33,6 +34,9 @@ function validarEntorno() {
                 'Copia backend/.env.example a backend/.env y completa los valores.'
         );
     }
+
+    // CORS_ORIGINS mal escrita detiene el arranque; si no, fallaría recién cuando otro origen llame a la API
+    leerOrigenesPermitidos();
 
     if (process.env.DATABASE_URL2) {
         console.warn('Aviso: DATABASE_URL2 ya no se usa. La aplicación se conecta con DATABASE_URL.');

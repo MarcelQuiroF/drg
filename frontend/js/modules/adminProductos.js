@@ -248,7 +248,7 @@ const addCategoryTag = (id, nombre) => {
     renderTags();
 };
 
-window.removeCategoryTag = (id) => {
+const removeCategoryTag = (id) => {
     selectedCategories = selectedCategories.filter((c) => c.id !== id);
     renderTags();
 };
@@ -259,12 +259,18 @@ const renderTags = () => {
         container.innerHTML = selectedCategories
             .map(
                 (c) => `
-            <span class="tag">${escaparHTML(c.nombre)}<i class='fa-solid fa-xmark' onclick="removeCategoryTag(${Number(c.id)})"></i></span>
+            <span class="tag">${escaparHTML(c.nombre)}<i class='fa-solid fa-xmark' data-quitar-categoria="${Number(c.id)}"></i></span>
         `
             )
             .join('');
     }
 };
+
+// Un solo oyente para todos los "x" de las etiquetas: la CSP no deja manejadores onclick="…" en el HTML (#179)
+document.getElementById('category-tags')?.addEventListener('click', (evento) => {
+    const quitar = evento.target.closest('[data-quitar-categoria]');
+    if (quitar) removeCategoryTag(Number(quitar.dataset.quitarCategoria));
+});
 
 const openModal = (item = null) => {
     EDIT_ID = item ? item.id : null;
