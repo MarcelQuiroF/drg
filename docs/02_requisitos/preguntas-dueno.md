@@ -194,6 +194,45 @@ Mostrarle la lista de requisitos marcados como **I** (imprescindibles) y pedirle
 *Por qué:* RF-58 y RN-16. El administrador siempre tiene todos los permisos (RN-17). La pantalla para editar permisos es la issue #87; el sistema ya va a trabajar con permisos por acción (ADR-008), así que el cambio es posible.
 *Propuesta:* sí, con los tres roles fijos y solo para cajero y mesero.
 
+## G. PWA del personal (meseros, cocina y cafetería)
+
+> Preguntas agregadas el 10/12/2026 (ADR-012). Cambian dos respuestas anteriores: que cocina solo recibe la comanda impresa (P-10) y, si el dueño lo decide, que el mesero cobra (RN-16).
+
+**P-29 · Pantalla en cocina y cafetería** *(agregada el 10/12/2026)*
+- ¿Cocina y cafetería usarían una tablet o un celular para ver los pedidos y marcar "En preparación" y "Listo"?
+- ¿Se sigue imprimiendo la comanda además de la pantalla?
+*Por qué:* RF-64 y RNF-04. Revive RF-16, que se descartó el 25/11/2026. Si dicen que no, la PWA queda solo para los meseros y el mesero no ve cuándo está listo un plato.
+*Propuesta:* sí a la pantalla. La impresión de hoy sigue como está (ADR-006, #67).
+
+**P-30 · Quién prepara las bebidas** *(agregada el 10/12/2026)*
+- ¿Quién prepara las bebidas: alguien solo de cafetería, o el cajero o el mesero?
+- ¿Alguien trabaja en las dos zonas?
+*Por qué:* RF-64. Cada rol (`COCINA`, `CAFETERIA`) prepara solo su zona. Si el cajero también hace las bebidas, se le da la zona de cafetería sin cambiar las rutas.
+*Propuesta:* una persona por zona, con su rol.
+
+**P-31 · ¿El mesero cobra desde el celular?** *(agregada el 10/12/2026; relacionada con la confirmación de RN-16 en P-21)*
+- ¿El mesero puede cobrar desde su celular, o solo en la caja?
+- ¿Y el mesero cobra en la caja, como decidió Marcelo (RN-16)?
+*Por qué:* RF-66. La PWA no cobra, y el servidor lo hace cumplir. Si el dueño dice que el mesero nunca maneja dinero, se le quita también `ordenes.cobrar` en la web, y eso cambia RN-16 y la asignación de Dragomonedas (RF-59), que hoy hace el mesero porque cobra.
+*Propuesta:* el mesero toma pedidos en la PWA y cobra solo en la caja.
+
+**P-32 · Celulares de los meseros** *(agregada el 10/12/2026; amplía P-13)*
+- ¿Los meseros usan su propio celular o uno del local?
+- ¿Son Android o iPhone?
+*Por qué:* en iPhone la PWA solo se instala desde Safari ("Agregar a inicio"), y un celular compartido obliga a cerrar sesión al terminar.
+*Propuesta:* cualquiera, con "Cerrar sesión" siempre a mano.
+
+**P-33 · Aviso de "Listo" con el celular bloqueado** *(agregada el 10/12/2026)*
+- ¿El aviso de que un plato está listo tiene que llegar aunque el celular esté bloqueado?
+*Por qué:* RF-65 y RNF-04. Con la PWA abierta el aviso llega en pocos segundos y el celular vibra donde se puede. Con el celular bloqueado hace falta otra pieza (notificaciones push, y en iPhone la PWA instalada): más trabajo y una migración.
+*Propuesta:* no; solo con la PWA abierta.
+
+**P-34 · Comida pendiente de una mesa que ya pagó** *(agregada el 10/12/2026)*
+- Si una mesa paga antes de que salga su comida, ¿cocina la sigue viendo hasta entregarla?
+- Al cerrar el día, ¿se avisa si quedó comida sin entregar de una mesa ya pagada?
+*Por qué:* RF-64. Hoy la lista de comandas oculta las órdenes cobradas, algo que no importaba con la comanda impresa. Con pantalla, cocina perdería de vista ese pedido.
+*Propuesta:* sí, mientras el día esté abierto, con la marca "Pagada"; y un aviso (no un bloqueo) al cerrar el día.
+
 ---
 
 ## Respuestas
@@ -211,7 +250,7 @@ Mostrarle la lista de requisitos marcados como **I** (imprescindibles) y pedirle
 | P-07 Atrasos | Tabla real (audio): desde 10 min, −10 % del pago diario; desde 20 min, −20 %; más de 25 min, no se paga el día. Se aplica desde que se cruza el umbral. Quién confirma la llegada: pendiente, **el cajero** como prueba. Cada empleado tiene su horario; la hora de salida sirve para reportes o para salarios | M · quién confirma: prueba | RN-01, RN-10, RF-42, RF-43, RF-44 |
 | P-08 Sueldos | Se acepta la propuesta (solo reportar atrasos y porcentaje acumulado) como valor de prueba; la pregunta sigue pendiente | Prueba | RF-45, RN-11 |
 | P-09 Apertura y cierre | No siempre abre y cierra la misma persona. Se debe poder **reabrir el día** por errores humanos. Monto inicial y arqueo: pendiente. Contenido del reporte de cierre: pendiente | M · resto pendiente | RF-22, **RF-56 nuevo**, RF-23 |
-| P-10 Roles y áreas | Se mantienen los roles del sistema (ADMIN, CAJERO, MESERO). Cocina y cafetería **solo reciben la comanda impresa**. Impresoras y si el mesero debe ver al instante cuándo está listo un pedido: pendiente | M · resto pendiente | RF-15, RF-16 descartado, RNF-04 |
+| P-10 Roles y áreas | Se mantienen los roles del sistema (ADMIN, CAJERO, MESERO). Cocina y cafetería **solo reciben la comanda impresa**. Impresoras y si el mesero debe ver al instante cuándo está listo un pedido: pendiente. **Cambió el 10/12/2026:** Marcelo pidió una PWA con pantalla para cocina y cafetería (P-29 a P-34, ADR-012) | M · resto pendiente | RF-15, RF-16 descartado (reemplazado por RF-64), RNF-04 |
 | P-11 Facturación | Totalmente fuera de la primera entrega | M | RF-24 |
 | P-12 Productos | El costo se registra de forma **opcional**. Zonas: **Cocina y Cafetería** como prueba. Quién marca agotado: pendiente | M · zonas: prueba | RF-32, RF-14, RF-33 |
 | P-13 Equipos | Pendiente | — | — |
@@ -230,6 +269,12 @@ Mostrarle la lista de requisitos marcados como **I** (imprescindibles) y pedirle
 | P-26 Privacidad: ¿número o PIN? | Pendiente. Mientras tanto, solo el número | Prueba | RF-63, RN-23 |
 | P-27 Números extranjeros | Pendiente. Mientras tanto, solo celulares bolivianos | Prueba | RN-23 |
 | P-28 Puntos que ya existen | Pendiente. Mientras tanto, todos en cero | Prueba | RF-61 |
+| P-29 Pantalla en cocina y cafetería | Pendiente. Mientras tanto, sí a la pantalla; la impresión de hoy sigue como está | Prueba | RF-64, RNF-04 |
+| P-30 Quién prepara las bebidas | Pendiente. Mientras tanto, una persona por zona, con su rol | Prueba | RF-64 |
+| P-31 ¿El mesero cobra desde el celular? | Pendiente. Mientras tanto, solo en la caja (la PWA no cobra) | Prueba | RF-66, RN-16 |
+| P-32 Celulares de los meseros | Pendiente. Mientras tanto, cualquiera, con "Cerrar sesión" a mano | Prueba | RF-65 |
+| P-33 Aviso de "Listo" con el celular bloqueado | Pendiente. Mientras tanto, solo con la PWA abierta | Prueba | RF-65, RNF-04 |
+| P-34 Comida pendiente de una mesa pagada | Pendiente. Mientras tanto, cocina la sigue viendo mientras el día esté abierto | Prueba | RF-64 |
 
 **Requisito nuevo sin pregunta:** mover una orden abierta a otra mesa (RF-55), para cuando un grupo chico ocupa una mesa grande y llega un grupo más grande. La mesa de destino tiene que estar libre y sin reserva próxima (RN-15).
 
@@ -251,4 +296,5 @@ Lista corta para la presentación del MVP al dueño, en orden de importancia:
 12. **P-16** · ¿Cuántos pisos y mesas hay hoy?
 13. **P-17 a P-20** · Clientes frecuentes, catálogo por QR, bitácora, piloto y entrega.
     - **Dragomonedas (P-17, P-24 a P-28):** confirmar las reglas de RF-59 a RF-63 y RN-19 a RN-23: el nombre, los topes (prueba: 100 puntos por número y 10 números por cobro), si el cajero resta en la carga masiva, si basta el número o hace falta un PIN, si se aceptan números extranjeros y si ya hay puntos que cargar. Y para qué servirán los puntos (por ahora no hay canje).
-14. **Confirmar con el dueño** las respuestas de Marcelo, sobre todo la tabla de atrasos (RN-01) y los descuentos sin tope (RN-06).
+14. **P-29 a P-34** · PWA del personal (ADR-012): si cocina y cafetería usan pantalla y si se sigue imprimiendo (P-29), quién prepara las bebidas (P-30), si el mesero cobra desde el celular o solo en la caja (P-31), qué celulares usan (P-32), si el aviso de "Listo" tiene que llegar con el celular bloqueado (P-33) y qué pasa con la comida de una mesa que ya pagó (P-34).
+15. **Confirmar con el dueño** las respuestas de Marcelo, sobre todo la tabla de atrasos (RN-01) y los descuentos sin tope (RN-06).

@@ -1,6 +1,6 @@
 # Requisitos de DRG – Mesa Dragón
 
-> **Versión 0.5 · 10/12/2026 · Estado: revisado por Marcelo; pendiente de validar con el dueño (presentación del MVP, 10/12/2026).**
+> **Versión 0.6 · 10/12/2026 · Estado: revisado por Marcelo; pendiente de validar con el dueño (presentación del MVP, 10/12/2026).**
 > Reconstruidos a partir de los documentos del equipo original (ver [Fuentes en el contexto del negocio](../01_negocio/contexto.md#fuentes)). Se reescribieron para que cada requisito sea **uno solo, verificable y con su fuente**. Donde los documentos se contradicen o falta un dato, el requisito remite a una pregunta (`P-xx`) de [`preguntas-dueno.md`](preguntas-dueno.md).
 > El estado de cada requisito en el sistema actual está en [`matriz-brechas.md`](matriz-brechas.md).
 
@@ -50,8 +50,8 @@
 | Código | Requisito | Fuente | Prioridad | Validado |
 |--------|-----------|--------|:---------:|----------|
 | RF-14 | Cada producto pertenece a una zona de preparación: **Cocina** o **Cafetería** (P-12) | E2, CU 1.3, CU 2.3 | I | prueba |
-| RF-15 | El personal imprime la comanda de una orden separada por zona, eligiendo qué productos y cuántas unidades, con un contador de lo ya impreso. No se puede imprimir sin seleccionar nada. Cocina y cafetería **solo reciben la comanda impresa** | CU 1.3, E2, M1 | I | Marcelo 25/11 |
-| ~~RF-16~~ | ~~Cocina y cafetería ven los pedidos en una pantalla~~. **Descartado:** solo usan comanda impresa. Si el mesero necesita ver al instante cuándo un pedido está listo sigue pendiente (P-10, RNF-04) | IR §5.1, TW, M1 | — | descartado |
+| RF-15 | El personal imprime la comanda de una orden separada por zona, eligiendo qué productos y cuántas unidades, con un contador de lo ya impreso. No se puede imprimir sin seleccionar nada. Cocina y cafetería reciben la comanda impresa. ⚠ Si el dueño confirma la pantalla de cocina (RF-64), queda por definir si se sigue imprimiendo (P-29) | CU 1.3, E2, M1 | I | Marcelo 25/11 · impresión junto a la pantalla: pendiente (P-29) |
+| ~~RF-16~~ | ~~Cocina y cafetería ven los pedidos en una pantalla~~. **Descartado el 25/11/2026** (solo usaban comanda impresa). **Reemplazado por RF-64** el 10/12/2026: el código no se reutiliza | IR §5.1, TW, M1 | — | descartado · ver RF-64 |
 
 ### 1.4 Pagos y caja
 
@@ -141,6 +141,16 @@
 | RF-62 | El administrador ve la lista de clientes con su saldo, el historial de cada uno y un **control de operaciones** (quién asignó cuántos puntos y a qué cobro), para detectar abusos del personal | Marcelo 09/12 (P-17) | D | prueba |
 | RF-63 | El cliente consulta **su saldo** desde su celular, con su número y sin iniciar sesión, en una **aplicación web instalable (PWA)** con el estilo de la landing. Solo ve el saldo: ni nombre ni historial. Depende de que el sistema esté accesible desde internet (ADR-010) | Marcelo 09/12 (P-17) | D | prueba (Marcelo 09/12). ⚠ ¿Basta el número o hace falta un PIN? (P-26) |
 
+### 1.12 PWA del personal (meseros, cocina y cafetería)
+
+> Módulo nuevo, pedido por Marcelo el 10/12/2026. Reemplaza a la app móvil del ADR-005. **Todo lo de esta sección es un valor de prueba** hasta que el dueño responda (P-29 a P-34 en [`preguntas-dueno.md`](preguntas-dueno.md)). Todavía no existe en el código. Decisión de diseño: [ADR-012](../03_diseno/adr/012-pwa-del-personal.md).
+
+| Código | Requisito | Fuente | Prioridad | Validado |
+|--------|-----------|--------|:---------:|----------|
+| RF-64 | **Cocina y cafetería** tienen un rol propio (`COCINA` y `CAFETERIA`) y una pantalla, en una aplicación web instalable (PWA), donde ven **solo los pedidos de su zona**, con la mesa, la hora, la cantidad y el comentario de cada plato, **sin precios ni totales**. Cambian el estado de cada unidad hasta **Listo**. Hace falta que la PWA se pueda usar en una tablet o un celular (P-29) | Marcelo 10/12 | D | prueba. ⚠ Revive RF-16: confirmar con el dueño (P-29, P-30) |
+| RF-65 | El **mesero** toma los pedidos de una mesa desde su celular, en la misma PWA, y los envía **de una vez**: un reintento por mala señal no duplica el pedido. Cada plato lleva un comentario opcional y puede aplicar descuentos a la orden con motivo (RN-06). Ve el estado de cada plato: **Pendiente, En preparación, Listo y Entregado**, y marca **Entregado** cuando lo lleva a la mesa. Cada paso se puede deshacer una vez | Marcelo 10/12 | D | prueba (los nombres de los estados: propuesta del plan) |
+| RF-66 | **La PWA no cobra** ni abre o cierra el día: el cobro y el día se manejan en la caja. Esto lo hace cumplir el servidor, no la pantalla. Con el **día cerrado**, la PWA no deja registrar nada y avisa que el día se abre desde el sistema de caja | Marcelo 10/12 | D | prueba. ⚠ ¿El mesero cobra desde el celular o solo en la caja? (P-31) |
+
 ---
 
 ## 2. Reglas de negocio
@@ -179,12 +189,12 @@
 |--------|-----------|--------|------|
 | RNF-01 | El sistema funciona en **un servidor en la nube con HTTPS**, accesible desde internet para el personal (por su subdominio) y, solo para consultar su saldo, para los clientes. Las medidas de seguridad están en [`seguridad.md`](../03_diseno/seguridad.md) | Decisión 09/12/2026 (Marcelo) · aceptado por el dueño 10/12/2026 · [ADR-010](../03_diseno/adr/010-despliegue-internet.md) | Reemplaza la decisión del 24/11 (PC del local, ADR-003). Consecuencia: **cobrar depende de internet**; si se corta, se cobra en Excel y se carga después (⚠ procedimiento pendiente de definir con el dueño) |
 | RNF-02 | El sistema está disponible durante todo el horario de atención. Si la PC se reinicia, el sistema vuelve a arrancar solo | IR §5.2 (adaptado) | IR pedía "24/7 con 99.9 %", que no aplica a un servidor local |
-| RNF-03 | La interfaz del mesero funciona en celular y tablet: botones grandes y flujos cortos | IR §5.2 | |
-| RNF-04 | Un cambio de estado en cocina o cafetería se ve en la pantalla del mesero en menos de **2 segundos** | IR §5.2 | pendiente (P-10). Cocina y cafetería no usan pantalla (RF-16 descartado), así que quizá no aplica. Hoy el refresco es cada 30 s |
+| RNF-03 | La interfaz del mesero funciona en celular y tablet: botones grandes y flujos cortos | IR §5.2 | La PWA del personal (RF-65) la cumple para tomar pedidos; la web de caja sigue en #73 |
+| RNF-04 | Un cambio de estado en cocina o cafetería se ve en la pantalla del mesero en menos de **2 segundos** | IR §5.2 | pendiente (P-10). Con la PWA (RF-64, RF-65) sí aplica. Propuesta: la PWA consulta cada 4 s en cocina y 6 s en el mesero, lo que da un promedio de 2 a 3 s; si el dueño exige menos de 2 s siempre, se agrega SSE (ADR-012). Hoy la web refresca cada 30 s |
 | RNF-05 | Fechas y horas en la zona horaria de Bolivia (UTC-4) en todo el sistema | Análisis §4.6 | |
 | RNF-06 | Las contraseñas se guardan con hash; nunca se muestran ni se registran en logs | TW25 | |
 | RNF-07 | Un respaldo se puede **restaurar**, y la restauración se prueba al menos una vez antes de la entrega | — | Complementa RF-54 |
-| RNF-08 | La API sirve a dos clientes: la web y la app Android de meseros. Responde con errores y códigos HTTP consistentes y está documentada | Decisión 24/11/2026 | |
+| RNF-08 | La API sirve a dos clientes: la web de caja y administración, y la PWA del personal (meseros, cocina y cafetería). Responde con errores y códigos HTTP consistentes y está documentada | Decisión 24/11/2026 · ADR-012 (10/12/2026) | Antes el segundo cliente era una app Android (ADR-005, reemplazado) |
 | RNF-09 | Toda la interfaz está en español; accesibilidad básica (etiquetas en los campos, uso con teclado) | Análisis §12.3 | |
 | RNF-10 | Cualquier persona puede instalar el sistema siguiendo la guía de `docs/04_implementacion/` | — | Necesario para mantenerlo después de la entrega |
 
@@ -210,3 +220,4 @@
 | 0.3 | 25/11/2026 | Matriz de permisos (issue #9): nuevas RN-16 (mesero y cajero con casi los mismos permisos) y RN-17 (el administrador tiene todos los permisos); RF-17 y RF-22 incluyen al mesero; nuevo RF-58 (editar permisos desde el panel, pendiente de P-22) |
 | 0.4 | 25/11/2026 | Nueva RN-18 (siempre hay al menos un administrador activo), decidida por Marcelo en #109 |
 | 0.5 | 10/12/2026 | Módulo de Dragomonedas (issue #166): RF-59 a RF-63 y RN-19 a RN-23, con valores de prueba hasta confirmarlos con el dueño (P-24 a P-28). El núcleo está en `main` desde #164 |
+| 0.6 | 10/12/2026 | PWA del personal (issue #198, ADR-012): nuevos RF-64 a RF-66 con valores de prueba (P-29 a P-34); RF-16 pasa a reemplazado por RF-64; se ajustan RF-15, RNF-03, RNF-04 y RNF-08 |

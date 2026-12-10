@@ -169,7 +169,7 @@ sequenceDiagram
 | Frontend | Archivos sueltos y CDN | Vanilla + Vite, dependencias empaquetadas | ADR-002 |
 | Despliegue | Ninguno | Servidor en la nube con HTTPS (guía escrita, falta probarla en un servidor real) | ADR-010 (reemplaza al ADR-003) |
 | Respaldos | Ninguno | `pg_dump` diario y copia externa | ADR-004 |
-| Clientes de la API | Web | Web + app de meseros | ADR-005 |
+| Clientes de la API | Web | Web + PWA del personal (meseros, cocina y cafetería) | ADR-012 (reemplaza al ADR-005) |
 | Impresión | `window.print()` | Servicio de impresión en el servidor | ADR-006 |
 | Precio de juegos | Por juego, recalculado | Por tamaño, guardado en el ítem | ADR-007 |
 | Permisos | Listas de roles escritas en cada ruta (`authorize`) | Permisos por acción (`requierePermiso`), con el mapa en código y, si el dueño lo pide, editable desde el panel | ADR-008 |
