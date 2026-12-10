@@ -31,6 +31,7 @@ const { bloquearOrden, errorConEstado } = require('../utils/orderUtils');
 const { bloquearDiaAbierto } = require('../utils/jornada');
 const { TOLERANCIA_CENTAVOS, aCentavos, aBs, textoBs, montoEnCentavos, aCobrarPorItems } = require('../utils/dinero');
 const reloj = require('../utils/reloj');
+const puntosService = require('./puntosService');
 
 const TIPOS_DE_PAGO = ['EFECTIVO', 'QR'];
 
@@ -402,6 +403,7 @@ async function registrarCobro(ordenId, datos = {}, empleadoId) {
  * reabre y la mesa vuelve a ocupada.
  * - Solo cobros del día abierto (⚠ valor de prueba, decisión 2): el resumen de un día cerrado está
  *   congelado; un cobro de un día cerrado se corrige reabriendo ese día (#35).
+ * - Revierte las Dragomonedas que se dieron por el cobro (#164), en la misma transacción.
  * - Bloquea también la mesa ANTES de contar sus órdenes abiertas: si no, entre contar y reabrir se
  *   puede colar un crearOrden en la misma mesa (el mismo check-then-act de #45) y quedarían dos
  *   órdenes abiertas. crearOrden bloquea la misma mesa, así que uno espera al otro.
@@ -444,6 +446,10 @@ async function anularCobro(ordenId, cobroId, empleadoId) {
             await orden.update({ finalizado: false, cobrada_en: null }, { transaction: t });
             await mesa.update({ estado: 1 }, { transaction: t });
         }
+
+        // Dragomonedas del cobro (#164): se revierten en esta misma transacción, después de los bloqueos
+        // de arriba (bloquea sus clientes: jornada → orden → mesa → clientes). No falla por el saldo.
+        await puntosService.revertirDeCobro(cobro.id, empleadoId, t);
 
         await ContenedorTransaccion.destroy({ where: { cobro_id: cobro.id }, transaction: t });
         await cobro.update({ anulado_por: empleadoId ?? null }, { transaction: t });

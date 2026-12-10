@@ -16,6 +16,12 @@ function valorValido(valor) {
     return Number.isInteger(numero) && numero >= 0 ? numero : null;
 }
 
+// Las claves de las Dragomonedas (#164: los topes de la asignación y el interruptor de la carga
+// masiva) no se cambian por aquí, ni siquiera el ADMIN: PUT /configuracion lo pueden usar el cajero y
+// el mesero (configuracion.editar), y así podrían subirse el tope o habilitarse la carga masiva. Las
+// cambia solo el administrador con su propia ruta (puntos.ajustar, I-4 del plan de puntos).
+const esClaveDePuntos = (clave) => clave.startsWith('puntos_');
+
 // Cambia varias claves a la vez (#25). Se valida todo antes de guardar y se guarda en una
 // transacción: o cambian todas o ninguna. Solo se pueden cambiar claves que ya existen (las carga
 // el seed); antes, una clave mal escrita creaba una fila nueva que nadie leía.
@@ -31,6 +37,11 @@ async function actualizarVarias(configuraciones) {
             const clave = item?.clave;
             if (typeof clave !== 'string' || !existentes.has(clave)) {
                 throw errorDeSolicitud(`La clave de configuración "${clave ?? ''}" no existe.`);
+            }
+            if (esClaveDePuntos(clave)) {
+                throw errorDeSolicitud(
+                    `"${clave}" es de las Dragomonedas: solo la cambia el administrador desde su configuración.`
+                );
             }
             const valor = valorValido(item.valor);
             if (valor === null) {

@@ -10,8 +10,9 @@
 // Un middleware que consultara el estado antes de llamar al servicio no alcanza: corre en otra
 // transacción, y entre su consulta y la escritura del servicio se puede colar un cierre.
 //
-// Orden de los bloqueos en todo el backend: jornada → orden → mesa (sin un orden fijo, dos
-// operaciones se pueden quedar esperando una a la otra).
+// Orden de los bloqueos en todo el backend: jornada → orden → mesa → cliente(s) por id (los clientes
+// desde las Dragomonedas, #164). Sin un orden fijo, dos operaciones se pueden quedar esperando una a
+// la otra.
 const { Jornada } = require('../models');
 const { errorConEstado } = require('./orderUtils');
 

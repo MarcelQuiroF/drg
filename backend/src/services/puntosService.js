@@ -1,0 +1,543 @@
+'use strict';
+
+// Dragomonedas, el núcleo (#164; plan de puntos v2, §3 a §5).
+//
+// - Cada cliente se identifica por su número (cliente.telefono, normalizado y único) y tiene un saldo
+//   (cliente.puntos) y un historial (movimiento_puntos) que nunca se edita ni se borra.
+// - Toda escritura es una OPERACIÓN (operacion_puntos) con una `clave` que genera el navegador y una
+//   `huella` del contenido: si la conexión se corta y el cajero reintenta, la misma clave con lo mismo
+//   devuelve el resultado original (200, repetida) y no suma dos veces; con otro contenido, 409.
+// - El saldo y su movimiento se escriben en la misma transacción. La base impide un saldo negativo
+//   (CHECK cliente_puntos_no_negativos) aunque dos cajas escriban a la vez.
+//
+// Bloqueos, en el orden de todo el backend: jornada (FOR SHARE) → orden (FOR UPDATE) → mesa(s) →
+// cliente(s) por id (FOR UPDATE).
+// - La asignación bloquea la MISMA orden que anularCobro: una asignación y una anulación del mismo
+//   cobro se esperan, y no se pueden colar puntos en un cobro que se está anulando.
+// - Los números nuevos se crean con INSERT … ON CONFLICT DO NOTHING (y no "busco, no existe, creo"):
+//   si dos cajas crean el mismo número a la vez, la segunda espera a la primera y no falla. Se
+//   insertan ordenados por número, así dos operaciones con los mismos números nuevos no se esperan
+//   una a la otra.
+// - Los clientes se bloquean ordenados por id: dos operaciones que tocan los mismos números en otro
+//   orden no quedan en deadlock.
+//
+// La asignación va en OTRA petición y otra transacción, después del cobro: registrarCobro no se toca,
+// y un error en los puntos (un número mal escrito, el tope) nunca deshace un cobro.
+
+const crypto = require('crypto');
+const { UniqueConstraintError } = require('sequelize');
+const { Cliente, Cobro, Configuracion, OperacionPuntos, MovimientoPuntos, sequelize } = require('../models');
+const { bloquearDiaAbierto } = require('../utils/jornada');
+const { bloquearOrden, errorConEstado } = require('../utils/orderUtils');
+const { normalizarTelefono, esCelularBoliviano } = require('../utils/telefono');
+
+const TIPO = Object.freeze({
+    ASIGNACION: 'ASIGNACION',
+    AJUSTE: 'AJUSTE',
+    CARGA_MASIVA: 'CARGA_MASIVA',
+    REVERSION: 'REVERSION'
+});
+
+// Cuántos números se consultan de una vez en POST /puntos/saldos (límite técnico, como el de la carga
+// masiva del plan: el diálogo consulta solo los de un cobro)
+const MAX_TELEFONOS_SALDO = 50;
+// Límite técnico de un ajuste del administrador, para que la columna integer no se desborde. No es una
+// regla del negocio: los topes del negocio son los de la configuración.
+const MAX_PUNTOS_AJUSTE = 1000000;
+const LARGO_MOTIVO = 200;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// Topes de la asignación (configuracion). ⚠ Valores de prueba, pendientes del dueño (P-24).
+const CLAVES_TOPES = { porNumero: 'puntos_max_por_numero', numeros: 'puntos_max_numeros' };
+
+// Si un cliente desaparece entre crearlo y bloquearlo (lo borró otro empleado justo en ese momento),
+// se vuelve a intentar. Con tres intentos alcanza: hace falta un borrado nuevo en cada vuelta.
+const INTENTOS_BLOQUEO = 3;
+
+function errorConCodigo(status, mensaje, codigo, datos = {}) {
+    const error = errorConEstado(status, mensaje);
+    error.datos = { codigo, ...datos };
+    return error;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Validación de lo que llega
+// ---------------------------------------------------------------------------------------------
+
+function leerClave(clave) {
+    if (typeof clave !== 'string' || !UUID.test(clave)) {
+        throw errorConEstado(
+            400,
+            'Falta la clave de la operación (un UUID que genera la pantalla al abrir el diálogo).'
+        );
+    }
+    return clave.toLowerCase();
+}
+
+function leerId(valor, nombre) {
+    const id = Number(valor);
+    if (!Number.isSafeInteger(id) || id <= 0) throw errorConEstado(400, `El id ${nombre} no es válido.`);
+    return id;
+}
+
+// Un entero: número o texto con un número ("10"), nunca true, '' ni 1.5
+function leerEntero(valor) {
+    if (typeof valor === 'boolean' || valor === null || valor === undefined || valor === '') return null;
+    const numero = Number(valor);
+    return Number.isSafeInteger(numero) ? numero : null;
+}
+
+function leerMotivo(motivo) {
+    const texto = typeof motivo === 'string' ? motivo.trim() : '';
+    if (texto === '') throw errorConEstado(400, 'Falta el motivo.');
+    if (texto.length > LARGO_MOTIVO) {
+        throw errorConEstado(400, `El motivo puede tener como máximo ${LARGO_MOTIVO} caracteres.`);
+    }
+    return texto;
+}
+
+// ⚠ Para los puntos, solo un celular boliviano de 8 dígitos (P-27, pendiente del dueño)
+function leerCelular(valor) {
+    const telefono = normalizarTelefono(valor);
+    if (!esCelularBoliviano(telefono)) {
+        throw errorConCodigo(
+            400,
+            `El número "${valor ?? ''}" no es un celular boliviano de 8 dígitos que empieza con 6 o 7.`,
+            'NUMERO_INVALIDO'
+        );
+    }
+    return telefono;
+}
+
+// Líneas de una asignación: [{ telefono, puntos }], ordenadas por número y sin números repetidos
+function leerLineas(lineas) {
+    if (!Array.isArray(lineas) || lineas.length === 0) {
+        throw errorConEstado(400, 'Falta la lista de números con sus puntos ("lineas").');
+    }
+    const vistas = new Set();
+    const limpias = lineas.map((linea) => {
+        const telefono = leerCelular(linea?.telefono);
+        if (vistas.has(telefono)) {
+            throw errorConEstado(400, `El número ${telefono} está dos veces: júntelo en una sola línea.`);
+        }
+        vistas.add(telefono);
+        const puntos = leerEntero(linea?.puntos);
+        if (puntos === null || puntos < 1) {
+            throw errorConEstado(400, `Los puntos del número ${telefono} tienen que ser un entero mayor que 0.`);
+        }
+        return { telefono, puntos };
+    });
+    return limpias.sort((a, b) => a.telefono.localeCompare(b.telefono));
+}
+
+// SHA-256 del contenido normalizado: dos reintentos con lo mismo tienen la misma huella
+const huellaDe = (contenido) => crypto.createHash('sha256').update(JSON.stringify(contenido)).digest('hex');
+
+// ---------------------------------------------------------------------------------------------
+// Resultado de una operación
+// ---------------------------------------------------------------------------------------------
+
+async function leerResultado(operacionId, transaction) {
+    const operacion = await OperacionPuntos.findByPk(operacionId, {
+        include: [
+            {
+                model: MovimientoPuntos,
+                as: 'movimientos',
+                include: [{ model: Cliente, attributes: ['id', 'telefono'], paranoid: false }]
+            }
+        ],
+        order: [[{ model: MovimientoPuntos, as: 'movimientos' }, 'id', 'ASC']],
+        transaction
+    });
+    return {
+        operacion: {
+            id: operacion.id,
+            clave: operacion.clave,
+            tipo: operacion.tipo,
+            cobro_id: operacion.cobro_id,
+            motivo: operacion.motivo,
+            registrado_por: operacion.registrado_por,
+            createdAt: operacion.createdAt
+        },
+        lineas: operacion.movimientos.map((m) => ({
+            movimiento_id: m.id,
+            cliente_id: m.cliente_id,
+            telefono: m.Cliente?.telefono ?? null,
+            puntos: m.puntos,
+            saldo: m.saldo_resultante,
+            revierte_a: m.revierte_a
+        }))
+    };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Idempotencia
+// ---------------------------------------------------------------------------------------------
+
+// Si la clave ya se usó: con la misma huella y el mismo empleado es un reintento (devuelve lo que se
+// hizo, sin sumar nada); con otra cosa, 409.
+async function buscarRepetida(clave, huella, empleadoId, transaction) {
+    const operacion = await OperacionPuntos.findOne({ where: { clave }, transaction });
+    if (!operacion) return null;
+    if (operacion.huella !== huella || operacion.registrado_por !== (empleadoId ?? null)) {
+        throw errorConCodigo(
+            409,
+            'Esa clave ya se usó para otra operación de Dragomonedas: cierre el diálogo y ábralo de nuevo.',
+            'CLAVE_USADA'
+        );
+    }
+    return { ...(await leerResultado(operacion.id, transaction)), repetida: true };
+}
+
+/**
+ * Corre `trabajo(t, revisar)` en una transacción, con la idempotencia de la clave:
+ * 1. Antes de bloquear nada, busca la clave: un reintento de algo ya guardado responde enseguida (aunque
+ *    después se haya cerrado el día o anulado el cobro).
+ * 2. `revisar(t)` la vuelve a buscar DESPUÉS de los bloqueos: si el original estaba en curso, el
+ *    reintento esperó en el mismo bloqueo y ahora lo ve.
+ * 3. Si aun así dos llegan juntos, el UNIQUE de la clave hace fallar al segundo: se atrapa y se
+ *    responde como en el paso 1.
+ */
+async function conIdempotencia(clave, huella, empleadoId, trabajo) {
+    const revisar = (t) => buscarRepetida(clave, huella, empleadoId, t);
+    try {
+        return await sequelize.transaction(async (t) => (await revisar(t)) || trabajo(t, revisar));
+    } catch (error) {
+        if (error instanceof UniqueConstraintError && error.parent?.constraint === 'operacion_puntos_clave_unica') {
+            const repetida = await sequelize.transaction((t) => revisar(t));
+            if (repetida) return repetida;
+        }
+        throw error;
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Bloqueos y escritura
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * Bloquea (FOR UPDATE, por id) los clientes vigentes de esos números. Con `crear`, antes crea los que
+ * no existen (sin nombre y con 0 puntos) con INSERT … ON CONFLICT DO NOTHING.
+ * @returns {Map<string, object>} número → cliente bloqueado (sin los que no existen, si no se crean)
+ */
+async function bloquearClientes(telefonos, transaction, { crear }) {
+    const ordenados = [...new Set(telefonos)].sort();
+    for (let intento = 0; intento < INTENTOS_BLOQUEO; intento++) {
+        if (crear) {
+            const filas = ordenados.map((_, i) => `(:t${i}, 0, now(), now())`).join(', ');
+            const replacements = Object.fromEntries(ordenados.map((tel, i) => [`t${i}`, tel]));
+            await sequelize.query(
+                `INSERT INTO cliente (telefono, puntos, "createdAt", "updatedAt") VALUES ${filas}
+                 ON CONFLICT (telefono) WHERE "deletedAt" IS NULL AND telefono IS NOT NULL DO NOTHING`,
+                { replacements, transaction }
+            );
+        }
+        const clientes = await Cliente.findAll({
+            where: { telefono: ordenados },
+            order: [['id', 'ASC']],
+            lock: transaction.LOCK.UPDATE,
+            transaction
+        });
+        const porTelefono = new Map(clientes.map((c) => [c.telefono, c]));
+        if (!crear || porTelefono.size === ordenados.length) return porTelefono;
+    }
+    throw errorConEstado(409, 'Otro empleado está cambiando a uno de esos clientes: intente de nuevo.');
+}
+
+/**
+ * Guarda la operación y sus movimientos, y actualiza los saldos. Se llama con los clientes ya
+ * bloqueados. Si una línea dejaría un saldo negativo, 409 y la transacción se deshace entera.
+ * @param {{ clave, huella, tipo, cobroId?, motivo?, empleadoId }} datos
+ * @param {Array<{ cliente, puntos, cobroId?, revierteA? }>} lineas
+ */
+async function aplicarOperacion(datos, lineas, transaction) {
+    const operacion = await OperacionPuntos.create(
+        {
+            clave: datos.clave,
+            huella: datos.huella,
+            tipo: datos.tipo,
+            cobro_id: datos.cobroId ?? null,
+            motivo: datos.motivo ?? null,
+            registrado_por: datos.empleadoId ?? null
+        },
+        { transaction }
+    );
+    const enOrden = [...lineas].sort((a, b) => a.cliente.id - b.cliente.id);
+    for (const linea of enOrden) {
+        const saldo = linea.cliente.puntos + linea.puntos;
+        if (saldo < 0) {
+            throw errorConCodigo(
+                409,
+                `El número ${linea.cliente.telefono} tiene ${linea.cliente.puntos} Dragomonedas: no alcanza para restar ${-linea.puntos}.`,
+                'SALDO_INSUFICIENTE',
+                { telefono: linea.cliente.telefono, saldo: linea.cliente.puntos }
+            );
+        }
+        await linea.cliente.update({ puntos: saldo }, { transaction });
+        await MovimientoPuntos.create(
+            {
+                operacion_id: operacion.id,
+                cliente_id: linea.cliente.id,
+                puntos: linea.puntos,
+                saldo_resultante: saldo,
+                cobro_id: linea.cobroId ?? null,
+                revierte_a: linea.revierteA ?? null
+            },
+            { transaction }
+        );
+    }
+    return { ...(await leerResultado(operacion.id, transaction)), repetida: false };
+}
+
+async function leerTopes(transaction) {
+    const filas = await Configuracion.findAll({
+        where: { clave: Object.values(CLAVES_TOPES) },
+        transaction
+    });
+    const valor = (clave) => {
+        const fila = filas.find((f) => f.clave === clave);
+        if (!fila) throw new Error(`Falta la clave de configuración "${clave}" (la inserta la migración de #164).`);
+        return fila.valor;
+    };
+    return { porNumero: valor(CLAVES_TOPES.porNumero), numeros: valor(CLAVES_TOPES.numeros) };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Operaciones
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * POST /puntos/saldos. El saldo de cada número (0 y `nuevo: true` si todavía no es cliente). Solo lee.
+ * Es POST para que los números no queden en la URL ni en los registros del servidor.
+ */
+async function consultarSaldos(datos = {}) {
+    const { telefonos } = datos;
+    if (!Array.isArray(telefonos) || telefonos.length === 0 || telefonos.length > MAX_TELEFONOS_SALDO) {
+        throw errorConEstado(400, `"telefonos" tiene que ser una lista de 1 a ${MAX_TELEFONOS_SALDO} números.`);
+    }
+    const numeros = [...new Set(telefonos.map(leerCelular))];
+    const clientes = await Cliente.findAll({ where: { telefono: numeros }, attributes: ['telefono', 'puntos'] });
+    const porTelefono = new Map(clientes.map((c) => [c.telefono, c]));
+    return {
+        saldos: numeros.map((telefono) => ({
+            telefono,
+            puntos: porTelefono.get(telefono)?.puntos ?? 0,
+            nuevo: !porTelefono.has(telefono)
+        }))
+    };
+}
+
+/**
+ * POST /puntos/asignaciones. Suma puntos a uno o varios números después de un cobro.
+ * - Solo un cobro vigente (no anulado: 404) del día abierto (409 DIA_CERRADO o COBRO_DE_DIA_CERRADO).
+ * - Un número recibe una sola vez por cobro (409 NUMERO_YA_RECIBIO; índice único en la base).
+ * - ⚠ Topes de la configuración (P-24): números por cobro y puntos por número (400).
+ */
+async function asignar(datos = {}, empleadoId) {
+    const clave = leerClave(datos.clave);
+    const cobroId = leerId(datos.cobro_id, 'del cobro');
+    const lineas = leerLineas(datos.lineas);
+    const huella = huellaDe({ tipo: TIPO.ASIGNACION, cobro_id: cobroId, lineas });
+
+    return conIdempotencia(clave, huella, empleadoId, async (t, revisar) => {
+        const jornada = await bloquearDiaAbierto(t);
+        const previo = await Cobro.findByPk(cobroId, { transaction: t });
+        if (!previo) throw errorConEstado(404, 'El cobro no existe o está anulado.');
+        await bloquearOrden(previo.orden_id, t, { abierta: false });
+
+        const repetida = await revisar(t);
+        if (repetida) return repetida;
+
+        // Se vuelve a leer con la orden bloqueada: si una anulación terminó mientras se esperaba, ya no está
+        const cobro = await Cobro.findByPk(cobroId, { transaction: t });
+        if (!cobro) throw errorConEstado(404, 'El cobro no existe o está anulado.');
+        if (new Date(cobro.fecha) < new Date(jornada.abierta_en)) {
+            throw errorConCodigo(
+                409,
+                'El cobro es de un día ya cerrado: las Dragomonedas de ese cobro las corrige el administrador con un ajuste.',
+                'COBRO_DE_DIA_CERRADO'
+            );
+        }
+
+        const topes = await leerTopes(t);
+        if (lineas.length > topes.numeros) {
+            throw errorConCodigo(
+                400,
+                `Se pueden dar Dragomonedas a ${topes.numeros} números por cobro como máximo.`,
+                'TOPE_DE_NUMEROS',
+                { tope: topes.numeros }
+            );
+        }
+        const pasada = lineas.find((l) => l.puntos > topes.porNumero);
+        if (pasada) {
+            throw errorConCodigo(
+                400,
+                `Se pueden dar ${topes.porNumero} Dragomonedas por número como máximo (el ${pasada.telefono} tiene ${pasada.puntos}).`,
+                'TOPE_DE_PUNTOS',
+                { tope: topes.porNumero }
+            );
+        }
+
+        const clientes = await bloquearClientes(
+            lineas.map((l) => l.telefono),
+            t,
+            { crear: true }
+        );
+        // Con la orden bloqueada, ninguna otra asignación de este cobro puede estar en curso
+        const yaRecibieron = await MovimientoPuntos.findAll({
+            where: { cobro_id: cobro.id, cliente_id: [...clientes.values()].map((c) => c.id) },
+            include: [{ model: Cliente, attributes: ['telefono'], paranoid: false }],
+            transaction: t
+        });
+        if (yaRecibieron.length > 0) {
+            const numeros = yaRecibieron.map((m) => m.Cliente.telefono).sort();
+            throw errorConCodigo(
+                409,
+                `Ya se dieron Dragomonedas en este cobro a: ${numeros.join(', ')}.`,
+                'NUMERO_YA_RECIBIO',
+                { telefonos: numeros }
+            );
+        }
+
+        return aplicarOperacion(
+            { clave, huella, tipo: TIPO.ASIGNACION, cobroId: cobro.id, empleadoId },
+            lineas.map((l) => ({ cliente: clientes.get(l.telefono), puntos: l.puntos, cobroId: cobro.id })),
+            t
+        );
+    });
+}
+
+/**
+ * POST /puntos/ajustes (administrador). Suma o resta puntos a un número, con un motivo. No pide el
+ * día abierto: con él se corrigen, por ejemplo, los puntos de un cobro de un día ya cerrado.
+ * Restar más de lo que tiene: 409 SALDO_INSUFICIENTE y no cambia nada.
+ */
+async function ajustar(datos = {}, empleadoId) {
+    const clave = leerClave(datos.clave);
+    const telefono = leerCelular(datos.telefono);
+    const puntos = leerEntero(datos.puntos);
+    if (puntos === null || puntos === 0 || Math.abs(puntos) > MAX_PUNTOS_AJUSTE) {
+        throw errorConEstado(
+            400,
+            `Los puntos del ajuste tienen que ser un entero distinto de 0 (hasta ${MAX_PUNTOS_AJUSTE}, con signo).`
+        );
+    }
+    const motivo = leerMotivo(datos.motivo);
+    const huella = huellaDe({ tipo: TIPO.AJUSTE, telefono, puntos, motivo });
+
+    return conIdempotencia(clave, huella, empleadoId, async (t, revisar) => {
+        // Restar a un número que no es cliente no crea un cliente: no hay saldo de dónde restar
+        const clientes = await bloquearClientes([telefono], t, { crear: puntos > 0 });
+        const repetida = await revisar(t);
+        if (repetida) return repetida;
+        const cliente = clientes.get(telefono);
+        if (!cliente) {
+            throw errorConCodigo(
+                409,
+                `El número ${telefono} no tiene Dragomonedas: no hay de dónde restar.`,
+                'SALDO_INSUFICIENTE',
+                { telefono, saldo: 0 }
+            );
+        }
+        return aplicarOperacion({ clave, huella, tipo: TIPO.AJUSTE, motivo, empleadoId }, [{ cliente, puntos }], t);
+    });
+}
+
+/**
+ * POST /puntos/movimientos/:id/reversion (administrador). Deshace un movimiento con otro de signo
+ * contrario que apunta a él (por ejemplo, un número mal escrito). Un movimiento se revierte una sola
+ * vez, y una reversión no se revierte. Si el cliente ya no tiene los puntos, 409 SALDO_INSUFICIENTE.
+ */
+async function revertirMovimiento(movimientoId, datos = {}, empleadoId) {
+    const id = leerId(movimientoId, 'del movimiento');
+    const clave = leerClave(datos.clave);
+    const motivo = leerMotivo(datos.motivo);
+    const huella = huellaDe({ tipo: TIPO.REVERSION, movimiento_id: id, motivo });
+
+    return conIdempotencia(clave, huella, empleadoId, async (t, revisar) => {
+        const movimiento = await MovimientoPuntos.findByPk(id, { transaction: t });
+        if (!movimiento) throw errorConEstado(404, 'El movimiento no existe.');
+        const cliente = await Cliente.findByPk(movimiento.cliente_id, {
+            transaction: t,
+            lock: t.LOCK.UPDATE,
+            paranoid: false
+        });
+
+        const repetida = await revisar(t);
+        if (repetida) return repetida;
+
+        if (movimiento.revierte_a !== null) {
+            throw errorConCodigo(409, 'Ese movimiento ya es una reversión: no se revierte.', 'ES_REVERSION');
+        }
+        // Con el cliente bloqueado: toda reversión bloquea antes al cliente, así que nadie la está haciendo
+        const reversion = await MovimientoPuntos.findOne({ where: { revierte_a: movimiento.id }, transaction: t });
+        if (reversion) {
+            throw errorConCodigo(409, 'Ese movimiento ya se revirtió.', 'YA_REVERTIDO', {
+                reversion_id: reversion.id
+            });
+        }
+        if (cliente.deletedAt) throw errorConEstado(409, 'El cliente de ese movimiento está borrado.');
+
+        return aplicarOperacion(
+            { clave, huella, tipo: TIPO.REVERSION, motivo, empleadoId },
+            [{ cliente, puntos: -movimiento.puntos, revierteA: movimiento.id }],
+            t
+        );
+    });
+}
+
+/**
+ * Revierte los puntos de un cobro que se anula. La llama anularCobro DENTRO de su transacción, después
+ * de sus bloqueos (jornada → orden → mesa): o se anulan el cobro y sus puntos, o ninguno de los dos.
+ *
+ * No puede hacer fallar la anulación por el saldo: si el cliente ya tiene menos puntos de los que
+ * recibió en el cobro (por un ajuste), se revierte solo lo que tiene, aunque sea 0, y la diferencia
+ * queda a la vista en el historial. Un saldo de puntos nunca bloquea una corrección de dinero.
+ * @returns {object|null} la operación de reversión, o null si el cobro no tenía puntos sin revertir
+ */
+async function revertirDeCobro(cobroId, empleadoId, transaction) {
+    const asignados = await MovimientoPuntos.findAll({
+        where: { cobro_id: cobroId },
+        order: [['id', 'ASC']],
+        transaction
+    });
+    if (asignados.length === 0) return null;
+
+    const clientes = await Cliente.findAll({
+        where: { id: [...new Set(asignados.map((m) => m.cliente_id))] },
+        order: [['id', 'ASC']],
+        lock: transaction.LOCK.UPDATE,
+        paranoid: false,
+        transaction
+    });
+    // Se lee con los clientes bloqueados: una reversión manual de una de estas líneas ya terminó o espera
+    const revertidos = new Set(
+        (
+            await MovimientoPuntos.findAll({
+                where: { revierte_a: asignados.map((m) => m.id) },
+                attributes: ['revierte_a'],
+                transaction
+            })
+        ).map((m) => m.revierte_a)
+    );
+    const pendientes = asignados.filter((m) => !revertidos.has(m.id));
+    if (pendientes.length === 0) return null;
+
+    const porId = new Map(clientes.map((c) => [c.id, c]));
+    const lineas = pendientes.map((m) => {
+        const cliente = porId.get(m.cliente_id);
+        return { cliente, puntos: 0 - Math.min(m.puntos, cliente.puntos), revierteA: m.id };
+    });
+    const huella = huellaDe({
+        tipo: TIPO.REVERSION,
+        cobro_id: cobroId,
+        lineas: lineas.map((l) => [l.revierteA, l.puntos])
+    });
+    return aplicarOperacion(
+        { clave: crypto.randomUUID(), huella, tipo: TIPO.REVERSION, cobroId, empleadoId },
+        lineas,
+        transaction
+    );
+}
+
+module.exports = { TIPO, consultarSaldos, asignar, ajustar, revertirMovimiento, revertirDeCobro };
