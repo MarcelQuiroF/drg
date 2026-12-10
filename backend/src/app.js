@@ -1,6 +1,7 @@
 const express = require('express');
 const path = require('path');
-const cors = require('cors');
+const { crearCors } = require('./config/cors');
+const { cabecerasDeSeguridad } = require('./config/seguridad');
 
 const { notFoundHandler, errorHandler } = require('./middlewares/errorHandler');
 
@@ -36,7 +37,9 @@ const API_PREFIX = '/api/v1';
 // máquina (loopback): una IP de afuera no puede cambiar su IP con X-Forwarded-For.
 app.set('trust proxy', 'loopback');
 
-app.use(cors());
+// Cabeceras de seguridad en todas las respuestas, incluida la ruta pública y los errores (#179)
+app.use(cabecerasDeSeguridad);
+app.use(crearCors());
 
 // La única ruta sin sesión (#170). Va antes del express.json() global porque lee su propio cuerpo, de
 // 128 bytes como máximo.

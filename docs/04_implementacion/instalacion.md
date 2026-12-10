@@ -54,6 +54,7 @@ Abrir `backend/.env` y completar:
 | `JWT_SECRET` | Una cadena larga y aleatoria. Se genera con el comando de abajo | `3f9a…` (64 caracteres) |
 | `PORT` | Opcional (3000 por defecto) | `3000` |
 | `JWT_EXPIRATION` | Opcional (8 h por defecto) | `8h` |
+| `CORS_ORIGINS` | Opcional. Otros orígenes que pueden llamar a la API desde un navegador, separados por comas y sin ruta ni `*`. La web propia no lo necesita (se sirve desde la misma API). Sin esta variable solo se aceptan `localhost` y `127.0.0.1` en el `PORT`. Un valor inválido detiene el arranque | `https://mesadragon.example` |
 | `DATABASE_URL_TEST` | Solo para las pruebas automáticas (sección 5). Otra base, terminada en `_test` | `postgres://postgres:mi_clave@localhost:5432/mesa_dragon_test` |
 
 ```bash
