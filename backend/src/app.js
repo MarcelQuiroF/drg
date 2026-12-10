@@ -25,14 +25,25 @@ const descuentoRoute = require('./routes/descuentoRoute');
 const configuracionRoutes = require('./routes/configuracionRoutes');
 const importacionRoute = require('./routes/importacionRoute');
 const puntosRoute = require('./routes/puntosRoute');
+const publicoRoute = require('./routes/publicoRoute');
 
 const app = express();
 
+const API_PREFIX = '/api/v1';
+
+// Detrás de Nginx, req.ip tiene que ser la del cliente y no la de Nginx (si no, todos los clientes
+// comparten el límite de la consulta pública, #170). Solo se confía en un proxy que llega por la misma
+// máquina (loopback): una IP de afuera no puede cambiar su IP con X-Forwarded-For.
+app.set('trust proxy', 'loopback');
+
 app.use(cors());
+
+// La única ruta sin sesión (#170). Va antes del express.json() global porque lee su propio cuerpo, de
+// 128 bytes como máximo.
+app.use(`${API_PREFIX}/publico`, publicoRoute);
+
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
-
-const API_PREFIX = '/api/v1';
 
 const pathFrontend = path.join(__dirname, '..', '..', 'frontend');
 
