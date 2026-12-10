@@ -142,6 +142,13 @@ db.CobroItem.belongsTo(db.ContenedorJuego, { foreignKey: 'contenedor_juego_id' }
 db.Cobro.belongsTo(db.Empleado, { as: 'registrador', foreignKey: 'registrado_por' });
 db.Cobro.belongsTo(db.Empleado, { as: 'anulador', foreignKey: 'anulado_por' });
 
+db.OperacionPuntos.hasMany(db.MovimientoPuntos, { as: 'movimientos', foreignKey: 'operacion_id' });
+db.MovimientoPuntos.belongsTo(db.OperacionPuntos, { as: 'operacion', foreignKey: 'operacion_id' });
+db.MovimientoPuntos.belongsTo(db.Cliente, { foreignKey: 'cliente_id' });
+db.Cliente.hasMany(db.MovimientoPuntos, { as: 'movimientos', foreignKey: 'cliente_id' });
+db.OperacionPuntos.belongsTo(db.Cobro, { foreignKey: 'cobro_id' });
+db.OperacionPuntos.belongsTo(db.Empleado, { as: 'registrador', foreignKey: 'registrado_por' });
+
 db.Cliente.hasMany(db.ContenedorTransaccion, { foreignKey: 'cliente_id' });
 db.ContenedorTransaccion.belongsTo(db.Cliente, { foreignKey: 'cliente_id' });
 
