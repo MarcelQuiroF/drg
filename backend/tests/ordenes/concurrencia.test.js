@@ -19,10 +19,13 @@ const PEDIDOS = 8;
 
 let api;
 let cajero;
+let cafeteria;
 
 beforeAll(async () => {
     api = await comoRol('MESERO');
     cajero = await comoRol('CAJERO');
+    // Prepara el cappuccino desde #200: el mesero y el cajero ya no preparan (comandas.preparar)
+    cafeteria = await comoRol('CAFETERIA');
 });
 
 async function abrirOrden() {
@@ -186,7 +189,7 @@ describe('#124 · cocina y cobro mientras se agregan ítems', () => {
             const linea = (await pedirProducto(api, orden.id, cappuccino.id, 4)).body;
 
             const respuestas = await Promise.all([
-                cajero.post(`/comandas/${linea.id}/avanzar`).send({ estado_origen: 'RECIBIDO', cantidad: 2 }),
+                cafeteria.post(`/comandas/${linea.id}/avanzar`).send({ estado_origen: 'RECIBIDO', cantidad: 2 }),
                 ...clientes(PEDIDOS - 1).map((c) => pedirProducto(c, orden.id, cappuccino.id))
             ]);
             expect(respuestas.map((r) => r.status)).toEqual([200, ...Array(PEDIDOS - 1).fill(201)]);

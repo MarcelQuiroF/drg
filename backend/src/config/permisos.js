@@ -22,7 +22,9 @@ const CATALOGO = Object.freeze({
     'descuentos.controlar': 'Ver la lista de todos los descuentos aplicados (control del administrador)',
     'ordenes.cobrar': 'Cobrar una orden y registrar pagos',
     'pagos.anular': 'Anular un pago ya registrado',
-    'comandas.gestionar': 'Ver las comandas y avanzar su estado',
+    'comandas.ver': 'Ver las comandas',
+    'comandas.preparar': 'Mover las comandas entre Pendiente, En preparación y Listo, con su deshacer',
+    'comandas.entregar': 'Pasar las comandas de Listo a Entregado, con su deshacer',
     'clientes.gestionar': 'Ver, crear y editar clientes',
     'clientes.eliminar': 'Borrar clientes',
     'reservas.gestionar': 'Ver, crear, editar y cancelar reservas',
@@ -32,6 +34,7 @@ const CATALOGO = Object.freeze({
     'reportes.ver': 'Ver el dashboard',
     'configuracion.editar': 'Cambiar los tiempos de reserva y otros valores',
     'importacion.usar': 'Importar desde Excel y descargar las plantillas',
+    'dia.ver': 'Saber si el día está abierto, sin montos ni quién lo abrió',
     'dia.abrir_cerrar': 'Ver el estado del día, abrirlo y cerrarlo (con CI y contraseña)',
     'dia.reabrir': 'Reabrir el último día cerrado (con CI, contraseña y un motivo)',
     'puntos.asignar': 'Asignar Dragomonedas después de un cobro y ver el saldo de un número',
@@ -52,15 +55,23 @@ const OPERACION = [
     'ordenes.eliminar',
     'ordenes.descontar',
     'ordenes.cobrar',
-    'comandas.gestionar',
+    // #200: comandas.gestionar se dividió en tres. El mesero y el cajero ven y entregan, pero no
+    // preparan: si el mesero pudiera marcar "Listo", el estado dejaría de decir lo que dijo la cocina
+    // (separación de funciones). ⚠ Si el cajero también prepara bebidas, se define con el dueño (P-30)
+    'comandas.ver',
+    'comandas.entregar',
     'clientes.gestionar',
     'reservas.gestionar',
     'asistencia.registrar',
     'configuracion.editar',
+    'dia.ver',
     'dia.abrir_cerrar',
     // #164: el mesero también asigna, porque también cobra (D5 del plan de puntos)
     'puntos.asignar'
 ];
+
+// Cocina y cafetería (#200, plan de la PWA del personal §5)
+const PREPARACION = ['dia.ver', 'comandas.ver', 'comandas.preparar'];
 
 // El ADMIN no figura: tiene siempre TODOS los permisos del catálogo, también los que se agreguen
 // después, y no se le puede quitar ninguno (RN-17). Un rol que no está aquí no tiene ninguno.
@@ -70,16 +81,57 @@ const PERMISOS_POR_ROL = Object.freeze({
     // ⚠ puntos.carga_masiva: el cajero la usa solo si el administrador la habilitó (se revisa en el
     // servicio, #167); el mesero no la tiene (valor de prueba)
     CAJERO: Object.freeze([...OPERACION, 'pagos.anular', 'asistencia.aprobar', 'puntos.carga_masiva']),
-    MESERO: Object.freeze([...OPERACION])
+    MESERO: Object.freeze([...OPERACION]),
+    // #200: cocina y cafetería solo saben si el día está abierto y ven y preparan las comandas. No ven
+    // órdenes, cobros ni mesas (mínimo privilegio). Qué zona prepara cada una lo impone el servidor en
+    // las rutas de comandas (la issue de comandas del plan de la PWA), no este mapa.
+    COCINA: Object.freeze([...PREPARACION]),
+    CAFETERIA: Object.freeze([...PREPARACION])
+});
+
+// Alcances de sesión (#200, D1 del plan de la PWA del personal). Un alcance es una LISTA BLANCA de
+// permisos que recorta los del rol: una sesión con alcance solo puede usar los permisos que están en
+// su rol Y en su alcance, también el ADMIN. La sesión de la web no tiene alcance (null) y usa todos
+// los permisos de su rol, como siempre.
+//
+// `pedidos` es la sesión de la PWA del personal (frontend/pedidos/): tomar pedidos, descuentos y
+// comandas. Quedan fuera cobrar, anular cobros, abrir, cerrar y reabrir el día, las Dragomonedas, la
+// asistencia, las reservas, los clientes, la configuración y todo lo del administrador. El mesero
+// sigue cobrando en la caja (RN-16): lo que se bloquea es cobrar DESDE EL CELULAR.
+const ALCANCES = Object.freeze({
+    pedidos: Object.freeze([
+        'dia.ver',
+        'catalogo.ver',
+        'espacio.ver',
+        'ordenes.ver',
+        'ordenes.tomar',
+        'ordenes.descontar',
+        // Para "Liberar mesa", con las reglas de #44
+        'ordenes.eliminar',
+        'comandas.ver',
+        'comandas.preparar',
+        'comandas.entregar'
+    ])
 });
 
 const existePermiso = (permiso) => Object.prototype.hasOwnProperty.call(CATALOGO, permiso);
+const existeAlcance = (alcance) => Object.prototype.hasOwnProperty.call(ALCANCES, alcance);
 
-function permisosDe(rol) {
-    if (rol === ROL_ADMIN) return Object.keys(CATALOGO);
-    return [...(PERMISOS_POR_ROL[rol] || [])];
+// `alcance` null o undefined = sesión de la web, sin recorte. Un alcance que no existe no deja
+// pasar ningún permiso: si algún día llega un token con un alcance que este servidor no conoce, es
+// mejor negar todo que dar los permisos completos del rol.
+function permiteElAlcance(alcance, permiso) {
+    if (alcance == null) return true;
+    return existeAlcance(alcance) && ALCANCES[alcance].includes(permiso);
 }
 
+function permisosDe(rol, alcance = null) {
+    const delRol = rol === ROL_ADMIN ? Object.keys(CATALOGO) : [...(PERMISOS_POR_ROL[rol] || [])];
+    return delRol.filter((permiso) => permiteElAlcance(alcance, permiso));
+}
+
+// Solo el rol: si el permiso está en el mapa (o es el ADMIN). Las firmas con CI y contraseña (abrir
+// el día, aprobar una asistencia) usan esta, porque quien firma no trae una sesión con alcance.
 function tienePermiso(rol, permiso) {
     if (!existePermiso(permiso)) return false;
     if (rol === ROL_ADMIN) return true;
@@ -93,5 +145,20 @@ for (const [rol, permisos] of Object.entries(PERMISOS_POR_ROL)) {
         if (!existePermiso(permiso)) throw new Error(`Permiso desconocido "${permiso}" en el mapa del rol ${rol}.`);
     }
 }
+for (const [alcance, permisos] of Object.entries(ALCANCES)) {
+    for (const permiso of permisos) {
+        if (!existePermiso(permiso)) throw new Error(`Permiso desconocido "${permiso}" en el alcance ${alcance}.`);
+    }
+}
 
-module.exports = { CATALOGO, PERMISOS_POR_ROL, ROL_ADMIN, existePermiso, permisosDe, tienePermiso };
+module.exports = {
+    CATALOGO,
+    PERMISOS_POR_ROL,
+    ALCANCES,
+    ROL_ADMIN,
+    existePermiso,
+    existeAlcance,
+    permiteElAlcance,
+    permisosDe,
+    tienePermiso
+};

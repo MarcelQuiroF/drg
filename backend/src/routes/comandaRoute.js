@@ -6,8 +6,11 @@ const { requierePermiso } = require('../middlewares/permisoMiddleware');
 
 router.use(authenticate);
 
-router.get('/', requierePermiso('comandas.gestionar'), comandaController.listar);
+// #200: comandas.gestionar se dividió en ver, preparar y entregar. Hasta que la issue de comandas
+// reemplace `avanzar` por `preparar` y `entregar`, avanzar pide comandas.preparar (lo hace la cocina);
+// ninguna pantalla lo usa hoy.
+router.get('/', requierePermiso('comandas.ver'), comandaController.listar);
 
-router.post('/:id/avanzar', requierePermiso('comandas.gestionar'), comandaController.avanzar);
+router.post('/:id/avanzar', requierePermiso('comandas.preparar'), comandaController.avanzar);
 
 module.exports = router;

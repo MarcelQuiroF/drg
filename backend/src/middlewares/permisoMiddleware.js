@@ -1,10 +1,13 @@
 'use strict';
 
 const httpCodes = require('../utils/httpCodes');
-const { existePermiso, tienePermiso } = require('../config/permisos');
+const { existePermiso, tienePermiso, permiteElAlcance } = require('../config/permisos');
 
-// Exige un permiso por acción (ADR-008). Va después de `authenticate`, que deja el token en
-// req.empleado. El ADMIN pasa siempre (RN-17); los demás roles, según config/permisos.js.
+// Exige un permiso por acción (ADR-008). Va después de `authenticate`, que deja en req.empleado el
+// rol (leído de la base) y el alcance de la sesión (leído del token). Pasa quien tiene el permiso en
+// su rol (el ADMIN siempre, RN-17) Y en el alcance de su sesión (#200). La sesión de la web no tiene
+// alcance; la de la PWA del personal tiene `pedidos`, que deja afuera cobrar y abrir el día aunque
+// el rol pueda hacerlo en la caja.
 //
 //   router.post('/:id/finalizar', requierePermiso('ordenes.cobrar'), ordenController.finalizar);
 function requierePermiso(permiso) {
@@ -18,6 +21,14 @@ function requierePermiso(permiso) {
         if (!tienePermiso(req.empleado.rol, permiso)) {
             return res.status(httpCodes.FORBIDDEN.code).json({
                 message: `No tienes permiso para esta acción (${permiso}).`,
+                permiso
+            });
+        }
+        // Va después del rol: a la cocina que pide cobrar le falta el permiso, no la aplicación
+        if (!permiteElAlcance(req.empleado.alcance, permiso)) {
+            return res.status(httpCodes.FORBIDDEN.code).json({
+                message: 'Esto se hace en la caja.',
+                codigo: 'FUERA_DE_LA_APLICACION',
                 permiso
             });
         }

@@ -6,7 +6,8 @@ const fs = require('fs');
 const path = require('path');
 
 const ARCHIVO = path.join(__dirname, '..', '..', '..', 'docs', '03_diseno', 'permisos.md');
-const ROLES = ['ADMIN', 'CAJERO', 'MESERO'];
+// COCINA y CAFETERIA desde #200
+const ROLES = ['ADMIN', 'CAJERO', 'MESERO', 'COCINA', 'CAFETERIA'];
 
 const celdas = (linea) =>
     linea
@@ -23,22 +24,24 @@ function leerLineas() {
     return fs.readFileSync(ARCHIVO, 'utf8').split('\n');
 }
 
-// Filas de la matriz: | Método | Ruta | Permiso | ADMIN | CAJERO | MESERO | Notas |
+// Filas de la matriz: | Método | Ruta | Permiso | ADMIN | CAJERO | MESERO | COCINA | CAFETERIA | Notas |
 function leerMatriz() {
     return leerLineas()
         .filter((linea) => /^\| (GET|POST|PUT|PATCH|DELETE) \|/.test(linea))
         .map((linea) => {
-            const [metodo, ruta, permiso, admin, cajero, mesero] = celdas(linea);
+            const [metodo, ruta, permiso, ...columnas] = celdas(linea);
             return {
                 metodo,
                 ruta: sinComillas(ruta),
                 permiso: sinComillas(permiso),
-                permite: { ADMIN: permite(admin), CAJERO: permite(cajero), MESERO: permite(mesero) }
+                permite: Object.fromEntries(ROLES.map((rol, i) => [rol, permite(columnas[i])]))
             };
         });
 }
 
-// Tabla "Catálogo de permisos": | `permiso` | Qué permite | CAJERO | MESERO |
+// Tabla "Catálogo de permisos":
+// | `permiso` | Qué permite | CAJERO | MESERO | COCINA | CAFETERIA | PWA (`pedidos`) |
+// La última columna es el alcance de sesión `pedidos` (#200).
 function leerCatalogo() {
     const lineas = leerLineas();
     const inicio = lineas.findIndex((l) => l.startsWith('### Catálogo de permisos'));
@@ -47,8 +50,15 @@ function leerCatalogo() {
         if (/^#/.test(linea)) break;
         const m = /^\| `([a-z_]+\.[a-z_]+)` \|/.exec(linea);
         if (!m) continue;
-        const [, descripcion, cajero, mesero] = celdas(linea);
-        catalogo[m[1]] = { descripcion, CAJERO: permite(cajero), MESERO: permite(mesero) };
+        const [, descripcion, cajero, mesero, cocina, cafeteria, pedidos] = celdas(linea);
+        catalogo[m[1]] = {
+            descripcion,
+            CAJERO: permite(cajero),
+            MESERO: permite(mesero),
+            COCINA: permite(cocina),
+            CAFETERIA: permite(cafeteria),
+            pedidos: permite(pedidos)
+        };
     }
     return catalogo;
 }

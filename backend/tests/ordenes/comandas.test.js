@@ -6,9 +6,14 @@ const { producto, mesaLibre } = require('../soporte/datos');
 const { ContenedorProducto, Producto } = require('../../src/models');
 
 let api;
+// Quien prepara cada zona (#200: el mesero ya no prepara, comandas.preparar)
+let cocina;
+let cafeteria;
 
 beforeAll(async () => {
     api = await comoRol('MESERO');
+    cocina = await comoRol('COCINA');
+    cafeteria = await comoRol('CAFETERIA');
 });
 
 // Abre una orden en una mesa nueva con un producto y devuelve la orden y el ítem.
@@ -48,7 +53,7 @@ describe('Listado de comandas', () => {
     test('al avanzar recibido → preparando → terminado → enviado, el ítem sale de la lista', async () => {
         const { item } = await pedir('Cappuccino');
         for (const esperado of ['cantidad_preparando', 'cantidad_terminado', 'cantidad_enviado']) {
-            const res = await api.post(`/comandas/${item.id}/avanzar`).send({});
+            const res = await cafeteria.post(`/comandas/${item.id}/avanzar`).send({});
             expect(res.status).toBe(200);
             expect(res.body.item[esperado]).toBe(1);
         }
@@ -102,7 +107,9 @@ describe('Producto borrado del catálogo con unidades pendientes (hallazgo de la
     test('se puede avanzar hasta entregarla y entonces sale de la lista', async () => {
         const { item } = await pedirProductoQueSeBorra('CAFETERIA');
         for (const origen of ['RECIBIDO', 'PREPARANDO', 'TERMINADO']) {
-            expect((await api.post(`/comandas/${item.id}/avanzar`).send({ estado_origen: origen })).status).toBe(200);
+            expect((await cafeteria.post(`/comandas/${item.id}/avanzar`).send({ estado_origen: origen })).status).toBe(
+                200
+            );
         }
         expect(await idsEnComandas()).not.toContain(item.id);
     });
@@ -117,7 +124,7 @@ describe('Avanzar una comanda sigue bloqueando la orden (#124)', () => {
                 api.post('/ordenes-productos').send({ orden_id: orden.id, producto_id: sandwich.id, cantidad: 1 })
             ),
             ...Array.from({ length: 4 }, () =>
-                api.post(`/comandas/${item.id}/avanzar`).send({ estado_origen: 'RECIBIDO', cantidad: 1 })
+                cocina.post(`/comandas/${item.id}/avanzar`).send({ estado_origen: 'RECIBIDO', cantidad: 1 })
             )
         ]);
         const linea = await ContenedorProducto.findByPk(item.id);
@@ -129,6 +136,6 @@ describe('Avanzar una comanda sigue bloqueando la orden (#124)', () => {
     test('la cocina puede terminar de entregar lo de una orden ya cobrada (aunque ya no la liste)', async () => {
         const { orden, item } = await pedir('Cappuccino');
         await cobrarEnEfectivo(api, orden.id);
-        expect((await api.post(`/comandas/${item.id}/avanzar`).send({})).status).toBe(200);
+        expect((await cafeteria.post(`/comandas/${item.id}/avanzar`).send({})).status).toBe(200);
     });
 });

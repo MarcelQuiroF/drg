@@ -59,6 +59,14 @@ async function actual() {
     return { abierta: Boolean(jornada && !jornada.cerrada_en), jornada };
 }
 
+// Solo si hay un día abierto (#200, permiso dia.ver): lo que necesitan la PWA del personal, la
+// cocina y la cafetería para mostrar "Día cerrado". Sin montos ni quién abrió, a diferencia de
+// actual(), que es la pantalla del día de la caja.
+async function estado() {
+    const abiertas = await Jornada.count({ where: { cerrada_en: null } });
+    return { abierto: abiertas > 0 };
+}
+
 async function abrir(credenciales, ip) {
     const empleado = await identificar(credenciales, 'abrir', PERMISO, ip);
     const ahora = reloj.ahora();
@@ -188,4 +196,4 @@ async function reabrir(id, { ci, contrasenia, motivo } = {}, ip) {
     return Jornada.findByPk(jornadaId, { include: conDetalle });
 }
 
-module.exports = { actual, abrir, cerrar, reabrir };
+module.exports = { actual, estado, abrir, cerrar, reabrir };

@@ -17,7 +17,7 @@ Desde #26 las rutas protegidas distinguen dos errores, para que el frontend web 
 | Código | Cuándo | Qué hace el cliente |
 |--------|--------|---------------------|
 | **401** | Sin cabecera `Authorization: Bearer …`, token con otra firma, token mal formado o **vencido**, o un token válido de un empleado **desactivado o borrado** (#60). La respuesta trae `WWW-Authenticate: Bearer` (sin token) o `Bearer error="invalid_token"` (token que no sirve) | Borrar la sesión y volver al login. El `message` dice el motivo: *"La sesión venció. Vuelva a iniciar sesión."*, *"Token inválido. Vuelva a iniciar sesión."* o *"La sesión ya no es válida: el usuario fue desactivado o ya no existe. Hable con el administrador."* |
-| **403** | La sesión es válida, pero el rol no tiene el permiso de la ruta (la respuesta trae `permiso`, el que faltó, #25), o la firma de un supervisor que pide la ruta no sirve (aprobar asistencia) | Mostrar el `message` y quedarse en la pantalla |
+| **403** | La sesión es válida, pero el rol no tiene el permiso de la ruta (la respuesta trae `permiso`, el que faltó, #25), o la firma de un supervisor que pide la ruta no sirve (aprobar asistencia). Con una sesión de la PWA del personal (alcance `pedidos`, #200), también cuando el rol tiene el permiso pero el alcance no: trae `codigo: "FUERA_DE_LA_APLICACION"` | Mostrar el `message` y quedarse en la pantalla |
 
 ```json
 { "message": "La sesión venció. Vuelva a iniciar sesión." }
@@ -27,9 +27,13 @@ Desde #26 las rutas protegidas distinguen dos errores, para que el frontend web 
 { "message": "No tienes permiso para esta acción (importacion.usar).", "permiso": "importacion.usar" }
 ```
 
+```json
+{ "message": "Esto se hace en la caja.", "codigo": "FUERA_DE_LA_APLICACION", "permiso": "ordenes.cobrar" }
+```
+
 `POST /auth/login` con credenciales incorrectas sigue respondiendo 401: ahí no hay sesión que borrar.
 
-**El token solo identifica al empleado (#60, ADR-008).** En cada petición el servidor lee de la base si el empleado sigue activo y qué rol tiene; el `rol` que trae el token no se usa. Una desactivación responde 401 y un cambio de rol cambia los permisos (403 o 200) desde la siguiente petición, sin esperar a que el token venza.
+**El token solo identifica al empleado (#60, ADR-008).** En cada petición el servidor lee de la base si el empleado sigue activo y qué rol tiene; el `rol` que trae el token no se usa. Lo único de la sesión que sale del token es el **alcance** (#200): un token con un alcance que el servidor no conoce responde 401. Una desactivación responde 401 y un cambio de rol cambia los permisos (403 o 200) desde la siguiente petición, sin esperar a que el token venza.
 
 ---
 
@@ -50,6 +54,8 @@ Maneja el control de acceso inicial al sistema para todo el personal.
 
 ```
 
+* `aplicacion` (opcional, #200): `"pedidos"` pide la sesión de la **PWA del personal**. El token lleva `alcance: "pedidos"` y esa sesión solo puede usar los permisos del rol que están en el alcance (la lista está en [permisos.md](permisos.md#alcance-de-sesión-200)): **no cobra, no anula cobros y no abre, cierra ni reabre el día**, aunque el rol pueda en la caja; lo que queda fuera del alcance responde 403 `FUERA_DE_LA_APLICACION`. Sin `aplicacion`, es la sesión de la web, sin alcance, como siempre. Cualquier otro valor (otro texto, un número) responde **400** sin mirar las credenciales.
+
 
 * **Respuesta Exitosa (200 OK):**
 ```json
@@ -62,12 +68,14 @@ Maneja el control de acceso inicial al sistema para todo el personal.
     "rol": "ADMIN",
     "ci": "1234567"
   },
+  "alcance": null,
   "permisos": ["catalogo.ver", "catalogo.gestionar", "..."]
 }
 
 ```
 
-* `permisos`: los permisos del usuario según su rol (el ADMIN tiene todos, RN-17), para que la interfaz sepa qué mostrar (#25). No van dentro del token: el servidor los calcula en cada petición.
+* `alcance` (#200): `null` en la sesión de la web, `"pedidos"` en la de la PWA.
+* `permisos`: los permisos del usuario según su rol (el ADMIN tiene todos, RN-17), para que la interfaz sepa qué mostrar (#25), ya recortados por el alcance si la sesión es de la PWA (#200). No van dentro del token: el servidor los calcula en cada petición.
 
 * **Límite de intentos (#174):** solo cuentan los intentos **fallidos**. Con credenciales incorrectas responde 401; cuando una IP, una CI desde una IP o una CI (desde todas las IP) agotó sus intentos, responde **429** con la cabecera `Retry-After` (segundos) y `codigo: "DEMASIADOS_INTENTOS"`, **sin comprobar la contraseña** (aunque sea la correcta). Lo mismo vale para toda firma con CI y contraseña: abrir, cerrar y reabrir el día, aprobar y anular asistencias y registrar la llegada. Los intentos fallidos se comparten entre el login y las firmas. ⚠ Valores de prueba, pendientes de definir con el dueño:
 
@@ -90,7 +98,7 @@ Gestión de perfiles de usuarios y personal del restaurante. Todas las rutas de 
 
 * **Ruta:** `GET /api/v1/empleados/perfil`
 * **Acceso:** Autenticado (Cualquier Rol)
-* Los datos (`id`, `nombre`, `ci`, `rol`) y los `permisos` salen de la base, no del token (#60): si el administrador le cambió el rol, aquí ya sale el nuevo. La web lo usa para actualizar el menú.
+* Los datos (`id`, `nombre`, `ci`, `rol`) y los `permisos` salen de la base, no del token (#60): si el administrador le cambió el rol, aquí ya sale el nuevo. La web lo usa para actualizar el menú. `empleado.alcance` es el de la sesión (`null` en la web, `"pedidos"` en la PWA, #200), y los `permisos` vienen recortados por él.
 * **Respuesta Exitosa (200 OK):**
 ```json
 {
@@ -99,7 +107,8 @@ Gestión de perfiles de usuarios y personal del restaurante. Todas las rutas de 
     "id": 1,
     "nombre": "Marcelo Quiroga",
     "rol": "ADMIN",
-    "ci": "1234567"
+    "ci": "1234567",
+    "alcance": null
   },
   "permisos": ["catalogo.ver", "catalogo.gestionar", "..."]
 }
@@ -147,7 +156,7 @@ Gestión de perfiles de usuarios y personal del restaurante. Todas las rutas de 
 
 ```
 
-* `rol`: `ADMIN`, `CAJERO` o `MESERO`, escrito así (#109). Cualquier otro valor, incluido el texto vacío, responde **400** y no crea el empleado.
+* `rol`: `ADMIN`, `CAJERO`, `MESERO`, `COCINA` o `CAFETERIA` (los dos últimos desde #200), escrito así (#109). Cualquier otro valor, incluido el texto vacío, responde **400** y no crea el empleado.
 * `direccion` (opcional, hasta 255 caracteres) se guarda desde #28; antes se descartaba (C3). Largos máximos: `nombre` 100, `ci` 20, `telefono` 20 y `correo` 100 (si no, 400).
 * Formatos (#60), al crear y al editar: `ci` se guarda sin los espacios de los bordes y es único (repetido → **400**). `telefono` (opcional) se guarda normalizado con la misma regla que el de los clientes: solo dígitos, sin separadores ni el prefijo `591`, de 7 a 15 dígitos (si no, **400**). `correo` (opcional) tiene que ser un correo válido (si no, **400**). Un `telefono` o `correo` vacío se guarda como `null`.
 
@@ -1233,7 +1242,7 @@ Gestión del estado de preparación de los productos en las zonas de despacho (`
 
 * **Ruta:** `GET /api/v1/comandas`
 
-* **Acceso:** Autenticado (Cualquier rol operativo)
+* **Acceso:** permiso `comandas.ver` (todos los roles, también `COCINA` y `CAFETERIA` desde #200). ⚠ Por ahora cocina y cafetería reciben todas las zonas y los campos de la línea, también `precio_unitario`: el filtro por zona que impone el servidor y la respuesta sin precios llegan con la issue de comandas del plan de la PWA.
 * **Parámetros Query (opcional):** `?zona=COCINA` o `?zona=CAFETERIA`.
 * **Qué devuelve (#33):** los ítems con unidades sin entregar (`cantidad_enviado < cantidad`) de órdenes **en curso**: no aparecen los de una orden **cobrada** ni los de una orden **borrada** (antes sí, T7; los de una orden borrada llegaban con `Orden: null`). Los de un producto **borrado del catálogo** siguen apareciendo, con su nombre y su zona, porque el pedido ya está hecho (antes desaparecían de la cocina). Cada ítem trae `Orden` (`id`, `finalizado`, `Mesa`).
 * **Respuesta Exitosa (200 OK):**
@@ -1261,7 +1270,7 @@ Gestión del estado de preparación de los productos en las zonas de despacho (`
 
 ### Avanzar el Estado de una Comanda
 * **Ruta:** `POST /api/v1/comandas/:id/avanzar`
-* **Acceso:** Autenticado (Cualquier rol operativo)
+* **Acceso:** permiso `comandas.preparar` (ADMIN, `COCINA` y `CAFETERIA`; desde #200 el mesero y el cajero ya no, porque no preparan). Ninguna pantalla la usa: la reemplazan `preparar` y `entregar` en la issue de comandas del plan de la PWA.
 * **Descripción:** Cambia el flujo interno de cantidades (ej. mueve de `cantidad_recibido` a `cantidad_preparando`, o a `cantidad_terminado`). Bloquea la orden mientras cambia los contadores (#124). Se puede avanzar un ítem de una orden ya cobrada (lo cobrado se entrega), aunque ya no aparezca en la lista.
 * **Respuesta Exitosa (200 OK):**
   ```json
@@ -1680,7 +1689,7 @@ Control estructural de los diferentes niveles o plantas del local comercial. Req
 
 El día de trabajo (jornada) se abre, se cierra y se reabre en el servidor (#34, RF-22; #35, RF-56). Antes el cierre se guardaba solo en el `localStorage` del navegador que lo cerraba (T15): otro navegador no lo veía y el servidor seguía aceptando órdenes. `GET /api/v1/reportes/cierre-dia` nunca existió (T15, se eliminó en #15).
 
-* **Permiso:** `dia.abrir_cerrar` (ADMIN, CAJERO y MESERO; RN-16). Para reabrir, quien firma necesita además `dia.reabrir` (solo ADMIN, ⚠ valor de prueba, P-09).
+* **Permiso:** `dia.abrir_cerrar` (ADMIN, CAJERO y MESERO; RN-16), solo con la sesión de la web: la de la PWA del personal responde 403 `FUERA_DE_LA_APLICACION` (#200). Para reabrir, quien firma necesita además `dia.reabrir` (solo ADMIN, ⚠ valor de prueba, P-09).
 * **Reglas:**
   * Un solo día abierto a la vez y una jornada por fecha (restricciones únicas en la base). La fecha es el día de Bolivia en que se abrió.
   * Abrir y cerrar piden el **CI y la contraseña de quien lo hace** (como la llegada, RF-43): quien tiene la sesión presta la pantalla. Tiene que ser un empleado activo con el permiso.
@@ -1716,6 +1725,13 @@ El día de trabajo (jornada) se abre, se cierra y se reabre en el servidor (#34,
   }
   ```
 * `reaperturas` (#35): cada vez que se reabrió el día, en orden. Ver *Reabrir un Día Cerrado*.
+
+### Saber si el Día está Abierto
+
+* **Ruta:** `GET /api/v1/jornadas/estado` (#200)
+* **Permiso:** `dia.ver` (todos los roles, también `COCINA` y `CAFETERIA`, y la sesión de la PWA)
+* **Respuesta Exitosa (200 OK):** solo `{ "abierto": true }` o `{ "abierto": false }`: sin montos, fechas ni quién abrió, a diferencia de `GET /jornadas/actual`, que es la pantalla del día de la caja.
+* Lleva `Cache-Control: no-cache, private`: la PWA la consulta seguido (cada 15 s con el día cerrado) y ningún intermediario guarda la respuesta. Con el `ETag` de Express, si no cambió responde 304.
 
 ### Abrir el Día
 

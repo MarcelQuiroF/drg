@@ -83,11 +83,14 @@ describe('Rol del empleado', () => {
         }
     );
 
-    test.each(['ADMIN', 'CAJERO', 'MESERO'])('POST con el rol %s crea el empleado', async (rol) => {
-        const emp = await crear(rol);
-        expect(emp.rol).toBe(rol);
-        if (rol === 'ADMIN') await emp.update({ activo: false }); // no cuenta para las pruebas de abajo
-    });
+    test.each(['ADMIN', 'CAJERO', 'MESERO', 'COCINA', 'CAFETERIA'])(
+        'POST con el rol %s crea el empleado',
+        async (rol) => {
+            const emp = await crear(rol);
+            expect(emp.rol).toBe(rol);
+            if (rol === 'ADMIN') await emp.update({ activo: false }); // no cuenta para las pruebas de abajo
+        }
+    );
 
     test('"activo" que no es booleano responde 400 (#109)', async () => {
         const emp = await adminDelSeed();

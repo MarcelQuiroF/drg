@@ -12,12 +12,14 @@ describe('Base de pruebas', () => {
         expect(sequelize.config.database).toBe(base);
     });
 
-    test('tiene los tres usuarios del seed, uno por rol', async () => {
+    test('tiene los cinco usuarios del seed, uno por rol (COCINA y CAFETERIA desde #200)', async () => {
         const empleados = await Empleado.findAll({ attributes: ['ci', 'rol'], order: [['ci', 'ASC']] });
         expect(empleados.map((e) => [e.ci, e.rol])).toEqual([
             ['1234567LP', 'ADMIN'],
             ['2345678LP', 'CAJERO'],
-            ['3456789LP', 'MESERO']
+            ['3456789LP', 'MESERO'],
+            ['4567890LP', 'COCINA'],
+            ['5678901LP', 'CAFETERIA']
         ]);
     });
 

@@ -6,9 +6,9 @@
 
 const fs = require('fs');
 const path = require('path');
-const { CATALOGO, PERMISOS_POR_ROL, permisosDe, tienePermiso } = require('../../src/config/permisos');
+const { CATALOGO, PERMISOS_POR_ROL, ALCANCES, permisosDe, tienePermiso } = require('../../src/config/permisos');
 const { requierePermiso } = require('../../src/middlewares/permisoMiddleware');
-const { leerMatriz, leerCatalogo, esPublica, soloSesion } = require('../soporte/permisosDoc');
+const { ROLES, leerMatriz, leerCatalogo, esPublica, soloSesion } = require('../soporte/permisosDoc');
 const { comoRol } = require('../soporte/api');
 
 const DOC = leerCatalogo();
@@ -44,9 +44,33 @@ describe('Catálogo de permisos: documento y código', () => {
         expect(Object.keys(DOC).length).toBeGreaterThan(0);
     });
 
-    test.each(['CAJERO', 'MESERO'])('los permisos del %s coinciden con su columna del catálogo', (rol) => {
-        const enDoc = Object.keys(DOC).filter((p) => DOC[p][rol]);
-        expect([...PERMISOS_POR_ROL[rol]].sort()).toEqual(enDoc.sort());
+    test.each(['CAJERO', 'MESERO', 'COCINA', 'CAFETERIA'])(
+        'los permisos del %s coinciden con su columna del catálogo',
+        (rol) => {
+            const enDoc = Object.keys(DOC).filter((p) => DOC[p][rol]);
+            expect([...PERMISOS_POR_ROL[rol]].sort()).toEqual(enDoc.sort());
+        }
+    );
+
+    test('el mapa tiene exactamente los roles del documento, sin el ADMIN', () => {
+        expect(Object.keys(PERMISOS_POR_ROL).sort()).toEqual(ROLES.filter((r) => r !== 'ADMIN').sort());
+    });
+
+    // #200: la columna "PWA (pedidos)" del catálogo es la lista blanca del alcance de la PWA
+    test('el alcance pedidos coincide con su columna del catálogo', () => {
+        const enDoc = Object.keys(DOC).filter((p) => DOC[p].pedidos);
+        expect([...ALCANCES.pedidos].sort()).toEqual(enDoc.sort());
+    });
+
+    test('desde la PWA no se cobra, no se anula un cobro y no se abre, cierra ni reabre el día', () => {
+        for (const permiso of ['ordenes.cobrar', 'pagos.anular', 'dia.abrir_cerrar', 'dia.reabrir']) {
+            expect(ALCANCES.pedidos).not.toContain(permiso);
+            expect(permisosDe('ADMIN', 'pedidos')).not.toContain(permiso);
+        }
+    });
+
+    test('un alcance que no existe no deja pasar ningún permiso, ni al ADMIN', () => {
+        expect(permisosDe('ADMIN', 'otra')).toEqual([]);
     });
 
     test('el ADMIN no figura en el mapa y tiene todos los permisos, también uno nuevo (RN-17)', () => {
@@ -84,15 +108,14 @@ describe('Matriz de permisos.md frente a las rutas montadas', () => {
         (_clave, fila) => {
             expect(fila.permite).toEqual({
                 ADMIN: true,
-                CAJERO: DOC[fila.permiso].CAJERO,
-                MESERO: DOC[fila.permiso].MESERO
+                ...Object.fromEntries(ROLES.filter((r) => r !== 'ADMIN').map((r) => [r, DOC[fila.permiso][r]]))
             });
         }
     );
 });
 
 describe('El login y el perfil devuelven los permisos del usuario', () => {
-    test.each(['ADMIN', 'CAJERO', 'MESERO'])('%s', async (rol) => {
+    test.each(ROLES)('%s', async (rol) => {
         const api = await comoRol(rol);
         const res = await api.get('/empleados/perfil');
         expect(res.status).toBe(200);

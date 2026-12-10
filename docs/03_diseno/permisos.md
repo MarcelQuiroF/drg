@@ -1,6 +1,6 @@
 # Matriz de permisos por rol y endpoint
 
-> **25/11/2026 · Versión 0.6** · Issues #9, #25, #34, #38 y #39 · Requisitos RF-22, RF-52, RF-58, RN-16 y RN-17 · ADR-008.
+> **10/12/2026 · Versión 0.7** · Issues #9, #25, #34, #38, #39 y #200 · Requisitos RF-22, RF-52, RF-58, RN-16 y RN-17 · ADR-008.
 > Dice **qué puede hacer cada rol en cada endpoint** de la API (`/api/v1`). Es la especificación: las pruebas de `backend/tests/auth/` se generan desde este documento y fallan si el código no coincide (ver *Cómo se mantiene esta matriz*).
 
 ## Roles
@@ -10,9 +10,11 @@
 | `ADMIN` | El dueño o el encargado | `indexAdmin.html` (panel de administración) |
 | `CAJERO` | Cobra, abre y cierra el día, confirma la asistencia | `index.html` (misma pantalla que el mesero) |
 | `MESERO` | Toma pedidos, maneja mesas y reservas, y también cobra y abre el día | `index.html` |
+| `COCINA` | Prepara la comida (#200) | La PWA del personal (`/pedidos/`). El login de la web la manda ahí |
+| `CAFETERIA` | Prepara las bebidas (#200) | La PWA del personal (`/pedidos/`). El login de la web la manda ahí |
 | Público | Cliente del café, sin sesión | `catalogo.html` (catálogo de juegos por QR) |
 
-Cocina y cafetería **no usan el sistema**: solo reciben la comanda impresa (P-10). No hay rol para ellas.
+`COCINA` y `CAFETERIA` (#200) solo saben si el día está abierto y ven y preparan las comandas: no ven órdenes, mesas, cobros ni precios (mínimo privilegio). Hasta #200 cocina y cafetería no usaban el sistema y solo recibían la comanda impresa (P-10); la pantalla de cocina es parte de la PWA del personal (ADR-012, propuesto en #198). ⚠ Si alguien trabaja en las dos zonas o el cajero también prepara bebidas, pendiente de definir con el dueño (P-30). El rol es texto en la base: agregar estos dos no llevó migración.
 
 **Regla principal (RN-16, decisión de Marcelo del 25/11/2026):** el mesero y el cajero tienen **casi los mismos permisos**, porque cualquiera de los dos tiene que poder abrir el sistema y atender la caja si el otro se atrasa. Las únicas diferencias están en [*Diferencias entre CAJERO y MESERO*](#diferencias-entre-cajero-y-mesero).
 
@@ -21,7 +23,7 @@ Cocina y cafetería **no usan el sistema**: solo reciben la comanda impresa (P-1
 | Mecanismo | Dónde | Qué hace |
 |-----------|-------|----------|
 | `authenticate` | `middlewares/authMiddleware.js` | Exige un token JWT válido. Sin token, o con un token inválido o vencido, responde **401** (#26) |
-| `requierePermiso('...')` | `middlewares/permisoMiddleware.js` | Exige que el rol del token tenga el permiso, según el mapa de `config/permisos.js`. Si no lo tiene, responde **403** con el permiso que faltó. Un permiso que no está en el catálogo detiene el arranque del servidor |
+| `requierePermiso('...')` | `middlewares/permisoMiddleware.js` | Exige que el rol del empleado tenga el permiso, según el mapa de `config/permisos.js`, **y** que el alcance de la sesión lo permita (#200, ver *Alcance de sesión*). Si el rol no lo tiene, responde **403** con el permiso que faltó; si lo tiene pero la sesión es de la PWA, **403** con `codigo: FUERA_DE_LA_APLICACION`. Un permiso que no está en el catálogo detiene el arranque del servidor |
 
 Desde #25 ya no hay `authorize([...])` (se borró `roleMiddleware.js`) ni revisiones de rol a mano en los controladores. La firma del supervisor que aprueba una asistencia también se revisa por permiso: quien firma tiene que tener `asistencia.aprobar`.
 
@@ -30,47 +32,64 @@ Desde #25 ya no hay `authorize([...])` (se borró `roleMiddleware.js`) ni revisi
 Las rutas no se protegen por **rol**, sino por **permiso** (ADR-008): cada ruta pide una acción del negocio, por ejemplo `requierePermiso('ordenes.cobrar')`, y un mapa dice qué permisos tiene cada rol. Así, cambiar lo que puede hacer un rol es cambiar el mapa, sin tocar las rutas.
 
 - **El ADMIN tiene siempre todos los permisos** (RN-17). No figura en el mapa: el código lo trata como superusuario. No se le puede quitar ningún permiso, ni siquiera él mismo, y cualquier permiso nuevo lo tiene automáticamente.
-- **CAJERO y MESERO** tienen los permisos del mapa, que vive en **un solo archivo**: `backend/src/config/permisos.js` (#25). Un rol que no está en el mapa (por ejemplo, un `COCINERO` guardado antes de #109) no tiene ningún permiso. Si el dueño lo pide, el ADMIN podrá editarlo desde el panel de administración (#87, P-22).
+- **CAJERO, MESERO, COCINA y CAFETERIA** tienen los permisos del mapa, que vive en **un solo archivo**: `backend/src/config/permisos.js` (#25). Un rol que no está en el mapa (por ejemplo, un `COCINERO` guardado antes de #109) no tiene ningún permiso. Si el dueño lo pide, el ADMIN podrá editarlo desde el panel de administración (#87, P-22).
 - Dos rutas no piden permiso, solo una sesión iniciada (`GET /empleados/perfil` y `GET /configuracion`), y cuatro son públicas.
-- El login y `GET /empleados/perfil` devuelven `permisos`: la lista de permisos del usuario, para que la interfaz sepa qué mostrar. Se calcula con el rol en cada petición (no va dentro del token), así que un cambio en el mapa se aplica sin volver a iniciar sesión.
+- El login y `GET /empleados/perfil` devuelven `permisos`: la lista de permisos del usuario, para que la interfaz sepa qué mostrar. Se calcula con el rol en cada petición (no va dentro del token), así que un cambio en el mapa se aplica sin volver a iniciar sesión. Con una sesión de la PWA, la lista ya viene recortada por el alcance (#200).
 
 ### Catálogo de permisos
 
-| Permiso | Qué permite | CAJERO | MESERO |
-|---------|-------------|:------:|:------:|
-| `catalogo.ver` | Ver productos | ✅ | ✅ |
-| `catalogo.gestionar` | Crear, editar y borrar productos, juegos y categorías, y crear, editar y desactivar tamaños de juego | ❌ | ❌ |
-| `espacio.ver` | Ver pisos y mesas | ✅ | ✅ |
-| `espacio.gestionar` | Crear, editar y borrar pisos y mesas | ❌ | ❌ |
-| `ordenes.ver` | Ver órdenes, sus ítems y sus descuentos | ✅ | ✅ |
-| `ordenes.tomar` | Abrir órdenes, agregar, cambiar y quitar productos y juegos, editar notas | ✅ | ✅ |
-| `ordenes.eliminar` | Borrar una orden | ✅ ⚠ | ✅ ⚠ |
-| `ordenes.descontar` | Aplicar y quitar descuentos | ✅ | ✅ |
-| `descuentos.controlar` | Ver la lista de todos los descuentos aplicados (control del administrador) | ❌ | ❌ |
-| `ordenes.cobrar` | Cobrar una orden y registrar pagos | ✅ | ✅ |
-| `pagos.anular` | Anular un pago ya registrado | ✅ | ❌ ⚠ |
-| `comandas.gestionar` | Ver las comandas y avanzar su estado | ✅ | ✅ |
-| `clientes.gestionar` | Ver, crear y editar clientes | ✅ | ✅ |
-| `clientes.eliminar` | Borrar clientes | ❌ | ❌ |
-| `reservas.gestionar` | Ver, crear, editar y cancelar reservas | ✅ | ✅ |
-| `asistencia.registrar` | Ver la asistencia del día y registrar llegadas | ✅ | ✅ |
-| `asistencia.aprobar` | Aprobar o anular asistencias (con firma) | ✅ | ❌ ⚠ |
-| `empleados.gestionar` | Crear y editar empleados y horarios | ❌ | ❌ |
-| `reportes.ver` | Ver el dashboard | ❌ | ❌ |
-| `configuracion.editar` | Cambiar los tiempos de reserva y otros valores | ✅ | ✅ |
-| `importacion.usar` | Importar desde Excel y descargar las plantillas | ❌ | ❌ |
-| `dia.abrir_cerrar` | Ver el estado del día, abrirlo y cerrarlo (con CI y contraseña) | ✅ | ✅ |
-| `dia.reabrir` | Reabrir el último día cerrado (con CI, contraseña y un motivo) | ❌ ⚠ | ❌ |
-| `puntos.asignar` | Asignar Dragomonedas después de un cobro y ver el saldo de un número | ✅ | ✅ |
-| `puntos.carga_masiva` | Usar la carga masiva de Dragomonedas (el cajero, solo si el administrador la habilitó) | ✅ ⚠ | ❌ ⚠ |
-| `puntos.ver` | Ver los saldos y el historial de Dragomonedas de los clientes, y el control de operaciones | ❌ | ❌ |
-| `puntos.ajustar` | Ajustar y revertir Dragomonedas y cambiar su configuración | ❌ | ❌ |
+| Permiso | Qué permite | CAJERO | MESERO | COCINA | CAFETERIA | PWA (`pedidos`) |
+|---------|-------------|:------:|:------:|:------:|:---------:|:---------------:|
+| `catalogo.ver` | Ver productos | ✅ | ✅ | ❌ | ❌ | ✅ |
+| `catalogo.gestionar` | Crear, editar y borrar productos, juegos y categorías, y crear, editar y desactivar tamaños de juego | ❌ | ❌ | ❌ | ❌ | ❌ |
+| `espacio.ver` | Ver pisos y mesas | ✅ | ✅ | ❌ | ❌ | ✅ |
+| `espacio.gestionar` | Crear, editar y borrar pisos y mesas | ❌ | ❌ | ❌ | ❌ | ❌ |
+| `ordenes.ver` | Ver órdenes, sus ítems y sus descuentos | ✅ | ✅ | ❌ | ❌ | ✅ |
+| `ordenes.tomar` | Abrir órdenes, agregar, cambiar y quitar productos y juegos, editar notas | ✅ | ✅ | ❌ | ❌ | ✅ |
+| `ordenes.eliminar` | Borrar una orden | ✅ ⚠ | ✅ ⚠ | ❌ | ❌ | ✅ |
+| `ordenes.descontar` | Aplicar y quitar descuentos | ✅ | ✅ | ❌ | ❌ | ✅ |
+| `descuentos.controlar` | Ver la lista de todos los descuentos aplicados (control del administrador) | ❌ | ❌ | ❌ | ❌ | ❌ |
+| `ordenes.cobrar` | Cobrar una orden y registrar pagos | ✅ | ✅ | ❌ | ❌ | ❌ |
+| `pagos.anular` | Anular un pago ya registrado | ✅ | ❌ ⚠ | ❌ | ❌ | ❌ |
+| `comandas.ver` | Ver las comandas | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `comandas.preparar` | Mover las comandas entre Pendiente, En preparación y Listo, con su deshacer | ❌ ⚠ | ❌ | ✅ | ✅ | ✅ |
+| `comandas.entregar` | Pasar las comandas de Listo a Entregado, con su deshacer | ✅ | ✅ | ❌ | ❌ | ✅ |
+| `clientes.gestionar` | Ver, crear y editar clientes | ✅ | ✅ | ❌ | ❌ | ❌ |
+| `clientes.eliminar` | Borrar clientes | ❌ | ❌ | ❌ | ❌ | ❌ |
+| `reservas.gestionar` | Ver, crear, editar y cancelar reservas | ✅ | ✅ | ❌ | ❌ | ❌ |
+| `asistencia.registrar` | Ver la asistencia del día y registrar llegadas | ✅ | ✅ | ❌ | ❌ | ❌ |
+| `asistencia.aprobar` | Aprobar o anular asistencias (con firma) | ✅ | ❌ ⚠ | ❌ | ❌ | ❌ |
+| `empleados.gestionar` | Crear y editar empleados y horarios | ❌ | ❌ | ❌ | ❌ | ❌ |
+| `reportes.ver` | Ver el dashboard | ❌ | ❌ | ❌ | ❌ | ❌ |
+| `configuracion.editar` | Cambiar los tiempos de reserva y otros valores | ✅ | ✅ | ❌ | ❌ | ❌ |
+| `importacion.usar` | Importar desde Excel y descargar las plantillas | ❌ | ❌ | ❌ | ❌ | ❌ |
+| `dia.ver` | Saber si el día está abierto, sin montos ni quién lo abrió | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `dia.abrir_cerrar` | Ver el estado del día, abrirlo y cerrarlo (con CI y contraseña) | ✅ | ✅ | ❌ | ❌ | ❌ |
+| `dia.reabrir` | Reabrir el último día cerrado (con CI, contraseña y un motivo) | ❌ ⚠ | ❌ | ❌ | ❌ | ❌ |
+| `puntos.asignar` | Asignar Dragomonedas después de un cobro y ver el saldo de un número | ✅ | ✅ | ❌ | ❌ | ❌ |
+| `puntos.carga_masiva` | Usar la carga masiva de Dragomonedas (el cajero, solo si el administrador la habilitó) | ✅ ⚠ | ❌ ⚠ | ❌ | ❌ | ❌ |
+| `puntos.ver` | Ver los saldos y el historial de Dragomonedas de los clientes, y el control de operaciones | ❌ | ❌ | ❌ | ❌ | ❌ |
+| `puntos.ajustar` | Ajustar y revertir Dragomonedas y cambiar su configuración | ❌ | ❌ | ❌ | ❌ | ❌ |
+
+`comandas.ver`, `comandas.preparar` y `comandas.entregar` reemplazan a `comandas.gestionar` desde #200, porque ver, preparar y entregar los hacen personas distintas. El mesero y el cajero no preparan (**separación de funciones**: si el mesero pudiera marcar "Listo" él mismo, el estado dejaría de decir lo que dijo la cocina). ⚠ `comandas.preparar` para el cajero queda pendiente de P-30 (si también hace las bebidas).
 
 ⚠ `ordenes.eliminar` está pendiente de P-21; `pagos.anular` y `asistencia.aprobar` son las dos diferencias entre cajero y mesero que hay que confirmar con el dueño (ver *Diferencias entre CAJERO y MESERO*).
 
 Los cuatro permisos `puntos.*` (Dragomonedas) entraron juntos en #164, aunque `puntos.carga_masiva` y `puntos.ver` los usan rutas de issues posteriores del plan de puntos (la carga masiva y las pantallas del administrador). ⚠ `puntos.carga_masiva`: tenerlo no alcanza; el cajero la usa solo si el administrador la habilitó (`puntos_carga_masiva_cajero`), y eso lo revisa el servicio dentro de su transacción, no un middleware. Que el mesero no la tenga es un valor de prueba.
 
 **Permisos previstos** por el backlog (se agregan al catálogo cuando se implementen): `productos.disponibilidad` (pendiente de P-12, #53) y `permisos.gestionar` (solo ADMIN, fijo, #87).
+
+### Alcance de sesión (#200)
+
+La misma persona puede iniciar dos sesiones distintas: la de la **web** (la caja y el panel, como siempre) y la de la **PWA del personal** (`/pedidos/`, el celular del mesero y la pantalla de cocina). La de la PWA se pide con `POST /auth/login` y `aplicacion: 'pedidos'`, y su token lleva **`alcance: pedidos`**. `requierePermiso` deja pasar solo los permisos que están en el rol **y** en el alcance, también al ADMIN.
+
+El alcance `pedidos` es una **lista blanca**: los permisos con ✅ en la columna *PWA (`pedidos`)* del catálogo. Queda afuera todo lo demás, en especial `ordenes.cobrar`, `pagos.anular`, `dia.abrir_cerrar` y `dia.reabrir`: **desde la PWA no se cobra ni se abre o cierra el día**, aunque alguien arme la petición a mano. Responde **403** con `codigo: FUERA_DE_LA_APLICACION` y el mensaje *"Esto se hace en la caja."*
+
+- **Por qué un alcance y no quitarle el permiso al mesero:** RN-16 dice que el mesero cobra en la caja cuando el cajero se atrasa. El alcance bloquea el cobro **desde el celular** sin cambiar esa regla (D1 del plan de la PWA, aprobado por Marcelo el 10/12/2026). ⚠ Si el dueño decide que el mesero no cobra en ningún lado (P-31, 3.4), se le quita `ordenes.cobrar` en el mapa, además del alcance.
+- **Límite:** el alcance lo elige el cliente al iniciar sesión, así que no es una barrera contra el propio mesero, que con su CI puede entrar a la web y cobrar, como hoy. Lo que garantiza es que un celular (propio o perdido con la sesión abierta) no cobra ni reabre el día.
+- **Sin `aplicacion`**, el login es el de la web y el token no lleva alcance. Un `aplicacion` que no existe responde 400. Un token con un alcance que el servidor no conoce no sirve (401): mejor negar todo que dar los permisos completos del rol.
+- El alcance va **firmado dentro del token**: es un dato de la sesión, no del empleado. El rol y si sigue activo se siguen leyendo de la base en cada petición (#60).
+- Las rutas de **solo sesión** (`GET /empleados/perfil`, `GET /configuracion`) y las públicas no piden permiso, así que el alcance no las cambia.
 
 ## Leyenda
 
@@ -87,149 +106,150 @@ La columna **Permiso** dice qué permiso pide la ruta (ver el catálogo): `🌐 
 
 ### Autenticación y empleados
 
-| Método | Ruta | Permiso | ADMIN | CAJERO | MESERO | Notas |
-|--------|------|---------|:-----:|:------:|:------:|-------|
-| POST | `/auth/login` | 🌐 público | 🌐 | 🌐 | 🌐 | Falta límite de intentos (#69) |
-| GET | `/empleados/perfil` | solo sesión | ✅ | ✅ | ✅ | Devuelve los datos y el rol de la base, no del token (#60) |
-| GET | `/empleados` | `asistencia.registrar` | ✅ | ✅ | ✅ | La usa la pantalla de asistencia (RN-16) |
-| POST | `/empleados` | `empleados.gestionar` | ✅ | ❌ | ❌ | |
-| PUT | `/empleados/:id` | `empleados.gestionar` | ✅ | ❌ | ❌ | |
+| Método | Ruta | Permiso | ADMIN | CAJERO | MESERO | COCINA | CAFETERIA | Notas |
+|--------|------|---------|:-----:|:------:|:------:|:------:|:---------:|-------|
+| POST | `/auth/login` | 🌐 público | 🌐 | 🌐 | 🌐 | 🌐 | 🌐 | Falta límite de intentos (#69) |
+| GET | `/empleados/perfil` | solo sesión | ✅ | ✅ | ✅ | ✅ | ✅ | Devuelve los datos y el rol de la base, no del token (#60) |
+| GET | `/empleados` | `asistencia.registrar` | ✅ | ✅ | ✅ | ❌ | ❌ | La usa la pantalla de asistencia (RN-16) |
+| POST | `/empleados` | `empleados.gestionar` | ✅ | ❌ | ❌ | ❌ | ❌ | |
+| PUT | `/empleados/:id` | `empleados.gestionar` | ✅ | ❌ | ❌ | ❌ | ❌ | |
 
 ### Catálogo (categorías, productos, juegos y tamaños de juego)
 
-| Método | Ruta | Permiso | ADMIN | CAJERO | MESERO | Notas |
-|--------|------|---------|:-----:|:------:|:------:|-------|
-| GET | `/categorias` | 🌐 público | 🌐 | 🌐 | 🌐 | La usa el catálogo de clientes |
-| POST | `/categorias` | `catalogo.gestionar` | ✅ | ❌ | ❌ | |
-| DELETE | `/categorias/:id` | `catalogo.gestionar` | ✅ | ❌ | ❌ | |
-| GET | `/productos` | `catalogo.ver` | ✅ | ✅ | ✅ | |
-| GET | `/productos/:id` | `catalogo.ver` | ✅ | ✅ | ✅ | |
-| POST | `/productos` | `catalogo.gestionar` | ✅ | ❌ | ❌ | Sin la revisión a mano del controlador desde #25 |
-| PUT | `/productos/:id` | `catalogo.gestionar` | ✅ | ❌ | ❌ | Ídem |
-| DELETE | `/productos/:id` | `catalogo.gestionar` | ✅ | ❌ | ❌ | Ídem |
-| GET | `/juegos` | 🌐 público | 🌐 | 🌐 | 🌐 | Catálogo de clientes. Qué juegos mostrar: P-18 (#58) |
-| GET | `/juegos/:id` | 🌐 público | 🌐 | 🌐 | 🌐 | |
-| POST | `/juegos` | `catalogo.gestionar` | ✅ | ❌ | ❌ | |
-| PUT | `/juegos/:id` | `catalogo.gestionar` | ✅ | ❌ | ❌ | |
-| DELETE | `/juegos/:id` | `catalogo.gestionar` | ✅ | ❌ | ❌ | |
-| GET | `/tamanos-juego` | `catalogo.ver` | ✅ | ✅ | ✅ | Tamaños de juego con su precio y color (#37, RF-57). `?activos=true`: solo los activos |
-| POST | `/tamanos-juego` | `catalogo.gestionar` | ✅ | ❌ | ❌ | Cambiar un precio es lo mismo que en un producto: no hace falta un permiso nuevo |
-| PUT | `/tamanos-juego/:id` | `catalogo.gestionar` | ✅ | ❌ | ❌ | También desactiva (`activo: false`); 409 si todavía tiene juegos (D1) |
+| Método | Ruta | Permiso | ADMIN | CAJERO | MESERO | COCINA | CAFETERIA | Notas |
+|--------|------|---------|:-----:|:------:|:------:|:------:|:---------:|-------|
+| GET | `/categorias` | 🌐 público | 🌐 | 🌐 | 🌐 | 🌐 | 🌐 | La usa el catálogo de clientes |
+| POST | `/categorias` | `catalogo.gestionar` | ✅ | ❌ | ❌ | ❌ | ❌ | |
+| DELETE | `/categorias/:id` | `catalogo.gestionar` | ✅ | ❌ | ❌ | ❌ | ❌ | |
+| GET | `/productos` | `catalogo.ver` | ✅ | ✅ | ✅ | ❌ | ❌ | |
+| GET | `/productos/:id` | `catalogo.ver` | ✅ | ✅ | ✅ | ❌ | ❌ | |
+| POST | `/productos` | `catalogo.gestionar` | ✅ | ❌ | ❌ | ❌ | ❌ | Sin la revisión a mano del controlador desde #25 |
+| PUT | `/productos/:id` | `catalogo.gestionar` | ✅ | ❌ | ❌ | ❌ | ❌ | Ídem |
+| DELETE | `/productos/:id` | `catalogo.gestionar` | ✅ | ❌ | ❌ | ❌ | ❌ | Ídem |
+| GET | `/juegos` | 🌐 público | 🌐 | 🌐 | 🌐 | 🌐 | 🌐 | Catálogo de clientes. Qué juegos mostrar: P-18 (#58) |
+| GET | `/juegos/:id` | 🌐 público | 🌐 | 🌐 | 🌐 | 🌐 | 🌐 | |
+| POST | `/juegos` | `catalogo.gestionar` | ✅ | ❌ | ❌ | ❌ | ❌ | |
+| PUT | `/juegos/:id` | `catalogo.gestionar` | ✅ | ❌ | ❌ | ❌ | ❌ | |
+| DELETE | `/juegos/:id` | `catalogo.gestionar` | ✅ | ❌ | ❌ | ❌ | ❌ | |
+| GET | `/tamanos-juego` | `catalogo.ver` | ✅ | ✅ | ✅ | ❌ | ❌ | Tamaños de juego con su precio y color (#37, RF-57). `?activos=true`: solo los activos |
+| POST | `/tamanos-juego` | `catalogo.gestionar` | ✅ | ❌ | ❌ | ❌ | ❌ | Cambiar un precio es lo mismo que en un producto: no hace falta un permiso nuevo |
+| PUT | `/tamanos-juego/:id` | `catalogo.gestionar` | ✅ | ❌ | ❌ | ❌ | ❌ | También desactiva (`activo: false`); 409 si todavía tiene juegos (D1) |
 
 ### Espacio (pisos y mesas)
 
-| Método | Ruta | Permiso | ADMIN | CAJERO | MESERO | Notas |
-|--------|------|---------|:-----:|:------:|:------:|-------|
-| GET | `/pisos` | `espacio.ver` | ✅ | ✅ | ✅ | |
-| POST | `/pisos` | `espacio.gestionar` | ✅ | ❌ | ❌ | |
-| PUT | `/pisos/:id` | `espacio.gestionar` | ✅ | ❌ | ❌ | |
-| DELETE | `/pisos/:id` | `espacio.gestionar` | ✅ | ❌ | ❌ | Validaciones faltantes (#48) |
-| GET | `/mesas` | `espacio.ver` | ✅ | ✅ | ✅ | |
-| POST | `/mesas` | `espacio.gestionar` | ✅ | ❌ | ❌ | |
-| PUT | `/mesas/:id` | `espacio.gestionar` | ✅ | ❌ | ❌ | |
-| DELETE | `/mesas/:id` | `espacio.gestionar` | ✅ | ❌ | ❌ | Validaciones faltantes (#48) |
+| Método | Ruta | Permiso | ADMIN | CAJERO | MESERO | COCINA | CAFETERIA | Notas |
+|--------|------|---------|:-----:|:------:|:------:|:------:|:---------:|-------|
+| GET | `/pisos` | `espacio.ver` | ✅ | ✅ | ✅ | ❌ | ❌ | |
+| POST | `/pisos` | `espacio.gestionar` | ✅ | ❌ | ❌ | ❌ | ❌ | |
+| PUT | `/pisos/:id` | `espacio.gestionar` | ✅ | ❌ | ❌ | ❌ | ❌ | |
+| DELETE | `/pisos/:id` | `espacio.gestionar` | ✅ | ❌ | ❌ | ❌ | ❌ | Validaciones faltantes (#48) |
+| GET | `/mesas` | `espacio.ver` | ✅ | ✅ | ✅ | ❌ | ❌ | |
+| POST | `/mesas` | `espacio.gestionar` | ✅ | ❌ | ❌ | ❌ | ❌ | |
+| PUT | `/mesas/:id` | `espacio.gestionar` | ✅ | ❌ | ❌ | ❌ | ❌ | |
+| DELETE | `/mesas/:id` | `espacio.gestionar` | ✅ | ❌ | ❌ | ❌ | ❌ | Validaciones faltantes (#48) |
 
 ### Órdenes, ítems y descuentos
 
-| Método | Ruta | Permiso | ADMIN | CAJERO | MESERO | Notas |
-|--------|------|---------|:-----:|:------:|:------:|-------|
-| GET | `/ordenes` | `ordenes.ver` | ✅ | ✅ | ✅ | |
-| GET | `/ordenes/:id` | `ordenes.ver` | ✅ | ✅ | ✅ | |
-| POST | `/ordenes` | `ordenes.tomar` | ✅ | ✅ | ✅ | Con el día cerrado responde 409 (#34) |
-| PUT | `/ordenes/:id` | `ordenes.tomar` | ✅ | ✅ | ✅ | Notas. No si la orden está cobrada (#41) |
-| POST | `/ordenes/:id/mover` | `ordenes.tomar` | ✅ | ✅ | ✅ | RF-55: mover la orden a otra mesa libre y sin reserva próxima (RN-15, #38) |
-| DELETE | `/ordenes/:id` | `ordenes.eliminar` | ✅ | ✅ | ✅ ⚠ | Da de baja sus ítems, juegos y descuentos; 409 si está cerrada, tiene cobros o cocina ya empezó algo (#44). ⚠ Motivo y quién borra: pendiente (P-21) |
-| GET | `/ordenes/:id/cuenta` | `ordenes.ver` | ✅ | ✅ | ✅ | Estado de cuenta: total, pagado, falta, ítems pagados y cobros; con `?productos=…&juegos=…`, lo que paga esa selección (#36) |
-| POST | `/ordenes/:id/cobros` | `ordenes.cobrar` | ✅ | ✅ | ✅ | RF-17 y RN-16: cobran el cajero y el mesero. Un cobro por persona, por ítems o por monto, o cerrar sin pago (#36). Reemplaza a `POST /ordenes/:id/finalizar` |
-| POST | `/ordenes/:id/descuento` | `ordenes.descontar` | ✅ | ✅ | ✅ | RN-06: cajero y mesero, sin tope. Motivo obligatorio (#39) |
-| GET | `/ordenes/:id/descuentos` | `ordenes.ver` | ✅ | ✅ | ✅ | |
-| DELETE | `/ordenes/:ordenId/descuento/:descuentoId` | `ordenes.descontar` | ✅ | ✅ | ✅ | |
-| GET | `/ordenes-productos` | `ordenes.ver` | ✅ | ✅ | ✅ | |
-| POST | `/ordenes-productos` | `ordenes.tomar` | ✅ | ✅ | ✅ | |
-| PUT | `/ordenes-productos/:id` | `ordenes.tomar` | ✅ | ✅ | ✅ | Solo admite `cantidad` y `comentario` (#43) |
-| DELETE | `/ordenes-productos/:id` | `ordenes.tomar` | ✅ | ✅ | ✅ | |
-| GET | `/ordenes-juegos` | `ordenes.ver` | ✅ | ✅ | ✅ | |
-| POST | `/ordenes-juegos` | `ordenes.tomar` | ✅ | ✅ | ✅ | |
-| PATCH | `/ordenes-juegos/:id/terminar` | `ordenes.tomar` | ✅ | ✅ | ✅ | |
-| DELETE | `/ordenes-juegos/:id` | `ordenes.tomar` | ✅ | ✅ | ✅ | Falta `PUT /ordenes-juegos/:id` (#42) |
+| Método | Ruta | Permiso | ADMIN | CAJERO | MESERO | COCINA | CAFETERIA | Notas |
+|--------|------|---------|:-----:|:------:|:------:|:------:|:---------:|-------|
+| GET | `/ordenes` | `ordenes.ver` | ✅ | ✅ | ✅ | ❌ | ❌ | |
+| GET | `/ordenes/:id` | `ordenes.ver` | ✅ | ✅ | ✅ | ❌ | ❌ | |
+| POST | `/ordenes` | `ordenes.tomar` | ✅ | ✅ | ✅ | ❌ | ❌ | Con el día cerrado responde 409 (#34) |
+| PUT | `/ordenes/:id` | `ordenes.tomar` | ✅ | ✅ | ✅ | ❌ | ❌ | Notas. No si la orden está cobrada (#41) |
+| POST | `/ordenes/:id/mover` | `ordenes.tomar` | ✅ | ✅ | ✅ | ❌ | ❌ | RF-55: mover la orden a otra mesa libre y sin reserva próxima (RN-15, #38) |
+| DELETE | `/ordenes/:id` | `ordenes.eliminar` | ✅ | ✅ | ✅ ⚠ | ❌ | ❌ | Da de baja sus ítems, juegos y descuentos; 409 si está cerrada, tiene cobros o cocina ya empezó algo (#44). ⚠ Motivo y quién borra: pendiente (P-21) |
+| GET | `/ordenes/:id/cuenta` | `ordenes.ver` | ✅ | ✅ | ✅ | ❌ | ❌ | Estado de cuenta: total, pagado, falta, ítems pagados y cobros; con `?productos=…&juegos=…`, lo que paga esa selección (#36) |
+| POST | `/ordenes/:id/cobros` | `ordenes.cobrar` | ✅ | ✅ | ✅ | ❌ | ❌ | RF-17 y RN-16: cobran el cajero y el mesero. Un cobro por persona, por ítems o por monto, o cerrar sin pago (#36). Reemplaza a `POST /ordenes/:id/finalizar` |
+| POST | `/ordenes/:id/descuento` | `ordenes.descontar` | ✅ | ✅ | ✅ | ❌ | ❌ | RN-06: cajero y mesero, sin tope. Motivo obligatorio (#39) |
+| GET | `/ordenes/:id/descuentos` | `ordenes.ver` | ✅ | ✅ | ✅ | ❌ | ❌ | |
+| DELETE | `/ordenes/:ordenId/descuento/:descuentoId` | `ordenes.descontar` | ✅ | ✅ | ✅ | ❌ | ❌ | |
+| GET | `/ordenes-productos` | `ordenes.ver` | ✅ | ✅ | ✅ | ❌ | ❌ | |
+| POST | `/ordenes-productos` | `ordenes.tomar` | ✅ | ✅ | ✅ | ❌ | ❌ | |
+| PUT | `/ordenes-productos/:id` | `ordenes.tomar` | ✅ | ✅ | ✅ | ❌ | ❌ | Solo admite `cantidad` y `comentario` (#43) |
+| DELETE | `/ordenes-productos/:id` | `ordenes.tomar` | ✅ | ✅ | ✅ | ❌ | ❌ | |
+| GET | `/ordenes-juegos` | `ordenes.ver` | ✅ | ✅ | ✅ | ❌ | ❌ | |
+| POST | `/ordenes-juegos` | `ordenes.tomar` | ✅ | ✅ | ✅ | ❌ | ❌ | |
+| PATCH | `/ordenes-juegos/:id/terminar` | `ordenes.tomar` | ✅ | ✅ | ✅ | ❌ | ❌ | |
+| DELETE | `/ordenes-juegos/:id` | `ordenes.tomar` | ✅ | ✅ | ✅ | ❌ | ❌ | Falta `PUT /ordenes-juegos/:id` (#42) |
 
 ### Pagos
 
-| Método | Ruta | Permiso | ADMIN | CAJERO | MESERO | Notas |
-|--------|------|---------|:-----:|:------:|:------:|-------|
-| DELETE | `/ordenes/:id/cobros/:cobroId` | `pagos.anular` | ✅ | ✅ | ❌ ⚠ | Anular un cobro (sus pagos y sus ítems), solo del día abierto; reabre la orden si corresponde (#36). ⚠ Diferencia que se mantiene por ahora; confirmar (ver abajo) |
+| Método | Ruta | Permiso | ADMIN | CAJERO | MESERO | COCINA | CAFETERIA | Notas |
+|--------|------|---------|:-----:|:------:|:------:|:------:|:---------:|-------|
+| DELETE | `/ordenes/:id/cobros/:cobroId` | `pagos.anular` | ✅ | ✅ | ❌ ⚠ | ❌ | ❌ | Anular un cobro (sus pagos y sus ítems), solo del día abierto; reabre la orden si corresponde (#36). ⚠ Diferencia que se mantiene por ahora; confirmar (ver abajo) |
 
 Desde #36 no existe el módulo `/pagos` (`GET`, `POST /pagos` y `DELETE /pagos/:id`): el cobro es un solo flujo, anidado en la orden. Los permisos no cambiaron.
 
 ### Clientes y reservas
 
-| Método | Ruta | Permiso | ADMIN | CAJERO | MESERO | Notas |
-|--------|------|---------|:-----:|:------:|:------:|-------|
-| GET | `/clientes` | `clientes.gestionar` | ✅ | ✅ | ✅ | RN-03: las reservas siempre las registra el personal |
-| POST | `/clientes` | `clientes.gestionar` | ✅ | ✅ | ✅ | |
-| PUT | `/clientes/:id` | `clientes.gestionar` | ✅ | ✅ | ✅ | CI duplicado al editar (#64). No cambia las Dragomonedas del cliente (#164) |
-| DELETE | `/clientes/:id` | `clientes.eliminar` | ✅ | ❌ | ❌ | ⚠ 409 si el cliente tiene Dragomonedas (#164, D10 del plan de puntos) |
-| GET | `/reservas` | `reservas.gestionar` | ✅ | ✅ | ✅ | |
-| GET | `/reservas/:id` | `reservas.gestionar` | ✅ | ✅ | ✅ | |
-| POST | `/reservas` | `reservas.gestionar` | ✅ | ✅ | ✅ | |
-| PUT | `/reservas/:id` | `reservas.gestionar` | ✅ | ✅ | ✅ | |
-| DELETE | `/reservas/:id` | `reservas.gestionar` | ✅ | ✅ | ✅ | Tiene que cancelar, no borrar (#50) |
+| Método | Ruta | Permiso | ADMIN | CAJERO | MESERO | COCINA | CAFETERIA | Notas |
+|--------|------|---------|:-----:|:------:|:------:|:------:|:---------:|-------|
+| GET | `/clientes` | `clientes.gestionar` | ✅ | ✅ | ✅ | ❌ | ❌ | RN-03: las reservas siempre las registra el personal |
+| POST | `/clientes` | `clientes.gestionar` | ✅ | ✅ | ✅ | ❌ | ❌ | |
+| PUT | `/clientes/:id` | `clientes.gestionar` | ✅ | ✅ | ✅ | ❌ | ❌ | CI duplicado al editar (#64). No cambia las Dragomonedas del cliente (#164) |
+| DELETE | `/clientes/:id` | `clientes.eliminar` | ✅ | ❌ | ❌ | ❌ | ❌ | ⚠ 409 si el cliente tiene Dragomonedas (#164, D10 del plan de puntos) |
+| GET | `/reservas` | `reservas.gestionar` | ✅ | ✅ | ✅ | ❌ | ❌ | |
+| GET | `/reservas/:id` | `reservas.gestionar` | ✅ | ✅ | ✅ | ❌ | ❌ | |
+| POST | `/reservas` | `reservas.gestionar` | ✅ | ✅ | ✅ | ❌ | ❌ | |
+| PUT | `/reservas/:id` | `reservas.gestionar` | ✅ | ✅ | ✅ | ❌ | ❌ | |
+| DELETE | `/reservas/:id` | `reservas.gestionar` | ✅ | ✅ | ✅ | ❌ | ❌ | Tiene que cancelar, no borrar (#50) |
 
 ### Dragomonedas (puntos de fidelidad)
 
-| Método | Ruta | Permiso | ADMIN | CAJERO | MESERO | Notas |
-|--------|------|---------|:-----:|:------:|:------:|-------|
-| POST | `/puntos/saldos` | `puntos.asignar` | ✅ | ✅ | ✅ | Saldo de 1 a 50 números. `POST` para que los números no queden en la URL (#164) |
-| POST | `/puntos/asignaciones` | `puntos.asignar` | ✅ | ✅ | ✅ | Después de un cobro del día abierto, a uno o varios números. D5 del plan: el mesero también, porque también cobra (#164) |
-| POST | `/puntos/ajustes` | `puntos.ajustar` | ✅ | ❌ | ❌ | Sumar o restar con un motivo (#164) |
-| POST | `/puntos/movimientos/:id/reversion` | `puntos.ajustar` | ✅ | ❌ | ❌ | Deshacer un movimiento, por ejemplo un número mal escrito (#164) |
-| GET | `/puntos/carga-masiva` | `puntos.carga_masiva` | ✅ | ✅ ⚠ | ❌ ⚠ | Si se muestra la opción "Puntos": `puede_usar` (#167) |
-| POST | `/puntos/carga-masiva` | `puntos.carga_masiva` | ✅ | ✅ ⚠ | ❌ ⚠ | Todo o nada, hasta 50 números. El cajero, solo con el interruptor encendido (si no, 403 `CARGA_MASIVA_DESHABILITADA`, lo revisa el servicio), solo suma y con el tope por número (⚠ P-24, P-25) (#167) |
-| GET | `/puntos/configuracion` | `puntos.ajustar` | ✅ | ❌ | ❌ | El interruptor de la carga masiva y los topes (#167) |
-| PUT | `/puntos/configuracion` | `puntos.ajustar` | ✅ | ❌ | ❌ | La única ruta que cambia las claves `puntos_*` (#167) |
-| GET | `/puntos/clientes` | `puntos.ver` | ✅ | ❌ | ❌ | Clientes vigentes con actividad, saldo y número completo (#175) |
-| GET | `/puntos/clientes/:id/movimientos` | `puntos.ver` | ✅ | ❌ | ❌ | Historial de un cliente (#175) |
-| GET | `/puntos/operaciones` | `puntos.ver` | ✅ | ❌ | ❌ | Control de operaciones del personal (#175) |
-| POST | `/publico/puntos` | 🌐 público | 🌐 | 🌐 | 🌐 | Consulta del saldo para la PWA del cliente. Solo devuelve el saldo; límite de 30 consultas por minuto por IP y 6 por IP y número (⚠ valores de prueba) (#170) |
+| Método | Ruta | Permiso | ADMIN | CAJERO | MESERO | COCINA | CAFETERIA | Notas |
+|--------|------|---------|:-----:|:------:|:------:|:------:|:---------:|-------|
+| POST | `/puntos/saldos` | `puntos.asignar` | ✅ | ✅ | ✅ | ❌ | ❌ | Saldo de 1 a 50 números. `POST` para que los números no queden en la URL (#164) |
+| POST | `/puntos/asignaciones` | `puntos.asignar` | ✅ | ✅ | ✅ | ❌ | ❌ | Después de un cobro del día abierto, a uno o varios números. D5 del plan: el mesero también, porque también cobra (#164) |
+| POST | `/puntos/ajustes` | `puntos.ajustar` | ✅ | ❌ | ❌ | ❌ | ❌ | Sumar o restar con un motivo (#164) |
+| POST | `/puntos/movimientos/:id/reversion` | `puntos.ajustar` | ✅ | ❌ | ❌ | ❌ | ❌ | Deshacer un movimiento, por ejemplo un número mal escrito (#164) |
+| GET | `/puntos/carga-masiva` | `puntos.carga_masiva` | ✅ | ✅ ⚠ | ❌ ⚠ | ❌ | ❌ | Si se muestra la opción "Puntos": `puede_usar` (#167) |
+| POST | `/puntos/carga-masiva` | `puntos.carga_masiva` | ✅ | ✅ ⚠ | ❌ ⚠ | ❌ | ❌ | Todo o nada, hasta 50 números. El cajero, solo con el interruptor encendido (si no, 403 `CARGA_MASIVA_DESHABILITADA`, lo revisa el servicio), solo suma y con el tope por número (⚠ P-24, P-25) (#167) |
+| GET | `/puntos/configuracion` | `puntos.ajustar` | ✅ | ❌ | ❌ | ❌ | ❌ | El interruptor de la carga masiva y los topes (#167) |
+| PUT | `/puntos/configuracion` | `puntos.ajustar` | ✅ | ❌ | ❌ | ❌ | ❌ | La única ruta que cambia las claves `puntos_*` (#167) |
+| GET | `/puntos/clientes` | `puntos.ver` | ✅ | ❌ | ❌ | ❌ | ❌ | Clientes vigentes con actividad, saldo y número completo (#175) |
+| GET | `/puntos/clientes/:id/movimientos` | `puntos.ver` | ✅ | ❌ | ❌ | ❌ | ❌ | Historial de un cliente (#175) |
+| GET | `/puntos/operaciones` | `puntos.ver` | ✅ | ❌ | ❌ | ❌ | ❌ | Control de operaciones del personal (#175) |
+| POST | `/publico/puntos` | 🌐 público | 🌐 | 🌐 | 🌐 | 🌐 | 🌐 | Consulta del saldo para la PWA del cliente. Solo devuelve el saldo; límite de 30 consultas por minuto por IP y 6 por IP y número (⚠ valores de prueba) (#170) |
 
 ### Comandas
 
-| Método | Ruta | Permiso | ADMIN | CAJERO | MESERO | Notas |
-|--------|------|---------|:-----:|:------:|:------:|-------|
-| GET | `/comandas` | `comandas.gestionar` | ✅ | ✅ | ✅ | Cocina y cafetería no entran al sistema: el personal imprime las comandas |
-| POST | `/comandas/:id/avanzar` | `comandas.gestionar` | ✅ | ✅ | ✅ | |
+| Método | Ruta | Permiso | ADMIN | CAJERO | MESERO | COCINA | CAFETERIA | Notas |
+|--------|------|---------|:-----:|:------:|:------:|:------:|:---------:|-------|
+| GET | `/comandas` | `comandas.ver` | ✅ | ✅ | ✅ | ✅ | ✅ | Desde #200. ⚠ Hasta la issue de comandas del plan de la PWA, cocina y cafetería ven todas las zonas y los campos de la línea (también `precio_unitario`) |
+| POST | `/comandas/:id/avanzar` | `comandas.preparar` | ✅ | ❌ | ❌ | ✅ | ✅ | Desde #200 (antes `comandas.gestionar`): ninguna pantalla lo usa. Lo reemplazan `preparar` y `entregar` en la issue de comandas del plan de la PWA |
 
 ### Asistencia
 
-| Método | Ruta | Permiso | ADMIN | CAJERO | MESERO | Notas |
-|--------|------|---------|:-----:|:------:|:------:|-------|
-| GET | `/asistencias/hoy` | `asistencia.registrar` | ✅ | ✅ | ✅ | RN-16: si el cajero se atrasa, el mesero abre y registra las llegadas (#63) |
-| POST | `/asistencias` | `asistencia.registrar` | ✅ | ✅ | ✅ | Se registra con el CI y la contraseña **del propio empleado** (RF-43, #30) |
-| PUT | `/asistencias/:id/aprobar` | `asistencia.aprobar` | ✅ | ✅ ⚠ | ❌ | Además pide la firma (CI y contraseña) de un ADMIN o CAJERO. RN-10: el cajero confirma (valor de prueba) |
-| DELETE | `/asistencias/:id` | `asistencia.aprobar` | ✅ | ✅ ⚠ | ❌ | Tiene que anular con firma, no borrar (#30) |
+| Método | Ruta | Permiso | ADMIN | CAJERO | MESERO | COCINA | CAFETERIA | Notas |
+|--------|------|---------|:-----:|:------:|:------:|:------:|:---------:|-------|
+| GET | `/asistencias/hoy` | `asistencia.registrar` | ✅ | ✅ | ✅ | ❌ | ❌ | RN-16: si el cajero se atrasa, el mesero abre y registra las llegadas (#63) |
+| POST | `/asistencias` | `asistencia.registrar` | ✅ | ✅ | ✅ | ❌ | ❌ | Se registra con el CI y la contraseña **del propio empleado** (RF-43, #30) |
+| PUT | `/asistencias/:id/aprobar` | `asistencia.aprobar` | ✅ | ✅ ⚠ | ❌ | ❌ | ❌ | Además pide la firma (CI y contraseña) de un ADMIN o CAJERO. RN-10: el cajero confirma (valor de prueba) |
+| DELETE | `/asistencias/:id` | `asistencia.aprobar` | ✅ | ✅ ⚠ | ❌ | ❌ | ❌ | Tiene que anular con firma, no borrar (#30) |
 
 ### Apertura y cierre del día
 
-| Método | Ruta | Permiso | ADMIN | CAJERO | MESERO | Notas |
-|--------|------|---------|:-----:|:------:|:------:|-------|
-| GET | `/jornadas/actual` | `dia.abrir_cerrar` | ✅ | ✅ | ✅ | La pantalla principal pregunta si el día está abierto (#34) |
-| POST | `/jornadas` | `dia.abrir_cerrar` | ✅ | ✅ | ✅ | RF-22, RN-16: además pide el CI y la contraseña de quien abre, que también tiene que tener el permiso (#34) |
-| POST | `/jornadas/actual/cerrar` | `dia.abrir_cerrar` | ✅ | ✅ | ✅ | Igual que abrir. Con órdenes abiertas responde 409 (⚠ decisión de Marcelo, confirmar con el dueño) |
-| POST | `/jornadas/:id/reabrir` | `dia.abrir_cerrar` | ✅ | ✅ | ✅ | RF-56 (#35): la sesión presta la pantalla; quien firma (CI, contraseña y motivo) tiene que tener `dia.reabrir`, solo ADMIN (⚠ valor de prueba, P-09). Una firma de CAJERO o MESERO responde 403 |
+| Método | Ruta | Permiso | ADMIN | CAJERO | MESERO | COCINA | CAFETERIA | Notas |
+|--------|------|---------|:-----:|:------:|:------:|:------:|:---------:|-------|
+| GET | `/jornadas/actual` | `dia.abrir_cerrar` | ✅ | ✅ | ✅ | ❌ | ❌ | La pantalla principal pregunta si el día está abierto (#34) |
+| GET | `/jornadas/estado` | `dia.ver` | ✅ | ✅ | ✅ | ✅ | ✅ | Solo `{ abierto }`, sin montos ni quién abrió: la usan la PWA del personal, la cocina y la cafetería (#200) |
+| POST | `/jornadas` | `dia.abrir_cerrar` | ✅ | ✅ | ✅ | ❌ | ❌ | RF-22, RN-16: además pide el CI y la contraseña de quien abre, que también tiene que tener el permiso (#34) |
+| POST | `/jornadas/actual/cerrar` | `dia.abrir_cerrar` | ✅ | ✅ | ✅ | ❌ | ❌ | Igual que abrir. Con órdenes abiertas responde 409 (⚠ decisión de Marcelo, confirmar con el dueño) |
+| POST | `/jornadas/:id/reabrir` | `dia.abrir_cerrar` | ✅ | ✅ | ✅ | ❌ | ❌ | RF-56 (#35): la sesión presta la pantalla; quien firma (CI, contraseña y motivo) tiene que tener `dia.reabrir`, solo ADMIN (⚠ valor de prueba, P-09). Una firma de CAJERO o MESERO responde 403 |
 
 ### Reportes, configuración e importación
 
-| Método | Ruta | Permiso | ADMIN | CAJERO | MESERO | Notas |
-|--------|------|---------|:-----:|:------:|:------:|-------|
-| GET | `/reportes/dashboard` | `reportes.ver` | ✅ | ❌ | ❌ | RF-51 |
-| GET | `/descuentos` | `descuentos.controlar` | ✅ | ❌ | ❌ | RF-49: control de los descuentos, que no tienen tope ni autorización (RN-06, #39) |
-| GET | `/configuracion` | solo sesión | ✅ | ✅ | ✅ | La pantalla de reservas lee las ventanas de tiempo |
-| GET | `/configuracion/descuentos-atraso` | `asistencia.registrar` | ✅ | ✅ | ✅ | Lo usa la pantalla de asistencia |
-| PUT | `/configuracion` | `configuracion.editar` | ✅ | ✅ | ✅ | RN-16: el cajero y el mesero ajustan los tiempos de reserva desde su pantalla. **T2 deja de ser un bug.** Desde #25 valida los valores: enteros ≥ 0 y solo claves que existen (400). Las claves `puntos_*` responden 400 aunque las mande el ADMIN: las cambia solo el administrador con su propia ruta (#164) |
-| POST | `/importacion/productos` | `importacion.usar` | ✅ | ❌ | ❌ | |
-| POST | `/importacion/juegos` | `importacion.usar` | ✅ | ❌ | ❌ | |
-| GET | `/importacion/plantillas/productos` | `importacion.usar` | ✅ | ❌ | ❌ | T17 |
-| GET | `/importacion/plantillas/juegos` | `importacion.usar` | ✅ | ❌ | ❌ | T17 |
+| Método | Ruta | Permiso | ADMIN | CAJERO | MESERO | COCINA | CAFETERIA | Notas |
+|--------|------|---------|:-----:|:------:|:------:|:------:|:---------:|-------|
+| GET | `/reportes/dashboard` | `reportes.ver` | ✅ | ❌ | ❌ | ❌ | ❌ | RF-51 |
+| GET | `/descuentos` | `descuentos.controlar` | ✅ | ❌ | ❌ | ❌ | ❌ | RF-49: control de los descuentos, que no tienen tope ni autorización (RN-06, #39) |
+| GET | `/configuracion` | solo sesión | ✅ | ✅ | ✅ | ✅ | ✅ | La pantalla de reservas lee las ventanas de tiempo |
+| GET | `/configuracion/descuentos-atraso` | `asistencia.registrar` | ✅ | ✅ | ✅ | ❌ | ❌ | Lo usa la pantalla de asistencia |
+| PUT | `/configuracion` | `configuracion.editar` | ✅ | ✅ | ✅ | ❌ | ❌ | RN-16: el cajero y el mesero ajustan los tiempos de reserva desde su pantalla. **T2 deja de ser un bug.** Desde #25 valida los valores: enteros ≥ 0 y solo claves que existen (400). Las claves `puntos_*` responden 400 aunque las mande el ADMIN: las cambia solo el administrador con su propia ruta (#164) |
+| POST | `/importacion/productos` | `importacion.usar` | ✅ | ❌ | ❌ | ❌ | ❌ | |
+| POST | `/importacion/juegos` | `importacion.usar` | ✅ | ❌ | ❌ | ❌ | ❌ | |
+| GET | `/importacion/plantillas/productos` | `importacion.usar` | ✅ | ❌ | ❌ | ❌ | ❌ | T17 |
+| GET | `/importacion/plantillas/juegos` | `importacion.usar` | ✅ | ❌ | ❌ | ❌ | ❌ | T17 |
 
 No existe `GET /reportes/cierre-dia`: la ruta que lo definía nunca estuvo montada en `app.js` (T15) y se eliminó en #15. Desde #34 el cierre del día es `POST /jornadas/actual/cerrar`.
 
@@ -283,7 +303,8 @@ Antes de #25 las rutas se protegían por rol con `authorize([...])` y algunas no
 - Un permiso nuevo se agrega **primero aquí** (catálogo) y después en `backend/src/config/permisos.js`.
 - Las pruebas se generan desde este documento (`backend/tests/auth/`):
   - `matrizPermisos.test.js`: por cada fila de la matriz, sin sesión responde 401 y cada rol pasa o recibe 403 según sus columnas.
-  - `catalogoPermisos.test.js`: el catálogo y sus columnas CAJERO/MESERO son iguales al mapa del código; cada ruta montada declara **exactamente** el permiso de su fila (se leen los routers de Express), y las columnas de los roles de cada fila coinciden con el catálogo.
+  - `alcancePedidos.test.js` (#200): por cada fila, una sesión `pedidos` del ADMIN y del MESERO pasa si el permiso está en el alcance y si no recibe 403 `FUERA_DE_LA_APLICACION`.
+  - `catalogoPermisos.test.js`: el catálogo y sus columnas CAJERO, MESERO, COCINA y CAFETERIA son iguales al mapa del código, y la columna *PWA (`pedidos`)* es igual al alcance `pedidos` de `config/permisos.js`; cada ruta montada declara **exactamente** el permiso de su fila (se leen los routers de Express), y las columnas de los roles de cada fila coinciden con el catálogo.
 - Cuando el dueño responda las filas marcadas con ⚠, se cambia el valor, se quita la marca y se anota en el historial.
 
 ## Historial
@@ -296,3 +317,4 @@ Antes de #25 las rutas se protegían por rol con `authorize([...])` y algunas no
 | 0.4 | 25/11/2026 | #25: el código usa `requierePermiso` en todas las rutas y el mapa de `config/permisos.js`. Se quitan las columnas *Hoy* y *Dif.* (el código coincide con la matriz) y la tabla de diferencias pasa a *Lo que cambió con #25* |
 | 0.5 | 25/11/2026 | #34: permiso `dia.abrir_cerrar` (CAJERO y MESERO) y las 3 rutas de *Apertura y cierre del día* |
 | 0.6 | 25/11/2026 | #38: `POST /ordenes/:id/mover` con `ordenes.tomar`. #39: permiso `descuentos.controlar` (solo ADMIN) y `GET /descuentos`; el motivo del descuento pasa a ser obligatorio. Se quita `descuentos.controlar` de los permisos y endpoints previstos |
+| 0.7 | 10/12/2026 | #200: roles `COCINA` y `CAFETERIA` (columnas nuevas en el catálogo y la matriz), permisos `dia.ver`, `comandas.ver`, `comandas.preparar` y `comandas.entregar` (se quita `comandas.gestionar`), alcance de sesión `pedidos` (columna nueva del catálogo) y `GET /jornadas/estado` |
