@@ -109,13 +109,15 @@ Para detenerlo: `Ctrl + C` en la terminal.
 
 ## 4. Primer ingreso y contraseñas iniciales
 
-El seed carga datos **ficticios** (pisos, mesas, catálogo, tabla de descuentos por atraso, configuración de reservas) y tres usuarios:
+El seed carga datos **ficticios** (pisos, mesas, catálogo, tabla de descuentos por atraso, configuración de reservas) y cinco usuarios:
 
 | Rol | CI | Contraseña inicial | Al entrar va a |
 |-----|----|--------------------|----------------|
 | `ADMIN` | `1234567LP` | `drg-desarrollo` | Panel de administración |
 | `CAJERO` | `2345678LP` | `drg-desarrollo` | Pantalla operativa |
 | `MESERO` | `3456789LP` | `drg-desarrollo` | Pantalla operativa |
+| `COCINA` | `4567890LP` | `drg-desarrollo` | App de pedidos del personal (`/pedidos/`, #200) |
+| `CAFETERIA` | `5678901LP` | `drg-desarrollo` | App de pedidos del personal (`/pedidos/`, #200) |
 
 Estas contraseñas están publicadas en el repositorio: **sirven solo para desarrollo**. Por eso el seed **se niega a correr** si falta `PERMITIR_SEED=1` en `backend/.env` o si `NODE_ENV=production` (#188). Si tu `backend/.env` es anterior a ese cambio, agrega la línea `PERMITIR_SEED=1` (está en `.env.example`) antes de `npm run db:preparar` en una base nueva.
 
