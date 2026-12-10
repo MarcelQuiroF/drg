@@ -35,7 +35,7 @@ flowchart LR
 | Acceso a datos | Sequelize 6 + `pg`; migraciones y seed con `sequelize-cli` | `backend/src/models/`, `migrations/`, `seeders/` |
 | Base de datos | PostgreSQL | variable `DATABASE_URL` |
 | Frontend | HTML, CSS y JavaScript vanilla con módulos ES6, sin compilación | `frontend/` |
-| Despliegue | Todavía no hay: `backend/docker-compose.yml` solo tiene un comentario (se completa en la Etapa 7; la instalación de desarrollo es nativa: [`instalacion.md`](../04_implementacion/instalacion.md)); la configuración de Nginx llega en la Etapa 7 | ver ADR-003 |
+| Despliegue | Servidor en la nube con Nginx (HTTPS) delante de Node, que escucha solo en `127.0.0.1`: [`despliegue-nube.md`](../04_implementacion/despliegue-nube.md). La instalación de desarrollo es nativa: [`instalacion.md`](../04_implementacion/instalacion.md). Las medidas de seguridad: [`seguridad.md`](seguridad.md). `backend/docker-compose.yml` sigue vacío | ver ADR-010 (reemplaza al ADR-003) |
 
 ## 2. Backend
 
@@ -167,7 +167,7 @@ sequenceDiagram
 |------|-----|---------|-----------------|
 | Lenguaje | JavaScript | TypeScript gradual + Zod | ADR-001 |
 | Frontend | Archivos sueltos y CDN | Vanilla + Vite, dependencias empaquetadas | ADR-002 |
-| Despliegue | Ninguno | Docker Compose en la PC del local | ADR-003 |
+| Despliegue | Ninguno | Servidor en la nube con HTTPS (guía escrita, falta probarla en un servidor real) | ADR-010 (reemplaza al ADR-003) |
 | Respaldos | Ninguno | `pg_dump` diario y copia externa | ADR-004 |
 | Clientes de la API | Web | Web + app de meseros | ADR-005 |
 | Impresión | `window.print()` | Servicio de impresión en el servidor | ADR-006 |
