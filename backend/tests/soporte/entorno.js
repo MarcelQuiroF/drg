@@ -17,3 +17,6 @@ process.env.NODE_ENV = 'test';
 // Valores solo para pruebas: no hace falta definirlos en .env.
 process.env.JWT_SECRET = process.env.JWT_SECRET_TEST || 'secreto-solo-para-pruebas';
 process.env.JWT_EXPIRATION = '1h';
+
+// El seed se niega a correr sin permiso explícito (#188); las pruebas lo cargan en cada archivo.
+process.env.PERMITIR_SEED = '1';

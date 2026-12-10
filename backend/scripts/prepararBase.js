@@ -3,7 +3,9 @@
 // npm run db:preparar (#20): deja la base de DATABASE_URL lista para usar.
 //   1. Crea la base si no existe (no hace falta psql ni pgAdmin para eso).
 //   2. Aplica las migraciones pendientes (sequelize-cli db:migrate).
-//   3. Carga el seed de desarrollo solo si la base todavía no tiene empleados.
+//   3. Carga el seed de desarrollo solo si la base todavía no tiene empleados Y se pidió con
+//      PERMITIR_SEED=1 (#188). Sin eso, la base queda sin usuarios: el primer administrador se
+//      crea con `npm run admin:crear`.
 // Se puede correr varias veces: después de un "git pull" aplica las migraciones nuevas
 // y no vuelve a cargar el seed sobre datos que ya existen.
 
@@ -12,6 +14,7 @@ const path = require('path');
 const { Sequelize } = require('sequelize');
 
 require('../src/config/env');
+const { motivoParaNoCorrerSeed, AYUDA } = require('../src/utils/guardiaSeed');
 
 const RAIZ_BACKEND = path.join(__dirname, '..');
 const SEQUELIZE_CLI = require.resolve('sequelize-cli/lib/sequelize');
@@ -69,11 +72,21 @@ async function main() {
     if (empleados > 0) {
         console.log(`La base ya tiene datos (${empleados} empleados): no se vuelve a cargar el seed.`);
     } else {
-        console.log('Cargando el seed de desarrollo...');
-        correrSequelizeCli('db:seed:all');
+        const motivo = motivoParaNoCorrerSeed();
+        if (motivo) {
+            console.log(`No se carga el seed: ${motivo}\n${AYUDA}`);
+        } else {
+            console.log('Cargando el seed de desarrollo...');
+            correrSequelizeCli('db:seed:all');
+        }
     }
 
-    console.log('Base lista. Siguiente paso: npm start');
+    const sinUsuarios = (await contarEmpleados(url)) === 0;
+    console.log(
+        sinUsuarios
+            ? 'Base lista, pero sin usuarios. Siguiente paso: npm run admin:crear (y luego npm start).'
+            : 'Base lista. Siguiente paso: npm start'
+    );
 }
 
 main().catch((error) => {

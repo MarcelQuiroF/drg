@@ -7,11 +7,13 @@
  *   como estaba (antes quedaba cargada a medias).
  * - No se pasan IDs fijos: PostgreSQL los asigna con sus secuencias, así que
  *   después del seed se pueden crear registros nuevos sin "id must be unique".
- * - Los datos son ficticios. Las credenciales son SOLO para desarrollo: en el
- *   local hay que cambiar las contraseñas al instalar.
+ * - Los datos son ficticios. Las credenciales son SOLO para desarrollo.
+ * - Solo corre con PERMITIR_SEED=1 y nunca con NODE_ENV=production (#188, utils/guardiaSeed.js).
+ *   En un servidor real el primer administrador se crea con `npm run admin:crear`.
  */
 
 const bcrypt = require('bcrypt');
+const { exigirPermisoParaSeed } = require('../utils/guardiaSeed');
 
 // Contraseña inicial de desarrollo de los tres usuarios (ver README, "Primer ingreso").
 const CONTRASENIA_DESARROLLO = 'drg-desarrollo';
@@ -157,6 +159,8 @@ const porNombre = (filas) => Object.fromEntries(filas.map((f) => [f.nombre, f.id
 
 module.exports = {
     async up(queryInterface) {
+        // #188: antes de tocar la base. Sin PERMITIR_SEED=1 (o con NODE_ENV=production) no hace nada.
+        exigirPermisoParaSeed();
         const hash = await bcrypt.hash(CONTRASENIA_DESARROLLO, 10);
 
         await queryInterface.sequelize.transaction(async (transaction) => {

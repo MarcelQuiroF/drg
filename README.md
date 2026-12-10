@@ -42,7 +42,7 @@ git clone https://github.com/MarcelQuiroF/drg.git
 cd drg/backend
 cp .env.example .env     # completar DATABASE_URL y JWT_SECRET
 npm install
-npm run db:preparar      # crea la base, aplica las migraciones y carga el seed
+npm run db:preparar      # crea la base, aplica las migraciones y carga el seed (con PERMITIR_SEED=1 del .env.example)
 npm start                # http://localhost:3000
 ```
 
