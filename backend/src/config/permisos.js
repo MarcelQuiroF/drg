@@ -68,7 +68,7 @@ const OPERACION = [
 const PERMISOS_POR_ROL = Object.freeze({
     // ⚠ Las diferencias con el mesero se confirman con el dueño el 10/12 (P-22)
     // ⚠ puntos.carga_masiva: el cajero la usa solo si el administrador la habilitó (se revisa en el
-    // servicio, I-4 del plan de puntos); el mesero no la tiene (valor de prueba)
+    // servicio, #167); el mesero no la tiene (valor de prueba)
     CAJERO: Object.freeze([...OPERACION, 'pagos.anular', 'asistencia.aprobar', 'puntos.carga_masiva']),
     MESERO: Object.freeze([...OPERACION])
 });

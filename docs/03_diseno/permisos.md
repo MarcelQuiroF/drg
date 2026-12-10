@@ -183,6 +183,10 @@ Desde #36 no existe el módulo `/pagos` (`GET`, `POST /pagos` y `DELETE /pagos/:
 | POST | `/puntos/asignaciones` | `puntos.asignar` | ✅ | ✅ | ✅ | Después de un cobro del día abierto, a uno o varios números. D5 del plan: el mesero también, porque también cobra (#164) |
 | POST | `/puntos/ajustes` | `puntos.ajustar` | ✅ | ❌ | ❌ | Sumar o restar con un motivo (#164) |
 | POST | `/puntos/movimientos/:id/reversion` | `puntos.ajustar` | ✅ | ❌ | ❌ | Deshacer un movimiento, por ejemplo un número mal escrito (#164) |
+| GET | `/puntos/carga-masiva` | `puntos.carga_masiva` | ✅ | ✅ ⚠ | ❌ ⚠ | Si se muestra la opción "Puntos": `puede_usar` (#167) |
+| POST | `/puntos/carga-masiva` | `puntos.carga_masiva` | ✅ | ✅ ⚠ | ❌ ⚠ | Todo o nada, hasta 50 números. El cajero, solo con el interruptor encendido (si no, 403 `CARGA_MASIVA_DESHABILITADA`, lo revisa el servicio), solo suma y con el tope por número (⚠ P-24, P-25) (#167) |
+| GET | `/puntos/configuracion` | `puntos.ajustar` | ✅ | ❌ | ❌ | El interruptor de la carga masiva y los topes (#167) |
+| PUT | `/puntos/configuracion` | `puntos.ajustar` | ✅ | ❌ | ❌ | La única ruta que cambia las claves `puntos_*` (#167) |
 
 ### Comandas
 
@@ -233,7 +237,7 @@ Por RN-16 son pocas. Las dos quedan marcadas con ⚠ para confirmarlas con el du
 |--------|:------:|:------:|--------|
 | Aprobar o anular una asistencia (`PUT /asistencias/:id/aprobar`, `DELETE /asistencias/:id`) | ✅ | ❌ | RN-10: la llegada la confirma otro usuario; valor de prueba, el cajero |
 | Anular un cobro (`DELETE /ordenes/:id/cobros/:cobroId`, antes `DELETE /pagos/:id`) | ✅ | ❌ | Ya es así hoy; corrige dinero cobrado |
-| Usar la carga masiva de Dragomonedas (`puntos.carga_masiva`) | ✅ ⚠ | ❌ ⚠ | Plan de puntos: el cajero, solo si el administrador la habilitó. Todavía no tiene ruta (#164 deja el permiso listo) |
+| Usar la carga masiva de Dragomonedas (`puntos.carga_masiva`, `/puntos/carga-masiva`) | ✅ ⚠ | ❌ ⚠ | Plan de puntos: el cajero, solo si el administrador la habilitó (#167) |
 
 Lo que solo puede hacer el ADMIN (empleados, catálogo, mesas, dashboard, importación, reabrir el día y ajustar o revertir Dragomonedas) no cambia.
 
@@ -268,8 +272,6 @@ Antes de #25 las rutas se protegían por rol con `authorize([...])` y algunas no
 | Marcar un producto agotado (#53) | `productos.disponibilidad` | ✅ | ⚠ | ⚠ | Pendiente (P-12) |
 | Reporte mensual de atrasos (#62) | `reportes.ver` | ✅ | ❌ | ❌ | RF-45 |
 | Operaciones por empleado (#47) | `reportes.ver` | ✅ | ❌ | ❌ | RF-50 |
-| `GET` y `POST /puntos/carga-masiva` | `puntos.carga_masiva` | ✅ | ✅ ⚠ | ❌ ⚠ | Plan de puntos (I-4); el cajero, solo si está habilitada |
-| `GET` y `PUT /puntos/configuracion` | `puntos.ajustar` | ✅ | ❌ | ❌ | Plan de puntos (I-4): el interruptor y los topes |
 | `GET /puntos/clientes`, `GET /puntos/clientes/:id/movimientos` y `GET /puntos/operaciones` | `puntos.ver` | ✅ | ❌ | ❌ | Plan de puntos (I-6) |
 
 ## Cómo se mantiene esta matriz
