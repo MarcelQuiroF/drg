@@ -38,6 +38,9 @@ function errorHandler(err, req, res, next) {
         statusCode = httpCodes.BAD_REQUEST.code;
     }
 
+    // Cabeceras que el error pide (Retry-After del 429 de los intentos de login, #174)
+    if (err.headers) res.set(err.headers);
+
     res.status(statusCode).json({
         success: false,
         status: statusCode,

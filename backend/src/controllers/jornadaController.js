@@ -13,7 +13,7 @@ async function actual(req, res, next) {
 
 async function abrir(req, res, next) {
     try {
-        const jornada = await jornadaService.abrir(req.body);
+        const jornada = await jornadaService.abrir(req.body, req.ip);
         res.status(httpCodes.CREATED.code).json({ message: 'Día abierto.', jornada });
     } catch (error) {
         next(error);
@@ -22,7 +22,7 @@ async function abrir(req, res, next) {
 
 async function cerrar(req, res, next) {
     try {
-        const jornada = await jornadaService.cerrar(req.body);
+        const jornada = await jornadaService.cerrar(req.body, req.ip);
         res.status(httpCodes.OK.code).json({ message: 'Día cerrado.', jornada });
     } catch (error) {
         next(error);
@@ -32,7 +32,7 @@ async function cerrar(req, res, next) {
 // Reabrir un día cerrado (#35, RF-56): firma quien reabre (CI, contraseña y motivo)
 async function reabrir(req, res, next) {
     try {
-        const jornada = await jornadaService.reabrir(req.params.id, req.body);
+        const jornada = await jornadaService.reabrir(req.params.id, req.body, req.ip);
         res.status(httpCodes.OK.code).json({ message: 'Día reabierto.', jornada });
     } catch (error) {
         next(error);

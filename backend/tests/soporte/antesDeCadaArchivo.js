@@ -4,6 +4,7 @@
 // base recién sembrada y no depende de lo que hicieron los demás.
 const { sequelize } = require('../../src/models');
 const { reiniciarDatos } = require('./baseDePruebas');
+const { reiniciarLimites } = require('../../src/utils/limiteDeCredenciales');
 
 // La app escribe mensajes con console.log (en cada login) y console.error (cada controlador
 // imprime el error antes de pasarlo a errorHandler). En las pruebas solo ensucian la salida:
@@ -16,6 +17,10 @@ if (!process.env.MOSTRAR_LOGS) {
 beforeAll(async () => {
     await reiniciarDatos(sequelize);
 });
+
+// Cada prueba empieza sin intentos fallidos previos (#174); si no, las pruebas que fallan la firma a
+// propósito agotarían el límite de la IP de pruebas y se bloquearían entre sí
+beforeEach(reiniciarLimites);
 
 afterAll(async () => {
     await sequelize.close();

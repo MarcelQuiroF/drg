@@ -19,7 +19,7 @@ async function identificarEmpleado(req, res, next) {
             });
         }
 
-        const empleado = await verificarCredenciales(ci, contrasenia);
+        const empleado = await verificarCredenciales(ci, contrasenia, req.ip);
         // 403 y no 401: la sesión de quien presta la pantalla sigue siendo válida (#26)
         if (!empleado) {
             return res

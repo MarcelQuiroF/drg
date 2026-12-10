@@ -67,6 +67,17 @@ Maneja el control de acceso inicial al sistema para todo el personal.
 
 * `permisos`: los permisos del usuario según su rol (el ADMIN tiene todos, RN-17), para que la interfaz sepa qué mostrar (#25). No van dentro del token: el servidor los calcula en cada petición.
 
+* **Límite de intentos (#174):** solo cuentan los intentos **fallidos**. Con credenciales incorrectas responde 401; cuando una IP, una CI desde una IP o una CI (desde todas las IP) agotó sus intentos, responde **429** con la cabecera `Retry-After` (segundos) y `codigo: "DEMASIADOS_INTENTOS"`, **sin comprobar la contraseña** (aunque sea la correcta). Lo mismo vale para toda firma con CI y contraseña: abrir, cerrar y reabrir el día, aprobar y anular asistencias y registrar la llegada. Los intentos fallidos se comparten entre el login y las firmas. ⚠ Valores de prueba, pendientes de definir con el dueño:
+
+| Contador | Máximo de fallos | Ventana |
+|----------|------------------|---------|
+| Por IP (cualquier CI) | 20 | 15 min |
+| Por CI e IP | 5 | 15 min |
+| Por CI e IP (espera creciente) | 15 | 24 h |
+| Por CI (todas las IP) | 30 | 1 h |
+
+  El contador por CI e IP se borra con un inicio correcto. Los contadores viven en memoria: un reinicio del servidor los borra.
+
 ---
 
 ## 2. Módulo de Empleados (`/api/v1/empleados`)
