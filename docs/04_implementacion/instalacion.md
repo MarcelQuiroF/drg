@@ -3,7 +3,7 @@
 > Versión 0.2 · 25/11/2026 · Issues #20 y #113 · RNF-10
 > **Probada en Linux y en Windows** desde un clon limpio, siguiendo esta guía al pie de la letra (detalle en los PRs de #20 y #113).
 
-Esta guía deja el sistema funcionando **en una computadora de desarrollo**, con PostgreSQL y Node.js instalados directamente (instalación nativa). La instalación en la PC del local con Docker Compose llega en la Etapa 7 (ADR-003).
+Esta guía deja el sistema funcionando **en una computadora de desarrollo**, con PostgreSQL y Node.js instalados directamente (instalación nativa). El sistema final no corre en la PC del local sino en un servidor en la nube (ADR-010, reemplaza al ADR-003): ver la [guía de despliegue en la nube](despliegue-nube.md).
 
 ## 1. Resumen: tres comandos
 
@@ -28,7 +28,7 @@ Después se abre **http://localhost:3000** en el navegador y se entra con un usu
 | Navegador | Chrome, Edge o Firefox actuales | El frontend usa módulos de JavaScript | — |
 
 - **Por qué Node 26:** es la versión LTS activa (soporte hasta abril de 2029). Está fijada en `.nvmrc` y en `engines` de los `package.json`, y el CI usa la misma. Con otra versión, `npm install` muestra un aviso `EBADENGINE`: el sistema puede funcionar, pero no es la versión probada. Con [nvm](https://github.com/nvm-sh/nvm) basta `nvm install` y `nvm use` en la raíz del repositorio.
-- **Por qué PostgreSQL 16:** es la versión del ADR-003 y la que usan las pruebas del CI.
+- **Por qué PostgreSQL 16:** es la versión que fija el ADR-010 y la que usan las pruebas del CI.
 - Hace falta saber el **usuario y la contraseña** de PostgreSQL (en Linux suele ser el usuario `postgres`; en Windows, la contraseña que se elige al instalarlo).
 
 ## 3. Instalación paso a paso
@@ -204,6 +204,6 @@ El resto (`node -e …`, `npm install`, `npm run db:preparar`, `npm start`, `npm
 ## 8. Fuera de esta guía
 
 - **Servidor en la nube con HTTPS** (ADR-010): [guía de despliegue en la nube](despliegue-nube.md).
-- **Docker Compose** (backend + PostgreSQL + Nginx) y la instalación en la PC del local: Etapa 7 (ADR-003). `backend/docker-compose.yml` todavía está vacío.
+- **Docker Compose:** el ADR-003 lo planteaba para la PC del local y quedó reemplazado; la guía de la nube instala Node, PostgreSQL y Nginx directamente. `backend/docker-compose.yml` sigue vacío.
 - **Respaldos** de la base: ADR-004 y #75 (Etapa 7).
 - El **manual de usuario** (mesero, cajero, administrador): Etapa 7, en `docs/06_proyecto/`.

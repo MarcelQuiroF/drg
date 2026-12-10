@@ -177,7 +177,7 @@
 
 | Código | Requisito | Fuente | Nota |
 |--------|-----------|--------|------|
-| RNF-01 | El sistema funciona en una **PC del local**, accesible desde los dispositivos del personal por la red WiFi del local | Decisión 24/11/2026 | Reemplaza lo que decía IR §6.3 (nube / Supabase). El paso a la nube se evalúa en la Etapa 9 |
+| RNF-01 | El sistema funciona en **un servidor en la nube con HTTPS**, accesible desde internet para el personal (por su subdominio) y, solo para consultar su saldo, para los clientes. Las medidas de seguridad están en [`seguridad.md`](../03_diseno/seguridad.md) | Decisión 09/12/2026 (Marcelo) · aceptado por el dueño 10/12/2026 · [ADR-010](../03_diseno/adr/010-despliegue-internet.md) | Reemplaza la decisión del 24/11 (PC del local, ADR-003). Consecuencia: **cobrar depende de internet**; si se corta, se cobra en Excel y se carga después (⚠ procedimiento pendiente de definir con el dueño) |
 | RNF-02 | El sistema está disponible durante todo el horario de atención. Si la PC se reinicia, el sistema vuelve a arrancar solo | IR §5.2 (adaptado) | IR pedía "24/7 con 99.9 %", que no aplica a un servidor local |
 | RNF-03 | La interfaz del mesero funciona en celular y tablet: botones grandes y flujos cortos | IR §5.2 | |
 | RNF-04 | Un cambio de estado en cocina o cafetería se ve en la pantalla del mesero en menos de **2 segundos** | IR §5.2 | pendiente (P-10). Cocina y cafetería no usan pantalla (RF-16 descartado), así que quizá no aplica. Hoy el refresco es cada 30 s |

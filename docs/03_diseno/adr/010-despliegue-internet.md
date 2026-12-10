@@ -1,6 +1,6 @@
 # ADR-010: Despliegue accesible desde internet en un servidor en la nube
 
-- **Estado:** Propuesto <!-- pasa a Aceptado cuando Marcelo lo apruebe en el PR; ⚠ la aceptación del dueño está pendiente -->
+- **Estado:** Aceptado (10/12/2026). El dueño aceptó que el sistema esté en internet. ⚠ Siguen pendientes con el dueño el proveedor y dominio definitivos y quién paga (ver `despliegue-nube.md`, sección 0)
 - **Fecha:** 2026-12-10
 - **Issue:** #162
 - **Reemplaza a:** [ADR-003](003-despliegue-local.md)
@@ -8,7 +8,7 @@
 ## Contexto
 
 - El ADR-003 (RNF-01) decidió que el sistema corre en una PC del local, por HTTP dentro del WiFi, y que **no se abre ningún puerto hacia internet**. La nube quedaba para la Etapa 9.
-- El 09/12/2026 Marcelo decidió que el sistema (DRG), la landing y el módulo de puntos de fidelidad (Dragomonedas) viven **en la misma instancia, en un servidor en la nube**. El dueño ya expresó que quiere el sistema en internet. ⚠ La aceptación formal del dueño sigue pendiente de definir con el dueño (ver "Qué hay que hacer ahora").
+- El 09/12/2026 Marcelo decidió que el sistema (DRG), la landing y el módulo de puntos de fidelidad (Dragomonedas) viven **en la misma instancia, en un servidor en la nube**. El dueño ya expresó que quiere el sistema en internet. El dueño aceptó la propuesta (10/12/2026).
 - Antes, atacar DRG exigía estar conectado al WiFi del café. Abierto a internet, el login, el cobro, el admin y la importación de Excel quedan alcanzables para cualquiera y para los bots que recorren las IP públicas.
 - Lo que hay hoy en el código no está pensado para eso:
   - El login **no limita los intentos**: la CI de un empleado no es secreta y un bot puede probar contraseñas sin freno.

@@ -1,0 +1,76 @@
+# Seguridad del despliegue en internet
+
+> Versión 0.1 · 10/12/2026 · Issue #186 · [ADR-010](adr/010-despliegue-internet.md) (Aceptado)
+
+Con el sistema en internet (RNF-01), el login, el cobro, el admin y la importación de Excel quedan alcanzables para cualquiera. Este documento junta **en un solo lugar** qué medidas existen, dónde viven y con qué valores. El detalle de cada ruta está en [`endpoints.md`](endpoints.md) y los pasos del servidor en la [guía de despliegue](../04_implementacion/despliegue-nube.md).
+
+> ⚠ **Todos los valores numéricos de este documento son valores técnicos de prueba**, no reglas del negocio: se ajustan con el uso real y **están pendientes de definir con el dueño**.
+
+## 1. Capas de defensa
+
+| Capa | Quién la pone | Qué hace |
+|------|---------------|----------|
+| 1. Firewall del proveedor (NSG) | Oracle Cloud | Solo deja entrar los puertos 22, 80 y 443 |
+| 2. Firewall del servidor (`iptables`) | Ubuntu | Lo mismo, dentro del servidor |
+| 3. Nginx | Servidor | HTTPS, redirección de HTTP, HSTS, tamaño máximo del cuerpo y límite de ritmo por IP |
+| 4. Aplicación (Express) | Código del repo | CORS, cabeceras de seguridad (CSP), límite de intentos, permisos por acción |
+| 5. Base de datos | PostgreSQL | Escucha solo en `127.0.0.1`; nada de PostgreSQL hacia internet |
+
+*Por qué dos límites de ritmo (Nginx y app):* Nginx corta el tráfico bruto antes de que llegue a Node; la app conoce las reglas finas (por CI, por número de celular).
+
+## 2. Límite de intentos de login y firmas (#174, S-1)
+
+Solo cuentan los **intentos fallidos**. Aplica al login y a toda firma con CI y contraseña (abrir, cerrar y reabrir el día, aprobar y anular asistencias, llegada). Cuando algo está bloqueado responde **429** con `Retry-After` **sin comprobar la contraseña**, aunque sea la correcta.
+
+| Contador | Máximo de fallos | Ventana |
+|----------|------------------|---------|
+| Por IP (cualquier CI) | 20 | 15 min |
+| Por CI e IP | 5 | 15 min |
+| Por CI e IP (espera creciente) | 15 | 24 h |
+| Por CI (todas las IP) | 30 | 1 h |
+
+*Por qué así:* la CI de un empleado no es secreta, así que solo protege la contraseña. Un límite solo "por CI" permitiría bloquear a un empleado a propósito; por eso la clave incluye la IP, y el contador global por CI es alto y dura poco. Código: `backend/src/utils/limiteDeCredenciales.js`.
+
+## 3. Consulta pública del saldo de Dragomonedas (#170)
+
+Es la única ruta sin sesión que lee datos de clientes (`/api/v1/publico/puntos`).
+
+| Medida | Valor de prueba |
+|--------|-----------------|
+| Consultas por IP | 30 por minuto |
+| Consultas por IP y número de celular | 6 por minuto |
+| Tamaño máximo del cuerpo | 128 bytes |
+| Cabeceras | `Cache-Control: no-store` y `Referrer-Policy: no-referrer` |
+
+Código: `backend/src/middlewares/consultaPublica.js`. Los límites viven en memoria y las claves se guardan con HMAC (no queda una IP ni un celular en claro en memoria).
+
+## 4. CORS y cabeceras de seguridad (#179, S-2)
+
+- **CORS:** solo los orígenes de `CORS_ORIGINS`; por defecto, `localhost` y `127.0.0.1` en el `PORT`. La web propia no lo necesita (se sirve desde la misma API). Un valor inválido detiene el arranque. Código: `config/cors.js`.
+- **helmet con CSP** (`config/seguridad.js`): scripts solo propios y de jsDelivr, sin `inline` ni `onclick="…"`; hojas y fuentes propias, cdnjs y Google Fonts; `connect-src 'self'`; `frame-ancestors 'none'`; `object-src 'none'`. Un CDN nuevo se agrega en ese archivo.
+- **HSTS y redirección a HTTPS:** los pone Nginx, no la app (si no, saldrían dos cabeceras). `trust proxy` está limitado a `loopback` para que `req.ip` sea la IP real que pasa Nginx.
+
+## 5. Nginx (guía de despliegue, sección 6)
+
+| Zona | Dónde | Valor de prueba |
+|------|-------|-----------------|
+| `drg_login` | `/api/v1/auth/` | 10 por minuto por IP, ráfaga 10 |
+| `drg_publico` | `/api/v1/publico/puntos` | 60 por minuto por IP, ráfaga 20 |
+| `drg_api` | resto de `/api/v1/` | 30 por segundo por IP, ráfaga 60 |
+
+Cuerpo máximo: 1 MB en el sistema (10 MB en la importación), 1 KB en el subdominio público. HSTS arranca con `max-age=300` y se sube después de comprobar que todo funciona. Todo el personal comparte una IP pública, por eso los límites no son bajos.
+
+## 6. Servidor, secretos y datos
+
+- SSH solo con llave, sin contraseñas ni login de root; `fail2ban` opcional; actualizaciones automáticas (`unattended-upgrades`).
+- **Subdominios separados:** el público (`puntos.`) solo deja pasar la PWA y una ruta de la API; el login y el panel no se alcanzan desde ahí.
+- **Contraseñas del seed:** son públicas (el repo es público). Se cambian antes de abrir y el seed no se corre en producción.
+- **Respaldos:** `pg_dump` diario; la copia que sale del servidor va **cifrada con una llave pública** (la privada se guarda fuera del servidor). Se conservan 14 diarios y 12 mensuales (⚠ valores de prueba del ADR-004, pendientes con el dueño).
+- Los datos personales (CI y teléfonos) no se escriben en logs (#70, pendiente) ni en el repo.
+
+## 7. Límites conocidos
+
+- Los contadores de intentos viven **en memoria**: un reinicio los borra, y no sirven si algún día hay más de un proceso.
+- El token vive en `localStorage`; hoy lo protegen la CSP, `escaparHTML()` y su regla de ESLint.
+- La guía de despliegue **no se ha probado de punta a punta en un servidor real** (su sección 15 lista lo que falta).
+- ⚠ Pendiente con el dueño: qué hace el café si se corta internet, quién es dueño del servidor y del dominio, y dónde se guarda la copia de los respaldos (P-14).

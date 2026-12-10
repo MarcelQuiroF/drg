@@ -30,7 +30,7 @@ Esta guía deja DRG funcionando en **un servidor en la nube con HTTPS**, junto c
 
 ## 0. Qué decide el dueño y qué decidimos nosotros
 
-El ADR-010 sigue en estado **Propuesto**: mientras el dueño no lo acepte, el que rige es el ADR-003 (PC del local, sin internet). Esta guía se puede seguir para una instancia de prueba con datos ficticios, pero **no para datos reales** hasta que esto esté respondido:
+El [ADR-010](../03_diseno/adr/010-despliegue-internet.md) está **Aceptado** (el dueño aceptó el 10/12/2026 que el sistema esté en internet) y reemplaza al ADR-003. Aun así, esta guía se puede seguir con datos ficticios, pero **no con datos reales** hasta responder lo siguiente:
 
 | Tema | Estado |
 |------|--------|
@@ -903,7 +903,7 @@ Cobrar depende de internet (ADR-010). ⚠ **Qué hace el personal mientras no ha
 
 ### 12.5 Lo que el dueño tiene que haber aceptado
 
-- [ ] ADR-010 aceptado por el dueño (que cobrar dependa de internet, costos, quién es dueño del servidor y del dominio, sección 0). Marcelo pasa el ADR a *Aceptado* y se actualiza RNF-01 en `requisitos.md`.
+- [ ] Costos y quién es dueño del servidor y del dominio, respondidos por el dueño (sección 0). El ADR-010 ya está *Aceptado* y RNF-01 actualizado.
 - [ ] Texto del aviso de privacidad de la PWA aprobado (P-26 del plan de puntos).
 
 ## 13. Mantenimiento y si algo falla
