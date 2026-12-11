@@ -121,6 +121,18 @@ El seed carga datos **ficticios** (pisos, mesas, catálogo, tabla de descuentos 
 
 Estas contraseñas están publicadas en el repositorio: **sirven solo para desarrollo**. Por eso el seed **se niega a correr** si falta `PERMITIR_SEED=1` en `backend/.env` o si `NODE_ENV=production` (#188). Si tu `backend/.env` es anterior a ese cambio, agrega la línea `PERMITIR_SEED=1` (está en `.env.example`) antes de `npm run db:preparar` en una base nueva.
 
+### Probar la app de pedidos (#206)
+
+Abre **http://localhost:3000/pedidos/** en el mismo servidor. En un celular, usa la URL HTTPS de una instancia de prueba para poder instalar la PWA. El código está en `frontend/pedidos/`.
+
+1. Entra con los usuarios de desarrollo de Cocina, Cafetería, Admin y Mesero o Cajero. Comprueba la zona asignada, el selector de dos zonas y el aviso de la próxima versión. Cierra la sesión de Pedidos y verifica que la de caja sigue abierta en otra pestaña.
+2. Con el día cerrado, verifica que Pedidos oculta el tablero. Abre el día desde caja y espera hasta 15 s o pulsa **Reintentar**. Registra desde caja un pedido con productos de ambas zonas y un comentario. En Pedidos comprueba la hora, la espera, los contadores, el comentario y la separación por zona.
+3. Usa **Empezar**, **Listo** y **Deshacer**. Prueba también **Listo** desde Pendiente y confirma que **Deshacer** devuelve esas unidades a En preparación. Con dos pestañas en la misma zona, intenta mover la misma cantidad desde el mismo estado y verifica el aviso si una pestaña se adelanta. Deja unidades listas sin entregar y verifica que sigan visibles. Cobra una orden de prueba con comida por entregar y comprueba la marca **Pagada** mientras el día esté abierto (P-34, ⚠ pendiente de definir con el dueño).
+4. En una tablet apaisada y en un celular, prueba los botones y el cambio de orientación. Desconecta la red, verifica **Sin conexión** y que no se pueda preparar. Reconecta y comprueba que el tablero se recupera. En la pestaña de red del navegador comprueba las pausas al ocultar la app y la consulta inmediata al volver.
+5. Comprueba el alcance `/pedidos/` y el contenido de `drg-pedidos-*` en las herramientas del navegador. Solo debe aparecer la cáscara. En una instancia de prueba, modifica un recurso de la cáscara y vuelve a abrir la app. Comprueba que se carga el cambio desde la red y que, al quedar sin conexión, se usa la última copia guardada. Luego modifica `frontend/pedidos/sw.js` y comprueba que al pulsar **Hay una versión nueva: tocar para actualizar** se activa el worker nuevo y se recarga la pantalla.
+
+Desde la raíz, `npm run check` y `npm run test:frontend` cubren formato, estilos, lógica, polling y caché de la PWA. Los recursos de la cáscara se consultan primero en la red. Incrementa la versión de caché en `frontend/pedidos/sw.js` cuando cambie la estructura del almacenamiento.
+
 ### Crear el administrador real sin el seed: `npm run admin:crear`
 
 Para un sistema con datos reales (un servidor), el primer administrador se crea así, sin pasar por las contraseñas públicas:
