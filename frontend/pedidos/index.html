@@ -1,22 +1,52 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es-BO">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Pedidos - DRG</title>
+    <meta name="theme-color" content="#d11d22">
+    <title>Pedidos · Mesa Dragón</title>
+    <link rel="manifest" href="/pedidos/manifest.webmanifest">
+    <link rel="icon" href="/puntos/img/icono-192.png">
+    <link rel="apple-touch-icon" href="/puntos/img/apple-touch-icon.png">
     <link rel="stylesheet" href="/css/base/variables.css">
+    <link rel="stylesheet" href="/css/base/reset.css">
     <link rel="stylesheet" href="/css/base/fuentes.css">
-    <link rel="stylesheet" href="/css/vistas/login.css">
+    <link rel="stylesheet" href="/css/componentes/botones.css">
+    <link rel="stylesheet" href="/css/componentes/formularios.css">
+    <link rel="stylesheet" href="/css/componentes/modales.css">
+    <link rel="stylesheet" href="/pedidos/estilos.css">
+    <script type="module" src="/pedidos/pedidos.js"></script>
 </head>
-<!-- Página provisional (#200): el login de la web manda aquí a cocina y cafetería. La reemplaza la
-     PWA del personal (frontend/pedidos/, ADR-012) en su propia issue. -->
-<body class="pagina-login">
-    <div class="contenedorLogin">
-        <div class="seccionFormulario">
-            <h1 class="title">App de pedidos</h1>
-            <p class="subtitle">La pantalla de comandas para cocina y cafetería todavía está en preparación. Mientras tanto, las comandas se siguen imprimiendo desde la caja.</p>
-            <p><a href="/html/login.html">Volver al inicio de sesión</a></p>
-        </div>
-    </div>
+<body data-vista="pedidos">
+    <header class="pedidosCabecera">
+        <h1>Pedidos · Mesa Dragón</h1>
+        <button type="button" class="btn-secondary" id="salir" hidden>Cerrar sesión</button>
+    </header>
+    <main class="pedidosPrincipal">
+        <p id="estado" role="status"></p>
+        <p id="aviso" class="mensaje-modal" role="status"></p>
+        <form id="ingreso" class="formulario-reserva pedidosPanel" method="post" hidden>
+            <h2>Iniciar sesión</h2>
+            <div class="form-group">
+                <label for="ci">CI</label>
+                <input id="ci" autocomplete="username" required>
+            </div>
+            <div class="form-group">
+                <label for="contrasenia">Contraseña</label>
+                <input id="contrasenia" type="password" autocomplete="current-password" required>
+            </div>
+            <button class="btn-primary">Ingresar</button>
+        </form>
+        <button type="button" class="btn-primary" id="reintentar" hidden>Reintentar</button>
+        <section id="tablero" aria-labelledby="tituloZona" hidden>
+            <nav id="zonas" class="pedidosAcciones" aria-label="Zona de preparación" hidden>
+                <button type="button" class="btn-secondary" data-zona="COCINA">Cocina</button>
+                <button type="button" class="btn-secondary" data-zona="CAFETERIA">Cafetería</button>
+            </nav>
+            <h2 id="tituloZona"></h2>
+            <div id="tarjetas" class="pedidosTarjetas"></div>
+        </section>
+        <button type="button" class="btn-secondary" id="actualizar" hidden>Hay una versión nueva: tocar para actualizar</button>
+    </main>
 </body>
 </html>

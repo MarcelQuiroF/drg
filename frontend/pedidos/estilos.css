@@ -1,0 +1,135 @@
+body[data-vista="pedidos"] {
+    background: var(--color-bg);
+    color: var(--color-text-primary);
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+[data-vista="pedidos"] [hidden] {
+    display: none;
+}
+
+[data-vista="pedidos"] button,
+[data-vista="pedidos"] input {
+    min-height: 44px;
+    font-size: 1rem;
+}
+
+[data-vista="pedidos"] button:disabled {
+    opacity: 0.65;
+    cursor: default;
+}
+
+[data-vista="pedidos"] p:empty {
+    display: none;
+}
+
+.pedidosCabecera {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem clamp(1rem, 3vw, 2rem);
+    background: var(--color-surface);
+    border-bottom: 3px solid var(--color-primario);
+}
+
+.pedidosCabecera h1 {
+    font-size: clamp(1.15rem, 3vw, 1.6rem);
+}
+
+.pedidosPrincipal {
+    padding: clamp(1rem, 3vw, 2rem);
+}
+
+.pedidosPrincipal > * + * {
+    margin-top: 1rem;
+}
+
+.pedidosPrincipal [role="status"] {
+    background: var(--color-surface);
+    border-left: 4px solid var(--color-primario);
+    padding: 0.85rem 1rem;
+    max-width: 70ch;
+}
+
+.pedidosPanel.formulario-reserva {
+    max-width: 26rem;
+    margin-inline: auto;
+    padding: 1.25rem;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: 0.75rem;
+}
+
+.pedidosTarjetas {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 23rem), 1fr));
+    align-items: start;
+    gap: 1rem;
+    margin-top: 1rem;
+}
+
+.pedidosTarjeta {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: 0.75rem;
+    overflow: hidden;
+}
+
+.pedidosTarjeta header {
+    background: var(--gris-3);
+    color: var(--blanco);
+    padding: 0.75rem 1rem;
+}
+
+.pedidosLinea {
+    display: grid;
+    gap: 0.65rem;
+    padding: 1rem;
+}
+
+.pedidosLinea + .pedidosLinea {
+    border-top: 1px solid var(--color-border);
+}
+
+.pedidosComentario {
+    background: var(--amarillo-suave);
+    color: var(--color-texto-estado);
+    padding: 0.5rem;
+    white-space: pre-wrap;
+}
+
+.pedidosAcciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.pedidosAcciones [aria-pressed="true"] {
+    background: var(--gris-3);
+    color: var(--blanco);
+}
+
+.pedidosAcciones .btn-primary {
+    width: auto;
+}
+
+#zonas:not([hidden]) + h2 {
+    margin-top: 0.75rem;
+}
+
+.pedidosContadores {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.35rem 0.75rem;
+}
+
+.pedidosContadores dd {
+    font-size: 1.15rem;
+    font-weight: 700;
+}
