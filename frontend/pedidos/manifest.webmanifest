@@ -1,0 +1,16 @@
+{
+    "id": "./",
+    "name": "Pedidos · Mesa Dragón",
+    "short_name": "Pedidos",
+    "lang": "es-BO",
+    "start_url": "./",
+    "scope": "./",
+    "display": "standalone",
+    "background_color": "#f4f5f8",
+    "theme_color": "#d11d22",
+    "icons": [
+        { "src": "/puntos/img/icono-192.png", "sizes": "192x192", "type": "image/png" },
+        { "src": "/puntos/img/icono-512.png", "sizes": "512x512", "type": "image/png" },
+        { "src": "/puntos/img/icono-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    ]
+}

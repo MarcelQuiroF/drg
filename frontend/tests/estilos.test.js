@@ -8,22 +8,23 @@ import { fileURLToPath } from 'node:url';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CSS = join(RAIZ, 'css');
+const PEDIDOS = join(RAIZ, 'pedidos');
 
 const listar = (dir, ext) =>
     readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
         e.isDirectory() ? listar(join(dir, e.name), ext) : e.name.endsWith(ext) ? [join(dir, e.name)] : []
     );
 
-const hojas = listar(CSS, '.css').map((ruta) => ({
+const hojas = [...listar(CSS, '.css'), ...listar(PEDIDOS, '.css')].map((ruta) => ({
     ruta,
     nombre: relative(CSS, ruta).replaceAll('\\', '/'),
     texto: readFileSync(ruta, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
 }));
-const htmls = listar(join(RAIZ, 'html'), '.html').map((ruta) => ({
+const htmls = [...listar(join(RAIZ, 'html'), '.html'), ...listar(PEDIDOS, '.html')].map((ruta) => ({
     nombre: relative(RAIZ, ruta).replaceAll('\\', '/'),
     texto: readFileSync(ruta, 'utf8')
 }));
-const scripts = listar(join(RAIZ, 'js'), '.js').map((ruta) => ({
+const scripts = [...listar(join(RAIZ, 'js'), '.js'), ...listar(PEDIDOS, '.js')].map((ruta) => ({
     nombre: relative(RAIZ, ruta).replaceAll('\\', '/'),
     texto: readFileSync(ruta, 'utf8')
 }));
@@ -155,9 +156,10 @@ test('todas las hojas enlazadas existen y ninguna hoja queda sin enlazar', () =>
     const enlazadas = new Set();
     const faltan = [];
     for (const h of htmls) {
-        for (const m of h.texto.matchAll(/<link[^>]+href=["']\.\.\/css\/([^"']+)["']/g)) {
-            enlazadas.add(m[1]);
-            if (!existsSync(resolve(CSS, m[1]))) faltan.push(`${h.nombre}: ${m[1]}`);
+        for (const [, url] of h.texto.matchAll(/<link[^>]+href=["']((?:\.\.\/css\/|\/)[^"']+\.css)["']/g)) {
+            const ruta = url.startsWith('/') ? resolve(RAIZ, url.slice(1)) : resolve(RAIZ, dirname(h.nombre), url);
+            enlazadas.add(relative(CSS, ruta).replaceAll('\\', '/'));
+            if (!existsSync(ruta)) faltan.push(`${h.nombre}: ${url}`);
         }
     }
     assert.deepEqual(faltan, []);

@@ -83,7 +83,7 @@ module.exports = [
         }
     },
     {
-        files: ['frontend/puntos/**/*.js'],
+        files: ['frontend/puntos/**/*.js', 'frontend/pedidos/**/*.js'],
         languageOptions: {
             ecmaVersion: 2022,
             sourceType: 'module',
@@ -92,7 +92,7 @@ module.exports = [
         rules: { ...reglasComunes, ...reglasFrontend }
     },
     {
-        files: ['frontend/puntos/sw.js'],
+        files: ['frontend/puntos/sw.js', 'frontend/pedidos/sw.js'],
         languageOptions: {
             sourceType: 'script',
             globals: { ...globals.browser, ...globals.serviceworker }
