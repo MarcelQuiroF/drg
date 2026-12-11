@@ -38,15 +38,43 @@
             <button class="btn-primary">Ingresar</button>
         </form>
         <button type="button" class="btn-primary" id="reintentar" hidden>Reintentar</button>
+        <nav id="zonas" class="pedidosAcciones" aria-label="Pantalla" hidden>
+            <button type="button" class="btn-secondary" data-zona="MESAS">Mesas</button>
+            <button type="button" class="btn-secondary" data-zona="COCINA">Cocina</button>
+            <button type="button" class="btn-secondary" data-zona="CAFETERIA">Cafetería</button>
+        </nav>
+        <p id="avisoListos" class="pedidosAviso" role="status"></p>
         <section id="tablero" aria-labelledby="tituloZona" hidden>
-            <nav id="zonas" class="pedidosAcciones" aria-label="Zona de preparación" hidden>
-                <button type="button" class="btn-secondary" data-zona="COCINA">Cocina</button>
-                <button type="button" class="btn-secondary" data-zona="CAFETERIA">Cafetería</button>
-            </nav>
             <h2 id="tituloZona"></h2>
             <div id="tarjetas" class="pedidosTarjetas"></div>
         </section>
+        <section id="mesero" aria-label="Mesas y pedidos" hidden></section>
         <button type="button" class="btn-secondary" id="actualizar" hidden>Hay una versión nueva: tocar para actualizar</button>
+        <dialog id="dialogoDescuento" class="pedidosDialogo" aria-labelledby="tituloDescuento">
+            <form method="dialog" class="formulario-reserva">
+                <h2 id="tituloDescuento">Aplicar descuento</h2>
+                <div class="form-group">
+                    <label for="descuentoTipo">Tipo</label>
+                    <select id="descuentoTipo" name="tipo">
+                        <option value="monto">Monto en Bs</option>
+                        <option value="porcentaje">Porcentaje</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="descuentoValor">Valor</label>
+                    <input id="descuentoValor" name="valor" inputmode="decimal" autocomplete="off" required>
+                </div>
+                <div class="form-group">
+                    <label for="descuentoMotivo">Motivo</label>
+                    <input id="descuentoMotivo" name="motivo" maxlength="255" autocomplete="off" required>
+                </div>
+                <p class="mensaje-modal" data-error role="alert"></p>
+                <div class="pedidosAcciones">
+                    <button type="submit" class="btn-primary" data-aplicar>Aplicar</button>
+                    <button type="button" class="btn-secondary" data-cancelar>Cancelar</button>
+                </div>
+            </form>
+        </dialog>
     </main>
 </body>
 </html>

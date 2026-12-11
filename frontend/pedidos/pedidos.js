@@ -12,6 +12,8 @@ import {
     pasoDeshacer,
     ZONAS
 } from './logica.js';
+import { crearMesero } from './mesero.js';
+import { esMesero, esperaMesero } from './meseroLogica.js';
 
 const ingreso = document.getElementById('ingreso');
 const salir = document.getElementById('salir');
@@ -24,15 +26,39 @@ const tablero = document.getElementById('tablero');
 const tituloZona = document.getElementById('tituloZona');
 const tarjetas = document.getElementById('tarjetas');
 const actualizar = document.getElementById('actualizar');
+const meseroRaiz = document.getElementById('mesero');
+const avisoListos = document.getElementById('avisoListos');
+const mostrarAvisoListos = crearAviso((mensaje) => (avisoListos.textContent = mensaje));
 const botonIngreso = ingreso.querySelector('button');
 const contrasenia = document.getElementById('contrasenia');
 
 let sesion;
 let tarjetasAnterioresHTML;
-const consulta = crearConsulta(consultar, () => esperaConsulta(sesion?.abierto === false, sesion?.fallosDeRed));
+const consulta = crearConsulta(consultar, () =>
+    sesion?.zona === 'MESAS'
+        ? esperaMesero(sesion.abierto === false, sesion.fallosDeRed)
+        : esperaConsulta(sesion?.abierto === false, sesion?.fallosDeRed)
+);
+const TITULOS = { MESAS: 'Mesas', ...ZONAS };
+const mesero = crearMesero({
+    raiz: meseroRaiz,
+    dialogo: document.getElementById('dialogoDescuento'),
+    almacen: sessionStorage,
+    sesion: () => sesion,
+    pausar: () => consulta.pausar(),
+    reanudar: (retardo) => reanudarConsulta(retardo),
+    redibujar: () => mostrar(),
+    avisar: (mensaje, duracion) => mostrarAviso(mensaje, duracion),
+    avisarListos: (mensaje) => {
+        mostrarAvisoListos(mensaje, 10_000);
+        navigator.vibrate?.([200, 100, 200]);
+    },
+    manejarError: (error, actual) => manejarError(error, actual),
+    pedirApi
+});
 
 function reanudarConsulta(retardo) {
-    if (!document.hidden && sesion && !sesion.moviendo) consulta.reanudar(retardo);
+    if (!document.hidden && sesion && !sesion.moviendo && !sesion.mesero?.ocupado) consulta.reanudar(retardo);
 }
 
 function lineaHTML(linea) {
@@ -95,11 +121,14 @@ function mostrar() {
     const cerrado = sesion?.abierto === false;
     reintentar.hidden = !sesion || (!cerrado && !sesion.error);
     actualizar.hidden = cerrado || !trabajadorEnEspera;
-    tablero.hidden = !sesion?.abierto || !sesion.zonas?.length;
+    const enMesas = sesion?.zona === 'MESAS';
+    tablero.hidden = !sesion?.abierto || !sesion.zonas?.length || enMesas;
+    meseroRaiz.hidden = !sesion?.abierto || !enMesas;
     if (!sesion) {
         estado.textContent = '';
         tarjetas.replaceChildren();
         tarjetasAnterioresHTML = undefined;
+        meseroRaiz.replaceChildren();
         return;
     }
     const sinPantalla = sesion.abierto && sesion.zonas?.length === 0;
@@ -110,27 +139,34 @@ function mostrar() {
         if (sesion.error) mensaje += `. ${sesion.error}`;
     } else if (sesion.error) mensaje = sesion.error;
     else if (!sesion.abierto || (sesion.zona && !sesion.cargada)) mensaje = 'Consultando pedidos…';
-    else if (sinPantalla) mensaje = 'Tu pantalla de pedidos llega en la siguiente versión.';
-    if (sesion.zona && sesion.cargada && !sesion.lineas.length && !mensaje && !tablero.hidden) {
+    else if (sinPantalla) mensaje = 'Tu cuenta no tiene una pantalla de pedidos asignada.';
+    if (sesion.zona && sesion.cargada && !sesion.lineas.length && !mensaje && !tablero.hidden && !enMesas) {
         mensaje = 'No hay pedidos por entregar en esta zona.';
     }
     if (estado.textContent !== mensaje) estado.textContent = mensaje;
+    const opciones = sesion.zonas ?? [];
+    zonas.hidden = !sesion.abierto || opciones.length < 2;
+    for (const boton of zonas.querySelectorAll('button')) {
+        boton.hidden = !opciones.includes(boton.dataset.zona);
+        boton.setAttribute('aria-pressed', String(boton.dataset.zona === sesion.zona));
+    }
+    if (enMesas && sesion.abierto) {
+        mesero.dibujar(sesion);
+        return;
+    }
     if (tablero.hidden) {
         tarjetas.replaceChildren();
         tarjetasAnterioresHTML = undefined;
+        mesero.ocultar(sesion);
         return;
     }
-
-    zonas.hidden = sesion.zonas.length < 2;
-    for (const boton of zonas.querySelectorAll('button')) {
-        boton.setAttribute('aria-pressed', String(boton.dataset.zona === sesion.zona));
-    }
-    tituloZona.textContent = ZONAS[sesion.zona] ?? 'Elige una zona';
+    tituloZona.textContent = TITULOS[sesion.zona] ?? 'Elige una pantalla';
     dibujarTarjetas();
 }
 
 function iniciarSesion(token) {
     sesion = { token, lineas: [], deshacer: new Map(), bloqueada: true, fallosDeRed: 0 };
+    mesero.iniciar(sesion);
     mostrar();
     reanudarConsulta();
 }
@@ -138,6 +174,8 @@ function iniciarSesion(token) {
 function cerrarSesion(motivo = '') {
     consulta.pausar();
     guardarToken(null);
+    // Con "Cerrar sesión" el carrito de la mesa no pasa al siguiente empleado del celular.
+    if (!motivo) mesero.cerrarSesion();
     sesion = null;
     mostrarAviso(motivo);
     mostrar();
@@ -151,6 +189,7 @@ function cerrarDia(actual) {
     actual.bloqueada = true;
     actual.deshacer.clear();
     mostrarAviso('');
+    mesero.ocultar(actual);
 }
 
 async function consultar(signal) {
@@ -165,7 +204,7 @@ async function consultar(signal) {
                 cerrarSesion('Vuelve a iniciar sesión en Pedidos.');
                 return;
             }
-            actual.zonas = pantallas(permisos, empleado.rol);
+            actual.zonas = [...(esMesero(permisos) ? ['MESAS'] : []), ...pantallas(permisos, empleado.rol)];
             if (actual.zonas.length === 1) actual.zona = actual.zonas[0];
         }
         let abierto = actual.abierto;
@@ -173,7 +212,11 @@ async function consultar(signal) {
             ({ abierto } = await pedir('/jornadas/estado'));
             if (!vigente()) return;
         }
-        if (abierto && actual.zona) {
+        if (abierto && actual.zona === 'MESAS') {
+            abierto = await mesero.consultar(actual, pedir, vigente);
+            if (!vigente()) return;
+            actual.cargada = abierto && actual.mesero.cargada === actual.mesero.pantalla;
+        } else if (abierto && actual.zona) {
             const resultado = await pedir(`/comandas?zona=${actual.zona}`);
             if (!vigente()) return;
             abierto = resultado.dia_abierto;
@@ -233,6 +276,8 @@ zonas.addEventListener('click', (evento) => {
     if (!sesion?.abierto || !sesion.zonas.includes(zona) || sesion.zona === zona) return;
     consulta.pausar();
     sesion = { ...sesion, zona, lineas: [], deshacer: new Map(), cargada: false, bloqueada: true, moviendo: false };
+    mesero.ocultar(sesion);
+    mostrarAvisoListos('');
     mostrarAviso('');
     mostrar();
     reanudarConsulta();

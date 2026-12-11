@@ -133,3 +133,183 @@ body[data-vista="pedidos"] {
     font-size: 1.15rem;
     font-weight: 700;
 }
+
+.pedidosAviso {
+    border-left-color: var(--color-exito) !important;
+    background: var(--color-exito-fondo) !important;
+    color: var(--color-exito-oscuro);
+    font-weight: 700;
+}
+
+.pedidosDialogo {
+    width: min(95vw, 26rem);
+    padding: 0;
+    border: 1px solid var(--color-border);
+    border-radius: 0.75rem;
+    background: var(--color-surface);
+    color: var(--color-text-primary);
+}
+
+.pedidosDialogo::backdrop {
+    background: var(--negro-a60);
+}
+
+.pedidosDialogo .formulario-reserva {
+    padding: 1.25rem;
+}
+
+.meseroCabecera {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
+}
+
+.meseroCabecera .btn-secondary {
+    margin-right: 0;
+}
+
+.meseroPiso + .meseroPiso {
+    margin-top: 1.25rem;
+}
+
+.meseroMesas {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+    gap: 0.75rem;
+    margin-top: 0.5rem;
+}
+
+.meseroMesa {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.25rem;
+    min-height: 6rem;
+    padding: 0.75rem;
+    border: 2px solid var(--color-exito);
+    border-radius: 0.75rem;
+    background: var(--color-surface);
+    color: var(--color-text-primary);
+    text-align: left;
+    cursor: pointer;
+}
+
+.meseroMesa[data-estado="ocupada"] {
+    border-color: var(--beige-mesa-en-uso);
+    background: var(--beige-mesa-en-uso);
+    color: var(--color-texto-estado);
+}
+
+.meseroMesa[data-estado="reservada"] {
+    border-color: var(--azul-mesa-reservada);
+    background: var(--azul-mesa-reservada);
+    color: var(--color-texto-estado);
+}
+
+.meseroEtiqueta {
+    padding: 0.1rem 0.5rem;
+    border-radius: 1rem;
+    background: var(--amarillo-suave);
+    color: var(--color-texto-estado);
+    font-size: 0.85rem;
+    font-weight: 700;
+}
+
+.meseroEtiqueta:first-of-type {
+    background: var(--color-exito);
+    color: var(--blanco);
+}
+
+.meseroCuenta {
+    display: grid;
+    gap: 0.25rem;
+    max-width: 24rem;
+    margin-top: 1rem;
+}
+
+.meseroCuenta div {
+    display: flex;
+    justify-content: space-between;
+}
+
+.meseroCuenta div:last-child {
+    font-size: 1.15rem;
+    font-weight: 700;
+}
+
+.meseroProductos {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+}
+
+.meseroProducto {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 0.25rem;
+    padding: 0.65rem;
+    border: 1px solid var(--color-border);
+    border-radius: 0.5rem;
+    background: var(--color-surface);
+    color: var(--color-text-primary);
+    text-align: left;
+    cursor: pointer;
+}
+
+.meseroCarrito {
+    margin-top: 1.25rem;
+    padding: 1rem;
+    border: 2px solid var(--color-primario);
+    border-radius: 0.75rem;
+    background: var(--color-surface);
+}
+
+.meseroCarrito > * + * {
+    margin-top: 0.75rem;
+}
+
+.meseroLineaCarrito {
+    display: grid;
+    gap: 0.5rem;
+}
+
+.meseroLineaCarrito + .meseroLineaCarrito {
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--color-border);
+}
+
+.meseroLineaCabecera {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.meseroCantidad {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.meseroCantidad .btn-secondary {
+    margin-right: 0;
+    min-width: 44px;
+}
+
+.meseroLineaCarrito label {
+    display: grid;
+    gap: 0.25rem;
+}
+
+.meseroLineaCarrito input {
+    width: 100%;
+    padding: 0.5rem;
+    border: 1px solid var(--color-border);
+    border-radius: 0.375rem;
+    background: var(--color-surface);
+    color: var(--color-text-primary);
+}
