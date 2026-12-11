@@ -776,10 +776,10 @@ Registro de la clientela para control de reservas, consumos y cuentas recurrente
 
 Control operativo de consumos en mesa, procesamiento de cuentas y aplicación de descuentos. Todas las rutas requieren token JWT en la cabecera (`Authorization: Bearer <token>`)
 
-**Pedidos simultáneos sobre una misma orden (#124).** Las rutas que cambian una orden o sus ítems (`POST` y `DELETE /ordenes/:id/cobros`, descuentos, `DELETE /ordenes/:id`, `/ordenes-productos`, `/ordenes-juegos` y `POST /comandas/:id/avanzar`) bloquean la fila de la orden mientras trabajan: si llegan varias a la vez para la misma orden (clics rápidos, dos meseros en la mesa), se atienden una detrás de otra. Así no se pierden unidades y `orden.total` siempre es la suma de las líneas menos los descuentos. En todas ellas:
+**Pedidos simultáneos sobre una misma orden (#124).** Las rutas que cambian una orden o sus ítems (`POST` y `DELETE /ordenes/:id/cobros`, descuentos, `DELETE /ordenes/:id`, `POST /ordenes/:id/pedidos`, `/ordenes-productos`, `/ordenes-juegos`, `POST /comandas/:id/preparar` y `POST /comandas/:id/entregar`) bloquean la fila de la orden mientras trabajan: si llegan varias a la vez para la misma orden (clics rápidos, dos meseros en la mesa), se atienden una detrás de otra. Así no se pierden unidades y `orden.total` siempre es la suma de las líneas menos los descuentos. En todas ellas:
 
 * `404`: la orden no existe.
-* `409`: la orden ya está cobrada (*"La orden ya está cobrada y no se puede modificar."*). La cocina sí puede seguir avanzando las comandas de una orden cobrada.
+* `409`: la orden ya está cobrada (*"La orden ya está cobrada y no se puede modificar."*). La cocina sí puede seguir preparando y el mesero entregando las comandas de una orden cobrada (#204).
 
 ### Listar Todas las Órdenes
 
@@ -1296,53 +1296,82 @@ Clasificación del catálogo de productos y juegos disponibles.
 
 ## 11. Módulo de Comandas (`/api/v1/comandas`)
 
-Gestión del estado de preparación de los productos en las zonas de despacho (`COCINA` y `CAFETERIA`). Requiere token JWT en la cabecera (`Authorization: Bearer <token>`).
+Estado de preparación de los productos en las zonas de despacho (`COCINA` y `CAFETERIA`), para la pantalla de cocina y cafetería y la del mesero en la PWA del personal (#204, RF-64, RF-65, ADR-012). Requiere token JWT en la cabecera (`Authorization: Bearer <token>`).
 
-### Listar Comandas Pendientes y en Preparación
+**Estados de una unidad (#204).** Cada línea de la orden lleva cuatro contadores, y cada unidad avanza por separado (de 3 cafés pueden salir 2 primero). La API usa estos nombres; las columnas de la base no cambiaron, y la traducción está solo en `config/estadosComanda.js`:
+
+| Estado en la API | Columna de `contenedor_producto` | Qué significa | Quién lo pone |
+|------------------|----------------------------------|---------------|---------------|
+| `PENDIENTE` (`pendiente`) | `cantidad_recibido` | Llegó a cocina y nadie lo empezó | Automático, al pedir |
+| `PREPARANDO` (`preparando`) | `cantidad_preparando` | Alguien lo está haciendo | Cocina o cafetería, solo de su zona (`preparar`) |
+| `LISTO` (`listo`) | `cantidad_terminado` | Está para llevar a la mesa | Cocina o cafetería, solo de su zona (`preparar`) |
+| `ENTREGADO` (`entregado`) | `cantidad_enviado` | Ya está en la mesa | Mesero, cajero o admin (`entregar`) |
+
+**Zonas (#204).** `COCINA` y `CAFETERIA` ven y preparan **solo su zona**; el ADMIN prepara todas; el mesero y el cajero ven todas y no preparan. El mapa está en `config/zonasProducto.js` (`ZONAS_QUE_PREPARA`). ⚠ Si el cajero también prepara bebidas, pendiente de definir con el dueño (P-30).
+
+**Concurrencia (#124, #204).** `preparar` y `entregar` bloquean la jornada (`FOR SHARE`) y después la orden (`FOR UPDATE`), como las demás rutas que cambian una orden. Además cada petición dice **desde qué estado** mueve y **cuántas** unidades: si cuando le toca ya no hay esas unidades (otro cocinero las movió, el mesero bajó la cantidad o quitó la línea), responde `409 COMANDA_CAMBIO` o `404` y no mueve nada (*compare-and-set*). Así dos toques de "Listo" sobre la misma unidad no la mueven dos veces.
+
+### Listar las comandas
 
 * **Ruta:** `GET /api/v1/comandas`
-
-* **Acceso:** permiso `comandas.ver` (todos los roles, también `COCINA` y `CAFETERIA` desde #200). ⚠ Por ahora cocina y cafetería reciben todas las zonas y los campos de la línea, también `precio_unitario`: el filtro por zona que impone el servidor y la respuesta sin precios llegan con la issue de comandas del plan de la PWA.
-* **Parámetros Query (opcional):** `?zona=COCINA` o `?zona=CAFETERIA`.
-* **Qué devuelve (#33):** los ítems con unidades sin entregar (`cantidad_enviado < cantidad`) de órdenes **en curso**: no aparecen los de una orden **cobrada** ni los de una orden **borrada** (antes sí, T7; los de una orden borrada llegaban con `Orden: null`). Los de un producto **borrado del catálogo** siguen apareciendo, con su nombre y su zona, porque el pedido ya está hecho (antes desaparecían de la cocina). Cada ítem trae `Orden` (`id`, `finalizado`, `Mesa`).
+* **Acceso:** permiso `comandas.ver` (todos los roles). Está en el alcance `pedidos`.
+* **Parámetros Query (opcional):** `?zona=COCINA` o `?zona=CAFETERIA` (se normaliza: `cafetería` vale). Cocina y cafetería reciben **solo su zona aunque pidan otra**. Una zona que no existe: `400 ZONA_INVALIDA`.
+* **Qué devuelve (#33, #204):** las líneas con unidades sin entregar (`entregado < cantidad`) de las órdenes **en curso** y, con el día abierto, también de las órdenes **cobradas en ese día**, con `orden_pagada: true`: si una mesa paga antes de que salga su comida, la cocina no la pierde de vista. ⚠ Propuesta del plan de la PWA, pendiente de definir con el dueño (P-34). No aparecen las de una orden **borrada** ni las cobradas en días anteriores. Las de un producto **borrado del catálogo** siguen, con su nombre y su zona, porque el pedido ya está hecho. Ordenadas de la más antigua a la más nueva. **Sin precios ni totales** (mínimo privilegio).
+* **Cabecera:** `Cache-Control: no-cache, private` (la PWA consulta cada pocos segundos; con el `ETag` de Express, si nada cambió responde `304`).
 * **Respuesta Exitosa (200 OK):**
 ```json
-[
-  {
-    "id": 89,
-    "orden_id": 45,
-    "cantidad": 2,
-    "cantidad_recibido": 2,
-    "cantidad_preparando": 0,
-    "cantidad_terminado": 0,
-    "comentario": "Sin cebolla",
-    "Producto": {
-      "nombre": "Hamburguesa Dragón",
-      "zona": "COCINA"
-    },
-    "Orden": { "id": 45, "finalizado": false, "Mesa": { "nombre": "Mesa 3", "numero": 3 } }
-  }
-]
-
-
-
-```
-
-### Avanzar el Estado de una Comanda
-* **Ruta:** `POST /api/v1/comandas/:id/avanzar`
-* **Acceso:** permiso `comandas.preparar` (ADMIN, `COCINA` y `CAFETERIA`; desde #200 el mesero y el cajero ya no, porque no preparan). Ninguna pantalla la usa: la reemplazan `preparar` y `entregar` en la issue de comandas del plan de la PWA.
-* **Descripción:** Cambia el flujo interno de cantidades (ej. mueve de `cantidad_recibido` a `cantidad_preparando`, o a `cantidad_terminado`). Bloquea la orden mientras cambia los contadores (#124). Se puede avanzar un ítem de una orden ya cobrada (lo cobrado se entrega), aunque ya no aparezca en la lista.
-* **Respuesta Exitosa (200 OK):**
-  ```json
-  {
-    "message": "Estado de la comanda avanzado exitosamente.",
-    "comanda": {
+{
+  "dia_abierto": true,
+  "comandas": [
+    {
       "id": 89,
-      "cantidad_recibido": 0,
-      "cantidad_preparando": 2,
-      "cantidad_terminado": 0
+      "orden_id": 45,
+      "mesa": { "id": 3, "nombre": "Mesa 3", "numero": 3 },
+      "producto": { "id": 12, "nombre": "Hamburguesa Dragón", "zona": "COCINA" },
+      "comentario": "Sin cebolla",
+      "cantidad": 3,
+      "pendiente": 1,
+      "preparando": 1,
+      "listo": 1,
+      "entregado": 0,
+      "pedido_en": "2026-12-11T19:05:12.000Z",
+      "orden_pagada": false
     }
-  }
+  ]
+}
+```
+* `comentario` es `null` si no hay. `pedido_en` es la hora en que se creó la línea.
+* **Cambio (#204, rompe compatibilidad):** antes respondía un arreglo con los campos de la línea (`cantidad_recibido`, `precio_unitario`, `Producto`, `Orden`…). Ninguna pantalla lo usaba.
+
+### Preparar: Pendiente, En preparación y Listo
+
+* **Ruta:** `POST /api/v1/comandas/:id/preparar`
+* **Acceso:** permiso `comandas.preparar` (ADMIN, `COCINA` y `CAFETERIA`; el mesero y el cajero no, por separación de funciones). Está en el alcance `pedidos`.
+* **Cuerpo:** `{ "desde": "PENDIENTE", "hacia": "PREPARANDO", "cantidad": 1 }`. Los estados se aceptan en minúsculas. `cantidad` es un entero positivo y es obligatoria.
+* **Cambios permitidos:** `PENDIENTE → PREPARANDO`, `PREPARANDO → LISTO`, `PENDIENTE → LISTO` (lo que no se prepara, como una gaseosa) y el deshacer de un paso: `PREPARANDO → PENDIENTE` y `LISTO → PREPARANDO`. Cualquier otro: `400 TRANSICION_INVALIDA`.
+* Se puede preparar lo de una orden ya cobrada (lo que se cobró se entrega).
+* **Respuesta Exitosa (200 OK):** `{ "comanda": { … } }`, con la misma forma que cada comanda de la lista.
+
+### Entregar: de Listo a Entregado
+
+* **Ruta:** `POST /api/v1/comandas/:id/entregar`
+* **Acceso:** permiso `comandas.entregar` (ADMIN, CAJERO y MESERO; cocina y cafetería no). De cualquier zona. Está en el alcance `pedidos`.
+* **Cuerpo:** `{ "cantidad": 2 }` pasa de `LISTO` a `ENTREGADO`; `{ "cantidad": 1, "deshacer": true }`, de `ENTREGADO` a `LISTO`. `deshacer` es `true` o `false` (por defecto `false`).
+* **Respuesta Exitosa (200 OK):** `{ "comanda": { … } }`.
+
+### Errores de `preparar` y `entregar`
+
+| Código | Cuándo | `codigo` |
+|--------|--------|----------|
+| 400 | El id no es un entero positivo | `COMANDA_INVALIDA` |
+| 400 | Un cambio de estado que no se permite, un estado que no existe o un `deshacer` que no es `true` ni `false` | `TRANSICION_INVALIDA` |
+| 400 | Falta la cantidad o no es un entero positivo | `CANTIDAD_INVALIDA` |
+| 403 | La comanda es de la otra zona (cocina con una bebida, cafetería con un plato). Trae `zona` | `ZONA_AJENA` |
+| 404 | La comanda no existe o el mesero la quitó | `COMANDA_NO_EXISTE` |
+| 409 | Ya no hay `cantidad` unidades en el estado `desde`. Trae `comanda` con `cantidad` y los cuatro contadores actuales, para que la pantalla se actualice | `COMANDA_CAMBIO` |
+| 409 | El día está cerrado (#34) | `DIA_CERRADO` |
+
+`POST /api/v1/comandas/:id/avanzar` **se quitó** en #204 (rompe compatibilidad; ninguna pantalla lo usaba): lo reemplazan `preparar` y `entregar`, que dicen desde dónde mueven.
 
 
 ## 12. Módulo de Juegos en Órdenes (`/api/v1/ordenes-juegos`)
@@ -1755,7 +1784,7 @@ El día de trabajo (jornada) se abre, se cierra y se reabre en el servidor (#34,
 * **Reglas:**
   * Un solo día abierto a la vez y una jornada por fecha (restricciones únicas en la base). La fecha es el día de Bolivia en que se abrió.
   * Abrir y cerrar piden el **CI y la contraseña de quien lo hace** (como la llegada, RF-43): quien tiene la sesión presta la pantalla. Tiene que ser un empleado activo con el permiso.
-  * **Con el día cerrado (o sin abrir), estas rutas responden `409`** con `"codigo": "DIA_CERRADO"`: `POST /ordenes`, `POST /ordenes/:id/cobros`, `DELETE /ordenes/:id/cobros/:cobroId` (#36), `POST /ordenes-productos` y `POST /ordenes-juegos`. Lo demás (ver mesas, órdenes, reservas…) sigue funcionando.
+  * **Con el día cerrado (o sin abrir), estas rutas responden `409`** con `"codigo": "DIA_CERRADO"`: `POST /ordenes`, `POST /ordenes/:id/cobros`, `DELETE /ordenes/:id/cobros/:cobroId` (#36), `POST /ordenes/:id/pedidos` (#202), `POST /ordenes-productos`, `POST /ordenes-juegos`, `POST /comandas/:id/preparar` y `POST /comandas/:id/entregar` (#204). Lo demás (ver mesas, órdenes, reservas…) sigue funcionando.
   * No se puede cerrar con órdenes abiertas (⚠ decisión de Marcelo, confirmar con el dueño el 10/12): hay que cobrarlas o borrarlas antes.
   * **Reabrir** (#35) vuelve a poner abierta **la misma jornada**: el índice que garantiza un solo día abierto, el candado de `DIA_CERRADO` y el cierre no cambian. Solo se reabre el último día cerrado (⚠ valor de prueba, P-09). Cada reapertura queda en `jornada_reapertura`.
 
