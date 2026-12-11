@@ -1,5 +1,7 @@
 'use strict';
 
+const { ROL_ADMIN } = require('./permisos');
+
 // Zonas de un producto (RF-14, #32): a qué comanda va (cocina o cafetería) y en qué pestaña del
 // POS aparece (comida o bebida). Es una lista CERRADA y esta constante es su única fuente en el
 // backend; la base la repite en la restricción CHECK producto_zona_valida (migración
@@ -14,4 +16,27 @@ function normalizarZona(zona) {
     return String(zona).normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toUpperCase();
 }
 
-module.exports = { ZONAS_PRODUCTO, normalizarZona };
+// Qué zona prepara cada rol (#204, plan de la PWA del personal §5). Cocina y cafetería ven y
+// preparan SOLO su zona; el ADMIN prepara todas. Un rol que no está aquí (mesero, cajero) ve todas
+// las zonas, porque entrega lo de cualquiera, y no prepara ninguna. ⚠ Si el dueño dice que el cajero
+// también hace las bebidas (P-30), se agrega aquí CAJERO → ['CAFETERIA'] y se le da comandas.preparar
+// en config/permisos.js, sin tocar las rutas (entonces también vería solo cafetería en la lista).
+const ZONAS_QUE_PREPARA = Object.freeze({
+    COCINA: Object.freeze(['COCINA']),
+    CAFETERIA: Object.freeze(['CAFETERIA'])
+});
+
+const tieneZonaPropia = (rol) => Object.prototype.hasOwnProperty.call(ZONAS_QUE_PREPARA, rol);
+
+// Zonas de las comandas que el rol ve en la lista
+function zonasQueVe(rol) {
+    return tieneZonaPropia(rol) ? ZONAS_QUE_PREPARA[rol] : ZONAS_PRODUCTO;
+}
+
+// Zonas en las que el rol puede mover Pendiente, En preparación y Listo
+function zonasQuePrepara(rol) {
+    if (tieneZonaPropia(rol)) return ZONAS_QUE_PREPARA[rol];
+    return rol === ROL_ADMIN ? ZONAS_PRODUCTO : [];
+}
+
+module.exports = { ZONAS_PRODUCTO, ZONAS_QUE_PREPARA, normalizarZona, zonasQueVe, zonasQuePrepara };

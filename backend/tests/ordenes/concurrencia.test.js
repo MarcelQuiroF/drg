@@ -182,14 +182,16 @@ describe('#124 · cambiar y borrar ítems mientras se agregan otros', () => {
 });
 
 describe('#124 · cocina y cobro mientras se agregan ítems', () => {
-    test('avanzar la comanda de una línea mientras se le suman unidades no pierde unidades', async () => {
+    test('preparar la comanda de una línea mientras se le suman unidades no pierde unidades', async () => {
         const cappuccino = await producto('Cappuccino');
         for (let vuelta = 0; vuelta < 3; vuelta++) {
             const orden = await abrirOrden();
             const linea = (await pedirProducto(api, orden.id, cappuccino.id, 4)).body;
 
             const respuestas = await Promise.all([
-                cafeteria.post(`/comandas/${linea.id}/avanzar`).send({ estado_origen: 'RECIBIDO', cantidad: 2 }),
+                cafeteria
+                    .post(`/comandas/${linea.id}/preparar`)
+                    .send({ desde: 'PENDIENTE', hacia: 'PREPARANDO', cantidad: 2 }),
                 ...clientes(PEDIDOS - 1).map((c) => pedirProducto(c, orden.id, cappuccino.id))
             ]);
             expect(respuestas.map((r) => r.status)).toEqual([200, ...Array(PEDIDOS - 1).fill(201)]);

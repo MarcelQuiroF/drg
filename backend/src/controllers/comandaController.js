@@ -3,27 +3,31 @@ const httpCodes = require('../utils/httpCodes');
 
 async function listar(req, res, next) {
     try {
-        const { zona } = req.query;
-        const comandas = await comandaService.listarPendientes(zona);
-        res.status(httpCodes.OK.code).json(comandas);
+        const resultado = await comandaService.listar({ rol: req.empleado.rol, zona: req.query.zona });
+        // La PWA consulta cada pocos segundos: que ningún intermediario guarde datos de la sesión (#204)
+        res.set('Cache-Control', 'no-cache, private');
+        res.status(httpCodes.OK.code).json(resultado);
     } catch (error) {
         next(error);
     }
 }
 
-async function avanzar(req, res, next) {
+async function preparar(req, res, next) {
     try {
-        const { cantidad, estado_origen } = req.body;
-
-        const itemActualizado = await comandaService.avanzarEstado(req.params.id, cantidad, estado_origen);
-
-        res.status(httpCodes.OK.code).json({
-            message: 'Estado de comanda actualizado.',
-            item: itemActualizado
-        });
+        const comanda = await comandaService.preparar(req.params.id, req.body, req.empleado.rol);
+        res.status(httpCodes.OK.code).json({ comanda });
     } catch (error) {
         next(error);
     }
 }
 
-module.exports = { listar, avanzar };
+async function entregar(req, res, next) {
+    try {
+        const comanda = await comandaService.entregar(req.params.id, req.body);
+        res.status(httpCodes.OK.code).json({ comanda });
+    } catch (error) {
+        next(error);
+    }
+}
+
+module.exports = { listar, preparar, entregar };

@@ -237,9 +237,9 @@ describe('Ítems de la orden', () => {
         const item = await agregarProducto(orden, 'Sandwich de Pollo', 3);
         const res = await api.put(`/ordenes-productos/${item.id}`).send({ cantidad: 1 });
         expect(res.status).toBe(200);
-        const comandas = (await api.get('/comandas')).body;
+        const { comandas } = (await api.get('/comandas')).body;
         const comanda = comandas.find((c) => c.id === item.id);
-        expect(comanda.cantidad_recibido).toBe(1);
+        expect(comanda).toMatchObject({ cantidad: 1, pendiente: 1 });
     });
 
     test('al subir la cantidad las unidades nuevas entran como recibidas (#43)', async () => {

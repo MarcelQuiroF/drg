@@ -1,6 +1,6 @@
 # Matriz de permisos por rol y endpoint
 
-> **10/12/2026 · Versión 0.7** · Issues #9, #25, #34, #38, #39 y #200 · Requisitos RF-22, RF-52, RF-58, RN-16 y RN-17 · ADR-008.
+> **11/12/2026 · Versión 0.8** · Issues #9, #25, #34, #38, #39, #200 y #204 · Requisitos RF-22, RF-52, RF-58, RN-16 y RN-17 · ADR-008.
 > Dice **qué puede hacer cada rol en cada endpoint** de la API (`/api/v1`). Es la especificación: las pruebas de `backend/tests/auth/` se generan desde este documento y fallan si el código no coincide (ver *Cómo se mantiene esta matriz*).
 
 ## Roles
@@ -14,7 +14,7 @@
 | `CAFETERIA` | Prepara las bebidas (#200) | La PWA del personal (`/pedidos/`). El login de la web la manda ahí |
 | Público | Cliente del café, sin sesión | `catalogo.html` (catálogo de juegos por QR) |
 
-`COCINA` y `CAFETERIA` (#200) solo saben si el día está abierto y ven y preparan las comandas: no ven órdenes, mesas, cobros ni precios (mínimo privilegio). Hasta #200 cocina y cafetería no usaban el sistema y solo recibían la comanda impresa (P-10); la pantalla de cocina es parte de la PWA del personal (ADR-012, propuesto en #198). ⚠ Si alguien trabaja en las dos zonas o el cajero también prepara bebidas, pendiente de definir con el dueño (P-30). El rol es texto en la base: agregar estos dos no llevó migración.
+`COCINA` y `CAFETERIA` (#200) solo saben si el día está abierto y ven y preparan las comandas: no ven órdenes, mesas, cobros ni precios (mínimo privilegio). Hasta #200 cocina y cafetería no usaban el sistema y solo recibían la comanda impresa (P-10); la pantalla de cocina es parte de la PWA del personal (ADR-012, propuesto en #198). ⚠ Si alguien trabaja en las dos zonas o el cajero también prepara bebidas, pendiente de definir con el dueño (P-30). El rol es texto en la base: agregar estos dos no llevó migración. Desde #204, cada uno **ve y prepara solo su zona** (`ZONAS_QUE_PREPARA` en `config/zonasProducto.js`, lo impone el servicio de comandas); el ADMIN prepara todas, y el mesero y el cajero ven todas y no preparan.
 
 **Regla principal (RN-16, decisión de Marcelo del 25/11/2026):** el mesero y el cajero tienen **casi los mismos permisos**, porque cualquiera de los dos tiene que poder abrir el sistema y atender la caja si el otro se atrasa. Las únicas diferencias están en [*Diferencias entre CAJERO y MESERO*](#diferencias-entre-cajero-y-mesero).
 
@@ -216,8 +216,9 @@ Desde #36 no existe el módulo `/pagos` (`GET`, `POST /pagos` y `DELETE /pagos/:
 
 | Método | Ruta | Permiso | ADMIN | CAJERO | MESERO | COCINA | CAFETERIA | Notas |
 |--------|------|---------|:-----:|:------:|:------:|:------:|:---------:|-------|
-| GET | `/comandas` | `comandas.ver` | ✅ | ✅ | ✅ | ✅ | ✅ | Desde #200. ⚠ Hasta la issue de comandas del plan de la PWA, cocina y cafetería ven todas las zonas y los campos de la línea (también `precio_unitario`) |
-| POST | `/comandas/:id/avanzar` | `comandas.preparar` | ✅ | ❌ | ❌ | ✅ | ✅ | Desde #200 (antes `comandas.gestionar`): ninguna pantalla lo usa. Lo reemplazan `preparar` y `entregar` en la issue de comandas del plan de la PWA |
+| GET | `/comandas` | `comandas.ver` | ✅ | ✅ | ✅ | ✅ | ✅ | `COCINA` y `CAFETERIA` reciben **solo su zona**, aunque pidan otra, y la respuesta no trae precios (#204) |
+| POST | `/comandas/:id/preparar` | `comandas.preparar` | ✅ | ❌ | ❌ | ✅ | ✅ | Pendiente, En preparación y Listo, con su deshacer. Cocina y cafetería, solo su zona (si no, 403 `ZONA_AJENA`, lo revisa el servicio); el ADMIN, todas (#204) |
+| POST | `/comandas/:id/entregar` | `comandas.entregar` | ✅ | ✅ | ✅ | ❌ | ❌ | De Listo a Entregado, o al revés con `deshacer` (#204). Reemplaza, con `preparar`, a `POST /comandas/:id/avanzar`, que se quitó |
 
 ### Asistencia
 
@@ -319,3 +320,4 @@ Antes de #25 las rutas se protegían por rol con `authorize([...])` y algunas no
 | 0.5 | 25/11/2026 | #34: permiso `dia.abrir_cerrar` (CAJERO y MESERO) y las 3 rutas de *Apertura y cierre del día* |
 | 0.6 | 25/11/2026 | #38: `POST /ordenes/:id/mover` con `ordenes.tomar`. #39: permiso `descuentos.controlar` (solo ADMIN) y `GET /descuentos`; el motivo del descuento pasa a ser obligatorio. Se quita `descuentos.controlar` de los permisos y endpoints previstos |
 | 0.7 | 10/12/2026 | #200: roles `COCINA` y `CAFETERIA` (columnas nuevas en el catálogo y la matriz), permisos `dia.ver`, `comandas.ver`, `comandas.preparar` y `comandas.entregar` (se quita `comandas.gestionar`), alcance de sesión `pedidos` (columna nueva del catálogo) y `GET /jornadas/estado` |
+| 0.8 | 11/12/2026 | #204: `POST /comandas/:id/preparar` (`comandas.preparar`) y `POST /comandas/:id/entregar` (`comandas.entregar`) reemplazan a `POST /comandas/:id/avanzar`; cocina y cafetería ven y preparan solo su zona |
