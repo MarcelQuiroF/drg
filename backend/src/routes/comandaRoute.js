@@ -6,11 +6,12 @@ const { requierePermiso } = require('../middlewares/permisoMiddleware');
 
 router.use(authenticate);
 
-// #200: comandas.gestionar se dividió en ver, preparar y entregar. Hasta que la issue de comandas
-// reemplace `avanzar` por `preparar` y `entregar`, avanzar pide comandas.preparar (lo hace la cocina);
-// ninguna pantalla lo usa hoy.
+// Estados de las comandas (#204, plan de la PWA del personal §4). La zona de cada rol (cocina solo
+// cocina, cafetería solo cafetería) la impone el servicio, no la ruta: es un dato de la comanda.
 router.get('/', requierePermiso('comandas.ver'), comandaController.listar);
-
-router.post('/:id/avanzar', requierePermiso('comandas.preparar'), comandaController.avanzar);
+// Pendiente, En preparación y Listo, con su deshacer: cocina y cafetería (y el ADMIN)
+router.post('/:id/preparar', requierePermiso('comandas.preparar'), comandaController.preparar);
+// De Listo a Entregado, o al revés: mesero, cajero y ADMIN
+router.post('/:id/entregar', requierePermiso('comandas.entregar'), comandaController.entregar);
 
 module.exports = router;

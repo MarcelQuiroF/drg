@@ -1,116 +1,215 @@
-const { ContenedorProducto, Producto, Orden, Mesa, sequelize } = require('../models');
+const { ContenedorProducto, Producto, Orden, Mesa, Jornada, sequelize } = require('../models');
 const { Op } = require('sequelize');
-const { bloquearOrden } = require('../utils/orderUtils');
+const { bloquearOrden, errorConEstado } = require('../utils/orderUtils');
+// El día tiene que estar abierto (#34): candado de la jornada, siempre antes que la orden
+const { bloquearDiaAbierto } = require('../utils/jornada');
+const { normalizarComentario } = require('../utils/comentario');
+const { ZONAS_PRODUCTO, normalizarZona, zonasQueVe, zonasQuePrepara } = require('../config/zonasProducto');
+const { ESTADOS, PASO_DE_ENTREGA, esPasoDePreparacion, contadores } = require('../config/estadosComanda');
 
-// Lo que cocina y cafetería tienen que preparar (#33): ítems con unidades sin entregar de órdenes
-// EN CURSO. No aparecen los de una orden cobrada (T7: se preparaba algo ya cobrado) ni los de una
-// orden borrada (antes llegaban con Orden: null). Sí aparecen los de un producto borrado del
-// catálogo: el pedido ya está hecho y hay que prepararlo (antes desaparecían, hallazgo de la 4.1).
-async function listarPendientes(zona) {
-    const whereProducto = {};
-    if (zona) {
-        whereProducto.zona = zona;
+const MAX_ENTERO = 2_147_483_647;
+
+// Lo que ve la pantalla de cocina, de cafetería o del mesero (#204). Sin precios ni totales: cocina
+// y cafetería no los necesitan (mínimo privilegio), y el mesero los ve en la orden.
+function aComanda(linea) {
+    const mesa = linea.Orden?.Mesa;
+    return {
+        id: linea.id,
+        orden_id: linea.orden_id,
+        mesa: mesa ? { id: mesa.id, nombre: mesa.nombre, numero: mesa.numero } : null,
+        producto: { id: linea.Producto.id, nombre: linea.Producto.nombre, zona: linea.Producto.zona },
+        comentario: normalizarComentario(linea.comentario),
+        cantidad: linea.cantidad,
+        ...contadores(linea),
+        pedido_en: linea.createdAt,
+        orden_pagada: Boolean(linea.Orden?.finalizado)
+    };
+}
+
+// El producto se incluye con paranoid: false: un producto borrado del catálogo con unidades
+// pendientes sigue en la comanda, porque el pedido ya está hecho (hallazgo de la 4.1, #33).
+const incluirProducto = (where) => ({
+    model: Producto,
+    attributes: ['id', 'nombre', 'zona'],
+    paranoid: false,
+    ...(where ? { where, required: true } : {})
+});
+
+function zonasPedidas(rol, zona) {
+    const permitidas = zonasQueVe(rol);
+    if (zona === undefined || zona === null || zona === '') return permitidas;
+    const normalizada = normalizarZona(zona);
+    if (!ZONAS_PRODUCTO.includes(normalizada)) {
+        const error = errorConEstado(400, `La zona tiene que ser una de: ${ZONAS_PRODUCTO.join(', ')}.`);
+        error.datos = { codigo: 'ZONA_INVALIDA' };
+        throw error;
     }
-    return await ContenedorProducto.findAll({
+    // Cocina y cafetería reciben solo su zona, aunque pidan otra (#204): el filtro lo pone el servidor
+    return permitidas.includes(normalizada) ? [normalizada] : permitidas;
+}
+
+// Lo que falta entregar (#33, #204): líneas con unidades sin entregar de las órdenes en curso y, con
+// el día abierto, también de las que se cobraron en ese día, marcadas orden_pagada. Si una mesa paga
+// antes de que salga su comida, la cocina no la pierde de vista. ⚠ Propuesta del plan de la PWA,
+// pendiente de definir con el dueño (P-34). No aparecen las de una orden borrada (paranoid, INNER
+// JOIN) ni las cobradas de días anteriores.
+async function listar({ rol, zona } = {}) {
+    const zonas = zonasPedidas(rol, zona);
+    const jornada = await Jornada.findOne({ where: { cerrada_en: null } });
+
+    const ordenEnCurso = { finalizado: false };
+    const whereOrden = jornada
+        ? { [Op.or]: [ordenEnCurso, { finalizado: true, cobrada_en: { [Op.gte]: jornada.abierta_en } }] }
+        : ordenEnCurso;
+
+    const lineas = await ContenedorProducto.findAll({
         where: {
-            cantidad_enviado: { [Op.lt]: sequelize.col('ContenedorProducto.cantidad') }
+            [ESTADOS.ENTREGADO]: { [Op.lt]: sequelize.col('ContenedorProducto.cantidad') }
         },
         include: [
-            {
-                model: Producto,
-                where: whereProducto,
-                attributes: ['nombre', 'zona'],
-                required: true,
-                // El include con where es un INNER JOIN que respetaba el borrado lógico del producto
-                paranoid: false
-            },
+            incluirProducto({ zona: { [Op.in]: zonas } }),
             {
                 model: Orden,
                 attributes: ['id', 'finalizado'],
-                // INNER JOIN: sin orden (borrada, paranoid) no hay comanda; y solo órdenes abiertas
                 required: true,
-                where: { finalizado: false },
-                include: [{ model: Mesa, attributes: ['nombre', 'numero'] }]
+                where: whereOrden,
+                include: [{ model: Mesa, attributes: ['id', 'nombre', 'numero'] }]
             }
         ],
-        order: [['createdAt', 'ASC']]
+        order: [
+            ['createdAt', 'ASC'],
+            ['id', 'ASC']
+        ]
     });
+
+    return { dia_abierto: Boolean(jornada), comandas: lineas.map(aComanda) };
 }
 
-async function avanzarEstado(id, cantidadAvanzar = null, estadoOrigen = null) {
+function errorDeDatos(codigo, mensaje) {
+    const error = errorConEstado(400, mensaje);
+    error.datos = { codigo };
+    return error;
+}
+
+function leerId(id) {
+    const numero = Number(id);
+    if (!Number.isInteger(numero) || numero < 1 || numero > MAX_ENTERO) {
+        throw errorDeDatos('COMANDA_INVALIDA', 'El id de la comanda no es válido.');
+    }
+    return numero;
+}
+
+function leerCantidad(cantidad) {
+    if (!Number.isInteger(cantidad) || cantidad < 1 || cantidad > MAX_ENTERO) {
+        throw errorDeDatos('CANTIDAD_INVALIDA', 'La cantidad tiene que ser un número entero positivo.');
+    }
+    return cantidad;
+}
+
+const leerEstado = (estado) => (typeof estado === 'string' ? estado.trim().toUpperCase() : null);
+
+// Mueve `cantidad` unidades de la línea `id` del estado `desde` al estado `hacia`.
+//
+// Concurrencia (#124, #204): bloquea la jornada (FOR SHARE) y después la orden (FOR UPDATE), en el
+// orden de siempre, y recién entonces lee la línea. Con la orden bloqueada, las demás operaciones
+// sobre la misma orden (otro cocinero, el mesero que cambia la cantidad o quita la línea, el cobro)
+// esperan su turno, y esta ve lo que confirmó la anterior.
+//
+// Precondición (compare-and-set): la petición dice desde dónde mueve y cuántas unidades. Si cuando le
+// toca ya no hay esas unidades en `desde` (otro cocinero las movió, el mesero bajó la cantidad),
+// responde 409 COMANDA_CAMBIO con los contadores actuales y no mueve nada. Sin la precondición, dos
+// toques de "Listo" sobre la misma unidad la moverían dos veces, o moverían otra.
+async function mover(id, { desde, hacia, cantidad, zonas = null }) {
     return await sequelize.transaction(async (t) => {
-        const encontrado = await ContenedorProducto.findByPk(id, { transaction: t });
-        if (!encontrado) throw new Error('Comanda no encontrada.');
+        await bloquearDiaAbierto(t);
 
-        // La línea cambia también cuando el mesero suma unidades: se bloquea la orden, como en
-        // contenedorProductoService, para no perder unidades en los contadores (#124). La cocina
-        // puede seguir avanzando ítems de una orden ya cobrada (lo que se cobró se entrega).
-        await bloquearOrden(encontrado.orden_id, t, { abierta: false });
-        const item = await ContenedorProducto.findByPk(id, { transaction: t });
-        if (!item) throw new Error('Comanda no encontrada.');
+        // Se busca dos veces: la primera solo para saber de qué orden es; la segunda, con la orden ya
+        // bloqueada, para trabajar con la versión que dejó la operación anterior (o ver que la quitaron).
+        const sinBloqueo = await ContenedorProducto.findByPk(id, { transaction: t });
+        if (!sinBloqueo) throw comandaNoExiste();
+        // La cocina puede seguir moviendo lo de una orden ya cobrada: lo que se cobró se entrega
+        await bloquearOrden(sinBloqueo.orden_id, t, { abierta: false });
+        const linea = await ContenedorProducto.findByPk(id, { include: [incluirProducto()], transaction: t });
+        if (!linea) throw comandaNoExiste();
 
-        let cantidad = cantidadAvanzar ? parseInt(cantidadAvanzar) : null;
-        const origen = estadoOrigen ? estadoOrigen.toUpperCase() : null;
-
-        if (origen) {
-            const mapaEstados = {
-                RECIBIDO: 'cantidad_recibido',
-                PREPARANDO: 'cantidad_preparando',
-                TERMINADO: 'cantidad_terminado'
-            };
-
-            const columnaOrigen = mapaEstados[origen];
-            if (!columnaOrigen) throw new Error('Estado de origen no válido. Use: RECIBIDO, PREPARANDO o TERMINADO.');
-
-            if (!cantidad) cantidad = item[columnaOrigen];
-
-            if (item[columnaOrigen] < cantidad) {
-                throw new Error(
-                    `No puedes mover ${cantidad} items de ${origen} porque solo hay ${item[columnaOrigen]}.`
-                );
-            }
-
-            if (origen === 'RECIBIDO') {
-                item.cantidad_recibido -= cantidad;
-                item.cantidad_preparando += cantidad;
-            } else if (origen === 'PREPARANDO') {
-                item.cantidad_preparando -= cantidad;
-                item.cantidad_terminado += cantidad;
-            } else if (origen === 'TERMINADO') {
-                item.cantidad_terminado -= cantidad;
-                item.cantidad_enviado += cantidad;
-            }
-        } else {
-            const calcularMovimiento = (disponible) => {
-                if (!cantidad) return disponible;
-                if (cantidad > disponible) throw new Error(`Solo hay ${disponible} items en este estado.`);
-                return cantidad;
-            };
-
-            let movido = 0;
-            if (item.cantidad_preparando > 0) {
-                movido = calcularMovimiento(item.cantidad_preparando);
-                item.cantidad_preparando -= movido;
-                item.cantidad_terminado += movido;
-            } else if (item.cantidad_recibido > 0) {
-                movido = calcularMovimiento(item.cantidad_recibido);
-                item.cantidad_recibido -= movido;
-                item.cantidad_preparando += movido;
-            } else if (item.cantidad_terminado > 0) {
-                movido = calcularMovimiento(item.cantidad_terminado);
-                item.cantidad_terminado -= movido;
-                item.cantidad_enviado += movido;
-            } else {
-                throw new Error('El item ya fue entregado completamente.');
-            }
+        if (zonas && !zonas.includes(linea.Producto.zona)) {
+            const error = errorConEstado(403, 'Esta comanda es de otra zona.');
+            error.datos = { codigo: 'ZONA_AJENA', zona: linea.Producto.zona };
+            throw error;
         }
 
-        await item.save({ transaction: t });
-        return item;
+        if (linea[ESTADOS[desde]] < cantidad) {
+            const error = errorConEstado(
+                409,
+                'La comanda cambió mientras tanto: actualice la pantalla y vuelva a intentarlo.'
+            );
+            error.datos = { codigo: 'COMANDA_CAMBIO', comanda: { cantidad: linea.cantidad, ...contadores(linea) } };
+            throw error;
+        }
+
+        await linea.update(
+            {
+                [ESTADOS[desde]]: linea[ESTADOS[desde]] - cantidad,
+                [ESTADOS[hacia]]: linea[ESTADOS[hacia]] + cantidad
+            },
+            { transaction: t }
+        );
+
+        const actualizada = await ContenedorProducto.findByPk(id, {
+            include: [
+                incluirProducto(),
+                {
+                    model: Orden,
+                    attributes: ['id', 'finalizado'],
+                    include: [{ model: Mesa, attributes: ['id', 'nombre', 'numero'] }]
+                }
+            ],
+            transaction: t
+        });
+        return aComanda(actualizada);
     });
 }
 
-module.exports = {
-    listarPendientes,
-    avanzarEstado
-};
+function comandaNoExiste() {
+    const error = errorConEstado(404, 'La comanda no existe.');
+    error.datos = { codigo: 'COMANDA_NO_EXISTE' };
+    return error;
+}
+
+// Cocina y cafetería: Pendiente, En preparación y Listo, con el deshacer de un paso, solo en su zona
+// (el ADMIN, en todas). Cualquier otro salto, 400 TRANSICION_INVALIDA.
+async function preparar(id, datos, rol) {
+    const idComanda = leerId(id);
+    const { desde, hacia, cantidad } = datos ?? {};
+    const origen = leerEstado(desde);
+    const destino = leerEstado(hacia);
+    if (!esPasoDePreparacion(origen, destino)) {
+        throw errorDeDatos(
+            'TRANSICION_INVALIDA',
+            'Ese cambio no se puede hacer: cocina y cafetería mueven entre PENDIENTE, PREPARANDO y LISTO, un paso a la vez o de PENDIENTE a LISTO.'
+        );
+    }
+    return await mover(idComanda, {
+        desde: origen,
+        hacia: destino,
+        cantidad: leerCantidad(cantidad),
+        zonas: zonasQuePrepara(rol)
+    });
+}
+
+// Mesero, cajero y admin: de Listo a Entregado, o al revés con deshacer: true. De cualquier zona.
+async function entregar(id, datos) {
+    const idComanda = leerId(id);
+    const { cantidad, deshacer = false } = datos ?? {};
+    if (typeof deshacer !== 'boolean') {
+        throw errorDeDatos('TRANSICION_INVALIDA', 'deshacer tiene que ser true o false.');
+    }
+    const [listo, entregado] = PASO_DE_ENTREGA;
+    return await mover(idComanda, {
+        desde: deshacer ? entregado : listo,
+        hacia: deshacer ? listo : entregado,
+        cantidad: leerCantidad(cantidad)
+    });
+}
+
+module.exports = { listar, preparar, entregar };

@@ -97,11 +97,10 @@ describe('MV1 · mover una orden abierta a una mesa libre', () => {
         const orden = await abrirOrden(origen, { productos: [['Cappuccino', 1]] });
         expect((await mover(mesero, orden.id, destino.id)).status).toBe(200);
 
-        const comandas = (await mesero.get('/comandas')).body;
-        const lista = Array.isArray(comandas) ? comandas : comandas.data;
-        const deLaOrden = lista.filter((c) => c.orden_id === orden.id);
+        const { comandas } = (await mesero.get('/comandas')).body;
+        const deLaOrden = comandas.filter((c) => c.orden_id === orden.id);
         expect(deLaOrden.length).toBeGreaterThan(0);
-        for (const c of deLaOrden) expect(c.Orden.Mesa.nombre).toBe('Mesa de destino');
+        for (const c of deLaOrden) expect(c.mesa).toMatchObject({ id: destino.id, nombre: 'Mesa de destino' });
     });
 });
 

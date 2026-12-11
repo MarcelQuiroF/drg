@@ -132,7 +132,13 @@ describe('Quitar una línea que cocina ya empezó (#44, misma regla que #43)', (
         const orden = await abrirOrden();
         await agregarJuego(orden, 'Catan'); // para que no sea el último ítem
         const item = await agregarProducto(orden, 'Sandwich de Pollo', 2);
-        expect((await cocina.post(`/comandas/${item.id}/avanzar`).send({ cantidad: 1 })).status).toBe(200);
+        expect(
+            (
+                await cocina
+                    .post(`/comandas/${item.id}/preparar`)
+                    .send({ desde: 'PENDIENTE', hacia: 'PREPARANDO', cantidad: 1 })
+            ).status
+        ).toBe(200);
 
         const res = await mesero.delete(`/ordenes-productos/${item.id}`);
         expect(res.status).toBe(409); // antes 200: lo que cocina estaba preparando desaparecía
@@ -144,9 +150,14 @@ describe('Quitar una línea que cocina ya empezó (#44, misma regla que #43)', (
         const orden = await abrirOrden();
         await agregarJuego(orden, 'Catan');
         const item = await agregarProducto(orden, 'Cappuccino');
-        for (let i = 0; i < 3; i++) {
-            expect((await cafeteria.post(`/comandas/${item.id}/avanzar`).send({})).status).toBe(200);
-        }
+        expect(
+            (
+                await cafeteria
+                    .post(`/comandas/${item.id}/preparar`)
+                    .send({ desde: 'PENDIENTE', hacia: 'LISTO', cantidad: 1 })
+            ).status
+        ).toBe(200);
+        expect((await mesero.post(`/comandas/${item.id}/entregar`).send({ cantidad: 1 })).status).toBe(200);
         expect((await mesero.delete(`/ordenes-productos/${item.id}`)).status).toBe(409);
     });
 });
@@ -187,7 +198,13 @@ describe('Borrar una orden da de baja todo lo que cuelga de ella (#44)', () => {
         const orden = await abrirOrden();
         await agregarProducto(orden, 'Cappuccino');
         const sandwich = await agregarProducto(orden, 'Sandwich de Pollo', 3);
-        expect((await cocina.post(`/comandas/${sandwich.id}/avanzar`).send({ cantidad: 2 })).status).toBe(200);
+        expect(
+            (
+                await cocina
+                    .post(`/comandas/${sandwich.id}/preparar`)
+                    .send({ desde: 'PENDIENTE', hacia: 'PREPARANDO', cantidad: 2 })
+            ).status
+        ).toBe(200);
 
         const res = await mesero.delete(`/ordenes/${orden.id}`);
         expect(res.status).toBe(409); // antes 200
