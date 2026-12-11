@@ -1,8 +1,9 @@
 const { Empleado, Horario, sequelize } = require('../models');
 const { normalizarTelefono, esTelefonoValido } = require('../utils/telefono');
 
-// Roles del sistema (ADR-008). Cocina y cafetería no tienen usuario: reciben la comanda impresa.
-const ROLES = ['ADMIN', 'CAJERO', 'MESERO'];
+// Roles del sistema (ADR-008). COCINA y CAFETERIA (#200) solo ven y preparan comandas desde la PWA
+// del personal. El rol es texto en la base, sin CHECK: agregar uno no necesita migración.
+const ROLES = ['ADMIN', 'CAJERO', 'MESERO', 'COCINA', 'CAFETERIA'];
 
 function errorConEstado(status, mensaje) {
     const error = new Error(mensaje);

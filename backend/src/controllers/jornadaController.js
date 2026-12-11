@@ -11,6 +11,17 @@ async function actual(req, res, next) {
     }
 }
 
+// La PWA lo consulta seguido (cada 15 s con el día cerrado): que ningún intermediario guarde la
+// respuesta de una sesión, y que el navegador la vuelva a pedir (con el ETag responde 304 si no cambió)
+async function estado(req, res, next) {
+    try {
+        res.set('Cache-Control', 'no-cache, private');
+        res.status(httpCodes.OK.code).json(await jornadaService.estado());
+    } catch (error) {
+        next(error);
+    }
+}
+
 async function abrir(req, res, next) {
     try {
         const jornada = await jornadaService.abrir(req.body, req.ip);
@@ -39,4 +50,4 @@ async function reabrir(req, res, next) {
     }
 }
 
-module.exports = { actual, abrir, cerrar, reabrir };
+module.exports = { actual, estado, abrir, cerrar, reabrir };

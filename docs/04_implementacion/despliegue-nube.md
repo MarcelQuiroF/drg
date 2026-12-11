@@ -295,7 +295,7 @@ Abre **`http://localhost:8080`**. Es el sistema real, pero por el túnel cifrado
 1. Entra como `ADMIN` con la CI y la contraseña que pusiste en `npm run admin:crear`.
 2. Los empleados reales los crea el ADMIN desde **Gestionar empleado**, cada uno con una contraseña que **no uses en ningún otro lado**.
 3. Los pisos, mesas, catálogo y clientes reales se cargan desde el panel. ⚠ Qué datos base hacen falta y cómo se cargan sin el seed: ver el pendiente de la sección 5.1.
-4. **Si el seed ya se cargó alguna vez en este servidor** (una instalación anterior a #188): **desactiva o borra** a los tres usuarios de prueba (CI `1234567LP`, `2345678LP` y `3456789LP`) después de crear al administrador real (el sistema no deja desactivar al último administrador activo, por eso se crea primero el real), y revisa los datos ficticios (clientes, productos, juegos, mesas y pisos). ⚠ Qué se borra y qué se deja lo decide Marcelo con el dueño.
+4. **Si el seed ya se cargó alguna vez en este servidor** (una instalación anterior a #188): **desactiva o borra** a los usuarios de prueba (CI `1234567LP`, `2345678LP` y `3456789LP`, y desde #200 `4567890LP` y `5678901LP`) después de crear al administrador real (el sistema no deja desactivar al último administrador activo, por eso se crea primero el real), y revisa los datos ficticios (clientes, productos, juegos, mesas y pisos). ⚠ Qué se borra y qué se deja lo decide Marcelo con el dueño.
 
 ## 6. Nginx: HTTPS, límites y la IP real
 
@@ -869,7 +869,7 @@ Cosas a saber:
 
 - [ ] El administrador real se creó con `npm run admin:crear` (sección 5.1), con una contraseña que no se usa en ningún otro lado, y **el seed nunca se cargó** en este servidor.
 - [ ] `backend/.env` **no** tiene `PERMITIR_SEED`. Comprobado: `grep PERMITIR_SEED backend/.env` no imprime nada.
-- [ ] Si el seed se cargó alguna vez: los tres usuarios de prueba (`1234567LP`, `2345678LP`, `3456789LP`) están desactivados o borrados, y se comprobó que `drg-desarrollo` ya no entra.
+- [ ] Si el seed se cargó alguna vez: los usuarios de prueba (`1234567LP`, `2345678LP`, `3456789LP`, `4567890LP`, `5678901LP`) están desactivados o borrados, y se comprobó que `drg-desarrollo` ya no entra.
 - [ ] No hay datos ficticios (clientes, productos, mesas) en el servidor, o fueron revisados y reemplazados.
 - [ ] `backend/.env` tiene permisos `600` y `JWT_SECRET` y la clave de la base son **de este servidor** (no copiadas del `.env` de desarrollo ni de la demo).
 - [ ] La verificación en dos pasos está activa en las cuentas de Oracle y de Cloudflare.

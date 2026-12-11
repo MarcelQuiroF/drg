@@ -1,5 +1,6 @@
 import { authFetch } from './api.js';
 import { cerrarNotificacion } from './utils.js';
+import { paginaDeInicio, usaLaWeb } from './inicioPorRol.js';
 import { cargarHTML } from './utils.js';
 
 import { initMesas } from './modules/mesas.js';
@@ -160,8 +161,14 @@ document.addEventListener('DOMContentLoaded', async () => {
             // se guarda el nuevo y se recarga la pantalla que le toca, para que el menú coincida con lo
             // que el servidor le deja hacer
             if (data.empleado.rol && data.empleado.rol !== rol) {
-                localStorage.setItem('usuario_rol', data.empleado.rol);
-                window.location.href = data.empleado.rol === 'ADMIN' ? 'indexAdmin.html' : 'index.html';
+                // Si ahora es de cocina o cafetería, la sesión de la web ya no le sirve (#200)
+                if (usaLaWeb(data.empleado.rol)) {
+                    localStorage.setItem('usuario_rol', data.empleado.rol);
+                } else {
+                    localStorage.removeItem('token_drg');
+                    localStorage.removeItem('usuario_rol');
+                }
+                window.location.href = paginaDeInicio(data.empleado.rol);
             }
         }
     } catch (error) {

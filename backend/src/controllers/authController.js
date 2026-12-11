@@ -2,7 +2,7 @@ const authService = require('../services/authService');
 const httpCodes = require('../utils/httpCodes');
 
 async function loginHandler(req, res, next) {
-    const { ci, contrasenia } = req.body;
+    const { ci, contrasenia, aplicacion } = req.body;
 
     if (!ci || !contrasenia) {
         return res.status(httpCodes.BAD_REQUEST.code).json({
@@ -11,7 +11,9 @@ async function loginHandler(req, res, next) {
     }
 
     try {
-        const result = await authService.login(ci, contrasenia, req.ip);
+        // #200: `aplicacion: 'pedidos'` pide la sesión de la PWA del personal (sin cobrar ni abrir el día)
+        const alcance = authService.alcanceDeLaAplicacion(aplicacion);
+        const result = await authService.login(ci, contrasenia, req.ip, alcance);
 
         if (!result) {
             return res.status(httpCodes.UNAUTHORIZED.code).json({
@@ -23,6 +25,7 @@ async function loginHandler(req, res, next) {
             message: 'Login exitoso',
             token: result.token,
             empleado: result.empleado,
+            alcance: result.alcance,
             permisos: result.permisos
         });
     } catch (error) {

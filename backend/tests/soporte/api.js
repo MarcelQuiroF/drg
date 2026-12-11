@@ -10,27 +10,29 @@ const API = '/api/v1';
 const USUARIOS = {
     ADMIN: { ci: '1234567LP', contrasenia: 'drg-desarrollo' },
     CAJERO: { ci: '2345678LP', contrasenia: 'drg-desarrollo' },
-    MESERO: { ci: '3456789LP', contrasenia: 'drg-desarrollo' }
+    MESERO: { ci: '3456789LP', contrasenia: 'drg-desarrollo' },
+    COCINA: { ci: '4567890LP', contrasenia: 'drg-desarrollo' },
+    CAFETERIA: { ci: '5678901LP', contrasenia: 'drg-desarrollo' }
 };
 
 const tokens = {};
 
-async function iniciarSesion(rol) {
-    if (!tokens[rol]) {
-        const res = await request(app).post(`${API}/auth/login`).send(USUARIOS[rol]);
+// `aplicacion`: sin ella, la sesión de la web; 'pedidos', la de la PWA del personal (#200)
+async function iniciarSesion(rol, aplicacion) {
+    const clave = aplicacion ? `${rol}:${aplicacion}` : rol;
+    if (!tokens[clave]) {
+        const cuerpo = aplicacion ? { ...USUARIOS[rol], aplicacion } : USUARIOS[rol];
+        const res = await request(app).post(`${API}/auth/login`).send(cuerpo);
         if (res.status !== 200 || !res.body.token) {
-            throw new Error(`No se pudo iniciar sesión como ${rol}: ${res.status} ${JSON.stringify(res.body)}`);
+            throw new Error(`No se pudo iniciar sesión como ${clave}: ${res.status} ${JSON.stringify(res.body)}`);
         }
-        tokens[rol] = res.body.token;
+        tokens[clave] = res.body.token;
     }
-    return tokens[rol];
+    return tokens[clave];
 }
 
-// Devuelve un cliente con el token del rol ya puesto:
-//   const api = await comoRol('MESERO');
-//   const res = await api.get('/mesas');
-async function comoRol(rol) {
-    const token = await iniciarSesion(rol);
+// Un cliente con un token ya puesto
+function conElToken(token) {
     const conToken = (metodo) => (ruta) =>
         request(app)[metodo](`${API}${ruta}`).set('Authorization', `Bearer ${token}`);
     return {
@@ -40,6 +42,18 @@ async function comoRol(rol) {
         patch: conToken('patch'),
         delete: conToken('delete')
     };
+}
+
+// Devuelve un cliente con el token del rol ya puesto:
+//   const api = await comoRol('MESERO');
+//   const res = await api.get('/mesas');
+async function comoRol(rol) {
+    return conElToken(await iniciarSesion(rol));
+}
+
+// Lo mismo con la sesión de la PWA del personal (alcance `pedidos`, #200)
+async function comoRolEnPedidos(rol) {
+    return conElToken(await iniciarSesion(rol, 'pedidos'));
 }
 
 // Sin sesión.
@@ -61,4 +75,14 @@ async function cobrarEnEfectivo(api, ordenId) {
     return api.post(`/ordenes/${ordenId}/cobros`).send({ pagos });
 }
 
-module.exports = { app, API, USUARIOS, iniciarSesion, comoRol, anonimo, cobrarEnEfectivo };
+module.exports = {
+    app,
+    API,
+    USUARIOS,
+    iniciarSesion,
+    conElToken,
+    comoRol,
+    comoRolEnPedidos,
+    anonimo,
+    cobrarEnEfectivo
+};

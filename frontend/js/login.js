@@ -1,4 +1,5 @@
 import { API_URL } from './api.js';
+import { paginaDeInicio, usaLaWeb } from './inicioPorRol.js';
 
 const loginForm = document.getElementById('loginForm');
 
@@ -32,15 +33,13 @@ if (loginForm) {
             const data = await response.json();
 
             if (response.ok) {
-                localStorage.setItem('token_drg', data.token);
                 const rolUsuario = data.empleado.rol;
-                localStorage.setItem('usuario_rol', rolUsuario);
-
-                if (rolUsuario === 'ADMIN') {
-                    window.location.href = '/html/indexAdmin.html';
-                } else {
-                    window.location.href = '/html/index.html';
+                // Cocina y cafetería van a la PWA del personal sin guardar la sesión de la web (#200)
+                if (usaLaWeb(rolUsuario)) {
+                    localStorage.setItem('token_drg', data.token);
+                    localStorage.setItem('usuario_rol', rolUsuario);
                 }
+                window.location.href = paginaDeInicio(rolUsuario);
             } else {
                 alert(data.message || 'Error al iniciar sesión');
             }

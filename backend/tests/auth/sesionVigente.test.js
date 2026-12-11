@@ -131,7 +131,9 @@ describe('Rol cambiado (#60)', () => {
             id: empleado.id,
             nombre: 'Nombre corregido',
             ci: empleado.ci,
-            rol: 'MESERO'
+            rol: 'MESERO',
+            // La sesión de la web no tiene alcance (#200)
+            alcance: null
         });
         expect(res.body.permisos).toEqual(permisosDe('MESERO'));
         // El token sigue diciendo CAJERO: lo que vale es la base

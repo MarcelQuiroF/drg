@@ -15,7 +15,7 @@
 const bcrypt = require('bcrypt');
 const { exigirPermisoParaSeed } = require('../utils/guardiaSeed');
 
-// Contraseña inicial de desarrollo de los tres usuarios (ver README, "Primer ingreso").
+// Contraseña inicial de desarrollo de los usuarios del seed (ver README, "Primer ingreso").
 const CONTRASENIA_DESARROLLO = 'drg-desarrollo';
 
 const PISOS = [
@@ -85,6 +85,21 @@ const EMPLEADOS = [
         telefono: '70000003',
         correo: 'mesero@mesadragon.test',
         rol: 'MESERO'
+    },
+    // #200: entran a la PWA del personal (frontend/pedidos/) a ver y preparar sus comandas
+    {
+        nombre: 'Cocina de Prueba',
+        ci: '4567890LP',
+        telefono: '70000004',
+        correo: 'cocina@mesadragon.test',
+        rol: 'COCINA'
+    },
+    {
+        nombre: 'Cafetería de Prueba',
+        ci: '5678901LP',
+        telefono: '70000005',
+        correo: 'cafeteria@mesadragon.test',
+        rol: 'CAFETERIA'
     }
 ];
 

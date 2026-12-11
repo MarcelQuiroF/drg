@@ -15,7 +15,7 @@ async function crearEmpleado(req, res, next) {
 }
 
 // Los datos vienen de la base (authenticate, #60), no del token: si el admin le cambió el rol, aquí
-// ya sale el nuevo
+// ya sale el nuevo. Los permisos, recortados por el alcance de la sesión (#200), que sí sale del token
 async function obtenerPerfil(req, res, next) {
     try {
         if (!req.empleado) {
@@ -24,7 +24,7 @@ async function obtenerPerfil(req, res, next) {
         res.status(httpCodes.OK.code).json({
             message: 'Perfil obtenido',
             empleado: req.empleado,
-            permisos: permisosDe(req.empleado.rol)
+            permisos: permisosDe(req.empleado.rol, req.empleado.alcance)
         });
     } catch (error) {
         next(error);
