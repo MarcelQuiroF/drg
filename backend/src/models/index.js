@@ -78,6 +78,13 @@ db.ContenedorProducto.belongsTo(db.Orden, { foreignKey: 'orden_id' });
 db.Orden.hasMany(db.ContenedorJuego, { foreignKey: 'orden_id' });
 db.ContenedorJuego.belongsTo(db.Orden, { foreignKey: 'orden_id' });
 
+// Pedido por lote de la PWA (#202): orden 1─n pedido 1─n líneas (contenedor_producto.pedido_id)
+db.Orden.hasMany(db.Pedido, { foreignKey: 'orden_id' });
+db.Pedido.belongsTo(db.Orden, { foreignKey: 'orden_id' });
+db.Pedido.hasMany(db.ContenedorProducto, { as: 'lineas', foreignKey: 'pedido_id' });
+db.ContenedorProducto.belongsTo(db.Pedido, { foreignKey: 'pedido_id' });
+db.Pedido.belongsTo(db.Empleado, { as: 'enviadoPor', foreignKey: 'empleado_id' });
+
 db.Producto.hasMany(db.ContenedorProducto, { foreignKey: 'producto_id' });
 db.ContenedorProducto.belongsTo(db.Producto, { foreignKey: 'producto_id' });
 
