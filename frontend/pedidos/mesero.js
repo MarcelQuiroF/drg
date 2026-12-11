@@ -19,6 +19,7 @@ import {
     avisosListos,
     bs,
     datosDeDescuento,
+    edicionDeLinea,
     lineasDeOrden,
     listosPorComanda,
     nombreMesa,
@@ -58,6 +59,7 @@ export function crearMesero(ctx) {
             busqueda: '',
             ocupado: false,
             descuentoPorConfirmar: null,
+            quitando: null,
             cargada: null,
             htmlAnterior: null,
             htmlEnvio: null,
@@ -65,7 +67,7 @@ export function crearMesero(ctx) {
         };
     }
 
-    const pedir = (actual, ruta, datos) => ctx.pedirApi(ruta, { token: actual.token, datos });
+    const pedir = (actual, ruta, datos, metodo) => ctx.pedirApi(ruta, { token: actual.token, datos, metodo });
 
     function iniciar(actual) {
         actual.mesero = nuevoEstado();
@@ -87,7 +89,7 @@ export function crearMesero(ctx) {
     function irA(actual, pantalla, cambios = {}) {
         const m = actual.mesero;
         ctx.pausar();
-        Object.assign(m, cambios, { pantalla, cargada: null, htmlAnterior: null, esqueleto: false });
+        Object.assign(m, cambios, { pantalla, quitando: null, cargada: null, htmlAnterior: null, esqueleto: false });
         raiz.replaceChildren();
         actual.cargada = false;
         ctx.redibujar();
@@ -203,11 +205,33 @@ export function crearMesero(ctx) {
                     ${desactivadoHTML}>${escaparHTML(texto)} · ${escaparHTML(cantidad)}</button>`;
             })
             .join('');
+        const { puedeBajar, puedeSubir, puedeQuitar } = edicionDeLinea(linea);
+        const bajarHTML = desactivadoHTML || !puedeBajar ? 'disabled' : '';
+        const subirHTML = desactivadoHTML || !puedeSubir ? 'disabled' : '';
+        const nombreHTML = escaparHTML(linea.nombre);
+        const cantidadHTML = `<span class="meseroCantidad">
+                <button type="button" class="btn-secondary" data-accion="bajar" data-id="${Number(linea.id)}"
+                    aria-label="Quitar uno de ${nombreHTML}" ${bajarHTML}>−</button>
+                <output>${escaparHTML(linea.cantidad)}</output>
+                <button type="button" class="btn-secondary" data-accion="subir" data-id="${Number(linea.id)}"
+                    aria-label="Agregar uno de ${nombreHTML}" ${subirHTML}>+</button>
+            </span>`;
+        let quitarHTML = '';
+        if (puedeQuitar && m.quitando === linea.id) {
+            quitarHTML = `<button type="button" class="btn-primary" data-accion="quitar-si" data-id="${Number(linea.id)}"
+                    ${desactivadoHTML}>Confirmar: quitar ${nombreHTML}</button>
+                <button type="button" class="btn-secondary" data-accion="quitar-no" data-id="${Number(linea.id)}"
+                    ${desactivadoHTML}>Cancelar</button>`;
+        } else if (puedeQuitar) {
+            quitarHTML = `<button type="button" class="btn-secondary" data-accion="quitar" data-id="${Number(linea.id)}"
+                    ${desactivadoHTML}>Quitar</button>`;
+        }
         return `<div class="pedidosLinea">
-            <h4>${escaparHTML(linea.nombre)} × ${escaparHTML(linea.cantidad)}</h4>
+            <h4>${nombreHTML}</h4>
+            ${cantidadHTML}
             ${comentarioHTML}
             <dl class="pedidosContadores">${contadoresHTML}</dl>
-            <div class="pedidosAcciones">${botonesHTML}</div>
+            <div class="pedidosAcciones">${botonesHTML}${quitarHTML}</div>
         </div>`;
     }
 
@@ -555,6 +579,31 @@ export function crearMesero(ctx) {
         });
     }
 
+    // #211: "−", "+" y "Quitar" llaman a PUT y DELETE /ordenes-productos/:id. El servidor decide
+    // (bloquea la orden y revisa preparación, cobros y descuentos); aquí solo se muestra su respuesta.
+    async function editarLinea(actual, id, accion) {
+        const m = actual.mesero;
+        const linea = m.lineas.find((item) => item.id === id);
+        if (!linea) return;
+        m.quitando = null;
+        await ejecutar(actual, async () => {
+            try {
+                if (accion === 'quitar') await pedir(actual, `/ordenes-productos/${id}`, undefined, 'DELETE');
+                else {
+                    const cantidad = linea.cantidad + (accion === 'subir' ? 1 : -1);
+                    await pedir(actual, `/ordenes-productos/${id}`, { cantidad }, 'PUT');
+                }
+                if (ctx.sesion() !== actual) return;
+                m.htmlAnterior = null;
+            } catch (error) {
+                if (ctx.sesion() !== actual) return;
+                if (error.estado === 404) ctx.avisar('Esa línea ya no existe. Se actualiza la orden.', 5000);
+                else if (error.estado === 409 && error.codigo !== 'DIA_CERRADO') ctx.avisar(error.message, 8000);
+                else ctx.manejarError(error, actual);
+            }
+        });
+    }
+
     function abrirDescuento(actual) {
         const m = actual.mesero;
         m.descuentoPorConfirmar = null;
@@ -630,6 +679,14 @@ export function crearMesero(ctx) {
         else if (accion === 'abrir') abrirMesa(actual);
         else if (accion === 'pedido') irAPedido(actual);
         else if (accion === 'orden') irA(actual, 'orden');
+        else if (accion === 'bajar' || accion === 'subir') editarLinea(actual, id, accion);
+        else if (accion === 'quitar') {
+            m.quitando = id;
+            ctx.redibujar();
+        } else if (accion === 'quitar-no') {
+            m.quitando = null;
+            ctx.redibujar();
+        } else if (accion === 'quitar-si') editarLinea(actual, id, 'quitar');
         else if (accion === 'entregar') entregar(actual, id, boton.dataset.deshacer === 'true');
         else if (accion === 'descuento') abrirDescuento(actual);
         else if (accion === 'zona') {

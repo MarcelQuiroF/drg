@@ -97,8 +97,23 @@ export function lineasDeOrden(items) {
         pendiente: item.cantidad_recibido,
         preparando: item.cantidad_preparando,
         listo: item.cantidad_terminado,
-        entregado: item.cantidad_enviado
+        entregado: item.cantidad_enviado,
+        // Unidades que cocina ya empezó (preparando, listas o entregadas): ya no se pueden quitar.
+        empezadas: item.cantidad_preparando + item.cantidad_terminado + item.cantidad_enviado
     }));
+}
+
+export const MAX_CANTIDAD_LINEA = 50;
+
+// RF-65, #211: se puede cambiar o quitar lo que sigue Pendiente. El servidor decide de verdad
+// (409 ITEM_EN_PREPARACION, ITEM_PAGADO, ORDEN_CON_DESCUENTOS); aquí solo se ocultan los botones
+// que seguro fallarían. Con 1 unidad "−" no aparece: se usa "Quitar".
+export function edicionDeLinea(linea) {
+    return {
+        puedeBajar: linea.cantidad > 1 && linea.cantidad - 1 >= linea.empezadas,
+        puedeSubir: linea.cantidad < MAX_CANTIDAD_LINEA,
+        puedeQuitar: linea.empezadas === 0
+    };
 }
 
 export function accionesDeEntrega(linea, deshacer, ahora = Date.now()) {

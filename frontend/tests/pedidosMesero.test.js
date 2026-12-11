@@ -21,6 +21,7 @@ import {
     agruparMesas,
     avisosListos,
     datosDeDescuento,
+    edicionDeLinea,
     esMesero,
     esperaMesero,
     lineasDeOrden,
@@ -266,7 +267,8 @@ test('las líneas de la orden usan los nombres de estado de la API', () => {
         pendiente: 1,
         preparando: 1,
         listo: 1,
-        entregado: 0
+        entregado: 0,
+        empezadas: 2
     });
 });
 
@@ -308,4 +310,18 @@ test('el mesero consulta cada 6 s, cada 15 s con el día cerrado y espera más t
         [1, 2, 3, 4, 5].map((fallos) => esperaMesero(false, fallos)),
         [5000, 10_000, 20_000, 30_000, 30_000]
     );
+});
+
+test('se puede quitar y cambiar lo que sigue Pendiente; lo empezado por cocina no', () => {
+    const linea = (cantidad, empezadas) => ({ cantidad, empezadas });
+    // Todo pendiente: se baja, se sube y se quita.
+    assert.deepEqual(edicionDeLinea(linea(3, 0)), { puedeBajar: true, puedeSubir: true, puedeQuitar: true });
+    // Con 1 unidad no hay "−": se usa "Quitar".
+    assert.equal(edicionDeLinea(linea(1, 0)).puedeBajar, false);
+    // 3 unidades, 1 en preparación: baja hasta 1 (lo empezado), pero la línea no se quita.
+    assert.deepEqual(edicionDeLinea(linea(3, 1)), { puedeBajar: true, puedeSubir: true, puedeQuitar: false });
+    // 2 unidades, las 2 empezadas: no baja ni se quita; sí se puede pedir más.
+    assert.deepEqual(edicionDeLinea(linea(2, 2)), { puedeBajar: false, puedeSubir: true, puedeQuitar: false });
+    // El tope es el mismo que al armar un pedido.
+    assert.equal(edicionDeLinea(linea(50, 0)).puedeSubir, false);
 });

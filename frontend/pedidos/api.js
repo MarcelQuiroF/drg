@@ -10,7 +10,7 @@ export function guardarToken(token) {
     else localStorage.removeItem(CLAVE);
 }
 
-export async function pedirApi(ruta, { token, datos, signal } = {}) {
+export async function pedirApi(ruta, { token, datos, signal, metodo } = {}) {
     const headers = {};
     if (token) headers.Authorization = `Bearer ${token}`;
     if (datos) headers['Content-Type'] = 'application/json';
@@ -24,7 +24,7 @@ export async function pedirApi(ruta, { token, datos, signal } = {}) {
     let resultado;
     try {
         respuesta = await fetch(`/api/v1${ruta}`, {
-            method: datos ? 'POST' : 'GET',
+            method: metodo ?? (datos ? 'POST' : 'GET'),
             headers,
             body: datos ? JSON.stringify(datos) : undefined,
             signal: controlador.signal,
