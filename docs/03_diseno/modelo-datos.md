@@ -40,6 +40,9 @@ erDiagram
     orden ||--o{ contenedor_juego : "orden_id"
     orden ||--o{ contenedor_producto : "orden_id"
     producto ||--o{ contenedor_producto : "producto_id"
+    pedido |o--o{ contenedor_producto : "pedido_id"
+    orden ||--o{ pedido : "orden_id"
+    empleado ||--o{ pedido : "empleado_id"
     cliente |o--o{ contenedor_transaccion : "cliente_id"
     orden |o--o{ contenedor_transaccion : "orden_id"
     cobro |o--o{ contenedor_transaccion : "cobro_id"
@@ -145,6 +148,14 @@ erDiagram
         int cantidad_enviado
         numeric precio_unitario
         varchar comentario "NULL"
+        int pedido_id FK "NULL"
+    }
+    pedido {
+        int id PK
+        int orden_id FK
+        int empleado_id FK
+        uuid clave UK
+        char huella
     }
     cobro {
         int id PK
@@ -335,7 +346,8 @@ erDiagram
 | Tabla | Para qué | Notas |
 |-------|----------|-------|
 | `orden` | Cuenta abierta de una mesa | `total` (se recalcula con precios actuales, #22), `finalizado`, `notas`. `mesa_id` admite nulos. No guarda qué empleado la abrió (#46). `cobrada_en` (desde #36): el momento en que quedó cobrada, con o sin pagos; `CHECK orden_cobrada_con_fecha`: va junto con `finalizado`. El dashboard y el cierre del día cuentan las órdenes por esta fecha, así una orden de total 0 también aparece |
-| `contenedor_producto` | Productos de una orden | `cantidad`, `comentario` y los contadores de la comanda: `cantidad_recibido`, `cantidad_preparando`, `cantidad_terminado`, `cantidad_enviado`. `precio_unitario` (`numeric(10,2)`): precio cobrado por unidad, fijado al agregar el ítem (#22, ADR-007) |
+| `contenedor_producto` | Productos de una orden | `cantidad`, `comentario` y los contadores de la comanda: `cantidad_recibido`, `cantidad_preparando`, `cantidad_terminado`, `cantidad_enviado`. `precio_unitario` (`numeric(10,2)`): precio cobrado por unidad, fijado al agregar el ítem (#22, ADR-007). `pedido_id` (#202): el pedido por lote de la PWA del que salió la línea (FK a `pedido`, `RESTRICT`, índice parcial `contenedor_producto_pedido`); `NULL` en las líneas de la web, que son las únicas que se suman a una línea igual (mismo producto, precio y comentario) |
+| `pedido` | Un pedido por lote de la PWA del personal (#202, RF-65): lo que el mesero envió de una vez a una orden | `orden_id` (FK, `CASCADE`, índice `pedido_orden`), `empleado_id` (quién lo envió, desde la sesión; FK a `empleado`, `RESTRICT`), `clave` UUID **única** (`pedido_clave_unica`): la genera el celular y hace que un reintento devuelva el pedido ya guardado en lugar de duplicarlo, y `huella` (SHA-256 de las líneas, para saber si un reintento trae lo mismo). Sus líneas son las de `contenedor_producto` con su `pedido_id`. Solo `createdAt`, sin borrado lógico: un pedido no se edita (sus líneas sí, con las reglas de #43 y #44). Mismo patrón que `operacion_puntos` (#164). Migración `20261211100000-crear-pedido` |
 | `contenedor_juego` | Juegos prestados en una orden | `cantidad`, `comentario`, `hora_inicio` y `hora_fin` (tipo `time`, sin fecha ni zona horaria; desde #27 las pone PostgreSQL con `LOCALTIME`, en hora de Bolivia). `precio_unitario` (`numeric(10,2)`): precio cobrado por unidad, fijado al agregar el juego (#22, ADR-007) |
 | `descuento` | Un descuento aplicado | `porcentaje` y `monto` (los dos obligatorios; el que no se usa va en 0) y `comentario` (el motivo: obligatorio para los nuevos desde #39, lo exige el servidor; en la base sigue admitiendo vacío por los descuentos viejos). `empleado_id` (desde #39): quién lo aplicó, FK a `empleado` con `RESTRICT`; nulo en los descuentos de antes. Se crea uno **nuevo** por cada vez que se aplica, aunque sea el mismo motivo: por eso el par (orden, descuento) de `orden_descuento` nunca se repite |
 | `orden_descuento` | Relación entre la orden y sus descuentos | Clave primaria compuesta y borrado lógico. Es la misma combinación que rompía `producto_categoria` (#78), pero aquí no falla: volver a aplicar un descuento quitado crea otro `descuento` (otro par). Lo vigila una prueba de #39 (DC5); si algún día se reutilizan descuentos (por ejemplo, un catálogo de descuentos fijos), hay que quitarle el borrado lógico como en #78 |
@@ -394,6 +406,9 @@ Desde la migración `20261125160000-alinear-base-con-modelos` (#28), lo que es *
 | `contenedor_producto` o `contenedor_juego` | los `cobro_item` que los cubren | `RESTRICT` (#36) |
 | `empleado` | los `cobro` que registró o anuló | `RESTRICT` (#36) |
 | `orden` | `contenedor_producto`, `contenedor_juego`, `orden_descuento` | `CASCADE` (son parte de la orden) |
+| `orden` | sus `pedido` | `CASCADE` (son parte de la orden, como sus líneas, #202) |
+| `pedido` | las líneas de `contenedor_producto` que salieron de él | `RESTRICT` (#202). Borrar físicamente la orden se lleva las dos cosas |
+| `empleado` | los `pedido` que envió | `RESTRICT` (#202) |
 | `cliente` | sus `reserva` | `RESTRICT` (antes `CASCADE`, #28) |
 | `cliente` | `contenedor_transaccion.cliente_id` | `SET NULL` |
 | `empleado` | sus `horario` | `CASCADE`; pero si el horario tiene asistencias, el borrado se rechaza |
