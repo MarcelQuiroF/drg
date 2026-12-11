@@ -1,3 +1,4 @@
+const { Op } = require('sequelize');
 const { ContenedorProducto, Producto, sequelize } = require('../models');
 const {
     bloquearOrden,
@@ -10,6 +11,7 @@ const {
 } = require('../utils/orderUtils');
 // El día tiene que estar abierto (#34): candado de la jornada, siempre antes que los demás
 const { bloquearDiaAbierto } = require('../utils/jornada');
+const { leerComentario, normalizarComentario } = require('../utils/comentario');
 
 // Todas las operaciones empiezan bloqueando la orden (bloquearOrden, #124): sin eso, pedidos
 // simultáneos del mismo producto perdían unidades y el total quedaba por debajo de lo pedido.
@@ -20,17 +22,24 @@ async function agregarItem(datos) {
 
         const producto = await Producto.findByPk(datos.producto_id, { transaction: t });
         if (!producto) throw new Error('El producto no existe.');
+        const comentario = leerComentario(datos.comentario);
 
         // Con la orden bloqueada, esta búsqueda ve la línea que haya creado un pedido anterior:
         // ya no se crean dos líneas del mismo producto por pedidos simultáneos (#124).
         // Se suma a la línea que ya tiene el producto con el mismo precio. Si el precio cambió
         // desde que se pidió, las unidades nuevas van en otra línea con el precio nuevo (#22).
+        // Desde #202, además, solo a una línea de la web (no de un pedido de la PWA, que guarda su hora)
+        // y con el mismo comentario: antes "Hamburguesa normal" se sumaba a "Hamburguesa sin cebolla"
+        // y el comentario quedaba para todas. Sin comentario es null o '' (las líneas viejas de la web).
         const itemExistente = await ContenedorProducto.findOne({
             where: {
                 orden_id: datos.orden_id,
                 producto_id: datos.producto_id,
-                precio_unitario: producto.precio
+                precio_unitario: producto.precio,
+                pedido_id: null,
+                comentario: comentario === null ? { [Op.or]: [null, ''] } : comentario
             },
+            order: [['id', 'ASC']],
             transaction: t
         });
 
@@ -56,7 +65,7 @@ async function agregarItem(datos) {
                     producto_id: datos.producto_id,
                     precio_unitario: producto.precio,
                     cantidad: datos.cantidad,
-                    comentario: datos.comentario,
+                    comentario,
                     cantidad_recibido: datos.cantidad,
                     cantidad_preparando: 0,
                     cantidad_terminado: 0,
@@ -120,7 +129,24 @@ async function actualizarItem(id, datos) {
 
         const { cantidad, comentario } = datos ?? {};
         const cambios = {};
-        if (comentario !== undefined) cambios.comentario = comentario;
+        if (comentario !== undefined) {
+            const nuevo = leerComentario(comentario);
+            // #202: el comentario solo cambia mientras ninguna unidad empezó. Si cocina ya está haciendo
+            // el plato, lo hace con el comentario anterior: lo que haga falta va en otra línea.
+            // ⚠ Propuesta del plan de la PWA (D5), pendiente de definir con el dueño.
+            if (nuevo !== normalizarComentario(item.comentario)) {
+                const empezadas = unidadesEmpezadas(item);
+                if (empezadas > 0) {
+                    const error = errorConEstado(
+                        409,
+                        `Cocina ya empezó ${empezadas} unidad(es) de este ítem: el comentario ya no se puede cambiar. Si hace falta, pida otra línea con el comentario nuevo.`
+                    );
+                    error.datos = { codigo: 'ITEM_EN_PREPARACION', empezadas };
+                    throw error;
+                }
+                cambios.comentario = nuevo;
+            }
+        }
         if (cantidad !== undefined) {
             if (!Number.isInteger(cantidad) || cantidad < 1 || cantidad > 2_147_483_647) {
                 throw errorConEstado(400, 'La cantidad debe ser un número entero positivo válido.');

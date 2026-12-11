@@ -1045,6 +1045,66 @@ Con pagos parciales, las operaciones que bajan el total se comprueban en un solo
   * `404`: la orden o la mesa de destino no existen.
   * `409`: la orden ya está cobrada; la mesa de destino está ocupada, desactivada (o su piso), o tiene una reserva próxima (`"La mesa de destino tiene una reserva a las 20:30."`).
 
+### Enviar un Pedido por Lote (PWA del personal, #202)
+
+* **Ruta:** `POST /api/v1/ordenes/:id/pedidos`
+* **Acceso:** `ADMIN`, `CAJERO`, `MESERO` (permiso `ordenes.tomar`; RF-65). Está en el alcance `pedidos`: funciona con la sesión de la PWA y con la de la web.
+* **Para qué:** el mesero arma el pedido de una mesa en el celular y lo envía **de una vez**. Si la respuesta no llega (mala señal) y reintenta, el pedido **no se duplica**: con la web de siempre (`POST /ordenes-productos`), cada reintento sumaba unidades y cobro de más.
+* **Cuerpo de la Solicitud (JSON):**
+  ```json
+  {
+    "clave": "3f1c2a9e-8b7d-4c1e-9f2a-6d5b4c3a2b10",
+    "lineas": [
+      { "producto_id": 5, "cantidad": 2, "comentario": "sin cebolla" },
+      { "producto_id": 8, "cantidad": 1 }
+    ]
+  }
+  ```
+* **`clave`:** un UUID que genera el cliente **al tocar "Enviar"** y que **reusa en cada reintento** de ese mismo pedido. Se borra cuando el servidor confirma. Es única en la base (`pedido_clave_unica`).
+* **`lineas`:** de 1 a **30** líneas. Cada una con `producto_id`, `cantidad` (entero de **1 a 50**) y `comentario` opcional (texto de hasta 255; vacío = sin comentario). Son límites técnicos, no del negocio: cuidan que un error de tipeo no mande 500 hamburguesas. Los demás campos se ignoran.
+* **Qué guarda**, en una sola transacción (**todo o nada**):
+  * Un `pedido` con la orden, quién lo envió (`empleado_id`, de la sesión) y la clave.
+  * Cada línea como una **línea nueva** de la orden (`contenedor_producto` con `pedido_id`), con el precio del catálogo en ese momento (`precio_unitario`, ADR-007), su comentario y su hora. No se suma a las líneas que ya tenía la orden: así cocina ve cada pedido con su hora y su comentario. Dos líneas iguales del mismo pedido (mismo producto y comentario) se juntan en una.
+  * Recalcula `orden.total` una vez.
+* **Bloqueos:** jornada (`FOR SHARE`) → orden (`FOR UPDATE`), como las demás rutas que cambian una orden (#124, #34). Dos pedidos a la misma orden entran uno detrás del otro y se guardan los dos.
+* **Respuesta Exitosa (201 Created):** el pedido con sus líneas.
+  ```json
+  {
+    "repetido": false,
+    "pedido": {
+      "id": 12,
+      "orden_id": 46,
+      "empleado_id": 3,
+      "clave": "3f1c2a9e-8b7d-4c1e-9f2a-6d5b4c3a2b10",
+      "createdAt": "2026-12-11T23:05:00.000Z",
+      "lineas": [
+        {
+          "id": 140,
+          "orden_id": 46,
+          "producto_id": 5,
+          "pedido_id": 12,
+          "cantidad": 2,
+          "cantidad_recibido": 2,
+          "cantidad_preparando": 0,
+          "cantidad_terminado": 0,
+          "cantidad_enviado": 0,
+          "precio_unitario": "35.00",
+          "comentario": "sin cebolla",
+          "Producto": { "id": 5, "nombre": "Sandwich de Pollo", "precio": "35.00", "zona": "COCINA" }
+        }
+      ]
+    }
+  }
+  ```
+* **Reintento (200 OK):** si ya hay un pedido con esa clave **en esa orden y con el mismo contenido** (las mismas líneas, en cualquier orden), responde `200` con `"repetido": true` y ese pedido, con sus líneas como están ahora. No suma nada. Responde así aunque después se haya cerrado el día o cobrado la orden: el pedido sí se guardó. Si varios reintentos llegan a la vez, se guarda uno solo.
+* **Errores** (en todos, no se guarda nada):
+  * `400` `PEDIDO_INVALIDO`: falta la clave o no es un UUID; las líneas faltan, están vacías, no son una lista o pasan de 30.
+  * `400` `LINEA_INVALIDA`, con `linea` (la posición en la lista, desde 0; el mensaje la cuenta desde 1): producto, cantidad o comentario inválidos, o líneas iguales que juntas pasan de 50 unidades.
+  * `400`: el id de la orden no es un número.
+  * `404`: la orden no existe. `404` `PRODUCTO_NO_EXISTE`, con `linea`: el producto no existe o se borró del catálogo.
+  * `409` `CLAVE_EN_USO`: la clave ya se usó en **otra orden** o **con otro contenido** (no es un reintento). La pantalla tiene que revisar la orden y armar el pedido otra vez, con otra clave.
+  * `409`: la orden ya está cobrada. `409` `DIA_CERRADO`: el día está cerrado (#34).
+
 ---
 
 ## 8. Módulo de Reportes y Métricas (`/api/v1/reportes`)
@@ -1452,6 +1512,7 @@ Control e inserción detallada de los platos, bebidas y snacks vinculados a una 
 
 * El servidor guarda en `precio_unitario` el precio del producto en ese momento (#22). Si la orden ya tiene ese producto **con el mismo precio**, se suma la cantidad a esa línea; si el precio cambió desde entonces, se crea una línea nueva con el precio nuevo.
 * Con varios pedidos del mismo producto a la vez se suman todas las unidades en **una sola línea** (#124). Errores: `404` si la orden no existe y `409` si ya está cobrada (ver *Pedidos simultáneos* en el módulo 7).
+* Desde #202 solo se suma a una línea **de la web** (`pedido_id` nulo) **con el mismo comentario** (sin comentario es lo mismo que `""`). Antes, "Hamburguesa normal" se sumaba a "Hamburguesa sin cebolla" y el comentario quedaba para todas. Las líneas de un pedido de la PWA (`POST /ordenes/:id/pedidos`) nunca se suman. `comentario`: texto de hasta 255 (`400` si es más largo); se guarda sin espacios a los lados, y vacío como `null`.
 
 
 
@@ -1470,6 +1531,7 @@ Control e inserción detallada de los platos, bebidas y snacks vinculados a una 
 * Si se envía `cantidad`, debe ser un número entero mayor que cero. Una cantidad inválida responde `400 Bad Request` y no guarda cambios.
 * Si cambia la cantidad, las unidades empezadas son la suma de `cantidad_preparando`, `cantidad_terminado` y `cantidad_enviado`. Se permite bajar hasta esa suma inclusive. Solo se recalcula `cantidad_recibido` como la cantidad nueva menos las unidades empezadas. Editar solo el comentario deja intactos los contadores.
 * Si la cantidad cambia y queda por debajo de las unidades empezadas, la ruta responde `409 Conflict` con `codigo: "ITEM_EN_PREPARACION"` y `empezadas` (#44), y no guarda cambios, incluido el comentario. La regla del límite es un valor de prueba. ⚠ pendiente de definir con el dueño.
+* **El comentario solo cambia mientras ninguna unidad empezó** (#202). Si cocina ya empezó alguna (en preparación, lista o entregada), cambiarlo responde `409` con `codigo: "ITEM_EN_PREPARACION"` y `empezadas`, y no guarda nada: cocina está haciendo el plato con el comentario anterior. Lo que haga falta se pide en otra línea. Mandar el mismo comentario (o solo la cantidad) sí se acepta. ⚠ Propuesta del plan de la PWA (D5), pendiente de definir con el dueño.
 
 
 * **Respuesta Exitosa (200 OK):**

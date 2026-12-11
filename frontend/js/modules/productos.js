@@ -372,7 +372,9 @@ const guardarComentario = async (itemId, tipo, comentario) => {
         if (res.ok) {
             cargarDetalleOrden(sessionStorage.getItem('mesaSeleccionada') ? ORDEN_ACTUAL_ID : null);
         } else {
-            mostrarNotificacion('Error', 'Hubo un problema al guardar la nota del producto.');
+            // #202: con unidades ya empezadas en cocina el servidor responde 409 y explica por qué
+            const error = await res.json().catch(() => ({}));
+            mostrarNotificacion('Error', error.message || 'Hubo un problema al guardar la nota del producto.');
         }
     } catch (error) {
         console.error('Error guardando comentario:', error);

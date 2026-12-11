@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const ordenController = require('../controllers/ordenController');
+const pedidoController = require('../controllers/pedidoController');
 const { authenticate } = require('../middlewares/authMiddleware');
 const { requierePermiso } = require('../middlewares/permisoMiddleware');
 
@@ -19,6 +20,9 @@ router.delete('/:id/cobros/:cobroId', requierePermiso('pagos.anular'), ordenCont
 router.post('/:id/mover', requierePermiso('ordenes.tomar'), ordenController.mover);
 
 router.delete('/:id', requierePermiso('ordenes.eliminar'), ordenController.eliminar);
+
+// #202 (RF-65): pedido por lote de la PWA del personal, con clave para que un reintento no duplique
+router.post('/:id/pedidos', requierePermiso('ordenes.tomar'), pedidoController.registrar);
 
 router.post('/:id/descuento', requierePermiso('ordenes.descontar'), ordenController.aplicarDescuento);
 

@@ -19,7 +19,9 @@ module.exports = (sequelize, DataTypes) => {
             },
 
             orden_id: { type: DataTypes.INTEGER, allowNull: false },
-            producto_id: { type: DataTypes.INTEGER, allowNull: false }
+            producto_id: { type: DataTypes.INTEGER, allowNull: false },
+            // De qué pedido por lote salió la línea (#202). NULL en las líneas de la web (POS)
+            pedido_id: { type: DataTypes.INTEGER, allowNull: true }
         },
         {
             tableName: 'contenedor_producto',

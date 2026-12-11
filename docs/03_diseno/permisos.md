@@ -157,6 +157,7 @@ La columna **Permiso** dice qué permiso pide la ruta (ver el catálogo): `🌐 
 | POST | `/ordenes` | `ordenes.tomar` | ✅ | ✅ | ✅ | ❌ | ❌ | Con el día cerrado responde 409 (#34) |
 | PUT | `/ordenes/:id` | `ordenes.tomar` | ✅ | ✅ | ✅ | ❌ | ❌ | Notas. No si la orden está cobrada (#41) |
 | POST | `/ordenes/:id/mover` | `ordenes.tomar` | ✅ | ✅ | ✅ | ❌ | ❌ | RF-55: mover la orden a otra mesa libre y sin reserva próxima (RN-15, #38) |
+| POST | `/ordenes/:id/pedidos` | `ordenes.tomar` | ✅ | ✅ | ✅ | ❌ | ❌ | RF-65: pedido por lote de la PWA (también en la web), con `clave` para que un reintento no duplique (#202). Está en el alcance `pedidos` |
 | DELETE | `/ordenes/:id` | `ordenes.eliminar` | ✅ | ✅ | ✅ ⚠ | ❌ | ❌ | Da de baja sus ítems, juegos y descuentos; 409 si está cerrada, tiene cobros o cocina ya empezó algo (#44). ⚠ Motivo y quién borra: pendiente (P-21) |
 | GET | `/ordenes/:id/cuenta` | `ordenes.ver` | ✅ | ✅ | ✅ | ❌ | ❌ | Estado de cuenta: total, pagado, falta, ítems pagados y cobros; con `?productos=…&juegos=…`, lo que paga esa selección (#36) |
 | POST | `/ordenes/:id/cobros` | `ordenes.cobrar` | ✅ | ✅ | ✅ | ❌ | ❌ | RF-17 y RN-16: cobran el cajero y el mesero. Un cobro por persona, por ítems o por monto, o cerrar sin pago (#36). Reemplaza a `POST /ordenes/:id/finalizar` |
@@ -165,7 +166,7 @@ La columna **Permiso** dice qué permiso pide la ruta (ver el catálogo): `🌐 
 | DELETE | `/ordenes/:ordenId/descuento/:descuentoId` | `ordenes.descontar` | ✅ | ✅ | ✅ | ❌ | ❌ | |
 | GET | `/ordenes-productos` | `ordenes.ver` | ✅ | ✅ | ✅ | ❌ | ❌ | |
 | POST | `/ordenes-productos` | `ordenes.tomar` | ✅ | ✅ | ✅ | ❌ | ❌ | |
-| PUT | `/ordenes-productos/:id` | `ordenes.tomar` | ✅ | ✅ | ✅ | ❌ | ❌ | Solo admite `cantidad` y `comentario` (#43) |
+| PUT | `/ordenes-productos/:id` | `ordenes.tomar` | ✅ | ✅ | ✅ | ❌ | ❌ | Solo admite `cantidad` y `comentario` (#43). El comentario no cambia si cocina ya empezó alguna unidad (409, #202) |
 | DELETE | `/ordenes-productos/:id` | `ordenes.tomar` | ✅ | ✅ | ✅ | ❌ | ❌ | |
 | GET | `/ordenes-juegos` | `ordenes.ver` | ✅ | ✅ | ✅ | ❌ | ❌ | |
 | POST | `/ordenes-juegos` | `ordenes.tomar` | ✅ | ✅ | ✅ | ❌ | ❌ | |
