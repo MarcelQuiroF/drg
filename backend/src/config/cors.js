@@ -8,17 +8,17 @@
 const cors = require('cors');
 
 // Un origen es esquema + servidor + puerto, sin ruta (https://mesadragon.example, http://localhost:3000)
-function normalizarOrigen(texto) {
+function normalizarOrigen(texto, variable = 'CORS_ORIGINS') {
     let url;
     try {
         url = new URL(texto);
     } catch {
-        throw new Error(`CORS_ORIGINS: "${texto}" no es un origen válido (ejemplo: https://mesadragon.example).`);
+        throw new Error(`${variable}: "${texto}" no es un origen válido (ejemplo: https://mesadragon.example).`);
     }
     const esOrigen = (url.protocol === 'http:' || url.protocol === 'https:') && url.origin === texto.replace(/\/$/, '');
     if (!esOrigen) {
         throw new Error(
-            `CORS_ORIGINS: "${texto}" tiene que ser solo esquema, servidor y puerto, sin ruta (ejemplo: https://mesadragon.example).`
+            `${variable}: "${texto}" tiene que ser solo esquema, servidor y puerto, sin ruta (ejemplo: https://mesadragon.example).`
         );
     }
     return url.origin;
@@ -36,7 +36,7 @@ function leerOrigenesPermitidos(env = process.env) {
         const puerto = env.PORT || 3000;
         return [`http://localhost:${puerto}`, `http://127.0.0.1:${puerto}`];
     }
-    return [...new Set(configurado.map(normalizarOrigen))];
+    return [...new Set(configurado.map((origen) => normalizarOrigen(origen)))];
 }
 
 function crearCors(env = process.env) {
@@ -46,4 +46,30 @@ function crearCors(env = process.env) {
     });
 }
 
-module.exports = { crearCors, leerOrigenesPermitidos };
+// CORS de la ruta pública del catálogo (#218), aparte del CORS_ORIGINS de arriba. La landing se publica
+// en Cloudflare Pages y la API en otro servidor, así que son orígenes distintos y el navegador exige
+// CORS. Va en su propia variable, LANDING_ORIGINS, para que abrir la landing NO abra el resto de la API
+// a ese origen: el login, el POS y el panel siguen sin cabeceras CORS. Sin la variable no se acepta
+// ningún origen (no hay un valor por defecto de desarrollo: la landing local usa el proxy de Vite).
+function leerOrigenesLanding(env = process.env) {
+    const configurado = (env.LANDING_ORIGINS || '')
+        .split(',')
+        .map((origen) => origen.trim())
+        .filter(Boolean);
+    return [...new Set(configurado.map((origen) => normalizarOrigen(origen, 'LANDING_ORIGINS')))];
+}
+
+// Solo GET y HEAD, sin credenciales: la ruta es anónima y de solo lectura, así que no hay cookie ni
+// token que proteger, y el navegador no manda ninguno. Con `origin` como función, el paquete cors agrega
+// `Vary: Origin`: una caché no le entrega a un origen la respuesta pensada para otro.
+function crearCorsLanding(env = process.env) {
+    const permitidos = leerOrigenesLanding(env);
+    return cors({
+        origin: (origen, callback) => callback(null, Boolean(origen) && permitidos.includes(origen)),
+        methods: ['GET', 'HEAD'],
+        credentials: false,
+        maxAge: 600
+    });
+}
+
+module.exports = { crearCors, leerOrigenesPermitidos, crearCorsLanding, leerOrigenesLanding };

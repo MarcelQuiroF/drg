@@ -204,3 +204,48 @@ describe('el frontend cumple la CSP', () => {
         }
     });
 });
+
+describe('LANDING_ORIGINS (#218)', () => {
+    const { leerOrigenesLanding, crearCorsLanding } = require('../../src/config/cors');
+
+    test('sin la variable no se acepta ningún origen (sin valores por defecto de desarrollo)', () => {
+        expect(leerOrigenesLanding({})).toEqual([]);
+        expect(leerOrigenesLanding({ LANDING_ORIGINS: ' , ' })).toEqual([]);
+    });
+
+    test('lee una lista, quita la barra final y los repetidos', () => {
+        expect(
+            leerOrigenesLanding({
+                LANDING_ORIGINS: 'https://mesadragon.example/, https://a.pages.dev,https://a.pages.dev'
+            })
+        ).toEqual(['https://mesadragon.example', 'https://a.pages.dev']);
+    });
+
+    test.each(['*', 'mesadragon.example', 'https://mesadragon.example/api', 'ftp://mesadragon.example'])(
+        'rechaza "%s" y el mensaje nombra la variable',
+        (valor) => {
+            expect(() => leerOrigenesLanding({ LANDING_ORIGINS: valor })).toThrow(/LANDING_ORIGINS/);
+        }
+    );
+
+    test('validarEntorno() detiene el arranque si LANDING_ORIGINS es inválida', () => {
+        const antes = { ...process.env };
+        Object.assign(process.env, { DATABASE_URL: 'postgres://x', JWT_SECRET: 'x', LANDING_ORIGINS: '*' });
+        try {
+            expect(() => validarEntorno()).toThrow(/LANDING_ORIGINS/);
+        } finally {
+            for (const nombre of ['DATABASE_URL', 'JWT_SECRET', 'LANDING_ORIGINS']) {
+                if (antes[nombre] === undefined) delete process.env[nombre];
+                else process.env[nombre] = antes[nombre];
+            }
+        }
+    });
+
+    test('con la lista vacía, ni siquiera el origen "de la landing" recibe cabeceras', async () => {
+        const mini = express();
+        mini.use(crearCorsLanding({}));
+        mini.get('/dato', (req, res) => res.json({ ok: true }));
+        const res = await request(mini).get('/dato').set('Origin', 'https://landing.example');
+        expect(res.headers['access-control-allow-origin']).toBeUndefined();
+    });
+});

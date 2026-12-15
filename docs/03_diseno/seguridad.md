@@ -44,9 +44,22 @@ Es la única ruta sin sesión que lee datos de clientes (`/api/v1/publico/puntos
 
 Código: `backend/src/middlewares/consultaPublica.js`. Los límites viven en memoria y las claves se guardan con HMAC (no queda una IP ni un celular en claro en memoria).
 
+## 3.1 Catálogo público de la landing (#218)
+
+`GET /api/v1/publico/catalogo` es anónima y de solo lectura. No lee datos de clientes ni del personal: devuelve una **lista fija de campos** de los juegos y productos activos (nada de ids, tamaños, precios de préstamo ni zonas).
+
+| Medida | Valor de prueba |
+|--------|-----------------|
+| Consultas por IP | 120 por minuto (la respuesta se cachea 5 minutos, así que una visita normal consulta una vez) |
+| Métodos | solo `GET` y `HEAD`; los demás responden 404 |
+| Cabeceras | `Cache-Control: public, max-age=300`, `ETag` y `Cross-Origin-Resource-Policy: cross-origin` |
+| CORS | solo los orígenes de `LANDING_ORIGINS`; sin credenciales |
+
+Código: `backend/src/middlewares/catalogoPublico.js`. **`LANDING_ORIGINS` es una variable aparte de `CORS_ORIGINS`** a propósito: si la landing se agregara a `CORS_ORIGINS`, el sitio de la landing podría llamar también al login y al resto de la API desde un navegador. Con una variable propia, ese origen solo puede leer esta ruta.
+
 ## 4. CORS y cabeceras de seguridad (#179, S-2)
 
-- **CORS:** solo los orígenes de `CORS_ORIGINS`; por defecto, `localhost` y `127.0.0.1` en el `PORT`. La web propia no lo necesita (se sirve desde la misma API). Un valor inválido detiene el arranque. Código: `config/cors.js`.
+- **CORS:** solo los orígenes de `CORS_ORIGINS`; por defecto, `localhost` y `127.0.0.1` en el `PORT`. La web propia no lo necesita (se sirve desde la misma API). Un valor inválido detiene el arranque. La ruta del catálogo público tiene su propio CORS con `LANDING_ORIGINS` (sección 3.1). Código: `config/cors.js`.
 - **helmet con CSP** (`config/seguridad.js`): scripts solo propios y de jsDelivr, sin `inline` ni `onclick="…"`; hojas y fuentes propias, cdnjs y Google Fonts; `connect-src 'self'`; `frame-ancestors 'none'`; `object-src 'none'`. Un CDN nuevo se agrega en ese archivo.
 - **HSTS y redirección a HTTPS:** los pone Nginx, no la app (si no, saldrían dos cabeceras). `trust proxy` está limitado a `loopback` para que `req.ip` sea la IP real que pasa Nginx.
 
@@ -55,7 +68,7 @@ Código: `backend/src/middlewares/consultaPublica.js`. Los límites viven en mem
 | Zona | Dónde | Valor de prueba |
 |------|-------|-----------------|
 | `drg_login` | `/api/v1/auth/` | 10 por minuto por IP, ráfaga 10 |
-| `drg_publico` | `/api/v1/publico/puntos` | 60 por minuto por IP, ráfaga 20 |
+| `drg_publico` | `/api/v1/publico/puntos` y `/api/v1/publico/catalogo` | 60 por minuto por IP, ráfaga 20 |
 | `drg_api` | resto de `/api/v1/` | 30 por segundo por IP, ráfaga 60 |
 
 Cuerpo máximo: 1 MB en el sistema (10 MB en la importación), 1 KB en el subdominio público. HSTS arranca con `max-age=300` y se sube después de comprobar que todo funciona. Todo el personal comparte una IP pública, por eso los límites no son bajos.

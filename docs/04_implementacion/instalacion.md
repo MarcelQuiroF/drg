@@ -55,6 +55,7 @@ Abrir `backend/.env` y completar:
 | `PORT` | Opcional (3000 por defecto) | `3000` |
 | `JWT_EXPIRATION` | Opcional (8 h por defecto) | `8h` |
 | `CORS_ORIGINS` | Opcional. Otros orígenes que pueden llamar a la API desde un navegador, separados por comas y sin ruta ni `*`. La web propia no lo necesita (se sirve desde la misma API). Sin esta variable solo se aceptan `localhost` y `127.0.0.1` en el `PORT`. Un valor inválido detiene el arranque | `https://mesadragon.example` |
+| `LANDING_ORIGINS` | Opcional. Origen(es) de la landing pública, con las mismas reglas que `CORS_ORIGINS`. Solo la ruta `GET /api/v1/publico/catalogo` los acepta. Sin esta variable, ningún sitio de otro origen puede leer el catálogo desde un navegador. Un valor inválido detiene el arranque | `https://mesadragon.example` |
 | `PERMITIR_SEED` | Solo en desarrollo. Ya viene como `1` en `.env.example`: es el permiso para que el paso 3.4 cargue el seed. **Nunca** se pone en un servidor real (ver la sección 4) | `1` |
 | `DATABASE_URL_TEST` | Solo para las pruebas automáticas (sección 5). Otra base, terminada en `_test` | `postgres://postgres:mi_clave@localhost:5432/mesa_dragon_test` |
 
