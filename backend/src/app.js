@@ -54,6 +54,12 @@ console.log('Sirviendo archivos estáticos desde:', pathFrontend);
 
 app.use(express.static(pathFrontend));
 
+// Fotos de los juegos del catálogo inicial (#217): la única copia está en la landing (ADR-013), que las
+// publica en /juegos/ de su sitio. Express las sirve en la misma ruta para que el panel y el POS las
+// vean con la imagen que guarda la base ("/juegos/ark nova.jpg").
+const pathFotosJuegos = path.join(__dirname, '..', '..', 'landing', 'public', 'juegos');
+app.use('/juegos', express.static(pathFotosJuegos));
+
 app.get('/', (req, res) => {
     res.sendFile(path.join(pathFrontend, 'html', 'login.html'));
 });
