@@ -16,8 +16,9 @@ beforeAll(async () => {
 // Sequelize no pluraliza "Categoria": la asociación llega como `Categoria` (un arreglo).
 const nombresDe = (entidad) => (entidad.Categoria ?? []).map((c) => c.nombre).sort();
 
-async function categoria(nombre) {
-    const res = await admin.post('/categorias').send({ nombre });
+// Las de productos se crean sin tipo, como el panel hasta #220; las de juegos, con tipo JUEGO (#216)
+async function categoria(nombre, tipo) {
+    const res = await admin.post('/categorias').send({ nombre, tipo });
     expect(res.status).toBe(201);
     return res.body;
 }
@@ -147,7 +148,7 @@ describe('Juegos', () => {
     });
 
     test('juego_categoria: quitar una categoría y volver a asignarla funciona (#78; el servicio de juegos es #24)', async () => {
-        const cat = await categoria('Cooperativo');
+        const cat = await categoria('Cooperativo', 'JUEGO');
         const j = (await admin.post('/juegos').send(juegoValido({ nombre: 'Pandemic' }))).body;
         await JuegoCategoria.create({ juego_id: j.id, categoria_id: cat.id });
         await JuegoCategoria.destroy({ where: { juego_id: j.id } });
@@ -156,14 +157,14 @@ describe('Juegos', () => {
     });
 
     test('F2 · crear un juego con categorías responde 201 y las guarda (#24)', async () => {
-        const cat = await categoria('Estrategia');
+        const cat = await categoria('Estrategia', 'JUEGO');
         const res = await admin.post('/juegos').send(juegoValido({ nombre: 'Carcassonne', categorias: [cat.id] }));
         expect(res.status).toBe(201); // antes 500: juego.setCategorias is not a function
         expect(nombresDe(res.body)).toEqual(['Estrategia']);
     });
 
     test('F2 · editar las categorías de un juego responde 200 y las guarda (#24)', async () => {
-        const cat = await categoria('Familiar');
+        const cat = await categoria('Familiar', 'JUEGO');
         const creado = (await admin.post('/juegos').send(juegoValido({ nombre: 'Ticket to Ride' }))).body;
         const res = await admin.put(`/juegos/${creado.id}`).send({ categorias: [cat.id] });
         expect(res.status).toBe(200); // antes 500
@@ -171,8 +172,8 @@ describe('Juegos', () => {
     });
 
     test('F2b · reasignar categorías varias veces: quitar, volver a poner y repetir un id (#24)', async () => {
-        const a = await categoria('Party');
-        const b = await categoria('Cartas');
+        const a = await categoria('Party', 'JUEGO');
+        const b = await categoria('Cartas', 'JUEGO');
         const j = (await admin.post('/juegos').send(juegoValido({ nombre: 'Codenames', categorias: [a.id, b.id] })))
             .body;
         expect(nombresDe(j)).toEqual(['Cartas', 'Party']);
@@ -200,7 +201,7 @@ describe('Juegos', () => {
     });
 
     test('F2d · editar con una categoría que no existe responde 400 y no cambia nada (#24)', async () => {
-        const cat = await categoria('Abstracto');
+        const cat = await categoria('Abstracto', 'JUEGO');
         const j = (await admin.post('/juegos').send(juegoValido({ nombre: 'Azul', categorias: [cat.id] }))).body;
         const res = await admin.put(`/juegos/${j.id}`).send({ nombre: 'Azul cambiado', categorias: [999999] });
         expect(res.status).toBe(400);
