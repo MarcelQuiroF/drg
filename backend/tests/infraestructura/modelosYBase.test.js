@@ -196,3 +196,45 @@ describe('Un borrado físico no se lleva el historial (ON DELETE RESTRICT)', () 
         expect(await Orden.findByPk(orden.id, { paranoid: false })).toBeNull();
     });
 });
+
+describe('Listas cerradas del catálogo en la base (#216)', () => {
+    // Con SQL directo, sin pasar por el modelo: la base tiene que rechazarlo sola
+    const esCheck = (restriccion) =>
+        expect.objectContaining({
+            name: 'SequelizeDatabaseError',
+            original: expect.objectContaining({ constraint: restriccion })
+        });
+
+    test('la base rechaza una dificultad fuera de la lista, y acepta las cuatro y null', async () => {
+        const catan = await juego('Catan');
+        const poner = (dificultad) =>
+            sequelize.query('UPDATE juego SET dificultad = :dificultad WHERE id = :id', {
+                replacements: { dificultad, id: catan.id }
+            });
+        await expect(poner('Intermedio')).rejects.toEqual(esCheck('juego_dificultad_valida'));
+        for (const valida of ['FACIL', 'MEDIO', 'MEDIO_DIFICIL', 'DIFICIL', null]) await poner(valida);
+    });
+
+    test('la base rechaza un tipo de categoría fuera de la lista o vacío', async () => {
+        const insertar = (tipo) =>
+            sequelize.query(
+                `INSERT INTO categoria (nombre, tipo, "createdAt", "updatedAt") VALUES ('Tipo raro', :tipo, now(), now())`,
+                { replacements: { tipo } }
+            );
+        await expect(insertar('GENERO')).rejects.toEqual(esCheck('categoria_tipo_valido'));
+        await expect(insertar(null)).rejects.toEqual(expect.objectContaining({ name: 'SequelizeDatabaseError' }));
+    });
+
+    test('la base rechaza una edad fuera de 0 a 99 y un tiempo mínimo mayor que el máximo', async () => {
+        const catan = await juego('Catan'); // tiempo_partida 90
+        await expect(sequelize.query(`UPDATE juego SET edad_minima = 100 WHERE id = ${catan.id}`)).rejects.toEqual(
+            esCheck('juego_edad_minima_valida')
+        );
+        await expect(
+            sequelize.query(`UPDATE juego SET tiempo_partida_min = 91 WHERE id = ${catan.id}`)
+        ).rejects.toEqual(esCheck('juego_tiempo_min_valido'));
+        await expect(
+            sequelize.query(`UPDATE juego SET descripcion = repeat('x', 1001) WHERE id = ${catan.id}`)
+        ).rejects.toEqual(esCheck('juego_descripcion_largo'));
+    });
+});

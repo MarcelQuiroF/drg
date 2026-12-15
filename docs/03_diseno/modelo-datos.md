@@ -95,6 +95,7 @@ erDiagram
     categoria {
         int id PK
         varchar nombre
+        varchar tipo
     }
     cliente {
         int id PK
@@ -243,6 +244,10 @@ erDiagram
         int tiempo_partida
         varchar enlace "NULL"
         int tamano_id FK "NULL"
+        text descripcion "NULL"
+        varchar dificultad "NULL"
+        smallint edad_minima "NULL"
+        int tiempo_partida_min "NULL"
     }
     juego_categoria {
         int juego_id PK,FK
@@ -284,6 +289,7 @@ erDiagram
         numeric precio
         bool estado
         varchar imagen "NULL"
+        text descripcion "NULL"
     }
     producto_categoria {
         int producto_id PK,FK
@@ -335,9 +341,9 @@ erDiagram
 
 | Tabla | Para qué | Notas |
 |-------|----------|-------|
-| `categoria` | Categorías de productos y de juegos | Una sola tabla para los dos |
-| `producto` | Comida y bebida | `zona`: `COCINA` o `CAFETERIA` (lista cerrada desde #32: `CHECK producto_zona_valida` en la base e `isIn` en el modelo; antes texto libre, con `Barra`, `Cocina`…). Tiene **dos** booleanos, `activado` y `estado`, sin un propósito claro (#53) |
-| `juego` | Juegos de mesa | `tamano_id`: su tamaño, del que sale el precio del préstamo (#37, ADR-007); todavía admite nulos (pasa a obligatorio en el paso 4 del ADR). `precio`: el precio propio de antes de #37, ahora opcional y **sin uso** (el código no lo lee ni lo escribe; se borra en el paso 4). Jugadores mínimo y máximo, `tiempo_partida` en minutos (obligatorio, #28), `enlace` a las reglas |
+| `categoria` | Categorías de productos (el menú) y de juegos (los géneros) | Una sola tabla para los dos, separada por `tipo`: `JUEGO` o `PRODUCTO`, obligatorio (`CHECK categoria_tipo_valido`, #216, D5 de #213). Un juego solo lleva categorías `JUEGO` y un producto solo `PRODUCTO`: lo validan los servicios y la importación por Excel (400). La migración clasificó las que ya existían por su uso; una usada por juegos y productos a la vez quedó como `PRODUCTO` y sus juegos pasaron a una copia de tipo `JUEGO` con el mismo nombre |
+| `producto` | Comida y bebida | `zona`: `COCINA` o `CAFETERIA` (lista cerrada desde #32: `CHECK producto_zona_valida` en la base e `isIn` en el modelo; antes texto libre, con `Barra`, `Cocina`…). Tiene **dos** booleanos, `activado` y `estado`, sin un propósito claro (#53). `descripcion` opcional, hasta 1000 caracteres (`CHECK producto_descripcion_largo`), para el menú de la landing (RF-68, #216) |
+| `juego` | Juegos de mesa | `tamano_id`: su tamaño, del que sale el precio del préstamo (#37, ADR-007); todavía admite nulos (pasa a obligatorio en el paso 4 del ADR). `precio`: el precio propio de antes de #37, ahora opcional y **sin uso** (el código no lo lee ni lo escribe; se borra en el paso 4). Jugadores mínimo y máximo, `tiempo_partida` en minutos (obligatorio, #28; desde #216 es el tiempo **máximo**), `enlace` a las reglas. Campos de la landing (RF-37, #216), todos opcionales: `descripcion` (hasta 1000 caracteres, `CHECK juego_descripcion_largo`), `dificultad` (`FACIL`, `MEDIO`, `MEDIO_DIFICIL` o `DIFICIL`, las de la landing; `NULL` = por confirmar; `CHECK juego_dificultad_valida`), `edad_minima` (0 a 99, `CHECK juego_edad_minima_valida`) y `tiempo_partida_min` (al menos 1 y no mayor que `tiempo_partida`, `CHECK juego_tiempo_min_valido`) |
 | `tamano_juego` | Tamaños de juego (RF-57, #37): el precio del préstamo y el color de la etiqueta del local | `nombre` `varchar(50)` único sin distinguir mayúsculas (índice `tamano_juego_nombre_unico` sobre `lower(nombre)`), `precio` `numeric(10,2)` (`CHECK tamano_juego_precio_no_negativo`), `color` `#RRGGBB` (`CHECK tamano_juego_color_hex`) y `activo`. Sin borrado lógico: se desactiva, y no se puede desactivar mientras tenga juegos (D1, 409). Cambiar su precio no toca las órdenes: cada préstamo guarda el suyo en `contenedor_juego.precio_unitario` |
 | `producto_categoria`, `juego_categoria` | Relación N a N con `categoria` | Clave primaria compuesta y **sin** borrado lógico: quitar una categoría borra la fila, así que se puede volver a asignar (#78) |
 
@@ -439,7 +445,7 @@ Las diferencias encontradas en #11 y en las pruebas (T4, T11, C2, C3) se resolvi
 | `orden.finalizado`, `asistencia.aprobado` | Por defecto `true` en la base y `false` en el modelo | la base (migración) | `DEFAULT false` |
 | Claves foráneas de `asistencia`, de los ítems de venta y de `reserva` | `ON DELETE CASCADE` | la base (migración) | `RESTRICT` (sección 4) |
 
-Siguen sin lista de valores en la base `asistencia.estado`, `contenedor_transaccion.tipo` y `empleado.rol` (texto libre). La app valida `estado`, `tipo` (#21; desde #36 en el único flujo de cobro, que también rechaza un tipo repetido en un mismo cobro) y `rol` (#109). `producto.zona` tiene un `CHECK` desde #32 (migración `20261125180000-cerrar-zonas-de-producto`, que normalizó los datos viejos). Los `CHECK` de #36 (`orden_cobrada_con_fecha`, `contenedor_transaccion_con_cobro`, `cobro_item_un_item` y `cobro_item_cantidad_positiva`) están en la base; el modelo `CobroItem` valida además `cantidad ≥ 1` para responder 400 en lugar de 500. Los de `tamano_juego` (#37: precio ≥ 0 y color `#RRGGBB`) también: el modelo `TamanoJuego` valida lo mismo, más hasta 2 decimales en el precio, y el índice único del nombre se responde como 409 `TAMANO_DUPLICADO`.
+Siguen sin lista de valores en la base `asistencia.estado`, `contenedor_transaccion.tipo` y `empleado.rol` (texto libre). La app valida `estado`, `tipo` (#21; desde #36 en el único flujo de cobro, que también rechaza un tipo repetido en un mismo cobro) y `rol` (#109). `producto.zona` tiene un `CHECK` desde #32 (migración `20261125180000-cerrar-zonas-de-producto`, que normalizó los datos viejos). Los `CHECK` de #36 (`orden_cobrada_con_fecha`, `contenedor_transaccion_con_cobro`, `cobro_item_un_item` y `cobro_item_cantidad_positiva`) están en la base; el modelo `CobroItem` valida además `cantidad ≥ 1` para responder 400 en lugar de 500. Los de `tamano_juego` (#37: precio ≥ 0 y color `#RRGGBB`) también: el modelo `TamanoJuego` valida lo mismo, más hasta 2 decimales en el precio, y el índice único del nombre se responde como 409 `TAMANO_DUPLICADO`. Los de #216 (`juego_dificultad_valida`, `juego_edad_minima_valida`, `juego_tiempo_min_valido`, `juego_descripcion_largo`, `producto_descripcion_largo` y `categoria_tipo_valido`) también: los modelos `Juego`, `Producto` y `Categoria` validan lo mismo (400), y la regla del tiempo mínimo es una validación del modelo para que corra también cuando solo cambia `tiempo_partida`. Las listas están en `config/catalogo.js`.
 
 ## 6. Próximos cambios previstos
 

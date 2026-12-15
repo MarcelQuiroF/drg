@@ -327,7 +327,7 @@ describe('Importación de juegos por Excel (D2: columna tamano con el nombre)', 
     let tamanoImportacion;
 
     beforeAll(async () => {
-        categoriaId = (await admin.post('/categorias').send({ nombre: 'Importados' })).body.id;
+        categoriaId = (await admin.post('/categorias').send({ nombre: 'Importados', tipo: 'JUEGO' })).body.id;
         tamanoImportacion = await crearTamano({ nombre: 'Importable', precio: 17 });
     });
 

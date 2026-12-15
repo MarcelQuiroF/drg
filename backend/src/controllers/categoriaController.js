@@ -3,12 +3,12 @@ const httpCodes = require('../utils/httpCodes');
 
 async function crear(req, res, next) {
     try {
-        const { nombre } = req.body;
+        const { nombre, tipo } = req.body;
         if (!nombre) {
             return res.status(httpCodes.BAD_REQUEST.code).json({ message: 'El nombre es obligatorio.' });
         }
 
-        const nuevaCategoria = await categoriaService.crearCategoria({ nombre });
+        const nuevaCategoria = await categoriaService.crearCategoria({ nombre, tipo });
         res.status(httpCodes.CREATED.code).json(nuevaCategoria);
     } catch (error) {
         next(error);
@@ -17,7 +17,7 @@ async function crear(req, res, next) {
 
 async function listar(req, res, next) {
     try {
-        const categorias = await categoriaService.listarCategorias();
+        const categorias = await categoriaService.listarCategorias(req.query.tipo);
         res.status(httpCodes.OK.code).json(categorias);
     } catch (error) {
         next(error);

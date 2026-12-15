@@ -1,6 +1,7 @@
 'use strict';
 const { largoMaximo } = require('../utils/largoMaximo');
 const { ZONAS_PRODUCTO, normalizarZona } = require('../config/zonasProducto');
+const { LARGO_DESCRIPCION } = require('../config/catalogo');
 
 module.exports = (sequelize, DataTypes) => {
     const Producto = sequelize.define(
@@ -32,7 +33,16 @@ module.exports = (sequelize, DataTypes) => {
                 }
             },
             estado: { type: DataTypes.BOOLEAN, defaultValue: true },
-            imagen: DataTypes.STRING
+            imagen: DataTypes.STRING,
+            // Descripción para el menú de la landing (#216, RF-68), por ejemplo los ingredientes
+            descripcion: {
+                type: DataTypes.TEXT,
+                allowNull: true,
+                set(valor) {
+                    this.setDataValue('descripcion', typeof valor === 'string' && valor.trim() === '' ? null : valor);
+                },
+                validate: { ...largoMaximo(LARGO_DESCRIPCION, 'La descripción') }
+            }
         },
         {
             tableName: 'producto',

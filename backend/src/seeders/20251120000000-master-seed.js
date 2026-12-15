@@ -29,7 +29,13 @@ const MESAS = [
     { nombre: 'Mesa 3 (Sillones)', numero: 3, piso: 1, cantidadMinima: 4, cantidadMaxima: 6 }
 ];
 
-const CATEGORIAS = ['Estrategia', 'Party Games', 'Cafetería', 'Comida'];
+// Con su tipo (#216): un juego solo lleva categorías JUEGO y un producto solo PRODUCTO
+const CATEGORIAS = [
+    { nombre: 'Estrategia', tipo: 'JUEGO' },
+    { nombre: 'Party Games', tipo: 'JUEGO' },
+    { nombre: 'Cafetería', tipo: 'PRODUCTO' },
+    { nombre: 'Comida', tipo: 'PRODUCTO' }
+];
 
 // Tamaños de juego (#37): el precio del préstamo sale del tamaño. Son de DEMOSTRACIÓN, con los precios
 // que ya tenían los juegos del seed. ⚠ Los tamaños reales (nombre, precio y color de la etiqueta) los
@@ -199,14 +205,7 @@ module.exports = {
                 transaction
             );
 
-            const categorias = porNombre(
-                await insertar(
-                    queryInterface,
-                    'categoria',
-                    CATEGORIAS.map((nombre) => ({ nombre })),
-                    transaction
-                )
-            );
+            const categorias = porNombre(await insertar(queryInterface, 'categoria', CATEGORIAS, transaction));
 
             const tamanos = porNombre(
                 await insertar(
@@ -364,7 +363,11 @@ module.exports = {
                 { nombre: { [Op.in]: TAMANOS.map((t) => t.nombre) } },
                 opciones
             );
-            await queryInterface.bulkDelete('categoria', { nombre: { [Op.in]: CATEGORIAS } }, opciones);
+            await queryInterface.bulkDelete(
+                'categoria',
+                { nombre: { [Op.in]: CATEGORIAS.map((c) => c.nombre) } },
+                opciones
+            );
             await queryInterface.bulkDelete('mesa', { nombre: { [Op.in]: MESAS.map((m) => m.nombre) } }, opciones);
             await queryInterface.bulkDelete('piso', { nombre: { [Op.in]: PISOS.map((p) => p.nombre) } }, opciones);
         });
