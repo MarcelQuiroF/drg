@@ -211,6 +211,7 @@ Desde #36 no existe el módulo `/pagos` (`GET`, `POST /pagos` y `DELETE /pagos/:
 | GET | `/puntos/clientes/:id/movimientos` | `puntos.ver` | ✅ | ❌ | ❌ | ❌ | ❌ | Historial de un cliente (#175) |
 | GET | `/puntos/operaciones` | `puntos.ver` | ✅ | ❌ | ❌ | ❌ | ❌ | Control de operaciones del personal (#175) |
 | POST | `/publico/puntos` | 🌐 público | 🌐 | 🌐 | 🌐 | 🌐 | 🌐 | Consulta del saldo para la PWA del cliente. Solo devuelve el saldo; límite de 30 consultas por minuto por IP y 6 por IP y número (⚠ valores de prueba) (#170) |
+| GET | `/publico/catalogo` | 🌐 público | 🌐 | 🌐 | 🌐 | 🌐 | 🌐 | Juegos y menú activos para la landing, solo lectura y con una lista fija de campos; límite de 120 consultas por minuto por IP (⚠ valor de prueba) (#218) |
 
 ### Comandas
 

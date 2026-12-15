@@ -20,3 +20,6 @@ process.env.JWT_EXPIRATION = '1h';
 
 // El seed se niega a correr sin permiso explícito (#188); las pruebas lo cargan en cada archivo.
 process.env.PERMITIR_SEED = '1';
+
+// Origen de la landing para las pruebas del catálogo público (#218): es el único que recibe CORS en esa ruta.
+process.env.LANDING_ORIGINS = 'https://landing.example';

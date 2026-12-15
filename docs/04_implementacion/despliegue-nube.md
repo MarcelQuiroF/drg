@@ -248,9 +248,12 @@ unset CLAVE_DB
 | `JWT_SECRET` | 64 caracteres al azar, **generados en el servidor** | Firma las sesiones. Es obligatoria. Quien la conozca puede fabricar tokens: nunca pasa por el repo ni por un chat. |
 | `JWT_EXPIRATION` | `8h` (un turno) | Es el valor por defecto; aquí queda a la vista. |
 | `CORS_ORIGINS` | **vacía** (no se escribe) | Ver abajo. |
+| `LANDING_ORIGINS` | el origen de la landing (se llena al publicar #219) | Solo la ruta del catálogo lo acepta. Ver abajo. |
 | `PORT` | `3000` | Nginx le hace proxy a este puerto, que **no se abre** en ningún firewall. |
 
 **`CORS_ORIGINS`.** Con este despliegue **no hace falta**: el sistema y la PWA llaman a la API desde su propio origen (Nginx le pasa cada subdominio a la misma app), y CORS solo interviene cuando *otro* origen llama a la API. Sin la variable, solo se aceptan `localhost` y `127.0.0.1`, que en el servidor no sirven a nadie de afuera: es lo más seguro. Si algún día otro sitio tiene que llamar a la API desde el navegador (la landing con datos de la API, o una app web aparte), se agrega **solo ese origen**, completo y sin ruta: `CORS_ORIGINS=https://puntos.midominio.example`. Un valor mal escrito (con ruta, con `*`) detiene el arranque con un mensaje claro, a propósito.
+
+**`LANDING_ORIGINS`.** La landing se publica en Cloudflare Pages, o sea en **otro origen** que la API, y lee los juegos y el menú de `GET /api/v1/publico/catalogo` (#218). Para eso el navegador exige que la API acepte ese origen. Se hace con una variable **aparte** de `CORS_ORIGINS` a propósito: `LANDING_ORIGINS` solo vale para esa ruta, así que el sitio de la landing (que es público y lo puede alterar cualquiera que logre cambiar su código) **no** podría llamar al login ni al resto de la API desde un navegador. Se escribe el origen completo y sin ruta, y puede ser más de uno si hace falta la dirección `pages.dev` de las vistas previas: `LANDING_ORIGINS=https://midominio.example`. Mientras no se publique la landing (#219) queda **vacía**.
 
 `backend/.env` está en `.gitignore`. **No se copia al repo ni se pega en una conversación.**
 
@@ -323,7 +326,7 @@ NGX
 | Zona | Dónde se usa | Valor | Porqué |
 |------|--------------|-------|--------|
 | `drg_login` | `/api/v1/auth/` | 10 por minuto por IP, con ráfaga de 10 | Un empleado inicia sesión pocas veces al día; todo el personal del café comparte **una sola IP pública**, así que no puede ser muy bajo. |
-| `drg_publico` | `/api/v1/publico/puntos` | 60 por minuto por IP, con ráfaga de 20 | La app ya limita a 30 por minuto por IP y 6 por IP y número; Nginx es el techo grueso. ⚠ Los celulares con datos móviles pueden compartir IP (CGNAT): si clientes reales reciben 429, se sube. |
+| `drg_publico` | `/api/v1/publico/puntos` y `/api/v1/publico/catalogo` | 60 por minuto por IP, con ráfaga de 20 | La app ya limita a 30 por minuto por IP y 6 por IP y número en la consulta de saldo, y 120 por minuto por IP en el catálogo; Nginx es el techo grueso. ⚠ Los celulares con datos móviles pueden compartir IP (CGNAT): si clientes reales reciben 429, se sube. |
 | `drg_api` | el resto de `/api/v1/` | 30 por segundo por IP, con ráfaga de 60 | Muy por encima del uso humano de un POS; solo frena a un script. |
 
 ⚠ Todos son **valores técnicos de prueba**, no reglas del negocio: se ajustan mirando el uso real (`sudo grep ' 429 ' /var/log/nginx/access.log`).
@@ -480,6 +483,17 @@ server {
         include snippets/drg-proxy.conf;
     }
 
+    # Catálogo público de la landing (#218): anónima, solo lectura. Tiene su propio límite (el de la
+    # zona pública, no el del POS) y solo deja pasar GET. Nginx no cachea ni agrega cabeceras: el
+    # Cache-Control, el ETag y el CORS los pone la app (LANDING_ORIGINS), y un add_header aquí duplicaría
+    # el Strict-Transport-Security del servidor.
+    location = /api/v1/publico/catalogo {
+        limit_req zone=drg_publico burst=20 nodelay;
+        limit_except GET HEAD { deny all; }
+        proxy_pass http://127.0.0.1:3000;
+        include snippets/drg-proxy.conf;
+    }
+
     location /api/v1/ {
         limit_req zone=drg_api burst=60 nodelay;
         proxy_pass http://127.0.0.1:3000;
@@ -569,8 +583,9 @@ Configuración del proyecto en Pages (⚠ aún no probada: se completa cuando la
 | Cabeceras de seguridad | Archivo `landing/public/_headers` (Pages lo lee solo): `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` y la CSP. ⚠ La CSP se define mirando la landing en el navegador antes de ponerla |
 
 - **Dominio:** en el proyecto de Pages, *Custom domains → Set up a domain*. Pages crea el registro `CNAME` solo (sección 2). Cada merge a `main` que toque `landing/**` publica una versión nueva; cada PR genera una vista previa.
-- **Datos del catálogo:** la landing lee los juegos y el menú de la API (`GET /api/v1/publico/catalogo`, #218), no de archivos Excel. Como la landing y la API quedan en orígenes distintos, la API tiene que aceptar el origen de la landing: `CORS_ORIGINS=https://midominio.example` en el `.env` (sección 4.5). Hoy esa variable va vacía a propósito; se llena cuando se publique #219.
-- **Nginx:** #218 agrega al bloque de `drg.` el `location` de la ruta pública del catálogo (con su límite de ritmo, como el de `/api/v1/publico/puntos`). Hasta entonces la guía no lo trae.
+- **Datos del catálogo:** la landing lee los juegos y el menú de la API (`GET /api/v1/publico/catalogo`, #218), no de archivos Excel. Como la landing y la API quedan en orígenes distintos, la API tiene que aceptar el origen de la landing: `LANDING_ORIGINS=https://midominio.example` en el `.env` (sección 4.5; **no** `CORS_ORIGINS`, que sigue vacía). Esa variable va vacía hasta que se publique #219.
+- **Nginx:** el bloque de `drg.` (sección 7.2) ya trae el `location = /api/v1/publico/catalogo`, con el límite de la zona pública (`drg_publico`) y solo `GET`. Si el servidor se armó con una versión anterior de esta guía, hay que agregarlo y recargar Nginx (`sudo nginx -t && sudo systemctl reload nginx`).
+- **Probar que el CORS quedó bien:** `curl -i -H 'Origin: https://midominio.example' https://drg.midominio.example/api/v1/publico/catalogo` tiene que traer `access-control-allow-origin: https://midominio.example`. Con otro `Origin` no debe traerlo.
 - ⚠ pendiente de definir con el dueño: de quién es la cuenta de Cloudflare que aloja Pages y el dominio (como el proveedor del servidor, sección 0).
 
 ### 7.4 La PWA
