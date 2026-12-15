@@ -16,6 +16,7 @@ Qué es un ADR y cómo se escribe: ver [`../README.md`](../README.md#adr-archite
 | [010](010-despliegue-internet.md) | Despliegue accesible desde internet en un servidor en la nube (reemplaza al ADR-003) | Aceptado |
 | [011](011-historial-de-puntos.md) | Historial de movimientos de puntos (Dragomonedas) y asignación fuera del cobro | Propuesto |
 | [012](012-pwa-del-personal.md) | PWA del personal para meseros, cocina y cafetería (reemplaza al ADR-005) | Propuesto |
+| [013](013-landing-en-el-repo.md) | La landing entra al repo como un proyecto aparte, se publica en Cloudflare Pages y lee el catálogo del sistema | Propuesto |
 
 Los ADR 001 a 008 se escribieron en la issue #10, uno por PR, y Marcelo los aprobó el 25/11/2026 (#91). Un ADR nuevo entra como **Propuesto**. Cuando Marcelo lo aprueba en la revisión del PR, el estado se cambia a **Aceptado** (en el ADR y en esta tabla) antes del merge.
 

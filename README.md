@@ -78,7 +78,7 @@ Proyecto iniciado en equipo en la Universidad Católica Boliviana "San Pablo" (T
 | Integrante | Aporte en el proyecto original |
 |------------|--------------------------------|
 | Marcelo Gabriel Quiroga Fernandez | Backend (API, base de datos y lógica de negocio), Data Warehouse / Power BI y documentación |
-| Alex Ricardo Quispe Estrada | Frontend: diseño e interfaz |
+| Alex Ricardo Quispe Estrada | Frontend: diseño e interfaz; autor de la landing pública (`landing/`) |
 | Mateo Nair Caba Mercado | App Android para meseros y documentación |
 | Rolando Antonio Cuellar Cassab | Apoyo en Data Warehouse / Power BI y presentaciones |
 

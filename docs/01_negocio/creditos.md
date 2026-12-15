@@ -22,6 +22,8 @@ Desde noviembre de 2026, **Marcelo Quiroga continúa el proyecto en solitario** 
 | **Mateo Nair Caba Mercado** | **App Android** para meseros, compatible con la API (su código fuente se perdió) y documentación |
 | **Rolando Antonio Cuellar Cassab** | Se sumó en la etapa de Data Warehouse / Power BI; apoyo en las presentaciones de avance |
 
+**La landing pública** (la página con el catálogo de juegos y el menú del café) es obra de Alex Ricardo Quispe Estrada, hecha en su propio repositorio (`MesaDragonLP`). Desde diciembre de 2026 entra a este repositorio, en la carpeta `landing/`, **conservando sus commits** (ADR-013), y Alex sigue figurando como su autor. Marcelo tiene su permiso y el del dueño para integrarla.
+
 Los requerimientos, los casos de uso y los documentos de las materias los armaron en conjunto Alex, Mateo y Marcelo.
 
 ## Continuación en solitario (desde noviembre de 2026)
