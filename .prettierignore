@@ -6,6 +6,9 @@
 *.yml
 *.yaml
 
+# La landing (React + TSX, ADR-013) se valida con build y tsc dentro de landing/
+landing/
+
 # Generados o de terceros
 package-lock.json
 node_modules/
