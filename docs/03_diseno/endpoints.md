@@ -397,6 +397,8 @@ Gestión del catálogo de comidas, bebidas y consumibles del establecimiento. Re
 ```
 
 * `categorias` (opcional): ids de categorías. El producto y sus categorías se guardan en una sola transacción: si una categoría no existe responde **400** y no se crea el producto (#78). Un id repetido se guarda una sola vez.
+* Las categorías tienen que ser de **tipo `PRODUCTO`** (#216): una de juegos responde **400** *"La categoría "Cooperativo" es de juegos: un producto solo puede tener categorías de productos."* y no se crea el producto. Lo mismo al editar.
+* `descripcion` (opcional, #216, RF-68): texto para el menú de la landing (por ejemplo, los ingredientes), hasta 1000 caracteres; más → **400**. Un texto vacío se guarda como `null`. Se puede cambiar con `PUT`. Las respuestas de productos la traen (`null` si no tiene).
 
 
 * **Respuesta Exitosa (201 Created):**
@@ -471,6 +473,17 @@ Administración de la ludoteca disponible para préstamo y consumo en salón.
 
 **Precio por tamaño (#37, RF-57, ADR-007).** Un juego no tiene precio propio: tiene un **tamaño** (`tamano_id`) y el precio del préstamo es el de su tamaño. Las respuestas traen el tamaño (`tamano`: `id`, `nombre`, `precio`, `color`, `activo`) y siguen trayendo `precio`, que ahora es **de solo lectura**: es `tamano.precio`. Los tamaños se administran en [Tamaños de juego](#tamaños-de-juego-apiv1tamanos-juego), al final de este módulo.
 
+**Campos de la landing (#216, RF-37).** Todos opcionales, en `POST` y `PUT`, y las respuestas los traen (`null` si no tienen):
+
+| Campo | Qué es | Regla (400 si no se cumple) |
+|-------|--------|-----------------------------|
+| `descripcion` | Texto para la ficha del juego en la landing | Hasta 1000 caracteres |
+| `dificultad` | Qué tan difícil es | `FACIL`, `MEDIO`, `MEDIO_DIFICIL` o `DIFICIL` (las de la landing). Se guarda normalizada: `"Medio-difícil"` → `MEDIO_DIFICIL`. `null` o `""` = por confirmar |
+| `edad_minima` | Edad mínima recomendada, en años | Entero de 0 a 99 (`"8+"` → 400) |
+| `tiempo_partida_min` | Duración mínima de una partida, en minutos | Entero ≥ 1 y no mayor que `tiempo_partida`, que pasa a ser el **máximo**. También responde 400 un `PUT` que baja `tiempo_partida` por debajo del mínimo guardado |
+
+Un texto vacío en cualquiera de ellos se guarda como `null`. Las categorías de un juego (`Categoria`) traen su `tipo`, y tienen que ser de **tipo `JUEGO`**: una de productos responde **400** *"La categoría "Pizzas" es de productos: un juego solo puede tener categorías de juegos."* y no se guarda nada.
+
 ### Listar Todos los Juegos
 
 * **Ruta:** `GET /api/v1/juegos`
@@ -489,7 +502,11 @@ Administración de la ludoteca disponible para préstamo y consumo en salón.
     "activado": true,
     "imagen": "catan.png",
     "enlace": "https://...",
-    "Categoria": [{ "id": 1, "nombre": "Estrategia" }],
+    "descripcion": "Coloniza la isla de Catan comerciando recursos.",
+    "dificultad": "MEDIO",
+    "edad_minima": 10,
+    "tiempo_partida_min": 60,
+    "Categoria": [{ "id": 1, "nombre": "Estrategia", "tipo": "JUEGO" }],
     "tamano": { "id": 3, "nombre": "Grande", "precio": "25.00", "color": "#C62828", "activo": true }
   }
 ]
@@ -533,6 +550,10 @@ Administración de la ludoteca disponible para préstamo y consumo en salón.
   "jugadores_min": 3,
   "jugadores_max": 6,
   "tiempo_partida": 30,
+  "tiempo_partida_min": 20,
+  "dificultad": "FACIL",
+  "edad_minima": 8,
+  "descripcion": "Adivina la carta a partir de una pista.",
   "categorias": [2, 4]
 }
 
@@ -555,9 +576,13 @@ Administración de la ludoteca disponible para préstamo y consumo en salón.
   "jugadores_max": 6,
   "tiempo_partida": 30,
   "activado": true,
+  "tiempo_partida_min": 20,
+  "dificultad": "FACIL",
+  "edad_minima": 8,
+  "descripcion": "Adivina la carta a partir de una pista.",
   "Categoria": [
-    { "id": 2, "nombre": "Familiar" },
-    { "id": 4, "nombre": "Party" }
+    { "id": 2, "nombre": "Familiar", "tipo": "JUEGO" },
+    { "id": 4, "nombre": "Party", "tipo": "JUEGO" }
   ],
   "tamano": { "id": 2, "nombre": "Mediano", "precio": "15.00", "color": "#1E88E5", "activo": true }
 }
@@ -1236,7 +1261,7 @@ Ajustes operativos globales del negocio y parámetros de penalizaciones. Requier
 
 ## 10. Módulo de Categorías (`/api/v1/categorias`)
 
-Clasificación del catálogo de productos y juegos disponibles.
+Clasificación del catálogo de productos y juegos disponibles. Desde #216 cada categoría tiene un **`tipo`**: `JUEGO` (los géneros de los juegos) o `PRODUCTO` (las categorías del menú). Un juego solo acepta categorías `JUEGO` y un producto solo `PRODUCTO`.
 
 ### Listar Todas las Categorías
 
@@ -1244,17 +1269,21 @@ Clasificación del catálogo de productos y juegos disponibles.
 
 * **Acceso:** **Público (Sin Token)**
 
+* **Filtro (opcional, #216):** `?tipo=JUEGO` o `?tipo=PRODUCTO` (sin importar mayúsculas). Sin el parámetro devuelve todas. Otro valor → **400** *"El tipo tiene que ser JUEGO o PRODUCTO."*
+
 * **Respuesta Exitosa (200 OK):**
 ```json
 [
 {
 "id": 1,
 "nombre": "Comida Rápida",
+"tipo": "PRODUCTO",
 "createdAt": "2026-05-27T12:00:00.000Z"
 },
 {
 "id": 2,
 "nombre": "Estrategia",
+"tipo": "JUEGO",
 "createdAt": "2026-05-27T12:00:00.000Z"
 }
 ]
@@ -1267,15 +1296,18 @@ Clasificación del catálogo de productos y juegos disponibles.
 * **Cuerpo de la Solicitud (JSON):**
   ```json
   {
-    "nombre": "Bebidas Calientes"
+    "nombre": "Bebidas Calientes",
+    "tipo": "PRODUCTO"
   }
 
+* `tipo` (#216): `JUEGO` o `PRODUCTO`, sin importar mayúsculas; otro valor → **400**. **Si no viene, crea una de `PRODUCTO`**: el panel todavía no lo manda y así sigue funcionando hasta #220, que lo enviará siempre.
 
 * **Respuesta Exitosa (201 Created):**
 ```json
 {
   "id": 3,
   "nombre": "Bebidas Calientes",
+  "tipo": "PRODUCTO",
   "updatedAt": "2026-05-27T14:30:00.000Z",
   "createdAt": "2026-05-27T14:30:00.000Z"
 }
@@ -2031,7 +2063,7 @@ Cada importación corre dentro de una **transacción**: si una fila tiene un err
 * **Ruta:** `POST /api/v1/importacion/productos`
 * **Acceso:** `ADMIN`
 * **Cuerpo:** `multipart/form-data` con el archivo en el campo `archivoExcel`.
-* **Columnas del Excel:** `nombre`, `zona`, `precio`, `imagen`, `categoria_id`. Obligatorias: `nombre`, `precio` (acepta 0) y `categoria_id`, que tiene que existir. `zona`: `COCINA` o `CAFETERIA`, sin importar mayúsculas, espacios ni tildes (#32); otra zona → `400` *"La zona "Barra" de la fila 3 no es válida: use COCINA o CAFETERIA."* y no se importa ninguna fila.
+* **Columnas del Excel:** `nombre`, `zona`, `precio`, `imagen`, `categoria_id`. Obligatorias: `nombre`, `precio` (acepta 0) y `categoria_id`, que tiene que existir y ser de tipo `PRODUCTO` (#216; una de juegos → `400` *"La categoría con ID 4 ("Estrategia") es de juegos; use una de productos (Fila 2)."*). `zona`: `COCINA` o `CAFETERIA`, sin importar mayúsculas, espacios ni tildes (#32); otra zona → `400` *"La zona "Barra" de la fila 3 no es válida: use COCINA o CAFETERIA."* y no se importa ninguna fila.
 * **Respuesta Exitosa (200 OK):**
 ```json
 {
@@ -2050,7 +2082,7 @@ Cada importación corre dentro de una **transacción**: si una fila tiene un err
 * **Ruta:** `POST /api/v1/importacion/juegos`
 * **Acceso:** `ADMIN`
 * **Cuerpo:** `multipart/form-data` con el archivo en el campo `archivoExcel`.
-* **Columnas del Excel:** `nombre`, `tamano`, `jugadores_min`, `jugadores_max`, `tiempo_partida`, `enlace`, `imagen`, `categoria_id`. Obligatorias: `nombre`, `tamano`, `jugadores_min`, `jugadores_max` y `categoria_id`.
+* **Columnas del Excel:** `nombre`, `tamano`, `jugadores_min`, `jugadores_max`, `tiempo_partida`, `enlace`, `imagen`, `categoria_id`. Obligatorias: `nombre`, `tamano`, `jugadores_min`, `jugadores_max` y `categoria_id`, que tiene que ser de tipo `JUEGO` (#216; una de productos → `400` con la fila, como en productos). Las plantillas todavía no traen los campos de la landing (descripción, dificultad, edad y tiempo mínimo).
 * **`tamano` (#37, D2):** el **nombre** del tamaño (por ejemplo `Mediano`), sin distinguir mayúsculas ni espacios sobrantes; el precio del juego sale de ahí. Un tamaño que no existe o está desactivado → `400` con la fila (*"El tamaño "Enorme" de la fila 3 no existe."*).
 * **Planilla vieja:** si alguna fila trae la columna `precio`, responde `400` y explica que el precio ahora sale del tamaño (antes, si faltaba el precio se guardaba 0).
 * **Respuesta Exitosa (200 OK):**
