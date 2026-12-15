@@ -1,5 +1,9 @@
 'use strict';
 const { largoMaximo } = require('../utils/largoMaximo');
+const { DIFICULTADES_JUEGO, LARGO_DESCRIPCION, normalizarConstante } = require('../config/catalogo');
+
+// Un texto vacío (lo que manda un <select> en "por confirmar" o un campo borrado) se guarda como null
+const vacioANulo = (valor) => (typeof valor === 'string' && valor.trim() === '' ? null : valor);
 
 module.exports = (sequelize, DataTypes) => {
     const Juego = sequelize.define(
@@ -44,11 +48,72 @@ module.exports = (sequelize, DataTypes) => {
             enlace: {
                 type: DataTypes.STRING,
                 allowNull: true
+            },
+            // Campos de la landing (#216, RF-37). Todos opcionales; la base tiene los mismos CHECK.
+            descripcion: {
+                type: DataTypes.TEXT,
+                allowNull: true,
+                set(valor) {
+                    this.setDataValue('descripcion', vacioANulo(valor));
+                },
+                validate: { ...largoMaximo(LARGO_DESCRIPCION, 'La descripción') }
+            },
+            // Lista cerrada; null = "por confirmar". Se guarda normalizada: 'Medio-difícil' → 'MEDIO_DIFICIL'
+            dificultad: {
+                type: DataTypes.STRING(20),
+                allowNull: true,
+                set(valor) {
+                    this.setDataValue('dificultad', normalizarConstante(vacioANulo(valor)));
+                },
+                validate: {
+                    isIn: {
+                        args: [DIFICULTADES_JUEGO],
+                        msg: `La dificultad tiene que ser ${DIFICULTADES_JUEGO.join(', ')} o vacía (por confirmar).`
+                    }
+                }
+            },
+            edad_minima: {
+                type: DataTypes.SMALLINT,
+                allowNull: true,
+                set(valor) {
+                    this.setDataValue('edad_minima', vacioANulo(valor));
+                },
+                validate: {
+                    isInt: { msg: 'La edad mínima tiene que ser un número entero de años.' },
+                    min: { args: [0], msg: 'La edad mínima va de 0 a 99 años.' },
+                    max: { args: [99], msg: 'La edad mínima va de 0 a 99 años.' }
+                }
+            },
+            // Duración mínima de una partida, en minutos; tiempo_partida es la máxima
+            tiempo_partida_min: {
+                type: DataTypes.INTEGER,
+                allowNull: true,
+                set(valor) {
+                    this.setDataValue('tiempo_partida_min', vacioANulo(valor));
+                },
+                validate: {
+                    isInt: { msg: 'El tiempo mínimo de partida tiene que ser un número entero de minutos.' },
+                    min: { args: [1], msg: 'El tiempo mínimo de partida tiene que ser de al menos 1 minuto.' }
+                }
             }
         },
         {
             tableName: 'juego',
-            paranoid: true
+            paranoid: true,
+            validate: {
+                // Validación del modelo y no del campo: corre también cuando solo cambia tiempo_partida
+                // (bajar el máximo por debajo del mínimo daría 500 por el CHECK juego_tiempo_min_valido)
+                tiempoMinimoNoSuperaAlMaximo() {
+                    const minimo = this.tiempo_partida_min;
+                    const maximo = this.tiempo_partida;
+                    if (minimo == null || maximo == null) return;
+                    if (Number(minimo) > Number(maximo)) {
+                        throw new Error(
+                            'El tiempo mínimo de partida no puede ser mayor que el tiempo de partida (el máximo).'
+                        );
+                    }
+                }
+            }
         }
     );
 

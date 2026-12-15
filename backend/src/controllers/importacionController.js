@@ -4,6 +4,16 @@ const httpCodes = require('../utils/httpCodes');
 const { ZONAS_PRODUCTO, normalizarZona } = require('../config/zonasProducto');
 const { buscarPorNombre: buscarTamanoPorNombre } = require('../services/tamanoJuegoService');
 
+// Un juego solo lleva categorías de juegos y un producto solo de productos (#216), también al importar
+function exigirTipo(categoria, tipo, filaReal) {
+    if (categoria.tipo === tipo) return;
+    const deQue = { JUEGO: 'de juegos', PRODUCTO: 'de productos' };
+    throw new Error(
+        `La categoría con ID ${categoria.id} ("${categoria.nombre}") es ${deQue[categoria.tipo]}; ` +
+            `use una ${deQue[tipo]} (Fila ${filaReal}).`
+    );
+}
+
 async function importarProductos(req, res, next) {
     const t = await sequelize.transaction();
     try {
@@ -34,6 +44,7 @@ async function importarProductos(req, res, next) {
             if (!categoria) {
                 throw new Error(`La categoría con ID ${categoria_id} no existe (Fila ${filaReal}).`);
             }
+            exigirTipo(categoria, 'PRODUCTO', filaReal);
 
             // Crear producto (Duplicará si ya existe el nombre, según tu requerimiento)
             const nuevoProducto = await Producto.create({ nombre, zona, precio, imagen }, { transaction: t });
@@ -91,6 +102,7 @@ async function importarJuegos(req, res, next) {
             if (!categoria) {
                 throw new Error(`La categoría con ID ${categoria_id} no existe (Fila ${filaReal}).`);
             }
+            exigirTipo(categoria, 'JUEGO', filaReal);
 
             const nuevoJuego = await Juego.create(
                 {

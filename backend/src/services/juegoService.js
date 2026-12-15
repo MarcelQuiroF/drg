@@ -1,24 +1,20 @@
 const { Juego, Categoria, TamanoJuego, sequelize } = require('../models');
 const { obtenerTamanoAsignable } = require('./tamanoJuegoService');
+const { verificarCategorias } = require('./categoriaService');
 
 // El tamaño viaja con cada juego (#37): de ahí sale el precio (Juego.toJSON) y el color de la etiqueta
 const conTamano = { model: TamanoJuego, as: 'tamano', attributes: ['id', 'nombre', 'precio', 'color', 'activo'] };
 
-// Ids de categoría sin repetir (un id repetido chocaría con la clave primaria de juego_categoria)
-const idsUnicos = (ids) => [...new Set(ids.map(Number))];
+// Las categorías van con su tipo (#216): el panel y la landing las separan en géneros y menú
+const conCategorias = { model: Categoria, attributes: ['id', 'nombre', 'tipo'], through: { attributes: [] } };
 
 // Reemplaza las categorías del juego por las recibidas. La asociación se llama `Categoria`
 // (Sequelize no pluraliza el nombre del modelo), así que el método es `setCategoria`, no
 // `setCategorias` (#24). `setCategoria` borra las relaciones que sobran y crea las nuevas;
 // como juego_categoria ya no tiene borrado lógico (#78), volver a asignar una categoría no choca.
+// Solo categorías de tipo JUEGO (#216): una de productos responde 400.
 async function guardarCategorias(juego, idsCategorias, transaction) {
-    const ids = idsUnicos(idsCategorias);
-    const existentes = await Categoria.count({ where: { id: ids }, transaction });
-    if (existentes !== ids.length) {
-        const error = new Error('Alguna de las categorías no existe.');
-        error.status = 400;
-        throw error;
-    }
+    const ids = await verificarCategorias(idsCategorias, 'JUEGO', transaction);
     await juego.setCategoria(ids, { transaction });
 }
 
@@ -36,11 +32,7 @@ async function crearJuego(datos, idsCategorias = []) {
 }
 
 async function listarJuegos(categoriaId = null) {
-    const includeOption = {
-        model: Categoria,
-        attributes: ['id', 'nombre'],
-        through: { attributes: [] }
-    };
+    const includeOption = { ...conCategorias };
 
     if (categoriaId) {
         includeOption.where = { id: categoriaId };
@@ -55,14 +47,7 @@ async function listarJuegos(categoriaId = null) {
 
 async function obtenerJuegoPorId(id) {
     return await Juego.findByPk(id, {
-        include: [
-            {
-                model: Categoria,
-                attributes: ['id', 'nombre'],
-                through: { attributes: [] }
-            },
-            conTamano
-        ]
+        include: [conCategorias, conTamano]
     });
 }
 

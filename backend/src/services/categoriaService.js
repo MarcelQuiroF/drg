@@ -1,11 +1,47 @@
 const { Categoria } = require('../models');
+const { TIPOS_CATEGORIA, TIPO_CATEGORIA_POR_DEFECTO, normalizarConstante } = require('../config/catalogo');
 
-async function crearCategoria(datos) {
-    return await Categoria.create(datos);
+const errorDeDatos = (mensaje) => Object.assign(new Error(mensaje), { status: 400 });
+
+const DE_QUE_ES = { JUEGO: 'de juegos', PRODUCTO: 'de productos' };
+
+// Sin tipo crea una categoría de productos: así el panel, que todavía no lo manda, sigue
+// funcionando hasta #220 (#216)
+async function crearCategoria({ nombre, tipo }) {
+    return await Categoria.create({ nombre, tipo: tipo ?? TIPO_CATEGORIA_POR_DEFECTO });
 }
 
-async function listarCategorias() {
-    return await Categoria.findAll();
+// Con tipo filtra (?tipo=JUEGO para los géneros, ?tipo=PRODUCTO para el menú); sin tipo, todas
+async function listarCategorias(tipo) {
+    if (tipo === undefined) return await Categoria.findAll();
+
+    const normalizado = normalizarConstante(tipo);
+    if (!TIPOS_CATEGORIA.includes(normalizado)) {
+        throw errorDeDatos(`El tipo tiene que ser ${TIPOS_CATEGORIA.join(' o ')}.`);
+    }
+    return await Categoria.findAll({ where: { tipo: normalizado } });
+}
+
+// Revisa las categorías que se van a asignar a un juego (tipo JUEGO) o a un producto (tipo
+// PRODUCTO): todas tienen que existir y ser de ese tipo, si no responde 400 (#24, #78, #216).
+// Devuelve los ids sin repetir (un id repetido chocaría con la clave primaria de la tabla intermedia).
+async function verificarCategorias(idsCategorias, tipo, transaction) {
+    const ids = [...new Set(idsCategorias.map(Number))];
+    const categorias = await Categoria.findAll({
+        where: { id: ids },
+        attributes: ['id', 'nombre', 'tipo'],
+        transaction
+    });
+    if (categorias.length !== ids.length) throw errorDeDatos('Alguna de las categorías no existe.');
+
+    const ajena = categorias.find((c) => c.tipo !== tipo);
+    if (ajena) {
+        const de = tipo === 'JUEGO' ? 'un juego' : 'un producto';
+        throw errorDeDatos(
+            `La categoría "${ajena.nombre}" es ${DE_QUE_ES[ajena.tipo]}: ${de} solo puede tener categorías ${DE_QUE_ES[tipo]}.`
+        );
+    }
+    return ids;
 }
 
 async function obtenerCategoriaPorId(id) {
@@ -30,6 +66,7 @@ async function eliminarCategoria(id) {
 module.exports = {
     crearCategoria,
     listarCategorias,
+    verificarCategorias,
     obtenerCategoriaPorId,
     actualizarCategoria,
     eliminarCategoria

@@ -1,16 +1,12 @@
 const { Producto, Categoria, ProductoCategoria, sequelize } = require('../models');
+const { verificarCategorias } = require('./categoriaService');
 
-// Ids de categoría sin repetir (un id repetido chocaría con la clave primaria de producto_categoria)
-const idsUnicos = (ids) => [...new Set(ids.map(Number))];
+// Las categorías van con su tipo (#216): el panel y la landing las separan en géneros y menú
+const conCategorias = { model: Categoria, attributes: ['id', 'nombre', 'tipo'], through: { attributes: [] } };
 
+// Solo categorías de tipo PRODUCTO (#216): una de juegos responde 400
 async function guardarCategorias(productoId, idsCategorias, transaction) {
-    const ids = idsUnicos(idsCategorias);
-    const existentes = await Categoria.count({ where: { id: ids }, transaction });
-    if (existentes !== ids.length) {
-        const error = new Error('Alguna de las categorías no existe.');
-        error.status = 400;
-        throw error;
-    }
+    const ids = await verificarCategorias(idsCategorias, 'PRODUCTO', transaction);
 
     const relaciones = ids.map((categoriaId) => ({
         producto_id: productoId,
@@ -31,11 +27,7 @@ async function crearProducto(datos, idsCategorias = []) {
 }
 
 async function listarProductos(categoriaId = null) {
-    const includeOption = {
-        model: Categoria,
-        attributes: ['id', 'nombre'],
-        through: { attributes: [] }
-    };
+    const includeOption = { ...conCategorias };
 
     if (categoriaId) {
         includeOption.where = { id: categoriaId };
@@ -50,13 +42,7 @@ async function listarProductos(categoriaId = null) {
 
 async function obtenerProductoPorId(id) {
     return await Producto.findByPk(id, {
-        include: [
-            {
-                model: Categoria,
-                attributes: ['id', 'nombre'],
-                through: { attributes: [] }
-            }
-        ]
+        include: [conCategorias]
     });
 }
 
