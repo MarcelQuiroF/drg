@@ -2,18 +2,19 @@
 
 Este proyecto es una landing page o sitio web móvil para una cafetería, desarrollado con React + Vite + Tailwind CSS.
 
-## Menú y juegos desde Excel
+## Menú y juegos desde la API de DRG
 
-Subir los archivos `Menu.xlsx` y `Juegos.xlsx` a la carpeta `public/`. La página lee la primera hoja de cada archivo (o las hojas llamadas `MenuMesaDragon` y `Juegos`). Para actualizar el catálogo, reemplaza esos archivos y recarga la página. Al publicar cambios, incluye los Excel actualizados.
+La página ya no lee Excel: pide los juegos y el menú activos a `GET /api/v1/publico/catalogo` (ruta pública y de solo lectura, ver `docs/03_diseno/endpoints.md`). Para cambiar el catálogo se usa el panel de administración de DRG; el cambio se ve en la página en unos 5 minutos (caché de la API).
 
-Los encabezados son:
-
-- Menú: `category`, `name`, `description`, `price`, `detail`. La categoría crea cada pestaña del menú; `description`, `price` y `detail` pueden quedar vacíos.
-- Juegos: `name`, `image`, `minPlayers`, `maxPlayers`, `players`, `minMinutes`, `maxMinutes`, `time`, `difficulty`, `genres`, `age`, `description`. `minPlayers`, `maxPlayers`, `minMinutes` y `maxMinutes` aceptan celdas vacías; escribe los géneros separados por comas. `image` debe ser la ruta de una imagen dentro de `public` (por ejemplo, `/juegos/catan.jpg`) o quedar vacía.
+- **Dirección de la API:** variable `VITE_API_URL` (ver `.env.example`), fijada **al compilar**. En Cloudflare Pages se define en las variables de entorno del proyecto. En desarrollo se deja vacía: `npm run dev` reenvía `/api` a `http://localhost:3000`.
+- **CORS:** la API solo acepta el origen de la página si está en `LANDING_ORIGINS` (`backend/.env`).
+- **Fotos:** siguen en `public/juegos` y se publican con la página (la API guarda solo el nombre del archivo). Las nuevas fotos se agregan a esa carpeta.
+- Si la API no responde, la página muestra el aviso de error en juegos y menú.
+- Los Excel de `public/` ya no los lee la página: son la fuente de `npm run catalogo:cargar` del backend (carga inicial).
 
 Al iniciar con `npm run dev` o compilar con `npm run build`, se generan automáticamente variantes WebP de 160, 320 y 480 px para las imágenes de `public/juegos`. Las tarjetas cargan las imágenes al acercarse a la pantalla y el navegador elige el tamaño adecuado. Añade las nuevas imágenes originales a esa carpeta; no es necesario versionar las variantes generadas.
 
-Las dificultades admitidas son `Fácil`, `Medio`, `Medio-difícil`, `Difícil` y `[por confirmar]`. Si faltan encabezados o datos obligatorios, la página muestra el error en la sección correspondiente.
+
 
 ## Google Analytics
 
