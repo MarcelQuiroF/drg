@@ -1,0 +1,205 @@
+[
+  {
+    "nombre": "Draco clásica (entera)",
+    "categoria": "Pizzas",
+    "zona": "COCINA",
+    "precio": 50,
+    "descripcion": "Masa artesanal, salsa, queso, jamon."
+  },
+  {
+    "nombre": "Draco clásica (media)",
+    "categoria": "Pizzas",
+    "zona": "COCINA",
+    "precio": 30,
+    "descripcion": "Masa artesanal, salsa, queso, jamon."
+  },
+  {
+    "nombre": "La escama solar (entera)",
+    "categoria": "Pizzas",
+    "zona": "COCINA",
+    "precio": 50,
+    "descripcion": "Masa artesanal, salsa, queso, jamon, choclo."
+  },
+  {
+    "nombre": "La escama solar (media)",
+    "categoria": "Pizzas",
+    "zona": "COCINA",
+    "precio": 30,
+    "descripcion": "Masa artesanal, salsa, queso, jamon, choclo."
+  },
+  {
+    "nombre": "Fuego tropical (entera)",
+    "categoria": "Pizzas",
+    "zona": "COCINA",
+    "precio": 55,
+    "descripcion": "Masa artesanal, salsa, queso, jamon, piña."
+  },
+  {
+    "nombre": "Fuego tropical (media)",
+    "categoria": "Pizzas",
+    "zona": "COCINA",
+    "precio": 35,
+    "descripcion": "Masa artesanal, salsa, queso, jamon, piña."
+  },
+  {
+    "nombre": "Escama Roja (entera)",
+    "categoria": "Pizzas",
+    "zona": "COCINA",
+    "precio": 55,
+    "descripcion": "Masa artesanal, salsa, queso, jamon, peperoni."
+  },
+  {
+    "nombre": "Escama Roja (media)",
+    "categoria": "Pizzas",
+    "zona": "COCINA",
+    "precio": 35,
+    "descripcion": "Masa artesanal, salsa, queso, jamon, peperoni."
+  },
+  {
+    "nombre": "Tiamat (entera)",
+    "categoria": "Pizzas",
+    "zona": "COCINA",
+    "precio": 65,
+    "descripcion": "Masa artesanal, salsa, queso,choclo, peperoni, chorizo y morron."
+  },
+  {
+    "nombre": "Tiamat (media)",
+    "categoria": "Pizzas",
+    "zona": "COCINA",
+    "precio": 40,
+    "descripcion": "Masa artesanal, salsa, queso,choclo, peperoni, chorizo y morron."
+  },
+  {
+    "nombre": "Elixir de dragón (2 lt)",
+    "categoria": "Bebidas",
+    "zona": "CAFETERIA",
+    "precio": 18,
+    "descripcion": "Jarra 2 lt."
+  },
+  {
+    "nombre": "Elixir de dragón (1 lt)",
+    "categoria": "Bebidas",
+    "zona": "CAFETERIA",
+    "precio": 10,
+    "descripcion": "Jarra 1 lt."
+  },
+  {
+    "nombre": "Brasa burbujeante (190 ml)",
+    "categoria": "Bebidas",
+    "zona": "CAFETERIA",
+    "precio": 3,
+    "descripcion": "Gaseosa personal."
+  },
+  {
+    "nombre": "Brasa burbujeante (600 ml)",
+    "categoria": "Bebidas",
+    "zona": "CAFETERIA",
+    "precio": 8,
+    "descripcion": "Gaseosa popular."
+  },
+  {
+    "nombre": "Brasa burbujeante (1.5 lt)",
+    "categoria": "Bebidas",
+    "zona": "CAFETERIA",
+    "precio": 16,
+    "descripcion": "Gaseosa"
+  },
+  {
+    "nombre": "Manantial Escarlata",
+    "categoria": "Bebidas",
+    "zona": "CAFETERIA",
+    "precio": 8,
+    "descripcion": "Agua."
+  },
+  {
+    "nombre": "Escama sombría",
+    "categoria": "Bebidas",
+    "zona": "CAFETERIA",
+    "precio": 10,
+    "descripcion": "Coca-Cola cero azucar"
+  },
+  {
+    "nombre": "Tormenta de Hidra",
+    "categoria": "Bebidas",
+    "zona": "CAFETERIA",
+    "precio": 15,
+    "descripcion": "Powerade"
+  },
+  {
+    "nombre": "Brasa gélida",
+    "categoria": "Frappes",
+    "zona": "CAFETERIA",
+    "precio": 18,
+    "descripcion": "Cafe, leche, hielo, crema de leche, cobertura de chocolate."
+  },
+  {
+    "nombre": "Colmillo Escarchado",
+    "categoria": "Frappes",
+    "zona": "CAFETERIA",
+    "precio": 20,
+    "descripcion": "Cafe, leche, hielo, crema de leche, leche condensada, cobertura de chocolate."
+  },
+  {
+    "nombre": "Escarcha Carmesí",
+    "categoria": "Frappes",
+    "zona": "CAFETERIA",
+    "precio": 20,
+    "descripcion": "Frutilla, leche, hielo, crema de leche, cobertura de chocolate."
+  },
+  {
+    "nombre": "Escarcha Obsidiana",
+    "categoria": "Frappes",
+    "zona": "CAFETERIA",
+    "precio": 20,
+    "descripcion": "leche, hielo, galleta Oreo, crema de leche, cobertura de chocolate."
+  },
+  {
+    "nombre": "Fuego Negro",
+    "categoria": "Cafés",
+    "zona": "CAFETERIA",
+    "precio": 10,
+    "descripcion": "Expresso/Americano"
+  },
+  {
+    "nombre": "Brasa Cremosa",
+    "categoria": "Cafés",
+    "zona": "CAFETERIA",
+    "precio": 16,
+    "descripcion": "Cafe expreso, leche espumada, cobertura de chocolate y canela."
+  },
+  {
+    "nombre": "Despertar del dragón",
+    "categoria": "Cafés",
+    "zona": "CAFETERIA",
+    "precio": 18,
+    "descripcion": "Cafe expreso, leche espumada, leche condensada, cobertura de chocolate y canela"
+  },
+  {
+    "nombre": "Tostada flameante",
+    "categoria": "Otros",
+    "zona": "COCINA",
+    "precio": 12,
+    "descripcion": "Pan molde, jamon, queso, salsa de la casa."
+  },
+  {
+    "nombre": "Escama Obsidiana",
+    "categoria": "Otros",
+    "zona": "COCINA",
+    "precio": 16,
+    "descripcion": "brownie de chocolate, crema de leche y cobertura de chocolate."
+  },
+  {
+    "nombre": "Escama Obsidiana Gélida",
+    "categoria": "Otros",
+    "zona": "COCINA",
+    "precio": 20,
+    "descripcion": "brownie de chocolate, bola de helado y cobertura de chocolate."
+  },
+  {
+    "nombre": "Escamas doradas",
+    "categoria": "Otros",
+    "zona": "COCINA",
+    "precio": 8,
+    "descripcion": "plato de papas fritas personal"
+  }
+]
