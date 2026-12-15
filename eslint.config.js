@@ -50,7 +50,7 @@ const reglasFrontend = {
 
 module.exports = [
     {
-        ignores: ['**/node_modules/**', '**/coverage/**']
+        ignores: ['**/node_modules/**', '**/coverage/**', 'landing/**']
     },
     js.configs.recommended,
     {

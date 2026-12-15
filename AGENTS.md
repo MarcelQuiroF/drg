@@ -11,6 +11,7 @@ Este archivo resume lo que un agente (Claude, Codex u otro) necesita para trabaj
 | `backend/src/` | API: `routes/` → `controllers/` → `services/` → `models/`, más `middlewares/`, `migrations/`, `seeders/`, `config/` y `utils/` |
 | `backend/tests/` | Pruebas con Jest + Supertest contra un PostgreSQL real (helpers en `tests/soporte/`) |
 | `frontend/` | `html/`, `css/` y `js/` (módulos ES en `js/modules/`); pruebas sin DOM en `frontend/tests/` |
+| `landing/` | Landing pública (React + Vite + Tailwind, de Alex). Se valida con `cd landing && npm ci && npm run build && npx tsc --noEmit`; el lint de la raíz no la revisa |
 | `docs/` | Documentación por disciplina; índice en [`docs/README.md`](docs/README.md) |
 
 Documentos que conviene leer según la tarea:
