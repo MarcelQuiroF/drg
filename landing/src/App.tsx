@@ -4,6 +4,8 @@ import { loadCatalog, type Difficulty, type Game, type MenuItem } from "./catalo
 
 const WHATSAPP_NUMBER = "59176187558";
 const MAPS_URL = "https://maps.app.goo.gl/MJPkHdhoheGRVc2w5";
+// Origen de la API de DRG, fijado al compilar (ver .env.example). Vacío en desarrollo: Vite reenvía /api a localhost.
+const API_URL = (import.meta.env.VITE_API_URL ?? "").replace(/\/+$/, "");
 const CATALOG_ERROR_MESSAGE = "Ocurrió algo mal.";
 const assetUrl = (path: string) => `${import.meta.env.BASE_URL}${path.replace(/^\/+/, "")}`;
 const normalizeGameImage = (image: string) => {
@@ -190,27 +192,27 @@ function App() {
 
   useEffect(() => {
     let active = true;
-    loadCatalog(import.meta.env.BASE_URL)
+    loadCatalog(API_URL)
       .then(({ games: catalogGames, gamesError: gameLoadError, menu, menuError: menuLoadError }) => {
         if (!active) return;
         if (catalogGames) {
           setGames(catalogGames);
         } else {
-          console.error("No se pudo leer el archivo de juegos Juegos.xlsx.", gameLoadError);
+          console.error("No se pudieron cargar los juegos de la API.", gameLoadError);
           setGamesError(true);
         }
         if (menu) {
           setMenuItems(menu);
-          setMenuTab((current) => menu.some((item) => item.category === current) ? current : menu[0].category);
+          setMenuTab((current) => menu.some((item) => item.category === current) ? current : (menu[0]?.category ?? current));
         } else {
-          console.error("No se pudo leer el archivo del menú Menu.xlsx.", menuLoadError);
+          console.error("No se pudo cargar el menú de la API.", menuLoadError);
           setMenuError(true);
         }
         setCatalogLoading(false);
       })
       .catch((error: unknown) => {
         if (!active) return;
-        console.error("No se pudo cargar el catálogo de Excel.", error);
+        console.error("No se pudo cargar el catálogo.", error);
         setGamesError(true);
         setMenuError(true);
         setCatalogLoading(false);

@@ -1,5 +1,3 @@
-import readXlsxFile from "read-excel-file/browser";
-
 export type Difficulty = "Fácil" | "Medio" | "Medio-difícil" | "Difícil" | "[por confirmar]";
 
 export type Game = {
@@ -32,130 +30,104 @@ export type CatalogLoadResult = {
   menuError?: unknown;
 };
 
-const GAME_COLUMNS = [
-  "name",
-  "image",
-  "minPlayers",
-  "maxPlayers",
-  "players",
-  "minMinutes",
-  "maxMinutes",
-  "time",
-  "difficulty",
-  "genres",
-  "age",
-  "description",
-];
-const MENU_COLUMNS = ["category", "name", "description", "price", "detail"];
-const DIFFICULTIES: Difficulty[] = ["Fácil", "Medio", "Medio-difícil", "Difícil", "[por confirmar]"];
+// Forma de la respuesta de GET /api/v1/publico/catalogo (docs/03_diseno/endpoints.md, #218).
+type ApiGame = {
+  nombre: string;
+  imagen: string | null;
+  jugadores_min: number | null;
+  jugadores_max: number | null;
+  tiempo_min: number | null;
+  tiempo_max: number | null;
+  dificultad: "FACIL" | "MEDIO" | "MEDIO_DIFICIL" | "DIFICIL" | null;
+  edad_minima: number | null;
+  generos: string[];
+  descripcion: string | null;
+};
+type ApiMenuItem = {
+  categoria: string | null;
+  nombre: string;
+  descripcion: string | null;
+  precio: string;
+};
+type ApiCatalog = { juegos: ApiGame[]; menu: ApiMenuItem[] };
 
-function text(value: unknown): string {
-  return String(value ?? "").trim();
+const PENDING = "Por confirmar";
+const REQUEST_TIMEOUT_MS = 10_000;
+const NO_CATEGORY = "Otros";
+
+// La base guarda la dificultad como código; la página la muestra con las palabras de siempre.
+const DIFFICULTY_LABEL: Record<string, Difficulty> = {
+  FACIL: "Fácil",
+  MEDIO: "Medio",
+  MEDIO_DIFICIL: "Medio-difícil",
+  DIFICIL: "Difícil",
+};
+
+function range(min: number | null, max: number | null, unit = ""): string {
+  if (min === null && max === null) return PENDING;
+  const low = min ?? max;
+  const high = max ?? min;
+  return `${low === high ? low : `${low} - ${high}`}${unit}`;
 }
 
-function normalizeDifficulty(value: string): string {
-  return value
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[\[\]]/g, "")
-    .replace(/[-_]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .toLowerCase();
+// "50.00" -> "50 Bs." (el formato que ya usaba la página); con centavos conserva los dos decimales.
+function formatPrice(value: string): string {
+  const amount = Number(value);
+  if (!Number.isFinite(amount)) return value;
+  return `${Number.isInteger(amount) ? amount : amount.toFixed(2)} Bs.`;
 }
 
-function requiredText(value: unknown, column: string, sheet: string, row: number): string {
-  const result = text(value);
-  if (!result) throw new Error(`Falta "${column}" en la hoja "${sheet}", fila ${row}.`);
-  return result;
-}
-
-function optionalNumber(value: unknown, column: string, fileName: string, row: number): number | null {
-  const input = text(value);
-  if (!input) return null;
-  const result = Number(input);
-  if (!Number.isFinite(result)) throw new Error(`"${column}" debe ser un número en "${fileName}", fila ${row}.`);
-  return result;
-}
-
-type WorkbookSheets = Awaited<ReturnType<typeof readXlsxFile>>;
-
-function readRows(sheets: WorkbookSheets, fileName: string, sheetName: string, columns: string[]): Record<string, unknown>[] {
-  const sheet = sheets.find((item) => item.sheet === sheetName) ?? sheets[0];
-  if (!sheet) throw new Error(`El Excel "${fileName}" no contiene hojas.`);
-
-  const [headerRow, ...dataRows] = sheet.data;
-  if (!headerRow) throw new Error(`La primera hoja del Excel "${fileName}" está vacía.`);
-
-  const headers = headerRow.map(text);
-  const missingColumns = columns.filter((column) => !headers.includes(column));
-  if (missingColumns.length) {
-    throw new Error(`Al Excel "${fileName}" le faltan estas columnas: ${missingColumns.join(", ")}.`);
-  }
-
-  return dataRows
-    .map((row) => Object.fromEntries(headers.map((header, index) => [header, row[index] ?? ""])))
-    .filter((row) => Object.values(row).some((value) => text(value)));
-}
-
-export async function parseMenu(buffer: ArrayBuffer): Promise<MenuItem[]> {
-  const menuSheets = await readXlsxFile(buffer);
-  const menu = readRows(menuSheets, "Menu.xlsx", "MenuMesaDragon", MENU_COLUMNS).map((row, index) => {
-    const rowNumber = index + 2;
-    return {
-      category: requiredText(row.category, "category", "Menu.xlsx", rowNumber),
-      name: requiredText(row.name, "name", "Menu.xlsx", rowNumber),
-      description: text(row.description),
-      price: text(row.price),
-      detail: text(row.detail),
-    };
-  });
-  if (!menu.length) throw new Error('El Excel "Menu.xlsx" no tiene productos.');
-  return menu;
-}
-
-export async function parseGames(buffer: ArrayBuffer): Promise<Game[]> {
-  const gameSheets = await readXlsxFile(buffer);
-  const games = readRows(gameSheets, "Juegos.xlsx", "Juegos", GAME_COLUMNS).map((row, index) => {
-    const rowNumber = index + 2;
-    const rawDifficulty = requiredText(row.difficulty, "difficulty", "Juegos.xlsx", rowNumber);
-    const difficulty = DIFFICULTIES.find((value) => normalizeDifficulty(value) === normalizeDifficulty(rawDifficulty));
-    if (!difficulty) {
-      throw new Error(`Dificultad no reconocida en "Juegos.xlsx", fila ${rowNumber}: "${rawDifficulty}".`);
-    }
-
-    return {
-      name: requiredText(row.name, "name", "Juegos.xlsx", rowNumber),
-      image: text(row.image),
-      minPlayers: optionalNumber(row.minPlayers, "minPlayers", "Juegos.xlsx", rowNumber),
-      maxPlayers: optionalNumber(row.maxPlayers, "maxPlayers", "Juegos.xlsx", rowNumber),
-      players: text(row.players),
-      minMinutes: optionalNumber(row.minMinutes, "minMinutes", "Juegos.xlsx", rowNumber),
-      maxMinutes: optionalNumber(row.maxMinutes, "maxMinutes", "Juegos.xlsx", rowNumber),
-      time: text(row.time),
-      difficulty,
-      genres: text(row.genres).split(/[,;\n]/).map((genre) => genre.trim()).filter(Boolean),
-      age: text(row.age),
-      description: text(row.description),
-    };
-  });
-  if (!games.length) throw new Error('El Excel "Juegos.xlsx" no tiene juegos.');
-  return games;
-}
-
-async function loadFile<T>(baseUrl: string, fileName: string, parse: (buffer: ArrayBuffer) => Promise<T>): Promise<T> {
-  const response = await fetch(`${baseUrl}${fileName}`);
-  if (!response.ok) throw new Error(`No se pudo cargar ${fileName} (HTTP ${response.status}).`);
-  return parse(await response.arrayBuffer());
-}
-
-export async function loadCatalog(baseUrl: string): Promise<CatalogLoadResult> {
-  const [menuResult, gamesResult] = await Promise.allSettled([
-    loadFile(baseUrl, "Menu.xlsx", parseMenu),
-    loadFile(baseUrl, "Juegos.xlsx", parseGames),
-  ]);
+export function mapGame(game: ApiGame): Game {
   return {
-    ...(menuResult.status === "fulfilled" ? { menu: menuResult.value } : { menuError: menuResult.reason }),
-    ...(gamesResult.status === "fulfilled" ? { games: gamesResult.value } : { gamesError: gamesResult.reason }),
+    name: game.nombre,
+    image: game.imagen ?? "",
+    minPlayers: game.jugadores_min,
+    maxPlayers: game.jugadores_max,
+    players: range(game.jugadores_min, game.jugadores_max),
+    minMinutes: game.tiempo_min,
+    maxMinutes: game.tiempo_max,
+    time: range(game.tiempo_min, game.tiempo_max, " min"),
+    difficulty: (game.dificultad && DIFFICULTY_LABEL[game.dificultad]) || "[por confirmar]",
+    genres: game.generos ?? [],
+    age: game.edad_minima === null ? PENDING : `${game.edad_minima}+`,
+    description: game.descripcion ?? "",
   };
+}
+
+export function mapMenuItem(item: ApiMenuItem): MenuItem {
+  return {
+    category: item.categoria ?? NO_CATEGORY,
+    name: item.nombre,
+    description: item.descripcion ?? "",
+    price: formatPrice(item.precio),
+    detail: "",
+  };
+}
+
+export async function fetchCatalog(apiUrl: string): Promise<ApiCatalog> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    // Sin credenciales ni cabeceras propias: es una petición simple de solo lectura (CORS solo para esta ruta).
+    const response = await fetch(`${apiUrl}/api/v1/publico/catalogo`, { signal: controller.signal });
+    if (!response.ok) throw new Error(`No se pudo cargar el catálogo (HTTP ${response.status}).`);
+    const data: unknown = await response.json();
+    const catalog = data as Partial<ApiCatalog> | null;
+    if (!catalog || !Array.isArray(catalog.juegos) || !Array.isArray(catalog.menu)) {
+      throw new Error("La respuesta del catálogo no tiene el formato esperado.");
+    }
+    return { juegos: catalog.juegos, menu: catalog.menu };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Una sola petición trae juegos y menú. Si falla, los dos quedan con error (la página muestra el aviso).
+export async function loadCatalog(apiUrl: string): Promise<CatalogLoadResult> {
+  try {
+    const catalog = await fetchCatalog(apiUrl);
+    return { games: catalog.juegos.map(mapGame), menu: catalog.menu.map(mapMenuItem) };
+  } catch (error) {
+    return { gamesError: error, menuError: error };
+  }
 }
