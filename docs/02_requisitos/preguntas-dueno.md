@@ -233,6 +233,39 @@ Mostrarle la lista de requisitos marcados como **I** (imprescindibles) y pedirle
 *Por qué:* RF-64. Hoy la lista de comandas oculta las órdenes cobradas, algo que no importaba con la comanda impresa. Con pantalla, cocina perdería de vista ese pedido.
 *Propuesta:* sí, mientras el día esté abierto, con la marca "Pagada"; y un aviso (no un bloqueo) al cerrar el día.
 
+## H. Landing dentro del sistema
+
+> Preguntas agregadas el 15/12/2026 (ADR-013, #213). La landing de Alex pasa a leer el catálogo del sistema. Todas son **⚠ pendiente de definir con el dueño**; mientras tanto rige el valor de prueba.
+
+**P-35 · Pase libre** *(agregada el 15/12/2026)*
+- La landing anuncia «Pase libre: 10 Bs por persona, juega todo lo que quieras». ¿Así se cobra hoy? ¿Reemplaza al precio por tamaño de cada juego (RF-57, ADR-007) o conviven?
+*Por qué:* RN-04 cobra por préstamo según el tamaño. Si el pase libre existe, cambia el cobro (ADR-009) y es una regla nueva.
+*Propuesta:* precio por tamaño; la landing no se toca hasta que el dueño responda.
+
+**P-36 · Tamaño de cada juego** *(agregada el 15/12/2026)*
+- ¿Qué tamaño (etiqueta de color) tiene cada uno de los 250 juegos de la landing?
+*Por qué:* el Excel de la landing no trae tamaño y el POS no presta un juego sin él (RF-57).
+*Propuesta:* los juegos entran **sin tamaño** y el administrador se los asigna; hasta entonces el POS no los presta.
+
+**P-37 · Precios del menú** *(agregada el 15/12/2026)*
+- ¿Los precios del menú de la landing son los vigentes?
+*Por qué:* entran al sistema como precios de producto, y lo que se cobra sale de ahí.
+*Propuesta:* los de la landing.
+
+**P-38 · Zona de cada categoría del menú** *(agregada el 15/12/2026; se une a P-30)*
+- ¿Qué zona prepara cada categoría (bebidas embotelladas, postres, papas)?
+*Por qué:* la zona decide a qué comanda va el producto (RF-15, RF-64).
+*Propuesta:* Pizzas y Otros en Cocina; Bebidas, Frappes y Cafés en Cafetería.
+
+**P-39 · Juegos desactivados en la página** *(agregada el 15/12/2026; se une a P-18 y RN-13)*
+- ¿La página pública muestra los juegos desactivados (en reparación, perdidos)?
+*Propuesta:* solo los activos.
+
+**P-40 · Reservas desde la landing** *(agregada el 15/12/2026)*
+- ¿Las reservas que hoy llegan por WhatsApp deberían entrar al sistema, o siguen por WhatsApp?
+*Por qué:* RN-03 dice que las reservas las registra el personal; que entren solas es un requisito nuevo.
+*Propuesta:* siguen por WhatsApp.
+
 ---
 
 ## Respuestas
@@ -275,6 +308,12 @@ Mostrarle la lista de requisitos marcados como **I** (imprescindibles) y pedirle
 | P-32 Celulares de los meseros | Pendiente. Mientras tanto, cualquiera, con "Cerrar sesión" a mano | Prueba | RF-65 |
 | P-33 Aviso de "Listo" con el celular bloqueado | Pendiente. Mientras tanto, solo con la PWA abierta | Prueba | RF-65, RNF-04 |
 | P-34 Comida pendiente de una mesa pagada | Pendiente. Mientras tanto, cocina la sigue viendo mientras el día esté abierto | Prueba | RF-64 |
+| P-35 Pase libre de 10 Bs | Pendiente. Mientras tanto, precio por tamaño (RF-57) | Prueba | RF-57, RN-04 |
+| P-36 Tamaño de cada juego | Pendiente. Mientras tanto, sin tamaño: el POS no los presta | Prueba | RF-37, RF-57 |
+| P-37 Precios del menú de la landing | Pendiente. Mientras tanto, los de la landing | Prueba | RF-67 |
+| P-38 Zona de cada categoría del menú | Pendiente. Mientras tanto, Pizzas y Otros en Cocina; Bebidas, Frappes y Cafés en Cafetería | Prueba | RF-64 |
+| P-39 Juegos desactivados en la página | Pendiente. Mientras tanto, solo los activos | Prueba | RF-67 |
+| P-40 Reservas desde la landing | Pendiente. Mientras tanto, siguen por WhatsApp | Prueba | RN-03 |
 
 **Requisito nuevo sin pregunta:** mover una orden abierta a otra mesa (RF-55), para cuando un grupo chico ocupa una mesa grande y llega un grupo más grande. La mesa de destino tiene que estar libre y sin reserva próxima (RN-15).
 
@@ -297,4 +336,5 @@ Lista corta para la presentación del MVP al dueño, en orden de importancia:
 13. **P-17 a P-20** · Clientes frecuentes, catálogo por QR, bitácora, piloto y entrega.
     - **Dragomonedas (P-17, P-24 a P-28):** confirmar las reglas de RF-59 a RF-63 y RN-19 a RN-23: el nombre, los topes (prueba: 100 puntos por número y 10 números por cobro), si el cajero resta en la carga masiva, si basta el número o hace falta un PIN, si se aceptan números extranjeros y si ya hay puntos que cargar. Y para qué servirán los puntos (por ahora no hay canje).
 14. **P-29 a P-34** · PWA del personal (ADR-012): si cocina y cafetería usan pantalla y si se sigue imprimiendo (P-29), quién prepara las bebidas (P-30), si el mesero cobra desde el celular o solo en la caja (P-31), qué celulares usan (P-32), si el aviso de "Listo" tiene que llegar con el celular bloqueado (P-33) y qué pasa con la comida de una mesa que ya pagó (P-34).
-15. **Confirmar con el dueño** las respuestas de Marcelo, sobre todo la tabla de atrasos (RN-01) y los descuentos sin tope (RN-06).
+15. **P-35 a P-40** · Landing dentro del sistema (ADR-013): si el pase libre de 10 Bs existe y qué hace con el precio por tamaño (P-35), el tamaño de cada juego (P-36), los precios del menú (P-37), la zona de cada categoría (P-38), si la página muestra los juegos desactivados (P-39) y si las reservas entran al sistema (P-40).
+16. **Confirmar con el dueño** las respuestas de Marcelo, sobre todo la tabla de atrasos (RN-01) y los descuentos sin tope (RN-06).

@@ -1,6 +1,6 @@
 # Requisitos de DRG – Mesa Dragón
 
-> **Versión 0.6 · 10/12/2026 · Estado: revisado por Marcelo; pendiente de validar con el dueño (presentación del MVP, 10/12/2026).**
+> **Versión 0.7 · 15/12/2026 · Estado: revisado por Marcelo; pendiente de validar con el dueño (presentación del MVP, 10/12/2026).**
 > Reconstruidos a partir de los documentos del equipo original (ver [Fuentes en el contexto del negocio](../01_negocio/contexto.md#fuentes)). Se reescribieron para que cada requisito sea **uno solo, verificable y con su fuente**. Donde los documentos se contradicen o falta un dato, el requisito remite a una pregunta (`P-xx`) de [`preguntas-dueno.md`](preguntas-dueno.md).
 > El estado de cada requisito en el sistema actual está en [`matriz-brechas.md`](matriz-brechas.md).
 
@@ -93,11 +93,13 @@
 
 | Código | Requisito | Fuente | Prioridad | Validado |
 |--------|-----------|--------|:---------:|----------|
-| RF-37 | El administrador registra juegos con nombre, categorías, **tamaño**, jugadores mínimo y máximo, tiempo estimado, edad mínima y enlace a sus reglas en Drive. El precio del préstamo sale del tamaño (RF-57) | E2, CU 3.1, M1 | I | Marcelo 25/11 |
+| RF-37 | El administrador registra juegos con nombre, categorías, **tamaño**, jugadores mínimo y máximo, tiempo estimado, edad mínima, **dificultad**, **descripción**, **tiempo mínimo de juego** y enlace a sus reglas en Drive. El precio del préstamo sale del tamaño (RF-57). La dificultad, la descripción y el tiempo mínimo salen de la landing de Alex (ADR-013); ⚠ la lista de valores de la dificultad la fija el plan de #216 | E2, CU 3.1, M1 · landing 15/12 | I | Marcelo 25/11 · campos nuevos: prueba |
 | RF-57 | El administrador define los **tamaños** de juego (por ejemplo chico, mediano, grande), cada uno con su precio de préstamo y el color de su etiqueta en el local. Al cambiar el precio de un tamaño, cambia el de todos sus juegos (para las órdenes nuevas) | M1 | I | Marcelo 25/11 |
 | RF-38 | El personal registra en la mesa cada juego que se presta, aunque devuelvan uno y saquen otro, y cada préstamo se cobra (RN-04) | E1, DW, M1 | I | Marcelo 25/11 |
 | RF-39 | Al cobrar, el personal registra cada juego **leyendo su código con un lector** (como hoy se anota en el Excel cuando el cliente lo devuelve): el juego se agrega a la orden de la mesa y queda registrado que salió del estante y que volvió. Hoy cada juego lleva una etiqueta de color según su precio, así que es de **prioridad baja** | E1, M1 | F | Marcelo 25/11 |
 | RF-40 | El cliente consulta el catálogo de juegos desde un QR, sin iniciar sesión: busca por nombre, filtra por categoría y ve jugadores, tiempo, edad mínima y el enlace a las reglas. Es solo de consulta (P-18) | E2, CU 3.1, IR | I | pendiente |
+| RF-67 | La **página pública** (landing) muestra los **juegos y el menú del catálogo del sistema**, sin iniciar sesión: lee los mismos datos que usa el personal, así que un cambio de precio o un producto agotado se ve en la página sin editar nada aparte. Los juegos se separan de los productos del menú (`categoria.tipo`, ADR-013). Solo muestra datos del catálogo, nunca clientes, órdenes ni empleados. Amplía RF-40 | Marcelo 15/12 (#213) | D | prueba. ⚠ ¿Se muestran los juegos desactivados? (P-39) |
+| RF-68 | Cada **producto** del menú tiene una **descripción** opcional (por ejemplo, los ingredientes de una pizza), que se edita en el panel de administración y se muestra en la página pública (RF-67). Cada variante del menú (entera, media, por porción) es un producto con la variante en el nombre (ADR-013) | Marcelo 15/12 (#213) | D | prueba |
 
 ### 1.8 Empleados y asistencia
 
@@ -221,3 +223,4 @@
 | 0.4 | 25/11/2026 | Nueva RN-18 (siempre hay al menos un administrador activo), decidida por Marcelo en #109 |
 | 0.5 | 10/12/2026 | Módulo de Dragomonedas (issue #166): RF-59 a RF-63 y RN-19 a RN-23, con valores de prueba hasta confirmarlos con el dueño (P-24 a P-28). El núcleo está en `main` desde #164 |
 | 0.6 | 10/12/2026 | PWA del personal (issue #198, ADR-012): nuevos RF-64 a RF-66 con valores de prueba (P-29 a P-34); RF-16 pasa a reemplazado por RF-64; se ajustan RF-15, RNF-03, RNF-04 y RNF-08 |
+| 0.7 | 15/12/2026 | Landing de Alex dentro de DRG (issue #214, ADR-013): nuevos RF-67 y RF-68; RF-37 suma dificultad, descripción y tiempo mínimo; preguntas P-35 a P-40 con valores de prueba |

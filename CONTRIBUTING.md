@@ -59,7 +59,7 @@ Closes #n
 
 ### Ámbitos
 
-`backend`, `frontend`, `db` (migraciones, modelos, seeders), `auth`, `ordenes`, `pagos`, `comandas`, `reservas`, `mesas`, `asistencia`, `empleados`, `productos`, `juegos`, `reportes`, `importacion`, `config`, `ci`, `repo`, `mobile`.
+`backend`, `frontend`, `db` (migraciones, modelos, seeders), `auth`, `ordenes`, `pagos`, `comandas`, `reservas`, `mesas`, `asistencia`, `empleados`, `productos`, `juegos`, `reportes`, `importacion`, `config`, `ci`, `repo`, `mobile`, `landing` (la página pública de `landing/`, ADR-013).
 
 Si el cambio toca varios módulos, se usa el más general (`backend` o `frontend`) o se omite el ámbito.
 
