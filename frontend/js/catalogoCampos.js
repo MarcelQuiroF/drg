@@ -1,0 +1,60 @@
+// Campos del catálogo que agregó #216 para la landing (ADR-013, RF-37 y RF-68): lógica del formulario del
+// panel sin DOM, para poder probarla con node --test.
+
+// Dificultad de un juego. Los valores son los de la base (backend/src/config/catalogo.js); la etiqueta es lo
+// que ve el administrador. Una dificultad vacía significa "por confirmar".
+export const DIFICULTADES = Object.freeze([
+    { valor: 'FACIL', etiqueta: 'Fácil' },
+    { valor: 'MEDIO', etiqueta: 'Medio' },
+    { valor: 'MEDIO_DIFICIL', etiqueta: 'Medio-difícil' },
+    { valor: 'DIFICIL', etiqueta: 'Difícil' }
+]);
+
+// Mismo límite que LARGO_DESCRIPCION del backend: se avisa antes de enviar, pero la API sigue siendo la que valida.
+export const LARGO_DESCRIPCION = 1000;
+
+// Un juego usa categorías de tipo JUEGO y un producto, de tipo PRODUCTO (la API responde 400 si se mezclan).
+export const tipoDeCategoria = (esJuego) => (esJuego ? 'JUEGO' : 'PRODUCTO');
+
+// Solo las categorías del tipo que corresponde al formulario. Una sin tipo (respuesta vieja) no se ofrece.
+export const categoriasDelTipo = (categorias, esJuego) => {
+    const tipo = tipoDeCategoria(esJuego);
+    return categorias.filter((c) => c.tipo === tipo);
+};
+
+// Al pasar de producto a juego (o al revés) las etiquetas ya elegidas dejan de valer: se quitan las de otro tipo.
+export const etiquetasDelTipo = (seleccionadas, esJuego) => {
+    const tipo = tipoDeCategoria(esJuego);
+    return seleccionadas.filter((c) => c.tipo === tipo);
+};
+
+// Entero opcional de un <input>: vacío → null (la API lo guarda como "sin dato"); un texto que no es un
+// número entero → NaN, para que la API conteste 400 con su mensaje en vez de adivinar.
+export const enteroOpcional = (texto) => {
+    const limpio = String(texto ?? '').trim();
+    if (limpio === '') return null;
+    return /^-?\d+$/.test(limpio) ? Number(limpio) : NaN;
+};
+
+// Texto opcional: vacío o solo espacios → null.
+export const textoOpcional = (texto) => {
+    const limpio = String(texto ?? '').trim();
+    return limpio === '' ? null : limpio;
+};
+
+// Campos nuevos de un juego, listos para el cuerpo del POST/PUT.
+export const camposNuevosDeJuego = ({ descripcion, dificultad, edadMinima, tiempoMinimo }) => ({
+    descripcion: textoOpcional(descripcion),
+    dificultad: dificultad ? dificultad : null,
+    edad_minima: enteroOpcional(edadMinima),
+    tiempo_partida_min: enteroOpcional(tiempoMinimo)
+});
+
+// Un producto solo tiene descripción.
+export const camposNuevosDeProducto = ({ descripcion }) => ({ descripcion: textoOpcional(descripcion) });
+
+// Aviso antes de enviar; devuelve el mensaje o null si está bien.
+export const errorDeDescripcion = (descripcion) =>
+    textoOpcional(descripcion) !== null && descripcion.trim().length > LARGO_DESCRIPCION
+        ? `La descripción puede tener hasta ${LARGO_DESCRIPCION} caracteres.`
+        : null;
