@@ -374,13 +374,19 @@
 }
 
 .admin-form-group input,
-.admin-form-group select {
+.admin-form-group select,
+.admin-form-group textarea {
     background: var(--blanco);
     border: 1px solid var(--gris-19);
     color: var(--text-main);
     padding: 10px;
     border-radius: 8px;
     outline: none;
+}
+
+.admin-form-group textarea {
+    font: inherit;
+    resize: vertical;
 }
 
 .category-search-container {

@@ -70,6 +70,11 @@
                         <input type="text" id="prod-nombre" placeholder="Ej: Pizza Napolitana">
                     </div>
 
+                    <div class="admin-form-group">
+                        <label for="prod-descripcion">Descripción (opcional):</label>
+                        <textarea id="prod-descripcion" rows="3" maxlength="1000" placeholder="Ej: Ingredientes de una pizza, o de qué trata el juego"></textarea>
+                    </div>
+
                     <div class="admin-form-group" id="grupo-precio">
                         <label>Precio (Bs):</label>
                         <input type="number" id="prod-precio" placeholder="0.00" step="0.01">
@@ -112,6 +117,22 @@
                         <div class="admin-form-group">
                             <label for="prod-tiempo">Tiempo de partida (min):</label>
                             <input type="number" id="prod-tiempo" min="1" step="1" value="30" required>
+                        </div>
+                    </div>
+
+                    <!-- Campos de la landing, solo para Juegos (#220, RF-37). Todos opcionales -->
+                    <div id="game-only-fields-extra" style="display: none;" class="admin-form-row">
+                        <div class="admin-form-group">
+                            <label for="prod-dificultad">Dificultad:</label>
+                            <select id="prod-dificultad"></select>
+                        </div>
+                        <div class="admin-form-group">
+                            <label for="prod-edad-minima">Edad mínima:</label>
+                            <input type="number" id="prod-edad-minima" min="0" max="99" step="1" placeholder="Ej: 8">
+                        </div>
+                        <div class="admin-form-group">
+                            <label for="prod-tiempo-min">Tiempo mínimo (min):</label>
+                            <input type="number" id="prod-tiempo-min" min="1" step="1" placeholder="Ej: 20">
                         </div>
                     </div>
 

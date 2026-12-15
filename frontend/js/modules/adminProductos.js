@@ -1,6 +1,15 @@
 import { authFetch } from '../api.js';
 import { escaparHTML, rutaImagen } from '../utils.js';
 import { pintarEtiquetaTamano, textoOpcionTamano, textoPrecio, colorSeguro } from '../tamanos.js';
+import {
+    DIFICULTADES,
+    tipoDeCategoria,
+    categoriasDelTipo,
+    etiquetasDelTipo,
+    camposNuevosDeJuego,
+    camposNuevosDeProducto,
+    errorDeDescripcion
+} from '../catalogoCampos.js';
 
 let allInventory = [];
 let allCategories = [];
@@ -66,6 +75,12 @@ const setupEventListeners = () => {
             if (gameFields) {
                 gameFields.style.display = esJuego ? 'flex' : 'none';
             }
+            // Dificultad, edad mínima y tiempo mínimo (#220): solo de los juegos
+            const camposExtra = document.getElementById('game-only-fields-extra');
+            if (camposExtra) camposExtra.style.display = esJuego ? 'flex' : 'none';
+            // Las categorías de un tipo no sirven para el otro: se quitan las que ya no corresponden
+            selectedCategories = etiquetasDelTipo(selectedCategories, esJuego);
+            renderTags();
             // Un juego no tiene precio propio: se elige su tamaño (#37)
             const grupoPrecio = document.getElementById('grupo-precio');
             if (grupoPrecio) grupoPrecio.style.display = esJuego ? 'none' : '';
@@ -142,14 +157,21 @@ const loadTamanos = async () => {
     }
 };
 
+// Géneros de juegos y categorías del menú comparten tabla y se separan por tipo (#216): se piden por
+// separado con ?tipo= para que el selector nunca ofrezca una categoría que la API rechazaría con 400.
 const loadCategories = async () => {
     try {
-        const res = await authFetch('/categorias');
-        if (res.ok) allCategories = await res.json();
+        const respuestas = await Promise.all(
+            [true, false].map((esJuego) => authFetch(`/categorias?tipo=${tipoDeCategoria(esJuego)}`))
+        );
+        const listas = await Promise.all(respuestas.map((res) => (res.ok ? res.json() : [])));
+        allCategories = listas.flat();
     } catch (e) {
         console.error(e);
     }
 };
+
+const esJuegoElFormulario = () => document.getElementById('prod-zona')?.value === 'JUEGO';
 
 const renderInventory = () => {
     const container = document.getElementById('admin-products-container');
@@ -220,28 +242,62 @@ const renderCategoryResults = (term) => {
         return;
     }
 
-    const filtered = allCategories.filter(
+    const esJuego = esJuegoElFormulario();
+    const delTipo = categoriasDelTipo(allCategories, esJuego);
+    const filtered = delTipo.filter(
         (c) => c.nombre.toLowerCase().includes(term) && !selectedCategories.find((sel) => sel.id === c.id)
     );
+    // Si lo escrito no existe todavía, se ofrece crearla con el tipo del formulario (#220)
+    const existe = delTipo.some((c) => c.nombre.toLowerCase() === term.trim());
+    const nombreNuevo = term.trim();
 
-    resultsDiv.innerHTML =
-        filtered.length === 0
-            ? '<div class="category-option">No hay resultados</div>'
-            : filtered
-                  .map(
-                      (c) =>
-                          `<div class="category-option" data-id="${Number(c.id)}" data-nombre="${escaparHTML(c.nombre)}">${escaparHTML(c.nombre)}</div>`
-                  )
-                  .join('');
+    const opcionesHTML = filtered
+        .map(
+            (c) =>
+                `<div class="category-option" data-id="${Number(c.id)}" data-nombre="${escaparHTML(c.nombre)}" data-tipo="${escaparHTML(c.tipo)}">${escaparHTML(c.nombre)}</div>`
+        )
+        .join('');
+    const crearHTML =
+        nombreNuevo && !existe
+            ? `<div class="category-option" data-crear="${escaparHTML(nombreNuevo)}"><i class="fa-solid fa-plus"></i> Crear categoría "${escaparHTML(nombreNuevo)}"</div>`
+            : '';
+    resultsDiv.innerHTML = opcionesHTML + crearHTML || '<div class="category-option">No hay resultados</div>';
 
     resultsDiv.querySelectorAll('.category-option').forEach((opt) => {
-        opt.onclick = () => addCategoryTag(opt.dataset.id, opt.dataset.nombre);
+        if (opt.dataset.crear !== undefined) opt.onclick = () => crearCategoria(opt.dataset.crear);
+        else if (opt.dataset.id)
+            opt.onclick = () => addCategoryTag(opt.dataset.id, opt.dataset.nombre, opt.dataset.tipo);
     });
     resultsDiv.classList.remove('hidden');
 };
 
-const addCategoryTag = (id, nombre) => {
-    selectedCategories.push({ id: parseInt(id), nombre });
+// Crea la categoría con el tipo del formulario: JUEGO desde un juego, PRODUCTO desde un producto (#220)
+const crearCategoria = async (nombre) => {
+    const esJuego = esJuegoElFormulario();
+    const tipo = tipoDeCategoria(esJuego);
+    const errorEl = document.getElementById('form-error-msg');
+    try {
+        const res = await authFetch('/categorias', { method: 'POST', body: JSON.stringify({ nombre, tipo }) });
+        if (!res) return;
+        if (res.ok) {
+            const creada = await res.json();
+            allCategories.push(creada);
+            addCategoryTag(creada.id, creada.nombre, creada.tipo ?? tipo);
+        } else if (errorEl) {
+            const err = await res.json().catch(() => ({}));
+            errorEl.textContent = `Error: ${err.message || 'No se pudo crear la categoría'}`;
+            errorEl.className = 'error-text-visible';
+        }
+    } catch {
+        if (errorEl) {
+            errorEl.textContent = 'Error de conexión con el servidor.';
+            errorEl.className = 'error-text-visible';
+        }
+    }
+};
+
+const addCategoryTag = (id, nombre, tipo) => {
+    selectedCategories.push({ id: parseInt(id), nombre, tipo });
     const input = document.getElementById('category-search-input');
     if (input) input.value = '';
     document.getElementById('category-results')?.classList.add('hidden');
@@ -291,6 +347,7 @@ const openModal = (item = null) => {
     if (formTitle) formTitle.textContent = item ? 'Editar Producto' : 'Nuevo Producto';
 
     setVal('prod-nombre', item ? item.nombre : '');
+    setVal('prod-descripcion', item?.descripcion ?? '');
     setVal('prod-precio', item ? item.precio : '');
     setVal('prod-activado', item ? item.activado.toString() : 'true');
 
@@ -324,6 +381,9 @@ const openModal = (item = null) => {
     setVal('prod-jug-min', item?.jugadores_min || 1);
     setVal('prod-jug-max', item?.jugadores_max || 4);
     setVal('prod-tiempo', item?.tiempo_partida || 30);
+    renderSelectorDificultad(item?.type === 'juego' ? item.dificultad : null);
+    setVal('prod-edad-minima', item?.type === 'juego' ? (item.edad_minima ?? '') : '');
+    setVal('prod-tiempo-min', item?.type === 'juego' ? (item.tiempo_partida_min ?? '') : '');
 
     renderTags();
 
@@ -352,6 +412,16 @@ const handleSave = async () => {
         return;
     }
 
+    const descripcionTexto = document.getElementById('prod-descripcion')?.value ?? '';
+    const errorDescripcion = errorDeDescripcion(descripcionTexto);
+    if (errorDescripcion) {
+        if (errorEl) {
+            errorEl.textContent = errorDescripcion;
+            errorEl.className = 'error-text-visible';
+        }
+        return;
+    }
+
     const data = {
         nombre,
         activado: document.getElementById('prod-activado')?.value === 'true',
@@ -367,7 +437,18 @@ const handleSave = async () => {
         data.jugadores_max = parseInt(document.getElementById('prod-jug-max')?.value);
         // Obligatorio en la base: sin él, crear un juego desde aquí daba 500 (#28)
         data.tiempo_partida = parseInt(document.getElementById('prod-tiempo')?.value);
+        // Campos de la landing (#220): opcionales; si el tiempo mínimo pasa al de partida, la API responde 400
+        Object.assign(
+            data,
+            camposNuevosDeJuego({
+                descripcion: descripcionTexto,
+                dificultad: document.getElementById('prod-dificultad')?.value,
+                edadMinima: document.getElementById('prod-edad-minima')?.value,
+                tiempoMinimo: document.getElementById('prod-tiempo-min')?.value
+            })
+        );
     } else {
+        Object.assign(data, camposNuevosDeProducto({ descripcion: descripcionTexto }));
         data.precio = precio;
         data.zona = zona;
     }
@@ -474,6 +555,24 @@ const renderSelectorTamano = (tamanoIdActual) => {
             select.appendChild(opcion);
         });
     select.value = tamanoIdActual ? String(tamanoIdActual) : '';
+};
+
+// Selector de dificultad del formulario de juego: la vacía es "por confirmar" (#220)
+const renderSelectorDificultad = (actual) => {
+    const select = document.getElementById('prod-dificultad');
+    if (!select) return;
+    select.replaceChildren();
+    const vacia = document.createElement('option');
+    vacia.value = '';
+    vacia.textContent = 'Por confirmar';
+    select.appendChild(vacia);
+    DIFICULTADES.forEach((d) => {
+        const opcion = document.createElement('option');
+        opcion.value = d.valor;
+        opcion.textContent = d.etiqueta;
+        select.appendChild(opcion);
+    });
+    select.value = actual || '';
 };
 
 const mostrarErrorTamano = (mensaje) => {
