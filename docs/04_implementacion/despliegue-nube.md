@@ -264,6 +264,7 @@ Este orden es deliberado. Las contraseñas del seed (`drg-desarrollo`) son **pú
 cd ~/drg/backend
 npm run db:preparar        # crea tablas y aplica migraciones; NO carga el seed (avisa que no hay usuarios)
 npm run admin:crear        # pide CI, nombre y contraseña (sin mostrarla) y crea al administrador real
+npm run catalogo:cargar    # una sola vez: los juegos y el menú de la landing, sin tamaños (#217)
 pm2 start src/server.js --name drg --cwd ~/drg/backend
 pm2 save
 pm2 startup systemd -u ubuntu --hp /home/ubuntu     # imprime una línea "sudo env PATH=..."
@@ -280,7 +281,9 @@ sudo ss -ltnp | grep 3000           # Node escucha en todas las interfaces: por 
 
 > **Sobre el seed:** en este servidor **no se corre nunca**. Sin `PERMITIR_SEED=1` en el `.env`, `db:preparar` no lo carga y `db:seed:all` falla con un mensaje claro, sin tocar la base. **No agregues `PERMITIR_SEED` al `.env` del servidor ni copies el `.env.example`** (lo trae para desarrollo). `npm run admin:crear` también sirve para **cambiar la contraseña** de un administrador existente (mismo CI) y no necesita el servidor abierto.
 >
-> ⚠ **Pendiente (se descubrió en #188):** el seed también cargaba la configuración de reservas (`configuracion`) y la tabla de descuentos por atraso, que no vienen de ninguna migración. Sin seed, el servidor arranca sin esas filas (el código usa 20 y 30 minutos por defecto, pero el panel no puede editar claves que no existen) y sin pisos, mesas ni catálogo. Falta una forma de cargar esos datos base reales; es una issue aparte.
+> **Sobre `catalogo:cargar` (#217):** carga los 250 juegos y los 29 productos de la landing desde `backend/datos/catalogo-inicial/`. Va **después** de `db:preparar` (necesita las tablas) y de `admin:crear`, y se corre **una sola vez**: no duplica ni pisa nada si se repite, pero compara por nombre, así que un juego que el admin renombró se volvería a agregar con el nombre original. Los juegos quedan sin tamaño y el POS no los presta hasta que el admin les asigne uno. ⚠ Los precios del menú, la zona de cada categoría y el tamaño de cada juego son valores de prueba, pendientes de definir con el dueño (P-36 a P-38). Las fotos se sirven desde `landing/public/juegos/` del mismo clon, en `/juegos/`.
+>
+> ⚠ **Pendiente (se descubrió en #188):** el seed también cargaba la configuración de reservas (`configuracion`) y la tabla de descuentos por atraso, que no vienen de ninguna migración. Sin seed, el servidor arranca sin esas filas (el código usa 20 y 30 minutos por defecto, pero el panel no puede editar claves que no existen) y sin pisos ni mesas. Falta una forma de cargar esos datos base reales (#197); el catálogo ya lo carga `catalogo:cargar`.
 
 ### 5.2 Entrar por un túnel SSH y cargar los datos reales
 
@@ -294,7 +297,7 @@ Abre **`http://localhost:8080`**. Es el sistema real, pero por el túnel cifrado
 
 1. Entra como `ADMIN` con la CI y la contraseña que pusiste en `npm run admin:crear`.
 2. Los empleados reales los crea el ADMIN desde **Gestionar empleado**, cada uno con una contraseña que **no uses en ningún otro lado**.
-3. Los pisos, mesas, catálogo y clientes reales se cargan desde el panel. ⚠ Qué datos base hacen falta y cómo se cargan sin el seed: ver el pendiente de la sección 5.1.
+3. Los pisos, mesas y clientes reales se cargan desde el panel; el catálogo, con `npm run catalogo:cargar` (sección 5.1), y después el admin asigna el tamaño a cada juego. ⚠ Qué otros datos base hacen falta y cómo se cargan sin el seed: ver el pendiente de la sección 5.1.
 4. **Si el seed ya se cargó alguna vez en este servidor** (una instalación anterior a #188): **desactiva o borra** a los usuarios de prueba (CI `1234567LP`, `2345678LP` y `3456789LP`, y desde #200 `4567890LP` y `5678901LP`) después de crear al administrador real (el sistema no deja desactivar al último administrador activo, por eso se crea primero el real), y revisa los datos ficticios (clientes, productos, juegos, mesas y pisos). ⚠ Qué se borra y qué se deja lo decide Marcelo con el dueño.
 
 ## 6. Nginx: HTTPS, límites y la IP real

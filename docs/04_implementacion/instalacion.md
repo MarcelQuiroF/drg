@@ -144,6 +144,24 @@ npm run admin:crear
 
 Pide la CI, el nombre y la contraseña (dos veces; no se ve al escribirla ni queda en el historial de la terminal). También acepta las variables `ADMIN_CI`, `ADMIN_NOMBRE` y `ADMIN_CONTRASENIA` para usarlo sin terminal. Si ya existe un empleado con esa CI (aunque esté desactivado), pasa a ser `ADMIN` activo con la contraseña nueva. La contraseña tiene al menos 8 caracteres (⚠ valor de prueba, #190) y no puede ser la del seed.
 
+### Cargar el catálogo real de la landing: `npm run catalogo:cargar` (#217)
+
+El seed trae un catálogo **ficticio** de pocos juegos y productos. Los 250 juegos y los 29 productos del menú de la landing de Alex están en `backend/datos/catalogo-inicial/` y se cargan aparte:
+
+```bash
+cd backend
+npm run catalogo:cargar
+```
+
+- Agrega los juegos y productos cuyo nombre (sin distinguir mayúsculas ni tildes) todavía no existe, con sus categorías. **Lo que ya existe no se toca**: se puede correr otra vez sin duplicar nada ni pisar lo que el admin cambió. Todo va en una transacción: si algo falla, la base queda como estaba.
+- No crea usuarios, mesas, tamaños ni configuración.
+- Los juegos quedan **sin tamaño**: el POS no los presta (responde 409 `JUEGO_SIN_TAMANO`) hasta que el admin les asigne uno en **Gestionar productos → Juegos**. ⚠ El tamaño de cada juego, los precios del menú y la zona de cada categoría son valores de prueba, pendientes de definir con el dueño (P-36 a P-38).
+- Las fotos están en `landing/public/juegos/` y el servidor las sirve en `/juegos/`.
+- En desarrollo es opcional. Si se corre sobre el seed, "Exploding Kittens" ya existe y no se vuelve a agregar.
+- Si un juego o producto cargado se **renombra** y después se corre el comando otra vez, el nombre original vuelve a agregarse (se compara por nombre). Por eso en un servidor se corre una sola vez.
+
+Cómo se armaron los JSON desde los Excel, y qué se corrigió, está en [`backend/datos/catalogo-inicial/README.md`](../../backend/datos/catalogo-inicial/README.md).
+
 ### Cambiar una contraseña
 
 Se cambia **editando al empleado desde el panel del ADMIN**:
