@@ -280,52 +280,75 @@ Mostrarle la lista de requisitos marcados como **I** (imprescindibles) y pedirle
 
 ## Respuestas
 
-**M** = respondió Marcelo (25/11/2026). **Prueba** = valor provisional para desarrollar, que se confirma con el dueño.
+**M** = respondió Marcelo (25/11/2026). **Dueño** = lo respondió el dueño en la entrevista de diciembre de 2026. **Prueba** = valor provisional para desarrollar, que se confirma con el dueño.
 
 | Pregunta | Respuesta | Quién | Cambios en requisitos |
 |----------|-----------|-------|-----------------------|
-| P-01 Alcance | Pendiente | — | — |
-| P-02 Cuenta individual | Pasan las dos cosas: cada uno paga lo suyo o se divide por monto. Una persona puede pagar parte en efectivo y parte por QR. Si alguien paga de más por QR (no debería pasar) se le devuelve la diferencia, sin registrarlo en el sistema. Se acepta la propuesta: dividir por ítems y por monto, tolerancia de 0.50 Bs | M | RF-18, RF-20, RN-07, RN-14 |
-| P-03 Juegos con código | Hoy cada juego tiene una etiqueta de color que representa su precio. El lector de códigos queda en **prioridad baja**. Se usaría un lector; al leer un código, el juego se agrega a la mesa y se registra que salió y volvió al estante. La lectura se hace al final, al momento del pago (como hoy se anota en el Excel cuando devuelven el juego) | M | RF-39 (prioridad F) |
+| P-01 Alcance | Imprescindible: **tomar órdenes** en el sistema de caja, aunque falten las reservas y la asistencia. Con historial de impresiones y la posibilidad de desmarcar algo para reimprimirlo | Dueño | RF-15, RF-06, RF-25 a RF-29, RF-42 a RF-44 (pasan a D) |
+| P-02 Cuenta individual | Cada persona paga según el porcentaje del descuento | Dueño | RF-18 |
+| P-03 Juegos con código | Son unos 250 juegos. Un código en cada caja solo si hace falta; por ahora se manejan bien como está | Dueño | RF-39 (sigue en F) |
 | P-04 Precio de juegos | El precio depende del tamaño. Cada préstamo se cobra: si sacan dos juegos, se registran los dos en la mesa. El admin debe poder definir tamaños y asignar un precio a cada uno | M | RN-04, RF-37, RF-38, **RF-57 nuevo** |
-| P-05 Reservas | Tolerancia: **30 min**. Bloqueo antes de la reserva: sin dato, **1 h** como prueba. Un grupo se queda **1 a 2 horas**. Registrar cuántas personas vienen: preferiblemente, sirve para reportes | M · bloqueo: prueba | RN-02, RN-12, RF-25 |
+| P-05 Reservas | Tolerancia 30 min, la mesa se bloquea 1 h antes, un grupo se queda de 1 a 2 h y se registra cuántas personas vienen: sí a todo | Dueño | RN-02, RN-12, RF-25 |
 | P-06 Descuentos | Los aplican el **cajero y el mesero**, **sin tope** y **sin doble comprobación**. Motivos habituales: cumpleaños y comida entregada por error. El admin debe tener una sección con los descuentos hechos y su motivo | M | RN-06, RF-11, RF-49 (prioridad I) |
-| P-07 Atrasos | Tabla real (audio): desde 10 min, −10 % del pago diario; desde 20 min, −20 %; más de 25 min, no se paga el día. Se aplica desde que se cruza el umbral. Quién confirma la llegada: pendiente, **el cajero** como prueba. Cada empleado tiene su horario; la hora de salida sirve para reportes o para salarios | M · quién confirma: prueba | RN-01, RN-10, RF-42, RF-43, RF-44 |
-| P-08 Sueldos | Se acepta la propuesta (solo reportar atrasos y porcentaje acumulado) como valor de prueba; la pregunta sigue pendiente | Prueba | RF-45, RN-11 |
-| P-09 Apertura y cierre | No siempre abre y cierra la misma persona. Se debe poder **reabrir el día** por errores humanos. Monto inicial y arqueo: pendiente. Contenido del reporte de cierre: pendiente | M · resto pendiente | RF-22, **RF-56 nuevo**, RF-23 |
-| P-10 Roles y áreas | Se mantienen los roles del sistema (ADMIN, CAJERO, MESERO). Cocina y cafetería **solo reciben la comanda impresa**. Impresoras y si el mesero debe ver al instante cuándo está listo un pedido: pendiente. **Cambió el 10/12/2026:** Marcelo pidió una PWA con pantalla para cocina y cafetería (P-29 a P-34, ADR-012) | M · resto pendiente | RF-15, RF-16 descartado (reemplazado por RF-64), RNF-04 |
-| P-11 Facturación | Totalmente fuera de la primera entrega | M | RF-24 |
-| P-12 Productos | El costo se registra de forma **opcional**. Zonas: **Cocina y Cafetería** como prueba. Quién marca agotado: pendiente | M · zonas: prueba | RF-32, RF-14, RF-33 |
-| P-13 Equipos | Pendiente | — | — |
-| P-14 Respaldos | Pendiente | — | — |
-| P-15 Excel actuales | Pendiente | — | — |
-| P-16 Mesas | Las mesas como tarjetas ya fueron aceptadas en un semestre anterior: **no hace falta plano**. El estado "sucia" no se usa. Cantidad de pisos y mesas: pendiente | M | RF-04 y RF-05 descartados |
-| P-17 Clientes frecuentes | Programa de puntos (Dragomonedas), con las reglas de RF-59 a RF-63. Nombre y para qué sirven los puntos: pendiente | Prueba (Marcelo 09/12) | RF-59 a RF-63, RN-19 a RN-23 |
-| P-18 Catálogo por QR | Pendiente | — | — |
-| P-19 Bitácora | Pendiente | — | — |
-| P-20 Piloto y entrega | Pendiente | — | — |
-| P-21 Quién borra órdenes | Pendiente. Mientras tanto, los 3 roles (como hoy). Relacionado: Marcelo decidió que **el mesero también cobra** y que mesero y cajero tienen casi los mismos permisos | M (cobro) · resto pendiente | RF-17, RF-22, **RN-16 nueva**, RF-52 |
-| P-22 Editar permisos desde el panel | Pendiente | — | RF-58, RN-16, RN-17 |
+| P-07 Atrasos | Quién confirma: un empleado con el permiso de autorizar asistencias, configurable en el panel de empleados. Una llegada marcada FALTA o PERMISO lleva descuento y el dueño puede quitarlo. ⚠ Cuánto descuento lleva una falta o un permiso: sin respuesta | Dueño · monto: pendiente | RN-10, RF-43, RF-44 |
+| P-08 Sueldos | El sistema calcula el sueldo neto en una **ventana emergente**: el dueño escribe el sueldo (no se guarda) y marca faltas, permisos y asistencias sin confirmar como aceptadas o no. Los horarios son por día | Dueño | RF-45 |
+| P-09 Apertura y cierre | Se anota el dinero en caja al abrir y al cerrar. El reporte de cierre muestra dinero en caja y dinero entrante a la cuenta del dueño (otras ideas: a recomendación de Marcelo). Se reabre solo el último día cerrado, solo el administrador, con CI y contraseña, sin plazo. Abre y cierra cualquier empleado con el permiso de abrir caja (por defecto, todos) | Dueño | RF-22, RF-23, RF-56 |
+| P-10 Roles y áreas | Cocina y cafetería usan la pantalla (P-29); la comanda impresa queda de respaldo. Hay una impresora: tipo y modelo pendientes. El mesero debe saber cuándo está listo un pedido (P-33) | Dueño · impresora: pendiente | RF-15, RF-64, RNF-04 |
+| P-11 Facturación | No, el dueño no espera facturar pronto | Dueño | RF-24 |
+| P-12 Productos | Zonas solo Cocina y Cafetería. Solo el administrador marca un producto como agotado. No quiere registrar el costo ni ver la ganancia | Dueño | RF-14, RF-33, RF-32 y RF-48 (pasan a F) |
+| P-13 Equipos | Una PC en el local donde se corre el sistema de caja; cada empleado usa su propio celular (Android o iPhone) y el WiFi llega bien. ⚠ Confirmar si en esa PC corre una copia local (RNF-11) | Dueño · PC: pendiente | RNF-02, RNF-11, RF-65 |
+| P-14 Respaldos | Una copia de seguridad cada día. Dónde se guarda y cuántas se conservan: lo decide Marcelo | Dueño · resto: Marcelo | RF-54 |
+| P-15 Excel actuales | 7 mesas en un piso (pueden ampliarse). Los productos y los juegos son los de la landing de Alex. Descuentos: ver P-17 y RF-72. ⚠ Configuración inicial (tolerancia, atrasos): se usan los valores de prueba | Dueño | RF-03, RF-36, RF-72 |
+| P-16 Mesas | Las mesas como tarjetas ya fueron aceptadas: **no hace falta plano**. El estado "sucia" no se usa. Son 7 mesas y un piso por ahora | Dueño (cantidad) · M | RF-04 y RF-05 descartados |
+| P-17 Clientes frecuentes | Sí, hay programa de puntos y se llama Dragomonedas. Sirven para **descontar** en un cobro (RF-72) | Dueño | RF-59 a RF-63, RF-72, RN-19 a RN-23 |
+| P-18 Catálogo por QR | El cliente no ve juegos desactivados. El QR de la mesa muestra el menú de comida | Dueño | RF-40, RF-67, RN-13 |
+| P-19 Bitácora | Por ahora no, para no complicar; podría ser una entrega futura | Dueño | RF-53 (pasa a F) |
+| P-20 Piloto y entrega | El dueño habilita su cuenta de OCI y avisa a Marcelo para probar la demo o la cuenta completa. Hasta el 16/12 todavía no la habilitó. ⚠ Quién prueba primero y el acta de entrega: sin respuesta | Dueño · acta: pendiente | RNF-01 |
+| P-21 Quién borra órdenes | Cualquier rol puede borrar una orden, sin motivo ni registro; no se borra si algo se pagó o cocina ya empezó | Dueño | RF-76 |
+| P-22 Editar permisos desde el panel | Parcial: abrir caja y autorizar asistencias se configuran desde el panel. El resto de permisos: sin respuesta | Dueño · resto: pendiente | RF-58, RF-22, RF-43 |
 | P-23 Juegos con precio distinto al de su etiqueta | Pendiente. Mientras tanto, sin excepciones (ADR-007) | Prueba | RF-57, RN-04 |
-| P-24 Topes de las Dragomonedas | Pendiente. Mientras tanto, 100 puntos por número y 10 números por cobro | Prueba | RN-19 |
-| P-25 Carga masiva: ¿el cajero resta? | Pendiente. Mientras tanto, el cajero solo suma | Prueba | RF-61 |
-| P-26 Privacidad: ¿número o PIN? | Pendiente. Mientras tanto, solo el número | Prueba | RF-63, RN-23 |
-| P-27 Números extranjeros | Pendiente. Mientras tanto, solo celulares bolivianos | Prueba | RN-23 |
-| P-28 Puntos que ya existen | Pendiente. Mientras tanto, todos en cero | Prueba | RF-61 |
-| P-29 Pantalla en cocina y cafetería | Pendiente. Mientras tanto, sí a la pantalla; la impresión de hoy sigue como está | Prueba | RF-64, RNF-04 |
-| P-30 Quién prepara las bebidas | Pendiente. Mientras tanto, una persona por zona, con su rol | Prueba | RF-64 |
-| P-31 ¿El mesero cobra desde el celular? | Pendiente. Mientras tanto, solo en la caja (la PWA no cobra) | Prueba | RF-66, RN-16 |
-| P-32 Celulares de los meseros | Pendiente. Mientras tanto, cualquiera, con "Cerrar sesión" a mano | Prueba | RF-65 |
-| P-33 Aviso de "Listo" con el celular bloqueado | Pendiente. Mientras tanto, solo con la PWA abierta | Prueba | RF-65, RNF-04 |
-| P-34 Comida pendiente de una mesa pagada | Pendiente. Mientras tanto, cocina la sigue viendo mientras el día esté abierto | Prueba | RF-64 |
+| P-24 Topes de las Dragomonedas | 100 puntos por número y 10 números por cobro; los topes se cambian desde el panel del administrador | Dueño | RN-19 |
+| P-25 Carga masiva: ¿el cajero resta? | El cajero **suma y resta**. Se usa para premios, torneos, una hazaña en un juego o pasar puntos de papel a digital | Dueño | RF-61 |
+| P-26 Privacidad: ¿número o PIN? | Basta el número de celular y la PWA no lo pide otra vez. El dueño aprobó el aviso de qué se guarda (respuesta "sí") | Dueño | RF-63, RN-23 |
+| P-27 Números extranjeros | Sí se aceptan turistas (números extranjeros). ⚠ Formato del número extranjero: pendiente | Dueño · formato: pendiente | RN-23 |
+| P-28 Puntos que ya existen | Se pasan a digital con la carga masiva | Dueño | RF-61 |
+| P-29 Pantalla en cocina y cafetería | Sí a la pantalla en tablet o celular; se puede volver a la impresión si hace falta. Hay una impresora (tipo y modelo pendientes) | Dueño · impresora: pendiente | RF-64, RF-15, RNF-04 |
+| P-30 Quién prepara las bebidas | Las bebidas las prepara cafetería; nadie trabaja en las dos zonas por ahora | Dueño | RF-64 |
+| P-31 ¿El mesero cobra desde el celular? | El mesero cobra solo en la caja | Dueño | RF-66, RN-16 |
+| P-32 Celulares de los meseros | Cada empleado usa su propio celular, Android o iPhone | Dueño | RF-65 |
+| P-33 Aviso de "Listo" con el celular bloqueado | Preferiblemente el aviso suena también con la aplicación minimizada. ⚠ Con el celular bloqueado depende de las notificaciones del sistema: se confirma al probar | Dueño · viabilidad: a probar | RF-65, RNF-04 |
+| P-34 Comida pendiente de una mesa pagada | Sí: cocina sigue viendo la comida de una mesa pagada hasta entregarla, y al cerrar el día se avisa si quedó sin entregar | Dueño | RF-64 |
 | P-35 Pase libre de 10 Bs | Pendiente. Mientras tanto, conviven por configuración; al desplegar, modo por tamaño y entrada en 10 Bs (ADR-014) | Prueba | RF-57, RN-04, RF-69, RF-70, RN-24 |
-| P-36 Tamaño de cada juego | Pendiente. Mientras tanto, sin tamaño: el POS no los presta | Prueba | RF-37, RF-57 |
-| P-37 Precios del menú de la landing | Pendiente. Mientras tanto, los de la landing | Prueba | RF-67 |
+| P-36 Tamaño de cada juego | Tamaños: **7.50, 12.50 y 15 Bs**, con etiqueta de celeste a azul oscuro. ⚠ Qué tamaño tiene cada juego, y qué color tiene cada tamaño: sin respuesta | Dueño · por juego: pendiente | RF-37, RF-57 |
+| P-37 Precios del menú de la landing | Los productos y juegos son los de la landing, con sus precios | Dueño | RF-67 |
 | P-38 Zona de cada categoría del menú | Pendiente. Mientras tanto, Pizzas y Otros en Cocina; Bebidas, Frappes y Cafés en Cafetería | Prueba | RF-64 |
-| P-39 Juegos desactivados en la página | Pendiente. Mientras tanto, solo los activos | Prueba | RF-67 |
-| P-40 Reservas desde la landing | Pendiente. Mientras tanto, siguen por WhatsApp | Prueba | RN-03 |
+| P-39 Juegos desactivados en la página | No se muestran los juegos desactivados | Dueño | RF-67, RN-13 |
+| P-40 Reservas desde la landing | Las reservas **siguen por WhatsApp**; la landing solo arma la plantilla del mensaje | Dueño | RN-03, RF-67 |
 | P-41 Juegos en el modo entrada | Pendiente. Mientras tanto, no se anotan | Prueba | RF-70, RN-24 |
 | P-42 Condiciones de la entrada | Pendiente. Mientras tanto, un solo precio y sin límite de tiempo | Prueba | RF-70, RN-24 |
+
+**Otras respuestas del dueño (sin código de pregunta):**
+
+| Tema | Respuesta | Cambios en requisitos |
+|------|-----------|-----------------------|
+| Cambio de precio con la mesa abierta (#37) | Un juego que se agrega después del cambio se cobra al precio nuevo | RF-57 |
+| Anular un cobro de un día cerrado (#36) | No se puede sin reabrir el día. ⚠ Si hay que escribir un motivo: sin respuesta clara | RN-25 |
+| ¿Se anota el CI o nombre en el pago? (RF-19) | No; del cliente solo se usa el celular | RF-19 (descartado) |
+| Cuenta en 0 Bs | No hace falta que aparezca en el resumen del día | RF-21 |
+| Cuenta repartida con descuento | Ver P-02 | RF-18 |
+| Cobro: efectivo y QR | El efectivo aparece con el total; al tocarlo se borra y el resto va a QR | RF-71 |
+| Quitar o cambiar un plato (#211, #43, #202) | Solo lo que cocina no empezó; lo empezado se corrige con un descuento con motivo; la nota no se cambia | RF-76 |
+| Descuentos (RN-06) | Sin tope ni autorización, pero el panel muestra orden, hora y reserva; se pueden canjear Dragomonedas, por ítem o por orden | RN-06, RF-11, RF-49, RF-72 |
+| Reservas canceladas en el resumen (#156) | No cuentan | RF-47 |
+| Internet y modo sin internet (ADR-010) | Prefiere un modo sin internet con sincronización; se aceptan limitaciones | RNF-11 |
+| Dominio, servidor y costo | Dominio en Cloudflare; instancia gratuita de OCI y luego otro proveedor; riesgo de unos 17 USD aceptado | RNF-01 |
+| Contraseñas (#190) | 8 caracteres; solo el administrador las cambia | RF-73 |
+| Sesión (#191) | Se verifica que el empleado siga activo; preferiblemente se cierra al terminar el turno | RF-74 |
+| Registro de accesos (#192) | Una semana | RNF-12 |
+| Mismo internet para todo el local (#174, #176) | Un límite más flojo | RNF-13 |
+| Pantallas oscuras (#72) | Sí: login, día cerrado y catálogo | RNF-09 |
+| Borrar un cliente con puntos (ADR-011) | No se borra | RN-23 |
+| Permiso de marca | Alex y el dueño autorizan usar el logo y las fotos de la landing | — |
 
 **Requisito nuevo sin pregunta:** mover una orden abierta a otra mesa (RF-55), para cuando un grupo chico ocupa una mesa grande y llega un grupo más grande. La mesa de destino tiene que estar libre y sin reserva próxima (RN-15).
 
