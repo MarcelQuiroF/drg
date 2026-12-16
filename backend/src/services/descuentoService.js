@@ -5,42 +5,54 @@
 const { Descuento, Orden, Mesa, Empleado, ContenedorProducto, ContenedorJuego } = require('../models');
 const { Op } = require('sequelize');
 const { inicioDelDia, finDelDia } = require('../utils/fechas');
-const { errorConEstado } = require('../utils/orderUtils');
+const { errorConEstado, descuentosDeOrdenes, descuentoDeTotal, lineasDeTotal } = require('../utils/orderUtils');
+const { calcularTotales, claveDeLinea } = require('../utils/totales');
+const { aBs } = require('../utils/dinero');
 
 const redondear = (n) => Math.round(n * 100) / 100;
 
-// Lo que de verdad descontó cada descuento, en Bs. Igual que el total (actualizarTotalOrden): un
-// porcentaje se calcula sobre el subtotal, y el total nunca baja de 0. Si los descuentos suman más
-// que el subtotal, cuenta solo hasta llegar a 0, en el orden en que se aplicaron. Así la suma del
-// listado es lo que la orden dejó de cobrar.
+// Lo que de verdad descontó cada descuento, en Bs, con el mismo cálculo del total (utils/totales.js,
+// #248): un descuento por ítem cuenta lo que bajó su línea; un porcentaje general se calcula sobre el
+// subtotal neto, y el total nunca baja de 0 (si los descuentos suman más, cuentan solo hasta llegar a
+// 0, en el orden en que se aplicaron). Así la suma del listado es lo que la orden dejó de cobrar.
 async function descontadoPorDescuento(ordenIds) {
     if (ordenIds.length === 0) return {};
     const deLasOrdenes = { where: { orden_id: { [Op.in]: ordenIds } } };
-    const [productos, juegos, ordenes] = await Promise.all([
+    const [productos, juegos, descuentos] = await Promise.all([
         ContenedorProducto.findAll(deLasOrdenes),
         ContenedorJuego.findAll(deLasOrdenes),
-        Orden.findAll({
-            where: { id: { [Op.in]: ordenIds } },
-            include: [{ model: Descuento, attributes: ['id', 'monto', 'porcentaje'] }]
-        })
+        descuentosDeOrdenes(ordenIds)
     ]);
-    const subtotal = {};
-    for (const item of [...productos, ...juegos]) {
-        subtotal[item.orden_id] = (subtotal[item.orden_id] || 0) + parseFloat(item.precio_unitario) * item.cantidad;
-    }
     const real = {};
-    for (const orden of ordenes) {
-        const base = subtotal[orden.id] || 0;
-        let queda = base;
-        for (const d of [...orden.Descuentos].sort((a, b) => a.id - b.id)) {
-            const nominal =
-                parseFloat(d.monto) > 0 ? parseFloat(d.monto) : (base * parseFloat(d.porcentaje || 0)) / 100;
-            const aplicado = Math.min(nominal, queda);
-            real[d.id] = redondear(aplicado);
-            queda -= aplicado;
-        }
+    for (const ordenId of ordenIds) {
+        const deLaOrden = descuentos.filter((d) => d.orden_id === ordenId);
+        const { descontado } = calcularTotales({
+            lineas: lineasDeTotal(
+                productos.filter((p) => p.orden_id === ordenId),
+                juegos.filter((j) => j.orden_id === ordenId)
+            ),
+            descuentos: deLaOrden.map(descuentoDeTotal)
+        });
+        for (const [id, centavos] of Object.entries(descontado)) real[id] = aBs(centavos);
     }
     return real;
+}
+
+/**
+ * Neto de cada línea (en Bs) de esas órdenes, ya con su descuento propio (#248, H3). Recibe las líneas
+ * que ya leyó quien llama (con id, orden_id, precio_unitario y cantidad) y devuelve una función
+ * (tipo, id) → Bs. Los descuentos generales no cambian el neto de la línea: bajan todas en la misma
+ * proporción, así que no cambian cómo se reparte lo pagado.
+ */
+async function netoPorLinea(ordenIds, productos, juegos, { transaction } = {}) {
+    const descuentos = (await descuentosDeOrdenes(ordenIds, transaction)).filter(
+        (d) => d.contenedor_producto_id || d.contenedor_juego_id
+    );
+    const { lineas } = calcularTotales({
+        lineas: lineasDeTotal(productos, juegos),
+        descuentos: descuentos.map(descuentoDeTotal)
+    });
+    return (tipo, id) => aBs(lineas[claveDeLinea(tipo, id)]?.neto ?? 0);
 }
 
 function filtrosDelPedido({ desde, hasta, empleado_id: empleadoId }) {
@@ -107,4 +119,4 @@ async function listar(filtros = {}) {
     };
 }
 
-module.exports = { listar, descontadoPorDescuento };
+module.exports = { listar, descontadoPorDescuento, netoPorLinea };

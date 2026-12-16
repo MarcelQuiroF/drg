@@ -1,15 +1,8 @@
-const {
-    Orden,
-    ContenedorProducto,
-    ContenedorJuego,
-    Descuento,
-    OrdenDescuento,
-    Cobro,
-    sequelize
-} = require('../models');
+const { Orden, ContenedorProducto, ContenedorJuego, OrdenDescuento, Cobro, sequelize } = require('../models');
 const { Op } = require('sequelize');
 const { QueryTypes } = require('sequelize');
-const { aCentavos, textoBs } = require('./dinero');
+const { aCentavos, aBs, textoBs } = require('./dinero');
+const { calcularTotales, claveDeLinea, nominal } = require('./totales');
 
 function errorConEstado(status, mensaje) {
     const error = new Error(mensaje);
@@ -37,39 +30,73 @@ async function bloquearOrden(ordenId, transaction, { abierta = true } = {}) {
     return orden;
 }
 
+// Convierte un descuento (fila de la base o instancia del modelo) a lo que pide calcularTotales
+function descuentoDeTotal(d) {
+    const linea = d.contenedor_producto_id
+        ? claveDeLinea('producto', d.contenedor_producto_id)
+        : d.contenedor_juego_id
+          ? claveDeLinea('juego', d.contenedor_juego_id)
+          : null;
+    return { id: d.id, monto: aCentavos(d.monto || 0), porcentaje: Number(d.porcentaje || 0), linea };
+}
+
+// Convierte líneas de productos y de juegos (con precio_unitario y cantidad) a lo que pide calcularTotales
+const lineasDeTotal = (productos, juegos) => [
+    ...productos.map((l) => ({
+        clave: claveDeLinea('producto', l.id),
+        precio: aCentavos(l.precio_unitario),
+        cantidad: l.cantidad
+    })),
+    ...juegos.map((l) => ({
+        clave: claveDeLinea('juego', l.id),
+        precio: aCentavos(l.precio_unitario),
+        cantidad: l.cantidad
+    }))
+];
+
+// Descuentos vigentes de esas órdenes (con orden_id), por id: los quitados tienen deletedAt (en
+// descuento y en orden_descuento)
+async function descuentosDeOrdenes(ordenIds, transaction) {
+    if (ordenIds.length === 0) return [];
+    return sequelize.query(
+        `SELECT od.orden_id, d.id, d.monto, d.porcentaje, d.comentario,
+                d.contenedor_producto_id, d.contenedor_juego_id
+         FROM descuento d
+         JOIN orden_descuento od ON od.descuento_id = d.id AND od."deletedAt" IS NULL
+         WHERE od.orden_id IN (:ordenIds) AND d."deletedAt" IS NULL
+         ORDER BY d.id`,
+        { replacements: { ordenIds }, type: QueryTypes.SELECT, transaction }
+    );
+}
+
+const descuentosDeOrden = (ordenId, transaction) => descuentosDeOrdenes([ordenId], transaction);
+
+// Lee las líneas y los descuentos vigentes de la orden y los pasa por el cálculo único (utils/totales.js,
+// #248). Devuelve el resultado de calcularTotales (en centavos) más las filas leídas.
+async function leerTotales(ordenId, transaction) {
+    const [productos, juegos, descuentos] = await Promise.all([
+        ContenedorProducto.findAll({ where: { orden_id: ordenId }, transaction }),
+        ContenedorJuego.findAll({ where: { orden_id: ordenId }, transaction }),
+        descuentosDeOrden(ordenId, transaction)
+    ]);
+    const calculo = calcularTotales({
+        lineas: lineasDeTotal(productos, juegos),
+        descuentos: descuentos.map(descuentoDeTotal)
+    });
+    return { ...calculo, productos, juegos, descuentos };
+}
+
 // Recalcula el total con el precio guardado en cada ítem (precio_unitario), no con el precio
 // actual del catálogo: así borrar un producto o cambiarle el precio no cambia lo que se cobra
-// en una orden ya abierta (#22, ADR-007).
+// en una orden ya abierta (#22, ADR-007). Desde #248 el cálculo es el único de utils/totales.js, en
+// centavos: primero los descuentos por ítem, después los generales sobre el subtotal neto (D2).
 // Se llama siempre después de bloquearOrden, dentro de la misma transacción.
+// Devuelve el total en Bs.
 async function actualizarTotalOrden(ordenId, transaction) {
-    const orden = await Orden.findByPk(ordenId, {
-        include: [{ model: ContenedorProducto }, { model: ContenedorJuego }, { model: Descuento }],
-        transaction
-    });
-
+    const orden = await Orden.findByPk(ordenId, { transaction });
     if (!orden) return 0;
 
-    const sumarItems = (items) =>
-        (items || []).reduce((sum, item) => sum + parseFloat(item.precio_unitario) * (item.cantidad || 0), 0);
-
-    const subtotal = sumarItems(orden.ContenedorProductos) + sumarItems(orden.ContenedorJuegos);
-
-    let totalDescuento = 0;
-    const descuentos = orden.Descuentos || [];
-
-    for (const d of descuentos) {
-        const monto = parseFloat(d.monto || 0);
-        const porcentaje = parseFloat(d.porcentaje || 0);
-
-        if (monto > 0) {
-            totalDescuento += monto;
-        } else if (porcentaje > 0) {
-            totalDescuento += (subtotal * porcentaje) / 100;
-        }
-    }
-
-    let finalTotal = subtotal - totalDescuento;
-    if (finalTotal < 0) finalTotal = 0;
+    const { total } = await leerTotales(ordenId, transaction);
 
     // #36: lo pagado nunca supera el total. Con pagos parciales, un descuento o quitar ítems podían
     // dejar la orden con más dinero recibido que su total. Se comprueba aquí, en un solo lugar,
@@ -77,19 +104,18 @@ async function actualizarTotalOrden(ordenId, transaction) {
     // orden bloqueada): si el total nuevo queda por debajo de lo pagado, 409 y la transacción se
     // deshace entera.
     const pagado = await pagadoDeOrden(ordenId, transaction);
-    if (aCentavos(finalTotal) < pagado) {
+    if (total < pagado) {
         const error = errorConEstado(
             409,
-            `El total quedaría en ${textoBs(aCentavos(finalTotal))} y ya se cobraron ${textoBs(pagado)}: ` +
-                'anule un cobro primero.'
+            `El total quedaría en ${textoBs(total)} y ya se cobraron ${textoBs(pagado)}: anule un cobro primero.`
         );
-        error.datos = { codigo: 'PAGADO_SUPERA_TOTAL', total: aCentavos(finalTotal) / 100, pagado: pagado / 100 };
+        error.datos = { codigo: 'PAGADO_SUPERA_TOTAL', total: aBs(total), pagado: aBs(pagado) };
         throw error;
     }
 
-    await orden.update({ total: finalTotal }, { transaction });
+    await orden.update({ total: aBs(total).toFixed(2) }, { transaction });
 
-    return finalTotal;
+    return aBs(total);
 }
 
 // Centavos pagados de la orden: las líneas de sus cobros activos (#36). Con la orden bloqueada.
@@ -104,24 +130,63 @@ async function pagadoDeOrden(ordenId, transaction) {
     return aCentavos(pagado);
 }
 
-// #36: una unidad pagada en la cuenta por ítems ya es de alguien. No se puede bajar una línea por
-// debajo de sus unidades pagadas ni quitarla: el cobro apuntaría a algo que no existe (409).
-async function comprobarUnidadesPagadas(linea, nuevaCantidad, transaction) {
-    const columna = linea instanceof ContenedorProducto ? 'contenedor_producto_id' : 'contenedor_juego_id';
+const columnaDeLinea = (linea) =>
+    linea instanceof ContenedorProducto ? 'contenedor_producto_id' : 'contenedor_juego_id';
+
+// Unidades de una línea pagadas en la cuenta por ítems (cobros activos). Con la orden bloqueada.
+async function unidadesPagadas(linea, transaction) {
     const [{ pagadas }] = await sequelize.query(
         `SELECT COALESCE(SUM(i.cantidad), 0) AS pagadas
          FROM cobro_item i JOIN cobro c ON c.id = i.cobro_id AND c."deletedAt" IS NULL
-         WHERE i.${columna} = :id`,
+         WHERE i.${columnaDeLinea(linea)} = :id`,
         { replacements: { id: linea.id }, type: QueryTypes.SELECT, transaction }
     );
-    if (nuevaCantidad < Number(pagadas)) {
+    return Number(pagadas);
+}
+
+// #36: una unidad pagada en la cuenta por ítems ya es de alguien. No se puede bajar una línea por
+// debajo de sus unidades pagadas ni quitarla: el cobro apuntaría a algo que no existe (409).
+async function comprobarUnidadesPagadas(linea, nuevaCantidad, transaction) {
+    const pagadas = await unidadesPagadas(linea, transaction);
+    if (nuevaCantidad < pagadas) {
         const error = errorConEstado(
             409,
             `Ya se cobraron ${pagadas} unidad(es) de este ítem: anule ese cobro antes de quitarlas.`
         );
-        error.datos = { codigo: 'ITEM_PAGADO', pagadas: Number(pagadas) };
+        error.datos = { codigo: 'ITEM_PAGADO', pagadas };
         throw error;
     }
+}
+
+// Descuentos propios vigentes de una línea (#248)
+async function descuentosDeLinea(linea, transaction) {
+    return sequelize.query(
+        `SELECT d.id, d.monto, d.porcentaje, d.contenedor_producto_id, d.contenedor_juego_id
+         FROM descuento d
+         WHERE d.${columnaDeLinea(linea)} = :id AND d."deletedAt" IS NULL
+         ORDER BY d.id`,
+        { replacements: { id: linea.id }, type: QueryTypes.SELECT, transaction }
+    );
+}
+
+// #248 (D3): una línea con descuento propio no se quita, ni se baja su cantidad (o sus personas), si su
+// descuento quedaría mayor que ella: 409 ITEM_CON_DESCUENTO, "quite primero el descuento". Si se
+// recortara en silencio, con un canje el cliente perdería monedas sin recibir el descuento. Un
+// porcentaje baja con la línea, así que solo frena quitarla. Con la orden bloqueada.
+async function comprobarDescuentosDeLinea(linea, nuevaCantidad, transaction) {
+    const propios = await descuentosDeLinea(linea, transaction);
+    if (propios.length === 0) return;
+    const bruto = aCentavos(linea.precio_unitario) * nuevaCantidad;
+    const pedido = propios.reduce((s, d) => s + nominal(descuentoDeTotal(d), bruto), 0);
+    if (nuevaCantidad > 0 && pedido <= bruto) return;
+    const error = errorConEstado(
+        409,
+        nuevaCantidad === 0
+            ? 'El ítem tiene un descuento propio: quite primero el descuento.'
+            : `El descuento propio del ítem (${textoBs(pedido)}) quedaría mayor que el ítem (${textoBs(bruto)}): quite primero el descuento.`
+    );
+    error.datos = { codigo: 'ITEM_CON_DESCUENTO', descuentos: propios.map((d) => d.id) };
+    throw error;
 }
 
 // Cobros activos de la orden (#36)
@@ -136,7 +201,8 @@ const unidadesEmpezadas = (linea) =>
 // 2. Unidades que cocina ya empezó (solo productos): quitarlas borraba sin rastro algo que ya se
 //    preparó o se entregó. Misma regla que bajar la cantidad (#43). ⚠ Valor de prueba, pendiente
 //    de definir con el dueño (P-21): si el cliente no lo paga, se hace un descuento con motivo.
-// 3. Que la orden no quede solo con descuentos: un descuento de monto seguiría restando a lo que
+// 3. Que no tenga un descuento propio (#248): primero se quita el descuento.
+// 4. Que la orden no quede solo con descuentos: un descuento de monto seguiría restando a lo que
 //    se pida después, y la caja no puede cerrar una orden sin ítems. Primero se quita el descuento.
 async function comprobarQueSePuedeQuitar(linea, transaction) {
     await comprobarUnidadesPagadas(linea, 0, transaction);
@@ -150,6 +216,8 @@ async function comprobarQueSePuedeQuitar(linea, transaction) {
         error.datos = { codigo: 'ITEM_EN_PREPARACION', empezadas };
         throw error;
     }
+
+    await comprobarDescuentosDeLinea(linea, 0, transaction); // #248
 
     const esProducto = linea instanceof ContenedorProducto;
     const otras =
@@ -174,7 +242,14 @@ async function comprobarQueSePuedeQuitar(linea, transaction) {
 module.exports = {
     errorConEstado,
     pagadoDeOrden,
+    unidadesPagadas,
     comprobarUnidadesPagadas,
+    comprobarDescuentosDeLinea,
+    descuentoDeTotal,
+    lineasDeTotal,
+    descuentosDeOrden,
+    descuentosDeOrdenes,
+    leerTotales,
     comprobarQueSePuedeQuitar,
     unidadesEmpezadas,
     contarCobros,

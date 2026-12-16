@@ -17,8 +17,16 @@ const {
     errorConEstado,
     pagadoDeOrden,
     contarCobros,
-    unidadesEmpezadas
+    unidadesEmpezadas,
+    unidadesPagadas,
+    leerTotales,
+    lineasDeTotal,
+    descuentoDeTotal
 } = require('../utils/orderUtils');
+const { calcularTotales, claveDeLinea, nominal } = require('../utils/totales');
+const { aCentavos, aBs, textoBs, montoEnCentavos } = require('../utils/dinero');
+const crypto = require('crypto');
+const { UniqueConstraintError } = require('sequelize');
 // El día tiene que estar abierto (#34): candado de la jornada, siempre antes que los demás
 const { bloquearDiaAbierto } = require('../utils/jornada');
 const { Op } = require('sequelize');
@@ -155,6 +163,72 @@ async function eliminarOrden(id) {
 // Largo de descuento.comentario en la base (varchar(255))
 const LARGO_MOTIVO = 255;
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const RESTRICCION_CLAVE = 'descuento_clave_unica';
+const TIPOS_DE_ITEM = Object.freeze({ producto: ContenedorProducto, juego: ContenedorJuego });
+
+function errorConCodigo(status, mensaje, codigo, datos = {}) {
+    const error = errorConEstado(status, mensaje);
+    error.datos = { codigo, ...datos };
+    return error;
+}
+
+// Porcentaje entero de 1 a 100, o monto mayor a 0 con hasta 2 decimales (400). Antes llegaban a la
+// base sin revisar: un 12.5 % o un 150 % fallaban recién al guardar.
+function leerValor({ porcentaje, monto }) {
+    if (monto !== undefined && monto !== null && monto !== '' && Number(monto) !== 0) {
+        const centavos = montoEnCentavos(monto);
+        if (centavos === null)
+            throw errorConEstado(400, 'El monto del descuento tiene que ser mayor a 0, con hasta 2 decimales.');
+        return { monto: centavos, porcentaje: 0 };
+    }
+    const p = Number(porcentaje);
+    if (!Number.isInteger(p) || p < 1 || p > 100) {
+        throw errorConEstado(400, 'El porcentaje del descuento tiene que ser un número entero de 1 a 100.');
+    }
+    return { monto: 0, porcentaje: p };
+}
+
+// item: { tipo: 'producto' | 'juego', id } (la entrada por persona es una línea de juegos). Sin item, el
+// descuento es de toda la cuenta.
+function leerItem(item) {
+    if (item === undefined || item === null) return null;
+    const tipo = item?.tipo;
+    const id = Number(item?.id);
+    if (!Object.hasOwn(TIPOS_DE_ITEM, tipo) || !Number.isSafeInteger(id) || id <= 0) {
+        throw errorConEstado(400, 'El ítem del descuento se indica con { tipo: "producto" o "juego", id }.');
+    }
+    return { tipo, id };
+}
+
+// clave: opcional, un UUID que genera el POS al abrir el diálogo y reusa en cada reintento (H2)
+function leerClave(clave) {
+    if (clave === undefined || clave === null) return null;
+    if (typeof clave !== 'string' || !UUID.test(clave)) {
+        throw errorConEstado(400, 'La clave del descuento tiene que ser un UUID.');
+    }
+    return clave.toLowerCase();
+}
+
+// SHA-256 de lo que se pidió: dos reintentos con lo mismo tienen la misma huella. `confirmar` no entra:
+// reintentar con "Aplicar igual" algo que ya se guardó es el mismo descuento.
+const huellaDe = (contenido) => crypto.createHash('sha256').update(JSON.stringify(contenido)).digest('hex');
+
+// Si la clave ya se usó: en la misma orden, con lo mismo y del mismo empleado es un reintento (devuelve
+// el descuento guardado, aunque después se haya quitado); con otra cosa, 409 CLAVE_USADA.
+async function buscarDescuentoRepetido(clave, huella, empleadoId, transaction) {
+    const descuento = await Descuento.findOne({ where: { clave }, paranoid: false, transaction });
+    if (!descuento) return null;
+    if (descuento.huella !== huella || descuento.empleado_id !== (empleadoId ?? null)) {
+        throw errorConCodigo(
+            409,
+            'Esa clave ya se usó para otro descuento: cierre el diálogo y ábralo de nuevo.',
+            'CLAVE_USADA'
+        );
+    }
+    return { descuento, repetido: true };
+}
+
 // RN-06 (#39): todo descuento lleva un motivo y guarda quién lo aplicó. Sin tope ni autorización:
 // el control lo hace el administrador después (GET /descuentos). Si el descuento supera lo que
 // queda por pagar, la orden quedaría en 0: se avisa (409 DESCUENTO_SUPERA_TOTAL) y solo se aplica
@@ -163,92 +237,148 @@ const LARGO_MOTIVO = 255;
 // descuento la dejaría por debajo de lo pagado, 409 PAGADO_SUPERA_TOTAL sin opción de confirmar
 // (hay que anular un cobro primero). Un descuento igual a lo que falta se aplica directo y la caja
 // cierra la cuenta sin pago.
+// #248: con `item` el descuento es de una línea (D1, D3); con `clave`, un reintento no crea otro (H2).
+// Devuelve { descuento, repetido }.
 async function aplicarDescuento(ordenId, datos) {
     const motivo = String(datos.comentario ?? '').trim();
     if (!motivo) throw errorConEstado(400, 'El motivo del descuento es obligatorio (RN-06).');
     if (motivo.length > LARGO_MOTIVO) {
         throw errorConEstado(400, `El motivo no puede tener más de ${LARGO_MOTIVO} caracteres.`);
     }
+    const valor = leerValor(datos);
+    const item = leerItem(datos.item);
+    const clave = leerClave(datos.clave);
+    const empleadoId = datos.empleadoId ?? null;
+    const pedido = { motivo, valor, item, empleadoId, confirmar: datos.confirmar === true };
 
-    return await sequelize.transaction(async (t) => {
-        // El descuento por porcentaje se calcula sobre el subtotal: con la orden bloqueada, incluye
-        // los ítems que se agregaron justo antes (#124)
-        const orden = await bloquearOrden(ordenId, t);
+    if (!clave) return sequelize.transaction((t) => crearDescuento(ordenId, pedido, t));
 
-        // #44: una orden sin productos ni juegos no lleva descuentos (quedaría solo con descuentos)
-        const items =
-            (await ContenedorProducto.count({ where: { orden_id: orden.id }, transaction: t })) +
-            (await ContenedorJuego.count({ where: { orden_id: orden.id }, transaction: t }));
-        if (items === 0) {
-            const error = errorConEstado(
-                409,
-                'La orden no tiene productos ni juegos: agregue uno antes del descuento.'
-            );
-            error.datos = { codigo: 'ORDEN_SIN_ITEMS' };
-            throw error;
+    // Idempotencia, como en los pedidos de la PWA (#202) y las Dragomonedas (#164):
+    // 1. Antes de bloquear nada busca la clave: un reintento de algo ya guardado responde enseguida.
+    // 2. Después de bloquear la orden la vuelve a buscar: si el original estaba en curso, el reintento
+    //    esperó en el mismo bloqueo y ahora lo ve.
+    // 3. Si aun así dos llegan juntos, el UNIQUE de la clave hace fallar al segundo: se atrapa y se
+    //    responde como en el paso 1.
+    const huella = huellaDe({ orden: String(ordenId), motivo, ...valor, item });
+    const revisar = (t) => buscarDescuentoRepetido(clave, huella, empleadoId, t);
+    const conClave = { ...pedido, clave, huella, revisar };
+    try {
+        return await sequelize.transaction(async (t) => (await revisar(t)) || crearDescuento(ordenId, conClave, t));
+    } catch (error) {
+        if (error instanceof UniqueConstraintError && error.parent?.constraint === RESTRICCION_CLAVE) {
+            const repetido = await sequelize.transaction((t) => revisar(t));
+            if (repetido) return repetido;
         }
-
-        const pagado = (await pagadoDeOrden(orden.id, t)) / 100;
-        const enBs = await descuentoEnBs(ordenId, datos, t);
-        const porPagar = Math.round((parseFloat(orden.total) - pagado) * 100) / 100;
-        if (pagado > 0 && enBs > porPagar + 0.005) {
-            const error = errorConEstado(
-                409,
-                `El descuento (Bs ${enBs.toFixed(2)}) supera lo que falta por pagar (Bs ${porPagar.toFixed(2)}) y ` +
-                    `ya se cobraron Bs ${pagado.toFixed(2)}: anule un cobro primero.`
-            );
-            error.datos = { codigo: 'PAGADO_SUPERA_TOTAL', descuento_bs: enBs, por_pagar: porPagar };
-            throw error;
-        }
-
-        if (!datos.confirmar) {
-            if (enBs > porPagar + 0.005) {
-                const error = errorConEstado(
-                    409,
-                    `El descuento (Bs ${enBs.toFixed(2)}) supera lo que queda por pagar (Bs ${porPagar.toFixed(2)}): ` +
-                        'la orden quedaría en Bs 0.00. Confirme para aplicarlo igual.'
-                );
-                error.datos = { codigo: 'DESCUENTO_SUPERA_TOTAL', descuento_bs: enBs, por_pagar: porPagar };
-                throw error;
-            }
-        }
-
-        const nuevoDescuento = await Descuento.create(
-            {
-                porcentaje: datos.porcentaje || 0,
-                monto: datos.monto || 0,
-                comentario: motivo,
-                empleado_id: datos.empleadoId ?? null
-            },
-            { transaction: t }
-        );
-
-        await OrdenDescuento.create(
-            {
-                orden_id: ordenId,
-                descuento_id: nuevoDescuento.id
-            },
-            { transaction: t }
-        );
-
-        await actualizarTotalOrden(ordenId, t);
-
-        return nuevoDescuento;
-    });
+        throw error;
+    }
 }
 
-// Cuánto vale en Bs un descuento nuevo sobre esta orden: el monto, o el porcentaje del subtotal
-// (precio cobrado × cantidad de productos y juegos), como en actualizarTotalOrden
-async function descuentoEnBs(ordenId, { monto, porcentaje }, transaction) {
-    if (parseFloat(monto) > 0) return parseFloat(monto);
-    const [[{ subtotal }]] = await sequelize.query(
-        `SELECT COALESCE((SELECT SUM(precio_unitario * cantidad) FROM contenedor_producto
-                          WHERE orden_id = :ordenId AND "deletedAt" IS NULL), 0)
-              + COALESCE((SELECT SUM(precio_unitario * cantidad) FROM contenedor_juego
-                          WHERE orden_id = :ordenId AND "deletedAt" IS NULL), 0) AS subtotal`,
-        { replacements: { ordenId }, transaction }
+async function crearDescuento(ordenId, { motivo, valor, item, empleadoId, confirmar, clave, huella, revisar }, t) {
+    // El descuento por porcentaje se calcula sobre el subtotal: con la orden bloqueada, incluye
+    // los ítems que se agregaron justo antes (#124)
+    const orden = await bloquearOrden(ordenId, t);
+    if (revisar) {
+        const repetido = await revisar(t);
+        if (repetido) return repetido;
+    }
+
+    // #44: una orden sin productos ni juegos no lleva descuentos (quedaría solo con descuentos)
+    const totales = await leerTotales(orden.id, t);
+    if (totales.productos.length + totales.juegos.length === 0) {
+        throw errorConCodigo(
+            409,
+            'La orden no tiene productos ni juegos: agregue uno antes del descuento.',
+            'ORDEN_SIN_ITEMS'
+        );
+    }
+
+    // #248 (D2, D3): un descuento por ítem baja su línea; uno general, el subtotal neto
+    let enBs;
+    if (item) {
+        const linea = await TIPOS_DE_ITEM[item.tipo].findOne({
+            where: { id: item.id, orden_id: orden.id },
+            transaction: t
+        });
+        if (!linea) {
+            throw errorConCodigo(400, `El ${item.tipo} ${item.id} no es de esta orden.`, 'ITEM_DE_OTRA_ORDEN');
+        }
+        // No se cambia lo que debía pagar alguien que ya pagó unidades de esta línea
+        const pagadas = await unidadesPagadas(linea, t);
+        if (pagadas > 0) {
+            throw errorConCodigo(
+                409,
+                `Ya se cobraron ${pagadas} unidad(es) de este ítem: anule ese cobro antes de ponerle un descuento propio.`,
+                'ITEM_PAGADO',
+                { pagadas }
+            );
+        }
+        const deLaLinea = totales.lineas[claveDeLinea(item.tipo, item.id)];
+        enBs = nominal(valor, deLaLinea.bruto);
+        // Sin "aplicar igual": recortarlo en silencio haría perder lo canjeado
+        if (enBs > deLaLinea.neto) {
+            throw errorConCodigo(
+                409,
+                `El descuento (${textoBs(enBs)}) supera lo que le queda al ítem (${textoBs(deLaLinea.neto)}).`,
+                'DESCUENTO_SUPERA_ITEM',
+                { descuento_bs: aBs(enBs), queda_item: aBs(deLaLinea.neto) }
+            );
+        }
+    } else {
+        enBs = nominal(valor, totales.neto);
+    }
+
+    // ¿Supera lo que queda por pagar? Se mira el total que quedaría SIN el tope de 0: por debajo de lo
+    // pagado (o de 0, sin cobros) es que supera. Para un descuento general es lo mismo de antes (su
+    // valor > total − pagado); para uno por ítem cuenta que el porcentaje general se calcula sobre el
+    // neto que queda, así que baja el total menos que su valor.
+    const despues = calcularTotales({
+        lineas: lineasDeTotal(totales.productos, totales.juegos),
+        descuentos: [
+            ...totales.descuentos.map(descuentoDeTotal),
+            { id: Number.MAX_SAFE_INTEGER, ...valor, linea: item ? claveDeLinea(item.tipo, item.id) : null }
+        ]
+    });
+    const pagado = await pagadoDeOrden(orden.id, t);
+    const porPagar = aCentavos(orden.total) - pagado;
+    const supera = despues.totalSinTope < pagado;
+    if (supera && pagado > 0) {
+        throw errorConCodigo(
+            409,
+            `El descuento (${textoBs(enBs)}) supera lo que falta por pagar (${textoBs(porPagar)}) y ` +
+                `ya se cobraron ${textoBs(pagado)}: anule un cobro primero.`,
+            'PAGADO_SUPERA_TOTAL',
+            { descuento_bs: aBs(enBs), por_pagar: aBs(porPagar) }
+        );
+    }
+    if (supera && !confirmar) {
+        throw errorConCodigo(
+            409,
+            `El descuento (${textoBs(enBs)}) supera lo que queda por pagar (${textoBs(porPagar)}): ` +
+                'la orden quedaría en Bs 0.00. Confirme para aplicarlo igual.',
+            'DESCUENTO_SUPERA_TOTAL',
+            { descuento_bs: aBs(enBs), por_pagar: aBs(porPagar) }
+        );
+    }
+
+    const nuevoDescuento = await Descuento.create(
+        {
+            porcentaje: valor.porcentaje,
+            monto: aBs(valor.monto).toFixed(2),
+            comentario: motivo,
+            empleado_id: empleadoId,
+            contenedor_producto_id: item?.tipo === 'producto' ? item.id : null,
+            contenedor_juego_id: item?.tipo === 'juego' ? item.id : null,
+            clave: clave ?? null,
+            huella: huella ?? null
+        },
+        { transaction: t }
     );
-    return Math.round(((parseFloat(subtotal) * parseFloat(porcentaje || 0)) / 100) * 100) / 100;
+
+    await OrdenDescuento.create({ orden_id: orden.id, descuento_id: nuevoDescuento.id }, { transaction: t });
+
+    await actualizarTotalOrden(orden.id, t);
+
+    return { descuento: nuevoDescuento, repetido: false };
 }
 
 async function obtenerDescuentosPorOrden(ordenId) {
@@ -258,20 +388,50 @@ async function obtenerDescuentosPorOrden(ordenId) {
     return orden ? orden.Descuentos : [];
 }
 
+// DELETE /ordenes/:ordenId/descuento/:descuentoId. H1 (#248): antes daba de baja el descuento aunque
+// fuera de OTRA orden, y solo recalculaba esta: la otra quedaba con un total viejo, más bajo, y se
+// cobraba eso. Ahora el descuento se busca en esta orden, con ella bloqueada: si no está, 404 y no
+// cambia nada.
 async function removerDescuento(ordenId, descuentoId) {
+    const id = Number(descuentoId);
+    if (!Number.isSafeInteger(id) || id <= 0) throw errorConEstado(404, 'El descuento no existe en esta orden.');
+
     return await sequelize.transaction(async (t) => {
-        await bloquearOrden(ordenId, t);
+        const orden = await bloquearOrden(ordenId, t);
 
-        await OrdenDescuento.destroy({
-            where: { orden_id: ordenId, descuento_id: descuentoId },
+        const vinculo = await OrdenDescuento.findOne({
+            where: { orden_id: orden.id, descuento_id: id },
             transaction: t
         });
-        await Descuento.destroy({
-            where: { id: descuentoId },
-            transaction: t
-        });
+        const descuento = vinculo ? await Descuento.findByPk(id, { transaction: t }) : null;
+        if (!descuento) throw errorConEstado(404, 'El descuento no existe en esta orden o ya se quitó.');
 
-        await actualizarTotalOrden(ordenId, t);
+        // #248 (D3): quitar el descuento propio de una línea con unidades pagadas cambiaría lo que debía
+        // pagar alguien que ya pagó
+        const Modelo = descuento.contenedor_producto_id
+            ? ContenedorProducto
+            : descuento.contenedor_juego_id
+              ? ContenedorJuego
+              : null;
+        if (Modelo) {
+            const linea = await Modelo.findByPk(descuento.contenedor_producto_id ?? descuento.contenedor_juego_id, {
+                transaction: t
+            });
+            const pagadas = linea ? await unidadesPagadas(linea, t) : 0;
+            if (pagadas > 0) {
+                throw errorConCodigo(
+                    409,
+                    `Ya se cobraron ${pagadas} unidad(es) del ítem de este descuento: anule ese cobro antes de quitarlo.`,
+                    'ITEM_PAGADO',
+                    { pagadas }
+                );
+            }
+        }
+
+        await OrdenDescuento.destroy({ where: { orden_id: orden.id, descuento_id: id }, transaction: t });
+        await descuento.destroy({ transaction: t });
+
+        await actualizarTotalOrden(orden.id, t);
 
         return true;
     });

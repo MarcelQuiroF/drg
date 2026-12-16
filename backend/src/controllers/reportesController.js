@@ -4,6 +4,7 @@ const { fechaLocal, inicioDelDia, finDelDia, diasDelRango } = require('../utils/
 const { Op } = require('sequelize');
 // Misma consulta que el resumen del cierre del día (#34)
 const { ordenesCobradas } = require('../services/cobrosService');
+const { netoPorLinea } = require('../services/descuentoService');
 
 // Dashboard (#31). UNA sola fuente para todos los números: las órdenes COBRADAS y sus pagos.
 // - Una orden cuenta el día de su cobro: orden.cobrada_en (en hora de Bolivia, #27). Desde #36 una
@@ -52,12 +53,12 @@ async function obtenerDatosDashboard(req, res, next) {
         const [transacciones, productosVendidos, juegosPrestados, reservas] = await Promise.all([
             ContenedorTransaccion.findAll({ attributes: ['orden_id', 'cantidad', 'tipo'], where: deLasCobradas }),
             ContenedorProducto.findAll({
-                attributes: ['orden_id', 'cantidad', 'precio_unitario'],
+                attributes: ['id', 'orden_id', 'cantidad', 'precio_unitario'],
                 include: [{ model: Producto, attributes: ['nombre'], paranoid: false }],
                 where: deLasCobradas
             }),
             ContenedorJuego.findAll({
-                attributes: ['orden_id', 'tipo', 'cantidad', 'precio_unitario'],
+                attributes: ['id', 'orden_id', 'tipo', 'cantidad', 'precio_unitario'],
                 include: [{ model: Juego, attributes: ['nombre'], paranoid: false }],
                 where: deLasCobradas
             }),
@@ -78,14 +79,17 @@ async function obtenerDatosDashboard(req, res, next) {
         });
 
         // 2. Lo que valían los productos y los juegos de cada orden (precio cobrado, #22), y rankings
-        //    por CANTIDAD en los dos (antes el de juegos contaba filas)
+        //    por CANTIDAD en los dos (antes el de juegos contaba filas). Desde #248 (H3) cada línea vale
+        //    su NETO, con su descuento propio: un juego pagado con Dragomonedas no suma a "juegos" el
+        //    dinero que en realidad entró por la comida.
+        const neto = await netoPorLinea(ids, productosVendidos, juegosPrestados);
         const bruto = {};
         const rankingComida = {};
         const rankingJuegos = {};
         const sumar = (items, tipo, ranking, modelo) =>
             items.forEach((item) => {
                 bruto[item.orden_id] ??= { comida: 0, juegos: 0 };
-                bruto[item.orden_id][tipo] += parseFloat(item.precio_unitario) * item.cantidad;
+                bruto[item.orden_id][tipo] += neto(tipo === 'comida' ? 'producto' : 'juego', item.id);
                 if (!ranking) return;
                 const nombre = item[modelo]?.nombre || 'Desconocido';
                 ranking[nombre] = (ranking[nombre] || 0) + item.cantidad;
@@ -100,7 +104,7 @@ async function obtenerDatosDashboard(req, res, next) {
         const brutoEntradas = {};
         let personasConEntrada = 0;
         entradas.forEach((e) => {
-            brutoEntradas[e.orden_id] = (brutoEntradas[e.orden_id] || 0) + parseFloat(e.precio_unitario) * e.cantidad;
+            brutoEntradas[e.orden_id] = (brutoEntradas[e.orden_id] || 0) + neto('juego', e.id);
             personasConEntrada += e.cantidad;
         });
 

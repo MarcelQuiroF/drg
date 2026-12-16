@@ -19,6 +19,7 @@ const {
     bloquearOrden,
     actualizarTotalOrden,
     comprobarUnidadesPagadas,
+    comprobarDescuentosDeLinea,
     comprobarQueSePuedeQuitar,
     errorConEstado
 } = require('../utils/orderUtils');
@@ -47,7 +48,8 @@ function validarPersonas(personas) {
 
 // PUT /ordenes/:id/entrada { personas }. Deja la orden con exactamente `personas` entradas:
 // crea la línea, cambia su cantidad o, con 0, la quita (reglas de #44). Bajar por debajo de las
-// entradas ya pagadas en la cuenta por ítems responde 409 ITEM_PAGADO (#36).
+// entradas ya pagadas en la cuenta por ítems responde 409 ITEM_PAGADO (#36), y por debajo de su
+// descuento propio, 409 ITEM_CON_DESCUENTO (#248).
 // Devuelve { entrada: la línea o null, total: el total de la orden }.
 async function cargarPersonas(ordenId, personas) {
     validarPersonas(personas);
@@ -90,6 +92,7 @@ async function cargarPersonas(ordenId, personas) {
             );
         } else if (linea.cantidad !== personas) {
             await comprobarUnidadesPagadas(linea, personas, t); // #36
+            await comprobarDescuentosDeLinea(linea, personas, t); // #248 (D3)
             await linea.update({ cantidad: personas }, { transaction: t });
         }
 

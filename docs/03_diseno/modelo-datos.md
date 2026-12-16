@@ -1,6 +1,6 @@
 # Modelo de datos de DRG – Mesa Dragón
 
-> **16/12/2026 · Versión 0.8** · Issues #11, #22, #28, #30, #32, #34, #39, #40, #230 y #231.
+> **16/12/2026 · Versión 0.9** · Issues #11, #22, #28, #30, #32, #34, #39, #40, #230, #231 y #248.
 > Describe la base **tal como la dejan las migraciones de `main`** (36 migraciones, de noviembre de 2025 a junio de 2026). No sale de los modelos de Sequelize porque en varios puntos no coinciden con la base real (ver la sección 5).
 
 ## Cómo se obtuvo
@@ -66,6 +66,8 @@ erDiagram
     piso |o--o{ mesa : "piso_id"
     mesa |o--o{ orden : "mesa_id"
     descuento ||--o{ orden_descuento : "descuento_id"
+    contenedor_producto |o--o{ descuento : "contenedor_producto_id"
+    contenedor_juego |o--o{ descuento : "contenedor_juego_id"
     orden ||--o{ orden_descuento : "orden_id"
     categoria ||--o{ producto_categoria : "categoria_id"
     producto ||--o{ producto_categoria : "producto_id"
@@ -201,6 +203,10 @@ erDiagram
         numeric monto
         varchar comentario "NULL"
         int empleado_id FK "NULL"
+        int contenedor_producto_id FK "NULL"
+        int contenedor_juego_id FK "NULL"
+        uuid clave UK "NULL"
+        char huella "NULL"
     }
     descuento_atraso {
         int id PK
@@ -369,7 +375,7 @@ erDiagram
 | `contenedor_producto` | Productos de una orden | `cantidad`, `comentario` y los contadores de la comanda: `cantidad_recibido`, `cantidad_preparando`, `cantidad_terminado`, `cantidad_enviado`, que la API llama Pendiente, En preparación, Listo y Entregado (#204, `config/estadosComanda.js`; las columnas no se renombraron). `precio_unitario` (`numeric(10,2)`): precio cobrado por unidad, fijado al agregar el ítem (#22, ADR-007). `pedido_id` (#202): el pedido por lote de la PWA del que salió la línea (FK a `pedido`, `RESTRICT`, índice parcial `contenedor_producto_pedido`); `NULL` en las líneas de la web, que son las únicas que se suman a una línea igual (mismo producto, precio y comentario) |
 | `pedido` | Un pedido por lote de la PWA del personal (#202, RF-65): lo que el mesero envió de una vez a una orden | `orden_id` (FK, `CASCADE`, índice `pedido_orden`), `empleado_id` (quién lo envió, desde la sesión; FK a `empleado`, `RESTRICT`), `clave` UUID **única** (`pedido_clave_unica`): la genera el celular y hace que un reintento devuelva el pedido ya guardado en lugar de duplicarlo, y `huella` (SHA-256 de las líneas, para saber si un reintento trae lo mismo). Sus líneas son las de `contenedor_producto` con su `pedido_id`. Solo `createdAt`, sin borrado lógico: un pedido no se edita (sus líneas sí, con las reglas de #43 y #44). Mismo patrón que `operacion_puntos` (#164). Migración `20261211100000-crear-pedido` |
 | `contenedor_juego` | Juegos prestados en una orden | `cantidad`, `comentario`, `hora_inicio` y `hora_fin` (tipo `time`, sin fecha ni zona horaria; desde #27 las pone PostgreSQL con `LOCALTIME`, en hora de Bolivia). `precio_unitario` (`numeric(10,2)`): precio cobrado por unidad, fijado al agregar el juego (#22, ADR-007). `tipo` (desde #231, ADR-014): `PRESTAMO` (un juego prestado) o `ENTRADA` (la entrada por persona: `cantidad` = personas y `precio_unitario` = `orden.precio_entrada`), `CHECK contenedor_juego_tipo_valido`. `juego_id` admite nulos desde #231, con `CHECK contenedor_juego_juego_segun_tipo`: un préstamo tiene juego y una entrada no. Índice único parcial `contenedor_juego_una_entrada_por_orden`: una sola entrada viva por orden. Como la entrada es una línea más de juegos, el total, los descuentos, la cuenta por ítems, el cierre del día y el panel la suman sin cambiar sus cálculos (D1 del plan de #228) |
-| `descuento` | Un descuento aplicado | `porcentaje` y `monto` (los dos obligatorios; el que no se usa va en 0) y `comentario` (el motivo: obligatorio para los nuevos desde #39, lo exige el servidor; en la base sigue admitiendo vacío por los descuentos viejos). `empleado_id` (desde #39): quién lo aplicó, FK a `empleado` con `RESTRICT`; nulo en los descuentos de antes. Se crea uno **nuevo** por cada vez que se aplica, aunque sea el mismo motivo: por eso el par (orden, descuento) de `orden_descuento` nunca se repite |
+| `descuento` | Un descuento aplicado | `porcentaje` y `monto` (los dos obligatorios; el que no se usa va en 0) y `comentario` (el motivo: obligatorio para los nuevos desde #39, lo exige el servidor; en la base sigue admitiendo vacío por los descuentos viejos). `empleado_id` (desde #39): quién lo aplicó, FK a `empleado` con `RESTRICT`; nulo en los descuentos de antes. Se crea uno **nuevo** por cada vez que se aplica, aunque sea el mismo motivo: por eso el par (orden, descuento) de `orden_descuento` nunca se repite. **Descuento por ítem** (desde #248, D1 del plan de #244): `contenedor_producto_id` o `contenedor_juego_id` (FK `RESTRICT`, con índice parcial) es la línea que baja; las dos nulas = descuento de toda la cuenta. `CHECK descuento_un_item`: a lo más una. El descuento sigue colgado de la orden por `orden_descuento`. **Idempotencia** (#248, H2): `clave` (UUID, única: `descuento_clave_unica`) y `huella` (SHA-256 de lo pedido), `CHECK descuento_clave_con_huella`: las dos o ninguna. Cómo se calcula el total con descuentos por ítem: `backend/src/utils/totales.js` y `endpoints.md` (aplicar descuento) |
 | `orden_descuento` | Relación entre la orden y sus descuentos | Clave primaria compuesta y borrado lógico. Es la misma combinación que rompía `producto_categoria` (#78), pero aquí no falla: volver a aplicar un descuento quitado crea otro `descuento` (otro par). Lo vigila una prueba de #39 (DC5); si algún día se reutilizan descuentos (por ejemplo, un catálogo de descuentos fijos), hay que quitarle el borrado lógico como en #78 |
 | `contenedor_transaccion` | Pagos de una orden: las líneas de cada cobro | `tipo` (`EFECTIVO` o `QR`, texto libre), `cantidad`, `fecha`, `activo` y `cliente_id` opcional. Anular un cobro hace un borrado lógico de sus líneas; `activo` se guarda siempre en `true`. `orden_id` admite nulos y queda en `NULL` si se borra la orden. `cobro_id` (desde #36): el cobro al que pertenece; `CHECK contenedor_transaccion_con_cobro`: solo un pago viejo sin orden puede quedar sin cobro |
 | `cobro` | Lo que paga **una persona** de una orden (#36, RF-18) | Sus líneas de pago (una EFECTIVO, una QR o las dos) están en `contenedor_transaccion`; el monto **no se guarda**: es la suma de sus líneas. `fecha`, `registrado_por` y `anulado_por` (FK a `empleado`, `RESTRICT`; nulos en los cobros migrados). Anular = borrado lógico (`deletedAt`). La migración `20261208110000-crear-cobro` creó un cobro por cada pago con orden que ya existía |
@@ -439,6 +445,7 @@ Desde la migración `20261125160000-alinear-base-con-modelos` (#28), lo que es *
 | `jornada` | sus `jornada_reapertura` | `CASCADE` (son parte del día; la API no borra jornadas, #35) |
 | `producto` o `juego` | sus ítems de orden (`contenedor_producto`, `contenedor_juego`) | `RESTRICT` (antes `CASCADE`: se borraban sus ventas, #28) |
 | `empleado` | los `descuento` que aplicó | `RESTRICT` (#39) |
+| `contenedor_producto` o `contenedor_juego` | los `descuento` propios de esa línea | `RESTRICT` (#248). La API quita líneas con borrado lógico, y no quita una con descuento propio (409 `ITEM_CON_DESCUENTO`) |
 | `empleado` o `configuracion` | las filas de `configuracion_cambio` que los nombran | `NO ACTION` (#230): el historial no se pierde con un borrado físico |
 | `producto`, `juego`, `categoria` | sus relaciones en `producto_categoria` y `juego_categoria` | `CASCADE` |
 | `tamano_juego` | los `juego` de ese tamaño | `RESTRICT` (#37; la API no borra tamaños, los desactiva) |
@@ -485,3 +492,4 @@ Siguen sin lista de valores en la base `asistencia.estado`, `contenedor_transacc
 | 0.6 | 25/11/2026 | #34: tabla `jornada` (migración `20261126100000-crear-jornada`). #39: `descuento.empleado_id` y motivo obligatorio para los descuentos nuevos (migración `20261126110000-agregar-empleado-a-descuento`). #40: `reserva.cantidad_personas` con `CHECK reserva_personas_positiva` (migración `20261126120000-agregar-personas-a-reserva`) |
 | 0.7 | 16/12/2026 | #230 (ADR-014): `configuracion` tipada (`tipo`, `valor` texto con `CHECK` por tipo, claves `modo_cobro_juegos` y `precio_entrada`) y tabla `configuracion_cambio` (migración `20261216100000-tipar-configuracion`) |
 | 0.8 | 16/12/2026 | #231 (ADR-014): `orden.modo_juegos` y `orden.precio_entrada`; `contenedor_juego.tipo`, `juego_id` opcional según el tipo e índice de una entrada viva por orden (migración `20261216110000-agregar-entrada-a-orden`) |
+| 0.9 | 16/12/2026 | #248: descuento por ítem (`descuento.contenedor_producto_id` y `contenedor_juego_id`, `CHECK descuento_un_item`) e idempotencia (`descuento.clave` única y `huella`) (migración `20261216120000-agregar-descuento-por-item`) |
