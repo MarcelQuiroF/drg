@@ -1,6 +1,6 @@
 # Matriz de permisos por rol y endpoint
 
-> **16/12/2026 · Versión 0.10** · Issues #9, #25, #34, #38, #39, #200, #204, #230 y #231 · Requisitos RF-22, RF-52, RF-58, RN-16 y RN-17 · ADR-008 y ADR-014.
+> **16/12/2026 · Versión 0.11** · Issues #9, #25, #34, #38, #39, #200, #204, #230, #231 y #249 · Requisitos RF-22, RF-52, RF-58, RF-72, RN-16 y RN-17 · ADR-008, ADR-014 y ADR-015.
 > Dice **qué puede hacer cada rol en cada endpoint** de la API (`/api/v1`). Es la especificación: las pruebas de `backend/tests/auth/` se generan desde este documento y fallan si el código no coincide (ver *Cómo se mantiene esta matriz*).
 
 ## Roles
@@ -72,6 +72,7 @@ Las rutas no se protegen por **rol**, sino por **permiso** (ADR-008): cada ruta 
 | `puntos.carga_masiva` | Usar la carga masiva de Dragomonedas (el cajero, solo si el administrador la habilitó) | ✅ ⚠ | ❌ ⚠ | ❌ | ❌ | ❌ |
 | `puntos.ver` | Ver los saldos y el historial de Dragomonedas de los clientes, y el control de operaciones | ❌ | ❌ | ❌ | ❌ | ❌ |
 | `puntos.ajustar` | Ajustar y revertir Dragomonedas y cambiar su configuración | ❌ | ❌ | ❌ | ❌ | ❌ |
+| `puntos.canjear` | Canjear Dragomonedas de un cliente como descuento y quitar ese descuento | ✅ | ✅ | ❌ | ❌ | ❌ |
 
 `comandas.ver`, `comandas.preparar` y `comandas.entregar` reemplazan a `comandas.gestionar` desde #200, porque ver, preparar y entregar los hacen personas distintas. El mesero y el cajero no preparan (**separación de funciones**: si el mesero pudiera marcar "Listo" él mismo, el estado dejaría de decir lo que dijo la cocina). ⚠ `comandas.preparar` para el cajero queda pendiente de P-30 (si también hace las bebidas).
 
@@ -80,6 +81,8 @@ Las rutas no se protegen por **rol**, sino por **permiso** (ADR-008): cada ruta 
 `configuracion.cobro` (#230, ADR-014) es solo del ADMIN: el modo de cobro y el precio de la entrada son dinero, como los precios de los tamaños (`catalogo.gestionar`). Es un permiso aparte de `configuracion.editar` porque es otra acción del negocio (ADR-008): el cajero y el mesero siguen ajustando los tiempos de reserva (RN-16), pero no los precios.
 
 Los cuatro permisos `puntos.*` (Dragomonedas) entraron juntos en #164, aunque `puntos.carga_masiva` y `puntos.ver` los usan rutas de issues posteriores del plan de puntos (la carga masiva y las pantallas del administrador). ⚠ `puntos.carga_masiva`: tenerlo no alcanza; el cajero la usa solo si el administrador la habilitó (`puntos_carga_masiva_cajero`), y eso lo revisa el servicio dentro de su transacción, no un middleware. Que el mesero no la tenga es un valor de prueba.
+
+`puntos.canjear` (#249, D7 del plan de #244, ADR-015) es aparte de `puntos.asignar` para que el dueño pueda separar quién da y quién descuenta monedas cuando se haga #87. Lo tienen el cajero y el mesero, porque los dos cobran (RN-16), pero **no entra al alcance `pedidos`**: desde la PWA del mesero no se canjea, porque se cobra en la caja (P-31). `POST /ordenes/:id/canjes` pide `ordenes.descontar` **y** `puntos.canjear` (es un descuento y resta monedas). Quitar un descuento con canje (o borrar la orden que lo tiene) devuelve las monedas, así que también lo pide: lo revisa el servicio, porque depende del descuento, y responde 403 `CANJE_REQUIERE_PERMISO`.
 
 **Permisos previstos** por el backlog (se agregan al catálogo cuando se implementen): `permisos.gestionar` (solo ADMIN, fijo, #87).
 
@@ -165,12 +168,13 @@ La columna **Permiso** dice qué permiso pide la ruta (ver el catálogo): `🌐 
 | PUT | `/ordenes/:id/entrada` | `ordenes.tomar` | ✅ | ✅ | ✅ | ❌ | ❌ | RF-70: cuántas personas pagan entrada, con el total (idempotente). 409 si la orden cobra por tamaño o el día está cerrado (#231) |
 | PUT | `/ordenes/:id/modo-juegos` | `ordenes.tomar` | ✅ ⚠ | ✅ ⚠ | ✅ ⚠ | ❌ | ❌ | D7 de #228: pasar la orden a cobro por juego, o volver a entrada si empezó así, sin juegos cargados (#231). ⚠ Quién puede: valor de prueba aprobado por Marcelo |
 | POST | `/ordenes/:id/pedidos` | `ordenes.tomar` | ✅ | ✅ | ✅ | ❌ | ❌ | RF-65: pedido por lote de la PWA (también en la web), con `clave` para que un reintento no duplique (#202). Está en el alcance `pedidos` |
-| DELETE | `/ordenes/:id` | `ordenes.eliminar` | ✅ | ✅ | ✅ ⚠ | ❌ | ❌ | Da de baja sus ítems, juegos y descuentos; 409 si está cerrada, tiene cobros o cocina ya empezó algo (#44). ⚠ Motivo y quién borra: pendiente (P-21) |
+| DELETE | `/ordenes/:id` | `ordenes.eliminar` | ✅ | ✅ | ✅ ⚠ | ❌ | ❌ | Da de baja sus ítems, juegos y descuentos; 409 si está cerrada, tiene cobros o cocina ya empezó algo (#44). ⚠ Motivo y quién borra: pendiente (P-21). Si tiene un canje, devuelve las monedas y además pide `puntos.canjear` (403 `CANJE_REQUIERE_PERMISO`, #249) |
 | GET | `/ordenes/:id/cuenta` | `ordenes.ver` | ✅ | ✅ | ✅ | ❌ | ❌ | Estado de cuenta: total, pagado, falta, ítems pagados y cobros; con `?productos=…&juegos=…`, lo que paga esa selección (#36) |
 | POST | `/ordenes/:id/cobros` | `ordenes.cobrar` | ✅ | ✅ | ✅ | ❌ | ❌ | RF-17 y RN-16: cobran el cajero y el mesero. Un cobro por persona, por ítems o por monto, o cerrar sin pago (#36). Reemplaza a `POST /ordenes/:id/finalizar` |
 | POST | `/ordenes/:id/descuento` | `ordenes.descontar` | ✅ | ✅ | ✅ | ❌ | ❌ | RN-06: cajero y mesero, sin tope. Motivo obligatorio (#39) |
+| POST | `/ordenes/:id/canjes` | `ordenes.descontar` y `puntos.canjear` | ✅ | ✅ | ✅ | ❌ | ❌ | RF-72: canje de Dragomonedas como descuento, con el día abierto e idempotente por `clave`. No desde la PWA (#249) |
 | GET | `/ordenes/:id/descuentos` | `ordenes.ver` | ✅ | ✅ | ✅ | ❌ | ❌ | |
-| DELETE | `/ordenes/:ordenId/descuento/:descuentoId` | `ordenes.descontar` | ✅ | ✅ | ✅ | ❌ | ❌ | |
+| DELETE | `/ordenes/:ordenId/descuento/:descuentoId` | `ordenes.descontar` | ✅ | ✅ | ✅ | ❌ | ❌ | Si el descuento es un canje, devuelve las monedas y además pide `puntos.canjear` (403 `CANJE_REQUIERE_PERMISO`, #249) |
 | GET | `/ordenes-productos` | `ordenes.ver` | ✅ | ✅ | ✅ | ❌ | ❌ | |
 | POST | `/ordenes-productos` | `ordenes.tomar` | ✅ | ✅ | ✅ | ❌ | ❌ | |
 | PUT | `/ordenes-productos/:id` | `ordenes.tomar` | ✅ | ✅ | ✅ | ❌ | ❌ | Solo admite `cantidad` y `comentario` (#43). El comentario no cambia si cocina ya empezó alguna unidad (409, #202) |
@@ -313,6 +317,7 @@ Antes de #25 las rutas se protegían por rol con `authorize([...])` y algunas no
 
 - Cada PR que agrega o cambia una ruta actualiza la fila correspondiente, con su permiso.
 - Un permiso nuevo se agrega **primero aquí** (catálogo) y después en `backend/src/config/permisos.js`.
+- Si una ruta pide más de un permiso, la celda los nombra en el orden en que la ruta los revisa, separados por " y " (#249). Las columnas de los roles dicen si el rol los tiene todos, y el 403 nombra el primero que le falta.
 - Las pruebas se generan desde este documento (`backend/tests/auth/`):
   - `matrizPermisos.test.js`: por cada fila de la matriz, sin sesión responde 401 y cada rol pasa o recibe 403 según sus columnas.
   - `alcancePedidos.test.js` (#200): por cada fila, una sesión `pedidos` del ADMIN y del MESERO pasa si el permiso está en el alcance y si no recibe 403 `FUERA_DE_LA_APLICACION`.
@@ -333,3 +338,4 @@ Antes de #25 las rutas se protegían por rol con `authorize([...])` y algunas no
 | 0.8 | 11/12/2026 | #204: `POST /comandas/:id/preparar` (`comandas.preparar`) y `POST /comandas/:id/entregar` (`comandas.entregar`) reemplazan a `POST /comandas/:id/avanzar`; cocina y cafetería ven y preparan solo su zona |
 | 0.9 | 16/12/2026 | #230 (ADR-014): permiso `configuracion.cobro` (solo ADMIN), `PUT /configuracion/cobro` y `GET /configuracion/cambios`; `PUT /configuracion` acepta solo las claves de reservas |
 | 0.10 | 16/12/2026 | #231 (ADR-014): `PUT /ordenes/:id/entrada` y `PUT /ordenes/:id/modo-juegos` con `ordenes.tomar` (se amplía su descripción) |
+| 0.11 | 16/12/2026 | #249 (ADR-015): permiso `puntos.canjear` (CAJERO y MESERO, fuera del alcance `pedidos`) y `POST /ordenes/:id/canjes`, la primera ruta con dos permisos. Quitar un descuento con canje o borrar su orden también lo pide |

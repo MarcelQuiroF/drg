@@ -25,6 +25,8 @@ function leerLineas() {
 }
 
 // Filas de la matriz: | Método | Ruta | Permiso | ADMIN | CAJERO | MESERO | COCINA | CAFETERIA | Notas |
+// Una ruta puede pedir varios permisos, en el orden en que los revisa (#249): "`ordenes.descontar` y
+// `puntos.canjear`". `permisos` es esa lista; `permiso`, el texto de la celda.
 function leerMatriz() {
     return leerLineas()
         .filter((linea) => /^\| (GET|POST|PUT|PATCH|DELETE) \|/.test(linea))
@@ -34,6 +36,7 @@ function leerMatriz() {
                 metodo,
                 ruta: sinComillas(ruta),
                 permiso: sinComillas(permiso),
+                permisos: sinComillas(permiso).split(/\s+y\s+/),
                 permite: Object.fromEntries(ROLES.map((rol, i) => [rol, permite(columnas[i])]))
             };
         });
@@ -66,4 +69,17 @@ function leerCatalogo() {
 const esPublica = (fila) => /público/.test(fila.permiso);
 const soloSesion = (fila) => /solo sesión/.test(fila.permiso);
 
-module.exports = { ROLES, leerMatriz, leerCatalogo, esPublica, soloSesion };
+/**
+ * El primer permiso de la fila que no tiene el rol (o, con `pedidos`, la sesión de la PWA), en el orden
+ * en que la ruta los revisa: es el que nombra el 403. null si los tiene todos.
+ * @returns {{ permiso: string, falta: 'ROL' | 'ALCANCE' } | null}
+ */
+function permisoQueFalta(fila, rol, catalogo, { pedidos = false } = {}) {
+    for (const permiso of fila.permisos) {
+        if (rol !== 'ADMIN' && !catalogo[permiso]?.[rol]) return { permiso, falta: 'ROL' };
+        if (pedidos && !catalogo[permiso]?.pedidos) return { permiso, falta: 'ALCANCE' };
+    }
+    return null;
+}
+
+module.exports = { ROLES, leerMatriz, leerCatalogo, esPublica, soloSesion, permisoQueFalta };

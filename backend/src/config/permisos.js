@@ -45,7 +45,10 @@ const CATALOGO = Object.freeze({
     'puntos.asignar': 'Asignar Dragomonedas después de un cobro y ver el saldo de un número',
     'puntos.carga_masiva': 'Usar la carga masiva de Dragomonedas (el cajero, solo si el administrador la habilitó)',
     'puntos.ver': 'Ver los saldos y el historial de Dragomonedas de los clientes, y el control de operaciones',
-    'puntos.ajustar': 'Ajustar y revertir Dragomonedas y cambiar su configuración'
+    'puntos.ajustar': 'Ajustar y revertir Dragomonedas y cambiar su configuración',
+    // #249 (D7 del plan de #244): aparte de puntos.asignar, para que el dueño pueda separar quién da y
+    // quién descuenta monedas (#87)
+    'puntos.canjear': 'Canjear Dragomonedas de un cliente como descuento y quitar ese descuento'
 });
 
 const ROL_ADMIN = 'ADMIN';
@@ -72,7 +75,10 @@ const OPERACION = [
     'dia.ver',
     'dia.abrir_cerrar',
     // #164: el mesero también asigna, porque también cobra (D5 del plan de puntos)
-    'puntos.asignar'
+    'puntos.asignar',
+    // #249 (D7): los dos canjean, porque los dos cobran (RN-16). No entra al alcance `pedidos`: desde la
+    // PWA del mesero no se canjea, porque se cobra en la caja (P-31)
+    'puntos.canjear'
 ];
 
 // Cocina y cafetería (#200, plan de la PWA del personal §5)
