@@ -25,6 +25,9 @@ module.exports = (sequelize, DataTypes) => {
             // Precio de la entrada al abrir la orden; NULL si empezó por tamaño. La base exige que no
             // falte en modo ENTRADA (CHECK orden_entrada_con_precio)
             precio_entrada: { type: DataTypes.DECIMAL(10, 2), allowNull: true },
+            // La reserva que pasó a LLEGO al abrir esta orden (#250, D8 de #244); NULL si no vino de una
+            // reserva o si la orden es de antes. Única entre las órdenes vigentes (orden_una_por_reserva)
+            reserva_id: { type: DataTypes.INTEGER, allowNull: true },
             notas: {
                 type: DataTypes.TEXT,
                 allowNull: true

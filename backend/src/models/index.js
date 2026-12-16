@@ -97,6 +97,9 @@ db.Reserva.belongsTo(db.Cliente, { foreignKey: 'cliente_id' });
 db.Mesa.hasMany(db.Reserva, { foreignKey: 'mesa_id' });
 db.Reserva.belongsTo(db.Mesa, { foreignKey: 'mesa_id' });
 
+// La reserva de la que vino la orden (#250); se lee al pedir una orden con GET /ordenes/:id
+db.Orden.belongsTo(db.Reserva, { foreignKey: 'reserva_id' });
+
 db.Orden.belongsToMany(db.Descuento, {
     through: db.OrdenDescuento,
     foreignKey: 'orden_id',

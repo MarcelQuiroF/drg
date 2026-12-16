@@ -846,9 +846,18 @@ Control operativo de consumos en mesa, procesamiento de cuentas y aplicación de
     "notas": "Cliente solicita vasos con hielo extra.",
     "modo_juegos": "ENTRADA",
     "precio_entrada": "10.00",
-    "ContenedorProductos": [],
-    "ContenedorJuegos": []
+    "reserva_id": 12,
+    "Mesa": { "id": 3, "nombre": "Mesa 3", "numero": 3 },
+    "Reserva": {
+      "id": 12,
+      "hora": "2026-12-16T23:00:00.000Z",
+      "estado": "LLEGO",
+      "cantidad_personas": 4,
+      "cliente_id": 7
+    }
   }
+  ```
+* **De qué reserva vino (#250, D8 del plan de #244):** `reserva_id` y `Reserva` (hora, estado, personas y cliente) son la reserva que pasó a `LLEGO` al abrir la orden. Son `null` si la orden no vino de una reserva o si se abrió antes de este cambio: las órdenes viejas no se emparejan con una reserva por mesa y hora, porque mover la orden o cambiar las ventanas de reserva volvería falso el dato. Mover la orden a otra mesa no cambia su reserva.
 
 ### Crear una Nueva Orden
 
@@ -863,6 +872,7 @@ Control operativo de consumos en mesa, procesamiento de cuentas y aplicación de
 ```
 
 * La mesa tiene que estar libre o reservada (si tiene una reserva dentro de la ventana de llegada, la reserva pasa a `LLEGO`). Las notas se cargan después con `PUT /ordenes/:id`.
+* **La orden guarda esa reserva (#250):** si una reserva pasó a `LLEGO` al abrirla, la orden nace con su `reserva_id` (en la misma transacción; si algo falla, ni la reserva queda en `LLEGO` ni la orden existe). La reserva se lee con bloqueo, después de la mesa: si alguien la cancela en ese mismo instante, la orden no la guarda ni la vuelve a `LLEGO`. Una reserva queda en una sola orden vigente (índice único `orden_una_por_reserva`).
 * Una mesa tiene como máximo **una orden abierta**: si llegan dos pedidos a la vez para la misma mesa, se abre una sola orden y el otro recibe 409 (#45).
 * **Modo de cobro de los juegos (#231, ADR-014):** la orden copia de la configuración del local `modo_juegos` (`modo_cobro_juegos`: `TAMANO` o `ENTRADA`) y, en modo entrada, `precio_entrada` (en modo por tamaño queda `null`). Se leen juntos, en una sola consulta. Si el administrador los cambia después (`PUT /configuracion/cobro`), **la orden abierta se queda con los que tenía**: una orden abierta a 10 Bs sigue cobrando 10 Bs por persona aunque la entrada suba a 12.
 
