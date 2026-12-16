@@ -14,7 +14,17 @@ module.exports = (sequelize, DataTypes) => {
                 validate: { min: { args: [0], msg: 'El precio unitario no puede ser negativo' } }
             },
             orden_id: { type: DataTypes.INTEGER, allowNull: false },
-            juego_id: { type: DataTypes.INTEGER, allowNull: false }
+            // PRESTAMO: un juego prestado, cobrado por su tamaño (ADR-007). ENTRADA: la entrada por
+            // persona, sin juego, con cantidad = personas (#231, ADR-014). La base exige que un préstamo
+            // tenga juego y una entrada no (CHECK contenedor_juego_juego_segun_tipo), y una sola entrada
+            // viva por orden (índice contenedor_juego_una_entrada_por_orden)
+            tipo: {
+                type: DataTypes.STRING(10),
+                allowNull: false,
+                defaultValue: 'PRESTAMO',
+                validate: { isIn: { args: [['PRESTAMO', 'ENTRADA']], msg: 'El tipo de línea de juego no es válido' } }
+            },
+            juego_id: { type: DataTypes.INTEGER, allowNull: true }
         },
         {
             tableName: 'contenedor_juego',

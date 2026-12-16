@@ -14,6 +14,17 @@ module.exports = (sequelize, DataTypes) => {
             // finalizado (CHECK orden_cobrada_con_fecha). El dashboard y el cierre del día la usan.
             cobrada_en: { type: DataTypes.DATE, allowNull: true },
             mesa_id: DataTypes.INTEGER,
+            // Cómo cobra los juegos esta orden (#231, ADR-014): TAMANO (préstamos) o ENTRADA (por
+            // persona). Se copia de la configuración al abrirla y no cambia si el admin la cambia (D5)
+            modo_juegos: {
+                type: DataTypes.STRING(10),
+                allowNull: false,
+                defaultValue: 'TAMANO',
+                validate: { isIn: { args: [['TAMANO', 'ENTRADA']], msg: 'El modo de cobro de juegos no es válido' } }
+            },
+            // Precio de la entrada al abrir la orden; NULL si empezó por tamaño. La base exige que no
+            // falte en modo ENTRADA (CHECK orden_entrada_con_precio)
+            precio_entrada: { type: DataTypes.DECIMAL(10, 2), allowNull: true },
             notas: {
                 type: DataTypes.TEXT,
                 allowNull: true
