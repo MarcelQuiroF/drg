@@ -9,6 +9,8 @@
 import { authFetch } from '../api.js';
 import { horaLocal } from '../utils.js';
 import { aCentavos, calcularPago, seleccionComoCuerpo, seleccionComoQuery, textoBs } from '../cobro.js';
+import { descuentosDeLinea, nombreDeLinea, textoDescuento } from '../descuento.js';
+import { abrirDialogoDescuento } from './descuento.js';
 
 const ROLES_QUE_ANULAN = ['ADMIN', 'CAJERO']; // pagos.anular; la protección real es la del servidor
 const CODIGOS_QUE_RECARGAN = ['PAGO_SUPERA', 'ITEM_YA_PAGADO', 'PAGO_INSUFICIENTE'];
@@ -64,6 +66,18 @@ function prepararEventos() {
     $('input-pago-qr').oninput = recalcular;
     $('input-pago-efectivo').oninput = recalcular;
     $('btn-confirm-payment').onclick = confirmar;
+    // #251: el mismo diálogo del POS; al aplicar, cambió el total: se avisa al POS y se recarga la cuenta
+    $('btn-cobro-descuento').onclick = () => {
+        if (!estado) return;
+        abrirDialogoDescuento({
+            ordenId: estado.ordenId,
+            alAplicar: async () => {
+                if (!estado) return;
+                estado.acciones.alCambiar?.();
+                await cargarCuenta();
+            }
+        });
+    };
     $('btn-cancel-payment').onclick = cerrarModalCobro;
     $('close-payment-modal').onclick = cerrarModalCobro;
 }
@@ -93,6 +107,7 @@ async function cargarCuenta() {
     estado.cuenta = await res.json();
     estado.seleccion = nuevaSeleccion();
     pintarResumen();
+    pintarDescuentos();
     pintarItems();
     pintarCobros();
     await actualizarACobrar();
@@ -103,6 +118,22 @@ function pintarResumen() {
     $('cobro-total').textContent = textoBs(aCentavos(cuenta.total));
     $('cobro-pagado').textContent = textoBs(aCentavos(cuenta.pagado));
     $('cobro-falta').textContent = textoBs(aCentavos(cuenta.falta));
+}
+
+// Los descuentos de la orden, tal como los calculó el servidor (lista_descuentos de la cuenta). Cada uno dice
+// a qué se aplica; un canje trae el número y las monedas (#251). textContent: nada se interpreta como HTML.
+function pintarDescuentos() {
+    const lista = $('cobro-descuentos');
+    lista.replaceChildren();
+    const { cuenta } = estado;
+    const descuentos = cuenta.lista_descuentos ?? [];
+    lista.hidden = descuentos.length === 0;
+    for (const descuento of descuentos) {
+        const li = document.createElement('li');
+        const alcance = descuento.item ? nombreDeLinea(cuenta, descuento.item) : 'toda la cuenta';
+        li.textContent = `${textoDescuento(descuento)} (${alcance})`;
+        lista.appendChild(li);
+    }
 }
 
 function pintarItems() {
@@ -135,6 +166,17 @@ function pintarItems() {
             fila.appendChild(selector);
         }
         contenedor.appendChild(fila);
+        // El descuento propio de la línea, debajo de ella (#251)
+        for (const descuento of descuentosDeLinea(
+            estado.cuenta.lista_descuentos,
+            linea.tipo === 'juegos' ? 'juego' : 'producto',
+            linea.id
+        )) {
+            const detalle = document.createElement('small');
+            detalle.className = 'cobro-item-descuento';
+            detalle.textContent = textoDescuento(descuento);
+            contenedor.appendChild(detalle);
+        }
     }
 }
 

@@ -11,6 +11,8 @@ import {
 import { initMesas } from './mesas.js';
 import { abrirMoverOrden } from './moverOrden.js';
 import { abrirModalCobro, cerrarModalCobro } from './cobrar.js';
+import { abrirDialogoDescuento } from './descuento.js';
+import { descuentosDeLinea, descuentosGenerales, textoDescuento, tipoDeItem } from '../descuento.js';
 import { pintarEtiquetaTamano } from '../tamanos.js';
 import {
     MODO_ENTRADA,
@@ -30,8 +32,6 @@ let ORDEN_ACTUAL_ID = null;
 let APERTURA_EN_CURSO = null;
 let ITEM_PARA_COMENTAR = null;
 let ITEM_PARA_ELIMINAR = null;
-// Descuento que el servidor avisó que supera el total y espera confirmación (#39)
-let DESCUENTO_POR_CONFIRMAR = null;
 // La orden abierta de la mesa (con su modo de cobro de juegos) y sus líneas de juegos, para decidir qué ofrece
 // la sección de juegos y la franja del modo (#233). Salen de la API, no se calculan aquí.
 let ORDEN_ACTUAL = null;
@@ -287,14 +287,6 @@ const cambiarEntrada = async (item, cambio) => {
     await guardarEntrada(nuevas);
 };
 
-const mostrarErrorDescuento = (mensaje) => {
-    const errorEl = document.getElementById('discount-error-msg');
-    if (errorEl) {
-        errorEl.textContent = mensaje;
-        errorEl.className = 'error-text-visible';
-    }
-};
-
 const renderizarCatalogo = (contenedor, items, esJuego) => {
     contenedor.innerHTML = '';
     const template = document.getElementById('template-producto-card');
@@ -410,6 +402,28 @@ const agregarItemAOrden = async (item, esJuego) => {
     }
 };
 
+// Una fila de descuento de la orden (de toda la cuenta o de una línea), con su papelera. Texto: "− 15.00 Bs ·
+// Canje de Dragomonedas · 71234567" (todo viene de la API; textContent no interpreta HTML). Quitar un canje
+// devuelve las monedas, y el servidor pide el permiso (puntos.canjear).
+const filaDeDescuento = (template, ordenId, desc) => {
+    const clon = template.content.cloneNode(true);
+
+    const texto = clon.querySelector('.item-texto');
+    texto.textContent = textoDescuento(desc);
+    texto.classList.add('item-descuento-texto');
+    clon.querySelector('.item-subtotal').classList.add('item-descuento-precio');
+
+    clon.querySelector('.btn-restar').style.display = 'none';
+    clon.querySelector('.btn-comentario').style.display = 'none';
+
+    const btnBasura = document.createElement('i');
+    btnBasura.className = 'fa-solid fa-trash btn-quitar-descuento';
+    btnBasura.title = desc.canje ? 'Quitar el canje (devuelve las Dragomonedas)' : 'Eliminar descuento';
+    clon.querySelector('.item-orden-izquierda').prepend(btnBasura);
+    btnBasura.onclick = () => prepararEliminacionDescuento(ordenId, desc.id, desc.motivo || 'Descuento');
+    return clon;
+};
+
 const cargarDetalleOrden = async (ordenId) => {
     const contenedor = document.getElementById('mesa-productos');
     if (!contenedor) return;
@@ -418,10 +432,12 @@ const cargarDetalleOrden = async (ordenId) => {
     const template = document.getElementById('template-item-orden');
 
     try {
-        const [resProd, resJuegos, resDesc] = await Promise.all([
+        // Los descuentos salen de la cuenta de la API (#251): cada uno trae su ítem, lo que de verdad descontó
+        // y, si es un canje, el número y las monedas. Ningún monto se calcula en el navegador.
+        const [resProd, resJuegos, resCuenta] = await Promise.all([
             authFetch(`/ordenes-productos?orden_id=${ordenId}`),
             authFetch(`/ordenes-juegos?orden_id=${ordenId}`),
-            authFetch(`/ordenes/${ordenId}/descuentos`)
+            authFetch(`/ordenes/${ordenId}/cuenta`)
         ]);
 
         let items = [];
@@ -470,22 +486,7 @@ const cargarDetalleOrden = async (ordenId) => {
         pintarModoOrden();
 
         let listaDescuentos = [];
-        if (resDesc.ok) {
-            const descuentos = await resDesc.json();
-            listaDescuentos = descuentos.map((d) => {
-                let nombre = d.comentario || 'Descuento';
-                let valorVisual = '';
-
-                if (d.monto > 0) {
-                    valorVisual = `- Bs ${parseFloat(d.monto).toFixed(2)}`;
-                } else {
-                    valorVisual = `Desc. ${d.porcentaje}%`;
-                    nombre += ` (${d.porcentaje}%)`;
-                }
-
-                return { id: d.id, nombre: nombre, valorVisual: valorVisual, tipo: 'descuento' };
-            });
-        }
+        if (resCuenta.ok) listaDescuentos = (await resCuenta.json()).lista_descuentos ?? [];
 
         // #44: una orden vacía no se borra sola; el botón la borra y libera la mesa
         mostrarLiberarMesa(items.length === 0);
@@ -527,37 +528,18 @@ const cargarDetalleOrden = async (ordenId) => {
             }
 
             contenedor.appendChild(clon);
+            // Los descuentos propios de la línea, debajo de ella (#251)
+            for (const desc of descuentosDeLinea(listaDescuentos, tipoDeItem(item.tipo), item.id)) {
+                contenedor.appendChild(filaDeDescuento(template, ordenId, desc));
+            }
         });
 
-        if (listaDescuentos.length > 0) {
+        const generales = descuentosGenerales(listaDescuentos);
+        if (generales.length > 0) {
             const hr = document.createElement('div');
             hr.className = 'cuenta-separador';
             contenedor.appendChild(hr);
-
-            listaDescuentos.forEach((desc) => {
-                const clon = template.content.cloneNode(true);
-
-                const texto = clon.querySelector('.item-texto');
-                texto.textContent = desc.nombre;
-                texto.classList.add('item-descuento-texto');
-
-                const precio = clon.querySelector('.item-subtotal');
-                precio.textContent = desc.valorVisual;
-                precio.classList.add('item-descuento-precio');
-
-                clon.querySelector('.btn-restar').style.display = 'none';
-                clon.querySelector('.btn-comentario').style.display = 'none';
-
-                const divIzquierdo = clon.querySelector('.item-orden-izquierda');
-                const btnBasura = document.createElement('i');
-                btnBasura.className = 'fa-solid fa-trash btn-quitar-descuento';
-                btnBasura.title = 'Eliminar descuento';
-
-                divIzquierdo.prepend(btnBasura);
-                btnBasura.onclick = () => prepararEliminacionDescuento(ordenId, desc.id, desc.nombre);
-
-                contenedor.appendChild(clon);
-            });
+            for (const desc of generales) contenedor.appendChild(filaDeDescuento(template, ordenId, desc));
         }
     } catch (error) {
         console.error('Error cargando detalle:', error);
@@ -608,6 +590,11 @@ const gestionarCantidad = async (item, cambio) => {
                 body: JSON.stringify({ cantidad: nuevaCantidad })
             });
             if (res.ok) verificarOrdenActiva(sessionStorage.getItem('mesaSeleccionada'));
+            else {
+                // 409: ITEM_PAGADO, ITEM_CON_DESCUENTO (#248), unidades que cocina ya empezó…
+                const datos = await res.json().catch(() => ({}));
+                mostrarNotificacion('Aviso', datos.message || 'No se pudo cambiar la cantidad.');
+            }
         } else {
             ITEM_PARA_ELIMINAR = { ...item, endpoint };
             abrirModalEliminar(item.nombre);
@@ -719,26 +706,6 @@ const cerrarModalEliminar = () => {
     ITEM_PARA_ELIMINAR = null;
 };
 
-const abrirModalDescuento = () => {
-    const modal = document.getElementById('discount-modal');
-    const overlay = document.getElementById('modal-overlay');
-    const errorEl = document.getElementById('discount-error-msg');
-
-    if (errorEl) errorEl.className = 'error-text-hidden';
-    document.getElementById('discount-amount-input').value = '';
-    document.getElementById('discount-reason-input').value = '';
-    DESCUENTO_POR_CONFIRMAR = null;
-    document.getElementById('btn-apply-discount').textContent = 'Aplicar';
-
-    modal.classList.add('custom-modal-visible');
-    overlay.classList.add('modal-overlay-visible');
-};
-
-const cerrarModalDescuento = () => {
-    document.getElementById('discount-modal').classList.remove('custom-modal-visible');
-    document.getElementById('modal-overlay').classList.remove('modal-overlay-visible');
-};
-
 const inicializarEventosProductos = () => {
     const btnCatComida = document.getElementById('btn-cat-comida');
     if (btnCatComida) btnCatComida.onclick = () => cargarProductos('comida');
@@ -780,63 +747,17 @@ const inicializarEventosProductos = () => {
     const closeCommentModal = document.getElementById('close-comment-modal');
     if (closeCommentModal) closeCommentModal.onclick = cerrarModalComentario;
 
-    // MODAL DE DESCUENTO
+    // DESCUENTO (#251): el mismo diálogo que usa el modal de cobro. Toda la cuenta o un ítem, y canje de Dragomonedas
     const btnDescuento = document.querySelector('.agregar-descuento');
     if (btnDescuento) {
         btnDescuento.onclick = () => {
             if (!ORDEN_ACTUAL_ID) return mostrarNotificacion('Aviso', 'Debes seleccionar una mesa con orden activa.');
-            abrirModalDescuento();
+            abrirDialogoDescuento({
+                ordenId: ORDEN_ACTUAL_ID,
+                alAplicar: () => verificarOrdenActiva(sessionStorage.getItem('mesaSeleccionada'))
+            });
         };
     }
-    const btnApplyDiscount = document.getElementById('btn-apply-discount');
-    if (btnApplyDiscount)
-        btnApplyDiscount.onclick = async () => {
-            const tipo = document.getElementById('discount-type-select').value;
-            const valor = parseFloat(document.getElementById('discount-amount-input').value);
-            const motivo = document.getElementById('discount-reason-input').value.trim();
-
-            if (isNaN(valor) || valor <= 0) return mostrarErrorDescuento('Ingrese un monto válido.');
-            if (motivo === '' || motivo.length < 3)
-                return mostrarErrorDescuento('El motivo es obligatorio (mín. 3 caracteres).');
-
-            const body = { comentario: motivo };
-            if (tipo === 'P') body.porcentaje = valor;
-            else body.monto = valor;
-            // #39: si el servidor avisó que este mismo descuento supera lo que queda por pagar, el
-            // segundo clic ("Aplicar igual") lo confirma. Cambiar el tipo, el valor o el motivo
-            // vuelve a pedir el aviso.
-            const clave = JSON.stringify(body);
-            if (DESCUENTO_POR_CONFIRMAR === clave) body.confirmar = true;
-
-            try {
-                const res = await authFetch(`/ordenes/${ORDEN_ACTUAL_ID}/descuento`, {
-                    method: 'POST',
-                    body: JSON.stringify(body)
-                });
-
-                if (res.ok) {
-                    cerrarModalDescuento();
-                    verificarOrdenActiva(sessionStorage.getItem('mesaSeleccionada'));
-                } else {
-                    const err = await res.json();
-                    if (err.codigo === 'DESCUENTO_SUPERA_TOTAL') {
-                        DESCUENTO_POR_CONFIRMAR = clave;
-                        btnApplyDiscount.textContent = 'Aplicar igual';
-                        mostrarErrorDescuento('Aviso: ' + err.message);
-                    } else {
-                        mostrarErrorDescuento('Error: ' + err.message);
-                    }
-                }
-            } catch (error) {
-                mostrarErrorDescuento('Error de conexión con el servidor.');
-            }
-        };
-    const btnCancelDiscount = document.getElementById('btn-cancel-discount');
-    if (btnCancelDiscount) btnCancelDiscount.onclick = cerrarModalDescuento;
-
-    // NUEVO: Funcionalidad de la X en Descuento
-    const closeDiscountModal = document.getElementById('close-discount-modal');
-    if (closeDiscountModal) closeDiscountModal.onclick = cerrarModalDescuento;
 
     // COBRAR (#36): cuenta por persona, por ítems o por monto. El total sale de la API (P10)
     const btnCobrar = document.querySelector('.cobrar');
@@ -937,7 +858,6 @@ const inicializarEventosProductos = () => {
             cerrarNotificacion();
             cerrarModalComentario();
             cerrarModalEliminar();
-            cerrarModalDescuento();
             cerrarModalCobro();
         };
 };

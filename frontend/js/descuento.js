@@ -1,0 +1,141 @@
+// Descuento por ítem y canje de Dragomonedas en el POS y en el cobro (#251; plan de #244, D9). Sin DOM, para
+// probarlo con node --test. Aquí solo se arma el pedido y se escriben los textos: el servidor calcula todo
+// el dinero (qué se descuenta, el total, lo que paga cada quien) y la pantalla solo lo muestra.
+import { esCelularBoliviano, normalizarTelefono } from './puntos.js';
+
+// Motivo que llega escrito al abrir "Canjear Dragomonedas" (el cajero lo puede completar)
+export const MOTIVO_CANJE = 'Canje de Dragomonedas';
+
+const MOTIVO_MINIMO = 3;
+const MOTIVO_MAXIMO = 255;
+const MONEDAS_MAXIMAS = 1_000_000; // el mismo límite técnico del servidor
+
+const bs = (valor) => Number(valor).toFixed(2);
+
+/**
+ * Las líneas de la orden a las que se les puede poner un descuento propio. El servidor rechaza con 409
+ * ITEM_PAGADO una línea con unidades ya pagadas por ítems (cambiaría lo que debía pagar quien ya pagó),
+ * así que esas no se ofrecen. Los datos son los de GET /ordenes/:id/cuenta.
+ * @returns {{ tipo: 'producto'|'juego', id: number, texto: string }[]}
+ */
+export function lineasParaDescuento(cuenta) {
+    const lineas = [
+        ...(cuenta?.productos ?? []).map((l) => ({ ...l, tipo: 'producto' })),
+        // La entrada por persona es una línea de juegos (#231): su descuento va como `juego`
+        ...(cuenta?.juegos ?? []).map((l) => ({ ...l, tipo: 'juego' }))
+    ];
+    return lineas
+        .filter((l) => l.cantidad > 0 && !(l.pagadas > 0))
+        .map((l) => ({ tipo: l.tipo, id: l.id, texto: `${l.cantidad} x ${l.nombre}` }));
+}
+
+/**
+ * Valida el diálogo y arma el pedido: POST /ordenes/:id/descuento, o POST /ordenes/:id/canjes si se canjean
+ * Dragomonedas. Lanza un Error con el mensaje para mostrar si algo está mal escrito (el servidor vuelve a
+ * validar todo).
+ * @param {object} p
+ * @param {number} p.ordenId
+ * @param {'P'|'M'} p.tipo        porcentaje o monto en Bs
+ * @param {string} p.valor
+ * @param {string} p.motivo
+ * @param {{ tipo: string, id: number }|null} [p.item]   la línea, o null para toda la cuenta
+ * @param {{ telefono: string, puntos: string|number }|null} [p.canje]   null si no se canjea
+ * @param {string} p.clave        UUID que se genera al abrir el diálogo y se reusa en los reintentos
+ * @param {boolean} [p.confirmar] el servidor avisó que supera lo que queda por pagar (#39)
+ * @returns {{ ruta: string, cuerpo: object }}
+ */
+export function armarPedido({ ordenId, tipo, valor, motivo, item = null, canje = null, clave, confirmar = false }) {
+    const numero = Number(
+        String(valor ?? '')
+            .trim()
+            .replace(',', '.')
+    );
+    if (String(valor ?? '').trim() === '' || !Number.isFinite(numero) || numero <= 0) {
+        throw new Error('Ingrese un valor válido, mayor que 0.');
+    }
+    const cuerpo = {};
+    if (tipo === 'P') {
+        if (!Number.isInteger(numero) || numero > 100) throw new Error('El porcentaje es un número entero de 1 a 100.');
+        cuerpo.porcentaje = numero;
+    } else {
+        if (Math.round(numero * 100) / 100 !== numero) throw new Error('El monto tiene como máximo 2 decimales.');
+        cuerpo.monto = numero;
+    }
+
+    const texto = String(motivo ?? '').trim();
+    if (texto.length < MOTIVO_MINIMO) throw new Error(`El motivo es obligatorio (mín. ${MOTIVO_MINIMO} caracteres).`);
+    if (texto.length > MOTIVO_MAXIMO) throw new Error(`El motivo admite hasta ${MOTIVO_MAXIMO} caracteres.`);
+    cuerpo.comentario = texto;
+    if (item) cuerpo.item = { tipo: item.tipo, id: item.id };
+    cuerpo.clave = clave;
+
+    if (canje) {
+        const telefono = normalizarTelefono(canje.telefono);
+        if (!esCelularBoliviano(telefono)) {
+            throw new Error('Ingrese un celular boliviano de 8 dígitos que empiece con 6 o 7.');
+        }
+        const puntos = Number(canje.puntos);
+        if (!Number.isSafeInteger(puntos) || puntos < 1 || puntos > MONEDAS_MAXIMAS) {
+            throw new Error('Ingrese las Dragomonedas a canjear: un número entero mayor que 0.');
+        }
+        cuerpo.telefono = telefono;
+        cuerpo.puntos = puntos;
+    }
+    if (confirmar) cuerpo.confirmar = true;
+    return { ruta: `/ordenes/${ordenId}/${canje ? 'canjes' : 'descuento'}`, cuerpo };
+}
+
+// El pedido sin la confirmación: si es el mismo que el servidor avisó que supera el total, el segundo clic
+// ("Aplicar igual") lo confirma. Cambiar cualquier dato vuelve a pedir el aviso (#39).
+export const huellaDelPedido = ({ cuerpo }) => JSON.stringify({ ...cuerpo, confirmar: undefined });
+
+/** "Saldo actual: 70 Dragomonedas", o "Número nuevo" si todavía no es cliente (POST /puntos/saldos) */
+export const textoSaldo = (saldo) =>
+    saldo.nuevo ? 'Número nuevo: todavía no tiene Dragomonedas' : `Saldo actual: ${saldo.puntos} Dragomonedas`;
+
+/**
+ * El mensaje de un pedido rechazado. SALDO_INSUFICIENTE muestra el saldo que trae el servidor; los demás
+ * 409 (orden cobrada, día cerrado, ITEM_PAGADO, DESCUENTO_SUPERA_ITEM…) llevan su propio mensaje.
+ */
+export function mensajeDeError(datos, porDefecto = 'No se pudo aplicar el descuento.') {
+    if (datos?.codigo === 'SALDO_INSUFICIENTE') {
+        const saldo = Number.isFinite(Number(datos.saldo)) ? Number(datos.saldo) : 0;
+        const numero = datos.telefono ? ` ${datos.telefono}` : '';
+        return `El número${numero} tiene ${saldo} Dragomonedas: no alcanza para este canje.`;
+    }
+    return datos?.message || porDefecto;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Cómo se muestra un descuento en la orden y en la cuenta
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * Un descuento de lista_descuentos (GET /ordenes/:id/cuenta): `descontado` son los Bs que de verdad
+ * descontó, ya calculados por el servidor. Ejemplo: "− 15.00 Bs · Canje de Dragomonedas · 71234567".
+ */
+export function textoDescuento(descuento) {
+    const partes = [`− ${bs(descuento.descontado)} Bs`];
+    if (descuento.tipo === 'PORCENTAJE') partes.push(`${descuento.valor} %`);
+    partes.push(descuento.motivo || 'Descuento');
+    if (descuento.canje) {
+        partes.push(descuento.canje.telefono ?? 'número borrado');
+    }
+    return partes.join(' · ');
+}
+
+/** Los descuentos propios de una línea: item = { tipo: 'producto'|'juego', id } */
+export const descuentosDeLinea = (lista, tipo, id) =>
+    (lista ?? []).filter((d) => d.item && d.item.tipo === tipo && d.item.id === id);
+
+/** Los descuentos de toda la cuenta (sin ítem) */
+export const descuentosGenerales = (lista) => (lista ?? []).filter((d) => !d.item);
+
+/** El tipo de línea de la API para una línea de la orden de la pantalla ('entrada' es una línea de juegos) */
+export const tipoDeItem = (tipoDeLinea) => (tipoDeLinea === 'producto' ? 'producto' : 'juego');
+
+/** El nombre de la línea de la cuenta a la que se aplica un descuento (item = { tipo, id }) */
+export function nombreDeLinea(cuenta, item) {
+    const lineas = item.tipo === 'producto' ? cuenta?.productos : cuenta?.juegos;
+    return (lineas ?? []).find((l) => l.id === item.id)?.nombre ?? 'un ítem';
+}

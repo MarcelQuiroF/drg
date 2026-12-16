@@ -827,3 +827,26 @@ body[data-vista='productos'] .contenido {
     opacity: 0.5;
     cursor: not-allowed;
 }
+
+/* Descuentos en el modal de cobro (#251) */
+[data-vista='productos'] .cobro-descuentos {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 12px;
+}
+[data-vista='productos'] .cobro-descuentos-lista {
+    margin: 0;
+    padding-inline-start: 1.2em;
+    color: var(--color-exito);
+    font-size: 0.85em;
+}
+[data-vista='productos'] .cobro-descuentos .btn-secondary {
+    align-self: flex-start;
+}
+[data-vista='productos'] .cobro-item-descuento {
+    display: block;
+    padding: 2px 0 4px 12px;
+    color: var(--color-exito);
+    font-style: italic;
+}

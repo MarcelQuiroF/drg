@@ -126,7 +126,8 @@
 }
 
 /* El diálogo de puntos vive fuera de la vista del POS y usa la capa superior del navegador. */
-.puntos-tras-cobro {
+.puntos-tras-cobro,
+.dialogo-descuento {
     margin: auto;
     width: min(95%, 34rem);
     max-height: 90dvh;
@@ -138,7 +139,8 @@
     box-shadow: 0 10px 30px var(--negro-a30);
 }
 
-.puntos-tras-cobro::backdrop {
+.puntos-tras-cobro::backdrop,
+.dialogo-descuento::backdrop {
     background-color: var(--negro-a60);
 }
 
@@ -210,11 +212,77 @@
     width: auto;
 }
 
-dialog.puntos-tras-cobro [hidden] {
+dialog.puntos-tras-cobro [hidden],
+dialog.dialogo-descuento [hidden] {
     display: none;
 }
 
-.puntos-tras-cobro button:disabled {
+.puntos-tras-cobro button:disabled,
+.dialogo-descuento button:disabled {
     cursor: default;
     opacity: 0.65;
+}
+
+/* Diálogo de descuento del POS y del cobro (#251) */
+.dialogo-descuento fieldset {
+    display: grid;
+    gap: 12px;
+    border: 0;
+    min-width: 0;
+    margin: 12px 0 0;
+    padding: 0;
+}
+
+.dialogo-descuento label {
+    display: grid;
+    gap: 4px;
+    font-size: 0.9em;
+}
+
+.dialogo-descuento input:not([type='radio'], [type='checkbox']),
+.dialogo-descuento select {
+    width: 100%;
+    min-width: 0;
+    padding: 8px;
+    border: 1px solid var(--color-border);
+    border-radius: 6px;
+    background-color: var(--color-bg);
+    color: var(--color-text-primary);
+}
+
+.descuento-alcance {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+}
+
+.descuento-alcance label,
+.dialogo-descuento .descuento-canjear {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.descuento-valor,
+.descuento-canje {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px;
+}
+
+.descuento-saldo {
+    grid-column: 1 / -1;
+    color: var(--color-text-secondary);
+}
+
+.descuento-acciones {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 16px;
+}
+
+.descuento-acciones .btn-primary {
+    width: auto;
 }
