@@ -1,7 +1,7 @@
 # Modelo de datos de DRG – Mesa Dragón
 
-> **16/12/2026 · Versión 0.10** · Issues #11, #22, #28, #30, #32, #34, #39, #40, #230, #231, #248 y #249.
-> Describe la base **tal como la dejan las migraciones de `main`** (36 migraciones, de noviembre de 2025 a junio de 2026). No sale de los modelos de Sequelize porque en varios puntos no coinciden con la base real (ver la sección 5).
+> **16/12/2026 · Versión 0.11** · Issues #11, #22, #28, #30, #32, #34, #39, #40, #230, #231, #248, #249 y #250.
+> Describe la base **tal como la dejan las migraciones de `main`** (58 migraciones, de noviembre de 2025 a diciembre de 2026). No sale de los modelos de Sequelize porque en varios puntos no coinciden con la base real (ver la sección 5).
 
 ## Cómo se obtuvo
 
@@ -500,3 +500,4 @@ Siguen sin lista de valores en la base `asistencia.estado`, `contenedor_transacc
 | 0.8 | 16/12/2026 | #231 (ADR-014): `orden.modo_juegos` y `orden.precio_entrada`; `contenedor_juego.tipo`, `juego_id` opcional según el tipo e índice de una entrada viva por orden (migración `20261216110000-agregar-entrada-a-orden`) |
 | 0.9 | 16/12/2026 | #248: descuento por ítem (`descuento.contenedor_producto_id` y `contenedor_juego_id`, `CHECK descuento_un_item`) e idempotencia (`descuento.clave` única y `huella`) (migración `20261216120000-agregar-descuento-por-item`) |
 | 0.10 | 16/12/2026 | #249 (ADR-015): canje de Dragomonedas. `operacion_puntos.descuento_id`, tipo `CANJE`, sus `CHECK`, el índice de un canje por descuento y la clave `puntos_canje_modo_entrada` (migración `20261216140000-agregar-canje-de-puntos`) |
+| 0.11 | 16/12/2026 | #250 (plan de #244, D8): `orden.reserva_id`, el índice único parcial `orden_una_por_reserva` y el `RESTRICT` desde `reserva` (migración `20261216130000-agregar-reserva-a-orden`). Solo se actualiza el encabezado y el historial: el cuerpo ya lo describía |
