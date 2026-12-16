@@ -1,6 +1,6 @@
 # Modelo de datos de DRG – Mesa Dragón
 
-> **25/11/2026 · Versión 0.6** · Issues #11, #22, #28, #30, #32, #34, #39 y #40.
+> **16/12/2026 · Versión 0.7** · Issues #11, #22, #28, #30, #32, #34, #39, #40 y #230.
 > Describe la base **tal como la dejan las migraciones de `main`** (36 migraciones, de noviembre de 2025 a junio de 2026). No sale de los modelos de Sequelize porque en varios puntos no coinciden con la base real (ver la sección 5).
 
 ## Cómo se obtuvo
@@ -53,6 +53,8 @@ erDiagram
     contenedor_producto |o--o{ cobro_item : "contenedor_producto_id"
     contenedor_juego |o--o{ cobro_item : "contenedor_juego_id"
     empleado |o--o{ descuento : "empleado_id"
+    empleado ||--o{ configuracion_cambio : "empleado_id"
+    configuracion ||--o{ configuracion_cambio : "clave"
     empleado ||--o{ horario : "empleado_id"
     empleado ||--o{ jornada : "abierta_por"
     empleado |o--o{ jornada : "cerrada_por"
@@ -125,8 +127,17 @@ erDiagram
     configuracion {
         int id PK
         varchar clave UK
-        int valor
+        varchar tipo "ENTERO, DINERO u OPCION"
+        text valor
         varchar descripcion "NULL"
+    }
+    configuracion_cambio {
+        int id PK
+        varchar clave FK
+        text valor_anterior
+        text valor_nuevo
+        int empleado_id FK
+        timestamptz fecha
     }
     contenedor_juego {
         int id PK
@@ -390,7 +401,8 @@ El saldo está en `cliente.puntos`; la **verdad** es el historial. Los dos se es
 
 | Tabla | Para qué | Notas |
 |-------|----------|-------|
-| `configuracion` | Valores que el personal puede ajustar | `clave` única, `valor` entero. Claves en uso: `ventana_bloqueo`, `minutos_tolerancia` y `ventana_llegada`. El seed las carga con 120, 30 y 30 minutos (valor de prueba de RN-12, RN-02 y decisión de Marcelo del 25/11, #13 y #98); si no existen, el código usa 120, 20 y 30 minutos (#51). Dragomonedas (#164, ⚠ valores de prueba, P-24): `puntos_max_por_numero` (100), `puntos_max_numeros` (10) y `puntos_carga_masiva_cajero` (0 = no). Las inserta la migración (en producción no se corre el seed) y también el seed; `PUT /configuracion` no las cambia (400) |
+| `configuracion` | Valores que el personal puede ajustar | `clave` única. Desde #230 (ADR-014) es **tipada**: `tipo` (`ENTERO`, `DINERO` u `OPCION`; `CHECK configuracion_tipo_valido`, `ENTERO` por defecto) y `valor` **texto** con la forma de su tipo (`CHECK configuracion_valor_segun_tipo`: `ENTERO` solo dígitos, `DINERO` con exactamente dos decimales como `10.00`, `OPCION` en mayúsculas). `modo_cobro_juegos` solo acepta `TAMANO` o `ENTRADA` (`CHECK configuracion_modo_cobro_juegos`) y `precio_entrada` tiene que ser `DINERO` (`CHECK configuracion_precio_entrada_es_dinero`). Qué claves hay, sus límites y quién las cambia está en el catálogo del código (`backend/src/config/configuracion.js`); se leen solo con `configuracionService.leer`, que convierte el texto (número, centavos o texto) y falla a la vista si falta una clave: **ya no hay valores de respaldo** (antes, sin la clave, la tolerancia era 20 min contra los 30 de RN-02). Claves: reservas `ventana_bloqueo` (120), `minutos_tolerancia` (30, RN-02) y `ventana_llegada` (30) (valor de prueba de RN-12 y decisión de Marcelo del 25/11, #13 y #98); cobro (#230) `modo_cobro_juegos` (`TAMANO`) y `precio_entrada` (`10.00`, ⚠ valor de prueba, P-35); Dragomonedas (#164, ⚠ valores de prueba, P-24) `puntos_max_por_numero` (100), `puntos_max_numeros` (10) y `puntos_carga_masiva_cajero` (0 = no). Todas las insertan las migraciones sin pisar las que ya existen (en producción no se corre el seed) y también el seed. `PUT /configuracion` cambia solo las de reservas (400 con las demás). Migración `20261216100000-tipar-configuracion` |
+| `configuracion_cambio` | Historial de la configuración (#230, D4 del plan de #228) | `clave` (FK a `configuracion.clave`), `valor_anterior`, `valor_nuevo` (`CHECK configuracion_cambio_cambia_algo`: distintos), `empleado_id` (obligatorio, FK a `empleado`) y `fecha`. Solo se agregan filas: no se editan ni se borran y no tiene borrado lógico. La escribe `configuracionService.escribir` en la misma transacción que el cambio, después de bloquear la fila de `configuracion` (`FOR UPDATE`): así dos cambios a la vez dejan el valor anterior correcto. Índice `configuracion_cambio_recientes` (`id DESC`). Migración `20261216100000-tipar-configuracion` |
 | `jornada` | El día de trabajo, abierto y cerrado en el servidor (#34) | `fecha` (día de Bolivia en que se abrió, única: `jornada_un_dia_por_fecha`), `abierta_por` / `abierta_en`, `cerrada_por` / `cerrada_en` (nulos mientras está abierta; `CHECK jornada_cierre_completo`: los dos o ninguno) y `resumen` (JSONB congelado al cerrar: órdenes, total, efectivo, QR y descuentos; valor de prueba de P-09). **Un solo día abierto a la vez:** índice único parcial `jornada_una_abierta` sobre `(true)` `WHERE cerrada_en IS NULL`. Con el día cerrado, abrir órdenes, agregar ítems y cobrar responden 409. **Reabrir** (#35) vuelve a poner abierta la misma fila (`cerrada_por`, `cerrada_en` y `resumen` en NULL), así que el índice la sigue protegiendo |
 | `jornada_reapertura` | Cada vez que se reabrió un día cerrado (#35, RF-56) | `jornada_id`, quién reabrió (`reabierta_por`, el ADMIN que firmó), `reabierta_en` y `motivo` (obligatorio, hasta 255; `CHECK jornada_reapertura_motivo`: no vacío), y el cierre que se deshizo: `cierre_anterior_por`, `cierre_anterior_en` y `resumen_anterior` (el resumen congelado de ese cierre; al volver a cerrar, el de `jornada` se recalcula). Una tabla y no columnas en `jornada`: un día se puede reabrir más de una vez. Migración `20261208100000-crear-jornada-reapertura` |
 | `registro`, `registro_orden`, `registro_reserva`, `registro_asistencia` | Pensadas como bitácora | **Nada las llena** (#66). En `registro_asistencia` la clave hacia `asistencia` se llama `atraso_id`, un nombre confuso |
@@ -424,6 +436,7 @@ Desde la migración `20261125160000-alinear-base-con-modelos` (#28), lo que es *
 | `jornada` | sus `jornada_reapertura` | `CASCADE` (son parte del día; la API no borra jornadas, #35) |
 | `producto` o `juego` | sus ítems de orden (`contenedor_producto`, `contenedor_juego`) | `RESTRICT` (antes `CASCADE`: se borraban sus ventas, #28) |
 | `empleado` | los `descuento` que aplicó | `RESTRICT` (#39) |
+| `empleado` o `configuracion` | las filas de `configuracion_cambio` que los nombran | `NO ACTION` (#230): el historial no se pierde con un borrado físico |
 | `producto`, `juego`, `categoria` | sus relaciones en `producto_categoria` y `juego_categoria` | `CASCADE` |
 | `tamano_juego` | los `juego` de ese tamaño | `RESTRICT` (#37; la API no borra tamaños, los desactiva) |
 | `cliente` | sus `movimiento_puntos` | `RESTRICT` (historial, #164). La API borra clientes con borrado lógico, y ⚠ no borra uno con saldo (409, D10 del plan de puntos) |
@@ -467,3 +480,4 @@ Siguen sin lista de valores en la base `asistencia.estado`, `contenedor_transacc
 | 0.4 | 25/11/2026 | #30: `asistencia.anulada_por` e índice único parcial de una llegada por empleado y día (migración `20261125170000-una-llegada-por-dia-y-anulacion`) |
 | 0.5 | 25/11/2026 | #32: `producto.zona` como lista cerrada (`COCINA`, `CAFETERIA`) con `CHECK producto_zona_valida` (migración `20261125180000-cerrar-zonas-de-producto`); se quita de *Próximos cambios* (#136) |
 | 0.6 | 25/11/2026 | #34: tabla `jornada` (migración `20261126100000-crear-jornada`). #39: `descuento.empleado_id` y motivo obligatorio para los descuentos nuevos (migración `20261126110000-agregar-empleado-a-descuento`). #40: `reserva.cantidad_personas` con `CHECK reserva_personas_positiva` (migración `20261126120000-agregar-personas-a-reserva`) |
+| 0.7 | 16/12/2026 | #230 (ADR-014): `configuracion` tipada (`tipo`, `valor` texto con `CHECK` por tipo, claves `modo_cobro_juegos` y `precio_entrada`) y tabla `configuracion_cambio` (migración `20261216100000-tipar-configuracion`) |

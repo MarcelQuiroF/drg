@@ -1224,15 +1224,26 @@ Ajustes operativos globales del negocio y parámetros de penalizaciones. Requier
 
 * **Ruta:** `GET /api/v1/configuracion` 
 * **Acceso:** Autenticado (Cualquier rol) 
-* **Respuesta Exitosa (200 OK):**
+* Desde #230 (ADR-014) la configuración es **tipada**: cada clave tiene `tipo` (`ENTERO`, `DINERO` u `OPCION`) y la respuesta trae también lo que dice el catálogo del código (`backend/src/config/configuracion.js`): `grupo` (`reservas`, `cobro` o `dragomonedas`), `etiqueta`, `regla`, `unidad`, `minimo`, `maximo`, `opciones` y el `permiso` que la cambia. Así la pantalla no repite esos datos. Ordenada por `clave`.
+* `valor`: los `ENTERO` salen como **número** (el modal de reservas no cambia), el `DINERO` como texto con dos decimales (`"10.00"`, como los demás montos de la API) y las `OPCION` como texto.
+* **Respuesta Exitosa (200 OK)** (recortada a dos claves):
 ```json
-
 [
-{ "id": 1, "clave": "minutos_tolerancia", "valor": "20" },
-{ "id": 2, "clave": "ventana_llegada", "valor": "30" }
+  {
+    "id": 1, "clave": "minutos_tolerancia", "tipo": "ENTERO", "valor": 30,
+    "descripcion": "Minutos de espera antes de liberar una mesa reservada (RN-02)",
+    "grupo": "reservas", "etiqueta": "Tolerancia de una reserva: …", "regla": "RN-02",
+    "unidad": "min", "minimo": 0, "maximo": 1440, "opciones": null, "permiso": "configuracion.editar",
+    "createdAt": "…", "updatedAt": "…"
+  },
+  {
+    "id": 8, "clave": "precio_entrada", "tipo": "DINERO", "valor": "10.00",
+    "grupo": "cobro", "etiqueta": "Precio de la entrada por persona", "unidad": "Bs",
+    "minimo": 0, "maximo": 9999.99, "opciones": null, "permiso": "configuracion.cobro", "…": "…"
+  }
 ]
-
 ```
+* Claves: `minutos_tolerancia` (30, RN-02), `ventana_llegada` (30) y `ventana_bloqueo` (120) de reservas; `modo_cobro_juegos` (`TAMANO` o `ENTRADA`) y `precio_entrada` (`10.00`, ⚠ valor de prueba, P-35) del cobro; y las tres `puntos_*` de las Dragomonedas (sección 20). Si a la base le falta una clave que el código necesita, la ruta que la usa responde `500` con un mensaje que pide correr las migraciones: ya no hay valores de respaldo en el código (antes la tolerancia caía en 20 min, contra los 30 de RN-02).
 
 ### Actualización Masiva de Configuraciones
 * **Ruta:** `PUT /api/v1/configuracion`
@@ -1247,8 +1258,9 @@ Ajustes operativos globales del negocio y parámetros de penalizaciones. Requier
 }
 ```
 
-* `valor`: minutos, entero mayor o igual a 0 (número o texto numérico). Solo se pueden cambiar claves que ya existen.
+* `valor`: minutos, entero de 0 a 1440 (número o texto numérico). El máximo, un día, es un límite técnico contra errores de tipeo, no una regla del negocio (#230). Solo las claves de reservas (`minutos_tolerancia`, `ventana_llegada` y `ventana_bloqueo`), cada una una sola vez.
 * Se guarda todo o nada: si un valor no sirve, no cambia ninguno (#25).
+* Cada valor que cambia queda en el historial con quién lo cambió (`GET /configuracion/cambios`, #230). Guardar el mismo valor no deja fila.
 * **Respuesta Exitosa (200 OK):**
 ```json
 {
@@ -1256,7 +1268,40 @@ Ajustes operativos globales del negocio y parámetros de penalizaciones. Requier
 }
 
 ```
-* **Errores:** `400` si falta la lista o está vacía, una clave no existe o un valor no es un entero ≥ 0 (antes se guardaba cualquier valor y una clave nueva creaba una fila, #25). También `400` con una clave `puntos_*` (Dragomonedas, #164), **aunque la mande el ADMIN**: esta ruta la usan el cajero y el mesero, y así podrían subirse el tope o habilitarse la carga masiva. Esas claves las cambia solo el administrador con `PUT /puntos/configuracion` (sección 20, #167).
+* **Errores:** `400` si falta la lista o está vacía, una clave no existe o se repite, o un valor no es un entero de 0 a 1440 (antes se guardaba cualquier valor y una clave nueva creaba una fila, #25). También `400` con una clave `puntos_*` (Dragomonedas, #164) o del cobro (`modo_cobro_juegos`, `precio_entrada`, #230), **aunque la mande el ADMIN**: esta ruta la usan el cajero y el mesero, y así podrían subirse el tope, habilitarse la carga masiva o cambiarse el precio de la entrada. Esas claves las cambia solo el administrador con su propia ruta: `PUT /puntos/configuracion` (sección 20, #167) y `PUT /configuracion/cobro` (abajo).
+
+### Cambiar el cobro de los juegos (#230, ADR-014)
+* **Ruta:** `PUT /api/v1/configuracion/cobro`
+* **Acceso:** solo `ADMIN` (permiso `configuracion.cobro`). El precio es dinero, como los precios de los tamaños; el cajero y el mesero reciben `403`.
+* **Cuerpo de la Solicitud (JSON):** uno de los dos valores o los dos.
+```json
+{ "modo_cobro_juegos": "ENTRADA", "precio_entrada": 12 }
+```
+* `modo_cobro_juegos`: `TAMANO` (por préstamo, según el tamaño del juego, RN-04) o `ENTRADA` (entrada por persona).
+* `precio_entrada`: monto de 0 a 9999.99 Bs con hasta dos decimales, como número o texto (`12`, `"7.5"`). Se guarda con dos decimales (`"12.00"`). El 0 se acepta, como en los tamaños (ADR-007); el máximo es un límite técnico contra errores de tipeo.
+* Todo o nada, en una transacción, y cada valor que cambia queda en el historial. Las órdenes que ya están abiertas no cambian: cada orden copia el modo y el precio al abrirse (#231).
+* **Respuesta Exitosa (200 OK):** los valores que quedaron.
+```json
+{ "modo_cobro_juegos": "ENTRADA", "precio_entrada": "12.00" }
+```
+* **Errores:** `400` con un cuerpo vacío o que no es un objeto, una clave que no es del cobro, un modo desconocido o un precio que no es un monto válido; `403` sin el permiso.
+
+### Historial de la configuración (#230)
+* **Ruta:** `GET /api/v1/configuracion/cambios?limite=50`
+* **Acceso:** solo `ADMIN` (permiso `configuracion.cobro`).
+* Cada cambio de cualquier clave (reservas, cobro y Dragomonedas), **el más reciente primero**. `limite` es opcional: de 1 a 200, 50 si no viene. Solo se agregan filas: el historial no se edita ni se borra.
+* **Respuesta Exitosa (200 OK):**
+```json
+[
+  {
+    "id": 2, "clave": "precio_entrada", "etiqueta": "Precio de la entrada por persona",
+    "valor_anterior": "10.00", "valor_nuevo": "12.00", "fecha": "2026-12-16T15:04:05.000Z",
+    "empleado": { "id": 1, "nombre": "Admin" }
+  }
+]
+```
+* `empleado` es quien hizo el cambio, también si después lo dieron de baja. Los valores salen como se guardan, en texto.
+* **Errores:** `400` con un `limite` que no es un entero de 1 a 200; `403` sin el permiso.
 
 
 ## 10. Módulo de Categorías (`/api/v1/categorias`)
@@ -2227,6 +2272,7 @@ Puntos de fidelidad (plan de puntos v2). Cada cliente se identifica por su **nú
 ```
   `carga_masiva_cajero` es `puntos_carga_masiva_cajero` (0 o 1 en la tabla); `max_por_numero` y `max_numeros`, los topes de la asignación después del cobro (⚠ valores de prueba, P-24). `max_por_numero` también es el tope del CAJERO en la carga masiva.
 * **Cuerpo de `PUT`:** uno o varios de esos valores; los que no llegan no cambian. `carga_masiva_cajero`: `true` o `false`. `max_por_numero`: entero de 1 a 1 000 000. `max_numeros`: entero de 1 a 50 (el diálogo del POS consulta los saldos de todos los números de una vez, y `POST /puntos/saldos` acepta 50 como máximo).
+* Desde #230 cada valor que cambia queda en el historial de la configuración (`GET /configuracion/cambios`, sección 9), con quién lo cambió y el valor anterior.
 * **Errores:** `400` sin valores, con un nombre que no existe o con un valor inválido (no cambia ninguno, ni los válidos que venían junto); `403` el CAJERO y el MESERO.
 
 ### Consulta pública del saldo (sin sesión, #170)

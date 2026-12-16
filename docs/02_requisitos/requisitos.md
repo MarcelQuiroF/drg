@@ -160,7 +160,7 @@
 | Código | Regla | Fuente | Estado |
 |--------|-------|--------|--------|
 | RN-01 | **Descuento por atraso, sobre el pago diario.** Se aplica desde que se cruza cada umbral: menos de 10 min, sin descuento; desde 10 min, −10 %; desde 20 min, −20 %; más de 25 min, **no se paga el día** (−100 %) | M1 (audio del 24/11/2026) | Marcelo 25/11. **Reemplaza** la tabla de E2 y CU 1.8 (5/10/20/60 min), que ya no está vigente. El seed del sistema (15 min → 10) también está mal |
-| RN-02 | **Tolerancia de reserva:** si el cliente no llega en **30 minutos**, la mesa se libera | E1, E2, M1 | Marcelo 25/11. ⚠ El sistema usa 20 min por defecto (`minutos_tolerancia`): hay que cambiarlo |
+| RN-02 | **Tolerancia de reserva:** si el cliente no llega en **30 minutos**, la mesa se libera | E1, E2, M1 | Marcelo 25/11. Desde #230 el sistema usa siempre el valor guardado en `minutos_tolerancia` (30): ya no hay un respaldo de 20 min en el código, y si falta la clave da un error visible |
 | RN-03 | Las reservas no tienen costo. Llegan por WhatsApp y **siempre las registra el personal**: el cliente no tiene acceso al sistema interno | E1, E2 | pendiente |
 | RN-04 | Los juegos se cobran **por préstamo, no por tiempo**. El precio depende del **tamaño** del juego (RF-57). Cada juego prestado se cobra: si una mesa saca dos juegos, paga dos | E1, DW, M1 | Marcelo 25/11 |
 | RN-05 | El cobro se hace al final del servicio | E1 | pendiente |

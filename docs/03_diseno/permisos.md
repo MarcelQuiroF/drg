@@ -1,6 +1,6 @@
 # Matriz de permisos por rol y endpoint
 
-> **11/12/2026 · Versión 0.8** · Issues #9, #25, #34, #38, #39, #200 y #204 · Requisitos RF-22, RF-52, RF-58, RN-16 y RN-17 · ADR-008.
+> **16/12/2026 · Versión 0.9** · Issues #9, #25, #34, #38, #39, #200, #204 y #230 · Requisitos RF-22, RF-52, RF-58, RN-16 y RN-17 · ADR-008 y ADR-014.
 > Dice **qué puede hacer cada rol en cada endpoint** de la API (`/api/v1`). Es la especificación: las pruebas de `backend/tests/auth/` se generan desde este documento y fallan si el código no coincide (ver *Cómo se mantiene esta matriz*).
 
 ## Roles
@@ -62,6 +62,7 @@ Las rutas no se protegen por **rol**, sino por **permiso** (ADR-008): cada ruta 
 | `empleados.gestionar` | Crear y editar empleados y horarios | ❌ | ❌ | ❌ | ❌ | ❌ |
 | `reportes.ver` | Ver el dashboard | ❌ | ❌ | ❌ | ❌ | ❌ |
 | `configuracion.editar` | Cambiar los tiempos de reserva y otros valores | ✅ | ✅ | ❌ | ❌ | ❌ |
+| `configuracion.cobro` | Cambiar cómo se cobran los juegos y el precio de la entrada, y ver el historial de la configuración | ❌ | ❌ | ❌ | ❌ | ❌ |
 | `importacion.usar` | Importar desde Excel y descargar las plantillas | ❌ | ❌ | ❌ | ❌ | ❌ |
 | `dia.ver` | Saber si el día está abierto, sin montos ni quién lo abrió | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `dia.abrir_cerrar` | Ver el estado del día, abrirlo y cerrarlo (con CI y contraseña) | ✅ | ✅ | ❌ | ❌ | ❌ |
@@ -74,6 +75,8 @@ Las rutas no se protegen por **rol**, sino por **permiso** (ADR-008): cada ruta 
 `comandas.ver`, `comandas.preparar` y `comandas.entregar` reemplazan a `comandas.gestionar` desde #200, porque ver, preparar y entregar los hacen personas distintas. El mesero y el cajero no preparan (**separación de funciones**: si el mesero pudiera marcar "Listo" él mismo, el estado dejaría de decir lo que dijo la cocina). ⚠ `comandas.preparar` para el cajero queda pendiente de P-30 (si también hace las bebidas).
 
 ⚠ `ordenes.eliminar` está pendiente de P-21; `pagos.anular` y `asistencia.aprobar` son las dos diferencias entre cajero y mesero que hay que confirmar con el dueño (ver *Diferencias entre CAJERO y MESERO*).
+
+`configuracion.cobro` (#230, ADR-014) es solo del ADMIN: el modo de cobro y el precio de la entrada son dinero, como los precios de los tamaños (`catalogo.gestionar`). Es un permiso aparte de `configuracion.editar` porque es otra acción del negocio (ADR-008): el cajero y el mesero siguen ajustando los tiempos de reserva (RN-16), pero no los precios.
 
 Los cuatro permisos `puntos.*` (Dragomonedas) entraron juntos en #164, aunque `puntos.carga_masiva` y `puntos.ver` los usan rutas de issues posteriores del plan de puntos (la carga masiva y las pantallas del administrador). ⚠ `puntos.carga_masiva`: tenerlo no alcanza; el cajero la usa solo si el administrador la habilitó (`puntos_carga_masiva_cajero`), y eso lo revisa el servicio dentro de su transacción, no un middleware. Que el mesero no la tenga es un valor de prueba.
 
@@ -248,7 +251,9 @@ Desde #36 no existe el módulo `/pagos` (`GET`, `POST /pagos` y `DELETE /pagos/:
 | GET | `/descuentos` | `descuentos.controlar` | ✅ | ❌ | ❌ | ❌ | ❌ | RF-49: control de los descuentos, que no tienen tope ni autorización (RN-06, #39) |
 | GET | `/configuracion` | solo sesión | ✅ | ✅ | ✅ | ✅ | ✅ | La pantalla de reservas lee las ventanas de tiempo |
 | GET | `/configuracion/descuentos-atraso` | `asistencia.registrar` | ✅ | ✅ | ✅ | ❌ | ❌ | Lo usa la pantalla de asistencia |
-| PUT | `/configuracion` | `configuracion.editar` | ✅ | ✅ | ✅ | ❌ | ❌ | RN-16: el cajero y el mesero ajustan los tiempos de reserva desde su pantalla. **T2 deja de ser un bug.** Desde #25 valida los valores: enteros ≥ 0 y solo claves que existen (400). Las claves `puntos_*` responden 400 aunque las mande el ADMIN: las cambia solo el administrador con su propia ruta (#164) |
+| PUT | `/configuracion` | `configuracion.editar` | ✅ | ✅ | ✅ | ❌ | ❌ | RN-16: el cajero y el mesero ajustan los tiempos de reserva desde su pantalla. **T2 deja de ser un bug.** Desde #25 valida los valores: enteros ≥ 0 y solo claves que existen (400). Solo las claves de reservas: las `puntos_*` (#164) y las del cobro (#230) responden 400 aunque las mande el ADMIN, porque tienen su propia ruta |
+| PUT | `/configuracion/cobro` | `configuracion.cobro` | ✅ | ❌ | ❌ | ❌ | ❌ | #230 (ADR-014): el modo de cobro de los juegos y el precio de la entrada |
+| GET | `/configuracion/cambios` | `configuracion.cobro` | ✅ | ❌ | ❌ | ❌ | ❌ | #230: historial de la configuración, con quién cambió cada valor |
 | POST | `/importacion/productos` | `importacion.usar` | ✅ | ❌ | ❌ | ❌ | ❌ | |
 | POST | `/importacion/juegos` | `importacion.usar` | ✅ | ❌ | ❌ | ❌ | ❌ | |
 | GET | `/importacion/plantillas/productos` | `importacion.usar` | ✅ | ❌ | ❌ | ❌ | ❌ | T17 |
@@ -322,3 +327,4 @@ Antes de #25 las rutas se protegían por rol con `authorize([...])` y algunas no
 | 0.6 | 25/11/2026 | #38: `POST /ordenes/:id/mover` con `ordenes.tomar`. #39: permiso `descuentos.controlar` (solo ADMIN) y `GET /descuentos`; el motivo del descuento pasa a ser obligatorio. Se quita `descuentos.controlar` de los permisos y endpoints previstos |
 | 0.7 | 10/12/2026 | #200: roles `COCINA` y `CAFETERIA` (columnas nuevas en el catálogo y la matriz), permisos `dia.ver`, `comandas.ver`, `comandas.preparar` y `comandas.entregar` (se quita `comandas.gestionar`), alcance de sesión `pedidos` (columna nueva del catálogo) y `GET /jornadas/estado` |
 | 0.8 | 11/12/2026 | #204: `POST /comandas/:id/preparar` (`comandas.preparar`) y `POST /comandas/:id/entregar` (`comandas.entregar`) reemplazan a `POST /comandas/:id/avanzar`; cocina y cafetería ven y preparan solo su zona |
+| 0.9 | 16/12/2026 | #230 (ADR-014): permiso `configuracion.cobro` (solo ADMIN), `PUT /configuracion/cobro` y `GET /configuracion/cambios`; `PUT /configuracion` acepta solo las claves de reservas |
