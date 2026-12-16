@@ -1,6 +1,6 @@
 # Matriz de brechas
 
-> **25/11/2026 · Versión 0.3** (con las respuestas de Marcelo y la matriz de permisos). Compara cada requisito de [`requisitos.md`](requisitos.md) con el sistema tal como está en `main` (commit `cb210d6`).
+> **16/12/2026 · Versión 0.4**. Las filas de RF-67 a RF-76 y RNF-11 a RNF-14 contrastan [`requisitos.md`](requisitos.md) v0.9 con el código de `main` (commit `73eb64a`) y las issues. Las demás conservan la evaluación de la versión 0.3 (`cb210d6`).
 > El estado sale del análisis técnico del proyecto (4 revisiones del código, con pruebas en ejecución, noviembre de 2026). Los códigos entre paréntesis (`T6`, `F2`, `§4.1`…) son las pruebas y secciones de ese análisis. Lo marcado **[verificar]** se dedujo del código, pero no se probó.
 > Esta matriz es la base del backlog de la **Etapa 2**: cada fila con ⚠, 🟡 o ❌ que el dueño confirme se convierte en una issue.
 
@@ -38,6 +38,8 @@
 4. **Asistencia:** el descuento lo decide el navegador y el servidor acepta cualquiera (A6); además, la tabla cargada no es la real (RN-01).
 5. **Control de descuentos:** no tienen tope, así que la sección del administrador que los lista (RF-49) es imprescindible y no existe.
 
+> **Alcance del resumen.** La tabla y la lectura rápida conservan los conteos de la versión 0.3. Todavía no incluyen los requisitos desde RF-59 en adelante ni los RNF.
+
 ## Detalle
 
 ### Mesas y espacio
@@ -61,6 +63,8 @@
 | RF-11 | ⚠ | El descuento existe y lo pueden aplicar cajero y mesero sin tope, **como pide RN-06** (P3 deja de ser un bug). Falta: el comentario es opcional en el modelo **[verificar en la UI]**, y un descuento mayor al total deja la orden en 0 sin avisar (P4) | Bug menor (comentario obligatorio y aviso) |
 | RF-12 | ⚠ | Se pueden editar las notas de una orden finalizada (T13) | Bug menor |
 | RF-13 | 🟡 | `crearOrden` recibe el usuario pero no lo guarda (§4.1-4); los pagos tampoco guardan quién cobró | Mejora, Etapa 6 |
+| RF-75 | **[verificar]** | El historial de la v0.9 anuncia RF-71 a RF-76, pero falta la definición de RF-75 | Confirmar el enunciado y el módulo antes de asignarle estado |
+| RF-76 | 🟡 | El mesero puede quitar o reducir lo pendiente. Se protegen las cantidades y notas de lo ya empezado y se impide borrar la orden si hubo pagos o empezó la preparación (#43, #44, #211). Solo ADMIN, CAJERO y MESERO pueden borrarla | Revisar el permiso `ordenes.eliminar` para COCINA y CAFETERIA según P-21 |
 
 ### Comandas
 
@@ -82,6 +86,8 @@
 | RF-56 | ❌ | Como el cierre no existe en el servidor, tampoco la reapertura. Hoy basta con borrar el `localStorage` (§4.7) | Junto con RF-22 |
 | RF-23 | ❌ | No hay monto inicial ni arqueo | Preguntar (P-09) |
 | RF-24 | ➖ | No hay facturación. El negocio no factura | Futuro (P-11) |
+| RF-71 | ❌ | Al abrir el cobro, efectivo y QR quedan vacíos. Se escribe el QR y el sistema calcula cuánto corresponde en efectivo | Prellenar el efectivo con el importe a pagar, borrar la sugerencia al tocar el campo y calcular el QR restante |
+| RF-72 | ❌ | Hay descuentos generales y por ítem (#248), pero ninguno descuenta Dragomonedas del saldo del cliente | Incorporar consulta de saldo, canje, historial y detalle en el panel (#249, #251, #252). Valor, topes y uso con entrada pendientes de definir con el dueño |
 
 ### Reservas y clientes
 
@@ -115,6 +121,20 @@
 | RF-39 | ❌ | No existe lectura de código | Historia de usuario, prioridad baja (`futuro`) |
 | RF-40 | 🟡 | Existe `catalogo.html` público; muestra juegos desactivados y no aplica el filtro por categoría (T16); la URL de la API está fija en `localhost` (§5) | Mejora (P-18) |
 
+### Catálogo público
+
+| Req. | Estado | Situación actual | Acción |
+|------|:------:|------------------|--------|
+| RF-67 | ✅ | La página pública lee el catálogo sin sesión, separa los juegos activos del menú y muestra precios y productos agotados. Para reservar prepara el mensaje de WhatsApp sin crear una reserva (#218, #219) | Ninguna |
+| RF-68 | ✅ | El administrador edita la descripción opcional y la página la muestra. Cada variante es un producto con nombre propio (#216, #217, #219, #220) | Ninguna |
+
+### Configuración
+
+| Req. | Estado | Situación actual | Acción |
+|------|:------:|------------------|--------|
+| RF-69 | ✅ | El administrador configura los tiempos de reserva, el modo de cobro de juegos y el precio de entrada. El historial guarda quién cambió cada valor, cuándo y los valores anterior y nuevo (#230, #232) | Ninguna |
+| RF-70 | ✅ | La entrada por persona cuenta como línea de juegos en el total, los descuentos y la cuenta por ítems. Una orden abierta en modo entrada puede cambiar a cobro por tamaño y volver si no quedan líneas del modo anterior (#231, #233) | Ninguna |
+
 ### Empleados y asistencia
 
 | Req. | Estado | Situación actual | Acción |
@@ -144,6 +164,17 @@
 | RF-53 | ❌ | Las tablas `Registro*` existen, pero nada las llena (§3) | Preguntar (P-19) |
 | RF-58 | ❌ | Los permisos están escritos en cada ruta como listas de roles; no hay forma de cambiarlos sin tocar el código | Primero las rutas pasan a permisos por acción con el mapa en código (#25, ADR-008); la pantalla del admin es #87, bloqueada hasta P-22 |
 | RF-54 | ❌ | No hay respaldos | Etapa 7 (P-14) |
+| RF-73 | 🟡 | Solo el administrador cambia contraseñas, pero el servidor no exige ocho caracteres al crear o editar empleados | Exigir el mínimo y ajustar #190, que también propone que el empleado cambie su propia contraseña |
+| RF-74 | 🟡 | Cada petición autenticada comprueba en la base si el empleado sigue activo (#60). La sesión vence por tiempo (8 h por defecto), sin relación con el fin del turno | Definir la duración con el dueño y coordinar el cierre por turno con #191 |
+
+### Requisitos no funcionales
+
+| Req. | Estado | Situación actual | Acción |
+|------|:------:|------------------|--------|
+| RNF-11 | ❌ | La caja necesita conexión. No hay sincronización de operaciones sin duplicados al recuperar internet | Definir la solución en un ADR pendiente. Mientras tanto, cobrar en papel o Excel y cargar después |
+| RNF-12 | ❌ | El inicio de sesión escribe CI y nombre en la consola. Falta un registro de accesos e intentos fallidos sin datos personales que se borre a la semana | Implementar el registro y la purga a los siete días (#192) |
+| RNF-13 | 🟡 | El límite de #174 (PR #176) cuenta los fallos por CI y por combinación de CI e IP, pero mantiene un tope compartido de 20 fallos por IP en 15 minutos. Al alcanzarlo se bloquea a todo el local que usa esa IP | Ajustar el límite compartido y evaluar cómo reconocer dispositivos conocidos |
+| RNF-14 | ✅ | La consulta pública de saldo admite por minuto 30 consultas por IP y 6 por combinación de IP y número (valores de prueba). Al superar cualquiera de los límites responde 429 con `Retry-After` (#170) | Ninguna |
 
 ## Descartados
 
@@ -191,3 +222,4 @@ Los documentos del equipo se usan como fuente, pero tienen errores que no se deb
 | 0.1 | 24/11/2026 | Primera versión (issue #4) |
 | 0.2 | 25/11/2026 | Respuestas de Marcelo: se agregan RF-55, RF-56 y RF-57, se descartan RF-04, RF-05 y RF-16 y se actualizan las reglas |
 | 0.3 | 25/11/2026 | Matriz de permisos (issue #9): se agrega RF-58 y las reglas RN-16 y RN-17; RF-52 enlaza la matriz |
+| 0.4 | 16/12/2026 | Se agregan RF-67 a RF-76 y RNF-11 a RNF-14 (#243). RF-75 queda pendiente de definición y se aclara el alcance de los conteos |
