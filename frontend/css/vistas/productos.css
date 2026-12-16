@@ -685,6 +685,13 @@
     font-style: italic;
 }
 
+.item-orden .btn-sumar {
+    color: var(--color-primario);
+    cursor: pointer;
+    margin-right: 8px;
+    font-size: 1.1em;
+}
+
 .item-orden .btn-comentario {
     cursor: pointer;
     color: var(--gris-14);
@@ -739,4 +746,84 @@
 
 body[data-vista='productos'] .contenido {
     flex-direction: row;
+}
+
+/* Modo de cobro de los juegos de la orden (#233): franja arriba de la lista */
+.modo-orden {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 10px;
+    margin-bottom: 8px;
+    border: 1px solid var(--gris-19);
+    border-radius: 8px;
+    font-size: 0.9em;
+    font-weight: 600;
+    color: var(--gris-oscuro);
+}
+
+.modo-orden[hidden] {
+    display: none;
+}
+
+.modo-orden-boton {
+    padding: 4px 10px;
+    border: 1px solid var(--color-primario);
+    border-radius: 6px;
+    background: transparent;
+    color: var(--color-primario);
+    font-size: 0.9em;
+    cursor: pointer;
+}
+
+.modo-orden-boton:hover {
+    background: var(--color-primario-a10);
+}
+
+/* La tarjeta "Entrada por persona" que reemplaza el catálogo de juegos en modo entrada (#233) */
+.entrada-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 16px;
+    border: 1px solid var(--gris-14);
+    border-radius: 8px;
+    margin-bottom: 10px;
+}
+
+.entrada-contador {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.entrada-btn {
+    width: 40px;
+    height: 40px;
+    border: 1px solid var(--color-primario);
+    border-radius: 50%;
+    background: transparent;
+    color: var(--color-primario);
+    font-size: 1.4em;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.entrada-btn:hover {
+    background: var(--color-primario-a10);
+}
+
+.entrada-numero {
+    min-width: 2ch;
+    font-size: 1.6em;
+    font-weight: 700;
+    text-align: center;
+}
+
+.entrada-guardar:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
 }
