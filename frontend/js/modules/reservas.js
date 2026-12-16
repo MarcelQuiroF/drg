@@ -415,7 +415,9 @@ async function actualizarListaClientes(idParaSeleccionar = null) {
 const renderizarReservas = async (tbody, reservas) => {
     tbody.innerHTML = '';
 
-    let tolerancia = 20;
+    // Solo para pintar la lista si GET /configuracion falla: los mismos valores que RN-02 y RN-12 (#230;
+    // antes la tolerancia era 20). El servidor no usa valores de respaldo.
+    let tolerancia = 30;
     let anticipacion = 30;
 
     try {

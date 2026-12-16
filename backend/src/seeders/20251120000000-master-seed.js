@@ -125,38 +125,59 @@ const DESCUENTOS_ATRASO = [
     { cantidad_tiempo: '00:25:01', descuento_porcentual: 100 }
 ];
 
+// Desde #230 el valor es texto y cada clave tiene su tipo (config/configuracion.js)
 const CONFIGURACION = [
     {
         clave: 'minutos_tolerancia',
-        valor: 30,
+        tipo: 'ENTERO',
+        valor: '30',
         descripcion: 'Minutos de espera antes de liberar una mesa reservada (RN-02)'
     },
     {
         clave: 'ventana_llegada',
-        valor: 30,
+        tipo: 'ENTERO',
+        valor: '30',
         descripcion: 'Minutos antes de la reserva en que la mesa pasa a reservada (RN-12)'
     },
     {
         clave: 'ventana_bloqueo',
-        valor: 120,
+        tipo: 'ENTERO',
+        valor: '120',
         descripcion: 'Separación mínima en minutos entre dos reservas de la misma mesa (RN-12, valor de prueba)'
     },
     // Dragomonedas (#164). También las inserta su migración, porque en producción el seed no se corre;
     // por eso esta tabla se inserta ignorando las claves que ya existen.
     {
         clave: 'puntos_max_por_numero',
-        valor: 100,
+        tipo: 'ENTERO',
+        valor: '100',
         descripcion: 'Máximo de Dragomonedas a un número en un cobro (valor de prueba, P-24)'
     },
     {
         clave: 'puntos_max_numeros',
-        valor: 10,
+        tipo: 'ENTERO',
+        valor: '10',
         descripcion: 'Máximo de números que reciben Dragomonedas en un cobro (valor de prueba, P-24)'
     },
     {
         clave: 'puntos_carga_masiva_cajero',
-        valor: 0,
+        tipo: 'ENTERO',
+        valor: '0',
         descripcion: 'El cajero puede usar la carga masiva de Dragomonedas: 1 sí, 0 no'
+    },
+    // Cobro de los juegos (#230, ADR-014). También las inserta su migración. Al desplegar, por tamaño y
+    // la entrada en 10 Bs (D8 del plan de #228; ⚠ valor de prueba, P-35)
+    {
+        clave: 'modo_cobro_juegos',
+        tipo: 'OPCION',
+        valor: 'TAMANO',
+        descripcion: 'Cómo se cobran los juegos en las órdenes nuevas: TAMANO (por préstamo) o ENTRADA (por persona)'
+    },
+    {
+        clave: 'precio_entrada',
+        tipo: 'DINERO',
+        valor: '10.00',
+        descripcion: 'Precio de la entrada por persona en Bs (valor de prueba, P-35)'
     }
 ];
 

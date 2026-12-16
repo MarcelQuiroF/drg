@@ -11,4 +11,8 @@ router.get('/descuentos-atraso', requierePermiso('asistencia.registrar'), config
 router.get('/', configController.listar);
 router.put('/', requierePermiso('configuracion.editar'), configController.actualizarMasivo);
 
+// Cobro de los juegos e historial (#230, ADR-014): solo el ADMIN, porque el precio es dinero
+router.put('/cobro', requierePermiso('configuracion.cobro'), configController.actualizarCobro);
+router.get('/cambios', requierePermiso('configuracion.cobro'), configController.listarCambios);
+
 module.exports = router;

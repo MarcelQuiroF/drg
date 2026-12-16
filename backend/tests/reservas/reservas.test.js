@@ -11,7 +11,8 @@ let api;
 let cliente;
 
 const minutos = (n) => new Date(Date.now() + n * 60 * 1000);
-const config = async (clave) => (await Configuracion.findOne({ where: { clave }, rejectOnEmpty: true })).valor;
+// Desde #230 la base guarda el valor como texto
+const config = async (clave) => Number((await Configuracion.findOne({ where: { clave }, rejectOnEmpty: true })).valor);
 
 beforeAll(async () => {
     api = await comoRol('MESERO');

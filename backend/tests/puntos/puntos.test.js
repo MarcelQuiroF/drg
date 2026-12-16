@@ -453,6 +453,7 @@ describe('Clientes y configuración', () => {
         const fila = await sequelize.query("SELECT valor FROM configuracion WHERE clave = 'puntos_max_por_numero'", {
             plain: true
         });
-        expect(fila.valor).toBe(100);
+        // Desde #230 la base guarda el valor como texto
+        expect(fila.valor).toBe('100');
     });
 });

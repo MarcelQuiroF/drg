@@ -26,7 +26,9 @@
 
 const crypto = require('crypto');
 const { UniqueConstraintError } = require('sequelize');
-const { Cliente, Cobro, Configuracion, OperacionPuntos, MovimientoPuntos, sequelize } = require('../models');
+const { Cliente, Cobro, OperacionPuntos, MovimientoPuntos, sequelize } = require('../models');
+const configuracionService = require('./configuracionService');
+const { CATALOGO: CATALOGO_CONFIGURACION } = require('../config/configuracion');
 const { bloquearDiaAbierto } = require('../utils/jornada');
 const { bloquearOrden, errorConEstado } = require('../utils/orderUtils');
 const { normalizarTelefono, esCelularBoliviano } = require('../utils/telefono');
@@ -290,17 +292,11 @@ async function aplicarOperacion(datos, lineas, transaction) {
     return { ...(await leerResultado(operacion.id, transaction)), repetida: false };
 }
 
+// Con configuracionService.leer (#230): una sola consulta, valores ya convertidos a número y un error
+// visible si falta una clave
 async function leerTopes(transaction) {
-    const filas = await Configuracion.findAll({
-        where: { clave: Object.values(CLAVES_TOPES) },
-        transaction
-    });
-    const valor = (clave) => {
-        const fila = filas.find((f) => f.clave === clave);
-        if (!fila) throw new Error(`Falta la clave de configuración "${clave}" (la inserta la migración de #164).`);
-        return fila.valor;
-    };
-    return { porNumero: valor(CLAVES_TOPES.porNumero), numeros: valor(CLAVES_TOPES.numeros) };
+    const valores = await configuracionService.leer(Object.values(CLAVES_TOPES), { transaction });
+    return { porNumero: valores[CLAVES_TOPES.porNumero], numeros: valores[CLAVES_TOPES.numeros] };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -560,16 +556,11 @@ const CLAVES_CONFIGURACION = Object.freeze({
 // con el interruptor encendido, solo suman y con el tope. Se decide por permiso y no por rol (ADR-008).
 const esAdministradorDePuntos = (rol) => tienePermiso(rol, 'puntos.ajustar');
 
+// Desde #230 valor es texto en la base: configuracionService.leer lo devuelve como número, así la
+// comparación `=== 1` sigue valiendo (con el texto '1' dejaría de cumplirse sin dar error)
 async function leerConfiguracion(transaction) {
-    const filas = await Configuracion.findAll({
-        where: { clave: Object.values(CLAVES_CONFIGURACION) },
-        transaction
-    });
-    const valor = (clave) => {
-        const fila = filas.find((f) => f.clave === clave);
-        if (!fila) throw new Error(`Falta la clave de configuración "${clave}" (la inserta la migración de #164).`);
-        return fila.valor;
-    };
+    const valores = await configuracionService.leer(Object.values(CLAVES_CONFIGURACION), { transaction });
+    const valor = (clave) => valores[clave];
     return {
         carga_masiva_cajero: valor(CLAVES_CONFIGURACION.carga_masiva_cajero) === 1,
         max_por_numero: valor(CLAVES_CONFIGURACION.max_por_numero),
@@ -592,14 +583,19 @@ async function obtenerConfiguracion() {
  *   vez y POST /puntos/saldos acepta 50 como máximo.
  * Los valores son de prueba (⚠ P-24): el dueño decide los topes; esta ruta solo los guarda.
  */
-async function actualizarConfiguracion(datos) {
+async function actualizarConfiguracion(datos, empleadoId) {
     if (datos === null || typeof datos !== 'object' || Array.isArray(datos) || Object.keys(datos).length === 0) {
         throw errorConEstado(
             400,
             'Mande al menos uno de estos valores: carga_masiva_cajero, max_por_numero o max_numeros.'
         );
     }
-    const limites = { max_por_numero: MAX_PUNTOS_AJUSTE, max_numeros: MAX_LINEAS_CARGA };
+    // Los mismos límites que el catálogo de la configuración (config/configuracion.js), que también los
+    // revisa al guardar
+    const limites = {
+        max_por_numero: CATALOGO_CONFIGURACION[CLAVES_CONFIGURACION.max_por_numero].maximo,
+        max_numeros: CATALOGO_CONFIGURACION[CLAVES_CONFIGURACION.max_numeros].maximo
+    };
     const cambios = Object.entries(datos).map(([nombre, valor]) => {
         const clave = CLAVES_CONFIGURACION[nombre];
         if (!clave) throw errorConEstado(400, `"${nombre}" no es un valor de la configuración de Dragomonedas.`);
@@ -615,10 +611,9 @@ async function actualizarConfiguracion(datos) {
         return { clave, valor: numero };
     });
 
+    // Con historial (#230): quién cambió el tope o el interruptor, y qué valor tenía antes
     return sequelize.transaction(async (t) => {
-        for (const { clave, valor } of cambios) {
-            await Configuracion.update({ valor }, { where: { clave }, transaction: t });
-        }
+        await configuracionService.escribir(cambios, empleadoId, { transaction: t });
         return leerConfiguracion(t);
     });
 }

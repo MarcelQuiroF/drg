@@ -7,9 +7,9 @@ const {
     ContenedorProducto,
     ContenedorJuego,
     sequelize,
-    Configuracion,
     Reserva
 } = require('../models');
+const configuracionService = require('./configuracionService');
 
 const {
     bloquearOrden,
@@ -270,13 +270,8 @@ async function removerDescuento(ordenId, descuentoId) {
 // mientras la mesa está bloqueada, con varios pedidos esperando el bloqueo el pool se agota
 // y la transacción que tiene el bloqueo no termina nunca (#45).
 async function registrarLlegadaAutomatica(mesaId, transaction) {
-    const [configLlegada, configTolerancia] = await Promise.all([
-        Configuracion.findOne({ where: { clave: 'ventana_llegada' }, transaction }),
-        Configuracion.findOne({ where: { clave: 'minutos_tolerancia' }, transaction })
-    ]);
-
-    const ventanaAnticipacionMins = configLlegada ? configLlegada.valor : 30;
-    const toleranciaRetrasoMins = configTolerancia ? configTolerancia.valor : 20;
+    const { ventana_llegada: ventanaAnticipacionMins, minutos_tolerancia: toleranciaRetrasoMins } =
+        await configuracionService.leer(['ventana_llegada', 'minutos_tolerancia'], { transaction });
 
     const ahora = new Date();
 
@@ -373,12 +368,10 @@ async function moverOrden(ordenId, mesaDestinoId) {
 // ventana_bloqueo, la misma ventana con la que el sistema separa dos reservas (un grupo se queda
 // entre 1 y 2 horas). Decisión de Marcelo (sesión 6.1); RN-12 sigue como valor de prueba.
 async function reservaProxima(mesaId, transaction) {
-    const [configBloqueo, configTolerancia] = await Promise.all([
-        Configuracion.findOne({ where: { clave: 'ventana_bloqueo' }, transaction }),
-        Configuracion.findOne({ where: { clave: 'minutos_tolerancia' }, transaction })
-    ]);
-    const ventana = configBloqueo ? configBloqueo.valor : 120;
-    const tolerancia = configTolerancia ? configTolerancia.valor : 20;
+    const { ventana_bloqueo: ventana, minutos_tolerancia: tolerancia } = await configuracionService.leer(
+        ['ventana_bloqueo', 'minutos_tolerancia'],
+        { transaction }
+    );
     const ahora = Date.now();
 
     return Reserva.findOne({

@@ -101,7 +101,8 @@ test('up normaliza los teléfonos que ya existen y no pierde clientes', async ()
         'puntos_max_numeros',
         'puntos_max_por_numero'
     ]);
-    expect((await filas("SELECT valor FROM configuracion WHERE clave = 'puntos_max_por_numero'"))[0].valor).toBe(100);
+    // Desde #230 la columna es texto (y la clave queda como ENTERO por el valor por defecto de tipo)
+    expect((await filas("SELECT valor FROM configuracion WHERE clave = 'puntos_max_por_numero'"))[0].valor).toBe('100');
     expect(Number((await filas('SELECT count(*) AS n FROM cliente'))[0].n)).toBe(clientesAntes + 6);
     // El historial empieza de cero: el saldo vuelve a 0 (down borró los movimientos, y así lo dice el PR)
     expect(Number((await filas('SELECT sum(puntos) AS s FROM cliente'))[0].s)).toBe(0);

@@ -1,4 +1,5 @@
-const { Mesa, Piso, Reserva, Configuracion } = require('../models');
+const { Mesa, Piso, Reserva } = require('../models');
+const configuracionService = require('./configuracionService');
 const { Op } = require('sequelize');
 
 async function crearMesa(datos) {
@@ -47,13 +48,11 @@ async function actualizarMesa(id, datos) {
 async function actualizarEstadosReservas() {
     const ahora = new Date();
 
-    const [confTolerancia, confLlegada] = await Promise.all([
-        Configuracion.findOne({ where: { clave: 'minutos_tolerancia' } }),
-        Configuracion.findOne({ where: { clave: 'ventana_llegada' } })
+    // RN-02 y RN-12, en una sola consulta y sin valores de respaldo (#230)
+    const { minutos_tolerancia: toleranciaMins, ventana_llegada: anticipacionMins } = await configuracionService.leer([
+        'minutos_tolerancia',
+        'ventana_llegada'
     ]);
-
-    const toleranciaMins = confTolerancia ? confTolerancia.valor : 20;
-    const anticipacionMins = confLlegada ? confLlegada.valor : 30;
 
     const limiteExpiracion = new Date(ahora.getTime() - toleranciaMins * 60 * 1000);
 

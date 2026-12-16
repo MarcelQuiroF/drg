@@ -41,13 +41,16 @@ const saldoDe = async (telefono) => (await Cliente.findOne({ where: { telefono }
 // Los empleados del seed (tests/soporte/api.js)
 const idDe = async (ci) =>
     (await sequelize.query('SELECT id FROM empleado WHERE ci = :ci', { replacements: { ci }, plain: true })).id;
+// Desde #230 la base guarda el valor como texto ('1'); se compara como número
 const valorGuardado = async (clave) =>
-    (
-        await sequelize.query('SELECT valor FROM configuracion WHERE clave = :clave', {
-            replacements: { clave },
-            plain: true
-        })
-    ).valor;
+    Number(
+        (
+            await sequelize.query('SELECT valor FROM configuracion WHERE clave = :clave', {
+                replacements: { clave },
+                plain: true
+            })
+        ).valor
+    );
 
 describe('Configuración de los puntos (solo el administrador)', () => {
     test('GET /puntos/configuracion: el interruptor (apagado por defecto) y los topes de prueba', async () => {

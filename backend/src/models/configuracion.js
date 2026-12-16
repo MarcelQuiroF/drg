@@ -1,4 +1,8 @@
 'use strict';
+
+// Valores que el local ajusta sin tocar el código (#230, ADR-014). Qué claves hay, de qué tipo son,
+// sus límites y qué permiso las cambia está en config/configuracion.js; se leen y se escriben solo con
+// services/configuracionService.js, que convierte el texto al tipo y anota cada cambio en el historial.
 module.exports = (sequelize, DataTypes) => {
     const Configuracion = sequelize.define(
         'Configuracion',
@@ -7,12 +11,18 @@ module.exports = (sequelize, DataTypes) => {
                 type: DataTypes.STRING,
                 allowNull: false,
                 unique: true,
-                comment: 'Ej: ventana_llegada, minutos_tolerancia, ventana_bloqueo'
+                comment: 'Ej: ventana_llegada, minutos_tolerancia, modo_cobro_juegos, precio_entrada'
             },
-            valor: {
-                type: DataTypes.INTEGER,
+            // ENTERO, DINERO u OPCION. La base revisa que el valor tenga la forma de su tipo (CHECK).
+            tipo: {
+                type: DataTypes.STRING(10),
                 allowNull: false,
-                comment: 'Valor en minutos u otras unidades enteras'
+                defaultValue: 'ENTERO'
+            },
+            // Siempre texto: '30', '10.00', 'TAMANO'. configuracionService.leer lo convierte.
+            valor: {
+                type: DataTypes.TEXT,
+                allowNull: false
             },
             descripcion: {
                 type: DataTypes.STRING,

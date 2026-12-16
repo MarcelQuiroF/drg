@@ -73,7 +73,7 @@ async function obtenerConfiguracion(req, res, next) {
 
 async function actualizarConfiguracion(req, res, next) {
     try {
-        res.status(httpCodes.OK.code).json(await puntosService.actualizarConfiguracion(req.body));
+        res.status(httpCodes.OK.code).json(await puntosService.actualizarConfiguracion(req.body, req.empleado.id));
     } catch (error) {
         next(error);
     }
