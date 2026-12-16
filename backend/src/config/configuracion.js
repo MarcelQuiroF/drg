@@ -98,6 +98,16 @@ const CATALOGO = Object.freeze({
         minimo: 0,
         maximo: 1,
         permiso: 'puntos.ajustar'
+    },
+    // #249 (D12 del plan de #244): apagado, una orden en modo entrada no acepta canjes
+    puntos_canje_modo_entrada: {
+        grupo: GRUPOS.DRAGOMONEDAS,
+        tipo: TIPOS.ENTERO,
+        etiqueta: 'Se pueden canjear Dragomonedas en una orden con entrada por persona (1 sí, 0 no)',
+        regla: '⚠ valor de prueba, P-45',
+        minimo: 0,
+        maximo: 1,
+        permiso: 'puntos.ajustar'
     }
 });
 

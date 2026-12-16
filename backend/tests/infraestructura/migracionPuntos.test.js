@@ -9,6 +9,9 @@ const { Sequelize } = require('sequelize');
 const { comoRol } = require('../soporte/api');
 const { sequelize } = require('../../src/models');
 const migracion = require('../../src/migrations/20261210100000-agregar-puntos-a-cliente');
+// #249: el canje cambia operacion_puntos. Para bajar esta migración primero se baja la del canje, y
+// después de subirla se vuelve a subir, así el archivo deja la base como la encontró.
+const canje = require('../../src/migrations/20261216140000-agregar-canje-de-puntos');
 
 const qi = sequelize.getQueryInterface();
 const filas = async (sql, replacements) => (await sequelize.query(sql, { replacements }))[0];
@@ -57,13 +60,16 @@ beforeAll(async () => {
 });
 
 test('down se detiene con un mensaje si hay clientes sin nombre, y no cambia nada', async () => {
+    await canje.down(qi, Sequelize);
     await expect(migracion.down(qi, Sequelize)).rejects.toThrow(/clientes sin nombre/);
     expect(await existeTabla('movimiento_puntos')).toBe(true);
     expect(await existeColumna('cliente', 'puntos')).toBe(true);
+    await canje.up(qi, Sequelize);
 });
 
 test('down con todos los clientes con nombre: quita las tablas y la columna, y no borra clientes', async () => {
     await sequelize.query("UPDATE cliente SET nombre = 'Cliente de la caja' WHERE nombre IS NULL");
+    await canje.down(qi, Sequelize);
     await migracion.down(qi, Sequelize);
     expect(await existeTabla('movimiento_puntos')).toBe(false);
     expect(await existeTabla('operacion_puntos')).toBe(false);
@@ -106,17 +112,20 @@ test('up normaliza los teléfonos que ya existen y no pierde clientes', async ()
     expect(Number((await filas('SELECT count(*) AS n FROM cliente'))[0].n)).toBe(clientesAntes + 6);
     // El historial empieza de cero: el saldo vuelve a 0 (down borró los movimientos, y así lo dice el PR)
     expect(Number((await filas('SELECT sum(puntos) AS s FROM cliente'))[0].s)).toBe(0);
+    await canje.up(qi, Sequelize);
 });
 
 describe('up se detiene con un mensaje claro y no cambia nada', () => {
     beforeEach(async () => {
         await sequelize.query("UPDATE cliente SET nombre = 'Cliente de la caja' WHERE nombre IS NULL");
+        await canje.down(qi, Sequelize);
         await migracion.down(qi, Sequelize);
     });
 
     afterEach(async () => {
         await sequelize.query("DELETE FROM cliente WHERE nombre LIKE 'Choca %'");
         await migracion.up(qi, Sequelize);
+        await canje.up(qi, Sequelize);
     });
 
     test('si dos clientes vigentes quedan con el mismo teléfono', async () => {

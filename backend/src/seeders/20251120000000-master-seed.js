@@ -165,6 +165,14 @@ const CONFIGURACION = [
         valor: '0',
         descripcion: 'El cajero puede usar la carga masiva de Dragomonedas: 1 sí, 0 no'
     },
+    // #249 (D12): también la inserta su migración
+    {
+        clave: 'puntos_canje_modo_entrada',
+        tipo: 'ENTERO',
+        valor: '0',
+        descripcion:
+            'Se pueden canjear Dragomonedas en una orden con entrada por persona: 1 sí, 0 no (valor de prueba, P-45)'
+    },
     // Cobro de los juegos (#230, ADR-014). También las inserta su migración. Al desplegar, por tamaño y
     // la entrada en 10 Bs (D8 del plan de #228; ⚠ valor de prueba, P-35)
     {
