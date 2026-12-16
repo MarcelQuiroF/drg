@@ -1,3 +1,5 @@
+export const productoDisponible = (producto) => producto.activado === true && producto.estado !== false;
+
 // Escapa un dato para insertarlo en HTML (contenido o atributo entre comillas). Todo texto que
 // venga de la API (nombres, comentarios, teléfonos…) pasa por aquí antes de ir a innerHTML: si
 // no, un nombre como <img src=x onerror=…> se ejecuta en la sesión de otro usuario (XSS, #23).

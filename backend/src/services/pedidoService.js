@@ -187,12 +187,26 @@ async function guardarPedido(ordenId, clave, huella, lineas, empleadoId, t, revi
 
     const ids = [...new Set(lineas.map((l) => l.producto_id))];
     const productos = new Map(
-        (await Producto.findAll({ where: { id: { [Op.in]: ids } }, transaction: t })).map((p) => [p.id, p])
+        (
+            await Producto.findAll({
+                where: { id: { [Op.in]: ids } },
+                order: [['id', 'ASC']],
+                lock: t.LOCK.SHARE,
+                transaction: t
+            })
+        ).map((p) => [p.id, p])
     );
     const faltante = lineas.find((l) => !productos.has(l.producto_id));
     if (faltante) {
         throw errorConCodigo(404, `Línea ${faltante.linea + 1}: el producto no existe.`, 'PRODUCTO_NO_EXISTE', {
             linea: faltante.linea
+        });
+    }
+
+    const agotada = lineas.find((l) => productos.get(l.producto_id).estado === false);
+    if (agotada) {
+        throw errorConCodigo(409, `Línea ${agotada.linea + 1}: el producto está agotado.`, 'PRODUCTO_AGOTADO', {
+            linea: agotada.linea
         });
     }
 

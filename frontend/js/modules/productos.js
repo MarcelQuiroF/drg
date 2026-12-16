@@ -1,6 +1,13 @@
 import { authFetch } from '../api.js';
 import { cargarImpresionPage } from './impresion.js';
-import { cargarHTML, activarMenu, mostrarNotificacion, cerrarNotificacion, rutaImagen } from '../utils.js';
+import {
+    cargarHTML,
+    activarMenu,
+    mostrarNotificacion,
+    cerrarNotificacion,
+    rutaImagen,
+    productoDisponible
+} from '../utils.js';
 import { initMesas } from './mesas.js';
 import { abrirMoverOrden } from './moverOrden.js';
 import { abrirModalCobro, cerrarModalCobro } from './cobrar.js';
@@ -119,7 +126,7 @@ const cargarProductos = async (tipo) => {
                 const todos = await res.json();
                 const zonaFiltro = tipo === 'comida' ? 'COCINA' : 'CAFETERIA';
 
-                items = todos.filter((p) => p.zona && p.zona.toUpperCase() === zonaFiltro && p.activado === true);
+                items = todos.filter((p) => p.zona && p.zona.toUpperCase() === zonaFiltro && productoDisponible(p));
             }
         }
 

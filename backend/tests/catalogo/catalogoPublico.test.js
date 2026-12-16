@@ -97,7 +97,8 @@ describe('la respuesta', () => {
             nombre: 'Pizza 218',
             descripcion: 'Con queso',
             // El precio llega como texto con dos decimales, igual que el resto de la API
-            precio: '50.00'
+            precio: '50.00',
+            disponible: true
         });
     });
 
@@ -123,7 +124,7 @@ describe('la respuesta', () => {
                 'tiempo_min'
             ].sort()
         );
-        expect(Object.keys(item).sort()).toEqual(['categoria', 'descripcion', 'nombre', 'precio']);
+        expect(Object.keys(item).sort()).toEqual(['categoria', 'descripcion', 'disponible', 'nombre', 'precio']);
 
         // Y, por si alguien agrega un campo a la lista, nada interno aparece en ningún lugar del texto
         const texto = JSON.stringify(res.body);

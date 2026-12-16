@@ -48,6 +48,7 @@ type ApiMenuItem = {
   nombre: string;
   descripcion: string | null;
   precio: string;
+  disponible: boolean;
 };
 type ApiCatalog = { juegos: ApiGame[]; menu: ApiMenuItem[] };
 
@@ -100,7 +101,7 @@ export function mapMenuItem(item: ApiMenuItem): MenuItem {
     name: item.nombre,
     description: item.descripcion ?? "",
     price: formatPrice(item.precio),
-    detail: "",
+    detail: item.disponible === false ? "Agotado" : "",
   };
 }
 

@@ -62,7 +62,22 @@ async function eliminar(req, res, next) {
     }
 }
 
+async function fijarDisponibilidad(req, res, next) {
+    try {
+        const disponible = req.body?.disponible;
+        if (typeof disponible !== 'boolean') {
+            return res.status(400).json({ message: 'El campo disponible debe ser booleano.' });
+        }
+        const producto = await productoService.fijarDisponibilidad(req.params.id, disponible);
+        if (!producto) return res.status(404).json({ message: 'Producto no encontrado.' });
+        res.json(producto);
+    } catch (error) {
+        next(error);
+    }
+}
+
 module.exports = {
+    fijarDisponibilidad,
     crear,
     listar,
     actualizar,

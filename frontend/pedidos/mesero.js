@@ -1,4 +1,4 @@
-import { escaparHTML } from '../js/utils.js';
+import { escaparHTML, productoDisponible } from '../js/utils.js';
 import {
     agregarProducto,
     borrarCarritos,
@@ -129,7 +129,7 @@ export function crearMesero(ctx) {
         } else if (pantalla === 'pedido' && !m.productos) {
             const productos = await pedirConsulta('/productos');
             if (!vigente() || m.pantalla !== pantalla) return abierto;
-            m.productos = productos.filter((producto) => producto.activado === true);
+            m.productos = productos.filter(productoDisponible);
         }
         m.cargada = pantalla;
         return abierto;
