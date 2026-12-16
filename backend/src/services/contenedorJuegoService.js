@@ -2,12 +2,25 @@ const { ContenedorJuego, Juego, TamanoJuego, sequelize } = require('../models');
 const { bloquearOrden, actualizarTotalOrden, comprobarQueSePuedeQuitar } = require('../utils/orderUtils');
 // El día tiene que estar abierto (#34): candado de la jornada, siempre antes que los demás
 const { bloquearDiaAbierto } = require('../utils/jornada');
+const { MODOS, TIPOS_DE_LINEA } = require('./entradaService');
 
 // Igual que con los productos, cada operación bloquea primero la orden (#124).
 async function agregarJuego(datos) {
     return await sequelize.transaction(async (t) => {
         await bloquearDiaAbierto(t);
-        await bloquearOrden(datos.orden_id, t);
+        const orden = await bloquearOrden(datos.orden_id, t);
+
+        // #231 (RN-24): en modo entrada los juegos no se prestan sueltos, se cobra la entrada por
+        // persona. Lo impide el servidor, no solo el POS. Para prestar, la orden pasa primero a cobro
+        // por juego (PUT /ordenes/:id/modo-juegos, D7).
+        if (orden.modo_juegos === MODOS.ENTRADA) {
+            const error = new Error(
+                'La orden cobra la entrada por persona: los juegos no se prestan sueltos. Cargue las personas o pase la orden a cobro por juego.'
+            );
+            error.status = 409;
+            error.datos = { codigo: 'ORDEN_EN_MODO_ENTRADA' };
+            throw error;
+        }
 
         // El precio del préstamo es el de su tamaño EN ESTE MOMENTO (#37, ADR-007) y queda guardado en
         // el ítem (#22): si después cambia el precio del tamaño, este préstamo no cambia. Si la mesa
@@ -30,6 +43,7 @@ async function agregarJuego(datos) {
         const nuevoJuego = await ContenedorJuego.create(
             {
                 orden_id: datos.orden_id,
+                tipo: TIPOS_DE_LINEA.PRESTAMO,
                 juego_id: datos.juego_id,
                 precio_unitario: juego.tamano.precio,
                 cantidad: datos.cantidad,
@@ -52,6 +66,7 @@ async function agregarJuego(datos) {
     });
 }
 
+// Incluye la entrada por persona (#231): tipo = 'ENTRADA' y Juego = null
 async function listarPorOrden(ordenId) {
     return await ContenedorJuego.findAll({
         where: { orden_id: ordenId },

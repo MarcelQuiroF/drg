@@ -1,5 +1,6 @@
 const ordenService = require('../services/ordenService');
 const cuentaService = require('../services/cuentaService');
+const entradaService = require('../services/entradaService');
 const httpCodes = require('../utils/httpCodes');
 
 async function crear(req, res, next) {
@@ -181,8 +182,34 @@ async function mover(req, res, next) {
     }
 }
 
+// #231 (RF-70): cuántas personas pagan entrada, con el total (idempotente, D6)
+async function cargarEntrada(req, res, next) {
+    try {
+        const resultado = await entradaService.cargarPersonas(req.params.id, req.body?.personas);
+        res.status(httpCodes.OK.code).json(resultado);
+    } catch (error) {
+        next(error);
+    }
+}
+
+// #231 (D7): pasar la orden a cobro por juego, o volver a entrada si empezó así
+async function cambiarModoJuegos(req, res, next) {
+    try {
+        const orden = await entradaService.cambiarModo(req.params.id, req.body?.modo);
+        res.status(httpCodes.OK.code).json({
+            id: orden.id,
+            modo_juegos: orden.modo_juegos,
+            precio_entrada: orden.precio_entrada
+        });
+    } catch (error) {
+        next(error);
+    }
+}
+
 module.exports = {
     crear,
+    cargarEntrada,
+    cambiarModoJuegos,
     quitarDescuento,
     listar,
     cuenta,

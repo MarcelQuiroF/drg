@@ -1,6 +1,6 @@
 # Matriz de permisos por rol y endpoint
 
-> **16/12/2026 · Versión 0.9** · Issues #9, #25, #34, #38, #39, #200, #204 y #230 · Requisitos RF-22, RF-52, RF-58, RN-16 y RN-17 · ADR-008 y ADR-014.
+> **16/12/2026 · Versión 0.10** · Issues #9, #25, #34, #38, #39, #200, #204, #230 y #231 · Requisitos RF-22, RF-52, RF-58, RN-16 y RN-17 · ADR-008 y ADR-014.
 > Dice **qué puede hacer cada rol en cada endpoint** de la API (`/api/v1`). Es la especificación: las pruebas de `backend/tests/auth/` se generan desde este documento y fallan si el código no coincide (ver *Cómo se mantiene esta matriz*).
 
 ## Roles
@@ -45,7 +45,7 @@ Las rutas no se protegen por **rol**, sino por **permiso** (ADR-008): cada ruta 
 | `espacio.ver` | Ver pisos y mesas | ✅ | ✅ | ❌ | ❌ | ✅ |
 | `espacio.gestionar` | Crear, editar y borrar pisos y mesas | ❌ | ❌ | ❌ | ❌ | ❌ |
 | `ordenes.ver` | Ver órdenes, sus ítems y sus descuentos | ✅ | ✅ | ❌ | ❌ | ✅ |
-| `ordenes.tomar` | Abrir órdenes, agregar, cambiar y quitar productos y juegos, editar notas | ✅ | ✅ | ❌ | ❌ | ✅ |
+| `ordenes.tomar` | Abrir órdenes, agregar, cambiar y quitar productos y juegos, cargar las personas con entrada y cambiar cómo cobra los juegos la orden, editar notas | ✅ | ✅ | ❌ | ❌ | ✅ |
 | `ordenes.eliminar` | Borrar una orden | ✅ ⚠ | ✅ ⚠ | ❌ | ❌ | ✅ |
 | `ordenes.descontar` | Aplicar y quitar descuentos | ✅ | ✅ | ❌ | ❌ | ✅ |
 | `descuentos.controlar` | Ver la lista de todos los descuentos aplicados (control del administrador) | ❌ | ❌ | ❌ | ❌ | ❌ |
@@ -160,6 +160,8 @@ La columna **Permiso** dice qué permiso pide la ruta (ver el catálogo): `🌐 
 | POST | `/ordenes` | `ordenes.tomar` | ✅ | ✅ | ✅ | ❌ | ❌ | Con el día cerrado responde 409 (#34) |
 | PUT | `/ordenes/:id` | `ordenes.tomar` | ✅ | ✅ | ✅ | ❌ | ❌ | Notas. No si la orden está cobrada (#41) |
 | POST | `/ordenes/:id/mover` | `ordenes.tomar` | ✅ | ✅ | ✅ | ❌ | ❌ | RF-55: mover la orden a otra mesa libre y sin reserva próxima (RN-15, #38) |
+| PUT | `/ordenes/:id/entrada` | `ordenes.tomar` | ✅ | ✅ | ✅ | ❌ | ❌ | RF-70: cuántas personas pagan entrada, con el total (idempotente). 409 si la orden cobra por tamaño o el día está cerrado (#231) |
+| PUT | `/ordenes/:id/modo-juegos` | `ordenes.tomar` | ✅ ⚠ | ✅ ⚠ | ✅ ⚠ | ❌ | ❌ | D7 de #228: pasar la orden a cobro por juego, o volver a entrada si empezó así, sin juegos cargados (#231). ⚠ Quién puede: valor de prueba aprobado por Marcelo |
 | POST | `/ordenes/:id/pedidos` | `ordenes.tomar` | ✅ | ✅ | ✅ | ❌ | ❌ | RF-65: pedido por lote de la PWA (también en la web), con `clave` para que un reintento no duplique (#202). Está en el alcance `pedidos` |
 | DELETE | `/ordenes/:id` | `ordenes.eliminar` | ✅ | ✅ | ✅ ⚠ | ❌ | ❌ | Da de baja sus ítems, juegos y descuentos; 409 si está cerrada, tiene cobros o cocina ya empezó algo (#44). ⚠ Motivo y quién borra: pendiente (P-21) |
 | GET | `/ordenes/:id/cuenta` | `ordenes.ver` | ✅ | ✅ | ✅ | ❌ | ❌ | Estado de cuenta: total, pagado, falta, ítems pagados y cobros; con `?productos=…&juegos=…`, lo que paga esa selección (#36) |
@@ -328,3 +330,4 @@ Antes de #25 las rutas se protegían por rol con `authorize([...])` y algunas no
 | 0.7 | 10/12/2026 | #200: roles `COCINA` y `CAFETERIA` (columnas nuevas en el catálogo y la matriz), permisos `dia.ver`, `comandas.ver`, `comandas.preparar` y `comandas.entregar` (se quita `comandas.gestionar`), alcance de sesión `pedidos` (columna nueva del catálogo) y `GET /jornadas/estado` |
 | 0.8 | 11/12/2026 | #204: `POST /comandas/:id/preparar` (`comandas.preparar`) y `POST /comandas/:id/entregar` (`comandas.entregar`) reemplazan a `POST /comandas/:id/avanzar`; cocina y cafetería ven y preparan solo su zona |
 | 0.9 | 16/12/2026 | #230 (ADR-014): permiso `configuracion.cobro` (solo ADMIN), `PUT /configuracion/cobro` y `GET /configuracion/cambios`; `PUT /configuracion` acepta solo las claves de reservas |
+| 0.10 | 16/12/2026 | #231 (ADR-014): `PUT /ordenes/:id/entrada` y `PUT /ordenes/:id/modo-juegos` con `ordenes.tomar` (se amplía su descripción) |

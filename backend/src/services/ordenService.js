@@ -44,11 +44,22 @@ async function crearOrden(mesaId, usuarioId) {
             throw errorConEstado(409, 'La mesa ya está ocupada y con orden abierta.');
         }
 
+        // #231 (D5): la orden se queda con el modo de cobro de juegos y el precio de la entrada que tiene
+        // el local al abrirla; si el admin los cambia después, esta orden no cambia. Los dos se leen en
+        // UNA consulta, sin bloquearlos: si el admin los cambia en el mismo instante, la orden toma la
+        // configuración de antes o la de después, completa, nunca el modo nuevo con el precio viejo.
+        const { modo_cobro_juegos: modo, precio_entrada: centavosEntrada } = await configuracionService.leer(
+            ['modo_cobro_juegos', 'precio_entrada'],
+            { transaction: t }
+        );
         const nuevaOrden = await Orden.create(
             {
                 mesa_id: mesa.id,
                 total: 0,
-                finalizado: false
+                finalizado: false,
+                modo_juegos: modo,
+                // NULL si empezó por tamaño: así se sabe que no puede pasar a entrada (D7)
+                precio_entrada: modo === 'ENTRADA' ? configuracionService.centavosATexto(centavosEntrada) : null
             },
             { transaction: t }
         );

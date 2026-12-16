@@ -16,7 +16,8 @@ const CATALOGO = Object.freeze({
     'espacio.ver': 'Ver pisos y mesas',
     'espacio.gestionar': 'Crear, editar y borrar pisos y mesas',
     'ordenes.ver': 'Ver órdenes, sus ítems y sus descuentos',
-    'ordenes.tomar': 'Abrir órdenes, agregar, cambiar y quitar productos y juegos, editar notas',
+    'ordenes.tomar':
+        'Abrir órdenes, agregar, cambiar y quitar productos y juegos, cargar las personas con entrada y cambiar cómo cobra los juegos la orden, editar notas',
     'ordenes.eliminar': 'Borrar una orden',
     'ordenes.descontar': 'Aplicar y quitar descuentos',
     'descuentos.controlar': 'Ver la lista de todos los descuentos aplicados (control del administrador)',

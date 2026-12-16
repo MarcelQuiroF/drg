@@ -19,6 +19,10 @@ router.delete('/:id/cobros/:cobroId', requierePermiso('pagos.anular'), ordenCont
 // #38 (RF-55): mover la orden a otra mesa libre y sin reserva próxima
 router.post('/:id/mover', requierePermiso('ordenes.tomar'), ordenController.mover);
 
+// #231 (RF-70, ADR-014): entrada por persona y modo de cobro de los juegos de la orden
+router.put('/:id/entrada', requierePermiso('ordenes.tomar'), ordenController.cargarEntrada);
+router.put('/:id/modo-juegos', requierePermiso('ordenes.tomar'), ordenController.cambiarModoJuegos);
+
 router.delete('/:id', requierePermiso('ordenes.eliminar'), ordenController.eliminar);
 
 // #202 (RF-65): pedido por lote de la PWA del personal, con clave para que un reintento no duplique

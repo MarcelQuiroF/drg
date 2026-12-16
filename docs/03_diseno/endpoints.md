@@ -801,7 +801,7 @@ Registro de la clientela para control de reservas, consumos y cuentas recurrente
 
 Control operativo de consumos en mesa, procesamiento de cuentas y aplicación de descuentos. Todas las rutas requieren token JWT en la cabecera (`Authorization: Bearer <token>`)
 
-**Pedidos simultáneos sobre una misma orden (#124).** Las rutas que cambian una orden o sus ítems (`POST` y `DELETE /ordenes/:id/cobros`, descuentos, `DELETE /ordenes/:id`, `POST /ordenes/:id/pedidos`, `/ordenes-productos`, `/ordenes-juegos`, `POST /comandas/:id/preparar` y `POST /comandas/:id/entregar`) bloquean la fila de la orden mientras trabajan: si llegan varias a la vez para la misma orden (clics rápidos, dos meseros en la mesa), se atienden una detrás de otra. Así no se pierden unidades y `orden.total` siempre es la suma de las líneas menos los descuentos. En todas ellas:
+**Pedidos simultáneos sobre una misma orden (#124).** Las rutas que cambian una orden o sus ítems (`POST` y `DELETE /ordenes/:id/cobros`, descuentos, `DELETE /ordenes/:id`, `POST /ordenes/:id/pedidos`, `PUT /ordenes/:id/entrada` y `/modo-juegos` (#231), `/ordenes-productos`, `/ordenes-juegos`, `POST /comandas/:id/preparar` y `POST /comandas/:id/entregar`) bloquean la fila de la orden mientras trabajan: si llegan varias a la vez para la misma orden (clics rápidos, dos meseros en la mesa), se atienden una detrás de otra. Así no se pierden unidades y `orden.total` siempre es la suma de las líneas menos los descuentos. En todas ellas:
 
 * `404`: la orden no existe.
 * `409`: la orden ya está cobrada (*"La orden ya está cobrada y no se puede modificar."*). La cocina sí puede seguir preparando y el mesero entregando las comandas de una orden cobrada (#204).
@@ -836,6 +836,8 @@ Control operativo de consumos en mesa, procesamiento de cuentas y aplicación de
     "finalizado": false,
     "mesa_id": 3,
     "notas": "Cliente solicita vasos con hielo extra.",
+    "modo_juegos": "ENTRADA",
+    "precio_entrada": "10.00",
     "ContenedorProductos": [],
     "ContenedorJuegos": []
   }
@@ -854,6 +856,7 @@ Control operativo de consumos en mesa, procesamiento de cuentas y aplicación de
 
 * La mesa tiene que estar libre o reservada (si tiene una reserva dentro de la ventana de llegada, la reserva pasa a `LLEGO`). Las notas se cargan después con `PUT /ordenes/:id`.
 * Una mesa tiene como máximo **una orden abierta**: si llegan dos pedidos a la vez para la misma mesa, se abre una sola orden y el otro recibe 409 (#45).
+* **Modo de cobro de los juegos (#231, ADR-014):** la orden copia de la configuración del local `modo_juegos` (`modo_cobro_juegos`: `TAMANO` o `ENTRADA`) y, en modo entrada, `precio_entrada` (en modo por tamaño queda `null`). Se leen juntos, en una sola consulta. Si el administrador los cambia después (`PUT /configuracion/cobro`), **la orden abierta se queda con los que tenía**: una orden abierta a 10 Bs sigue cobrando 10 Bs por persona aunque la entrada suba a 12.
 
 * **Respuesta Exitosa (201 Created):**
   ```json
@@ -864,6 +867,8 @@ Control operativo de consumos en mesa, procesamiento de cuentas y aplicación de
       "total": "0.00",
       "finalizado": false,
       "mesa_id": 3,
+      "modo_juegos": "ENTRADA",
+      "precio_entrada": "10.00",
       "createdAt": "2026-05-27T14:18:00.000Z"
     }
   }
@@ -889,7 +894,7 @@ Desde #36 hay **un solo flujo de cobro** (RF-18, RF-20, RN-07, RN-14). Reemplaza
 
 * **Ruta:** `GET /api/v1/ordenes/:id/cuenta` (permiso `ordenes.ver`)
 * **Selección (opcional):** `?productos=31:1,32:2&juegos=7:1` (línea de la orden `:` unidades) agrega `seleccion.a_cobrar`: lo que paga esa selección. Solo lee; el POS lo pide cada vez que cambia la selección, así el único que calcula dinero es el servidor (P10).
-* **Respuesta Exitosa (200 OK):** `estado` es `ABIERTA` (sin cobros), `PARCIAL` o `COBRADA`. `productos` y `juegos` son las líneas de la orden (`id` de `contenedor_producto` / `contenedor_juego`) con sus unidades `pagadas` y `pendientes`; `cobros`, los cobros activos.
+* **Respuesta Exitosa (200 OK):** `estado` es `ABIERTA` (sin cobros), `PARCIAL` o `COBRADA`. `productos` y `juegos` son las líneas de la orden (`id` de `contenedor_producto` / `contenedor_juego`) con sus unidades `pagadas` y `pendientes`; `cobros`, los cobros activos. Cada línea de `juegos` trae `tipo`: `PRESTAMO` (un juego, con su nombre) o `ENTRADA` (la entrada por persona, con nombre `"Entrada"` y una unidad por persona, #231). Cada persona paga su entrada como cualquier ítem: con 4 entradas de 10.00 y un 10 % de descuento, una entrada cobra 9.00.
 ```json
 {
   "orden_id": 12, "mesa_id": 3, "estado": "PARCIAL",
@@ -1069,6 +1074,51 @@ Con pagos parciales, las operaciones que bajan el total se comprueban en un solo
   * `400`: falta `mesa_id` (o no es un número), o la orden ya está en esa mesa.
   * `404`: la orden o la mesa de destino no existen.
   * `409`: la orden ya está cobrada; la mesa de destino está ocupada, desactivada (o su piso), o tiene una reserva próxima (`"La mesa de destino tiene una reserva a las 20:30."`).
+* La orden conserva su modo de cobro de juegos y su precio de entrada (#231).
+
+### Cargar las Personas con Entrada (#231)
+
+* **Ruta:** `PUT /api/v1/ordenes/:id/entrada`
+* **Acceso:** `ADMIN`, `CAJERO`, `MESERO` (permiso `ordenes.tomar`; RF-70, RN-24, ADR-014)
+* **Cuerpo de la Solicitud (JSON):** `{ "personas": 4 }`, el **total** de personas que pagan entrada, no cuántas se suman.
+* Deja la orden con **una sola línea** de juegos `tipo: "ENTRADA"`, sin juego, con `cantidad = personas` y `precio_unitario = orden.precio_entrada` (el precio con que se abrió la orden). La crea, cambia su cantidad o, con `0`, la quita con las reglas de quitar un ítem (#44).
+* **Idempotente:** repetir `{ "personas": 4 }` deja 4 personas, no 8. Si el POS reintenta por mala señal, no cobra dos veces.
+* El total, los descuentos (también el porcentaje), la cuenta por ítems, el cierre del día y el panel suman la entrada como cualquier línea de juegos.
+* Todo en una transacción. Bloquea la jornada (`FOR SHARE`, el día tiene que estar abierto) y la orden (`FOR UPDATE`): dos pedidos a la vez sobre la misma orden quedan en fila y dejan una sola línea con uno de los dos números, nunca la suma. La base además permite **una sola entrada viva por orden** (índice único).
+* **Respuesta Exitosa (200 OK):** la línea (o `null` si quedó en 0) y el total de la orden.
+```json
+{
+  "entrada": {
+    "id": 81, "orden_id": 46, "tipo": "ENTRADA", "juego_id": null,
+    "cantidad": 4, "precio_unitario": "10.00", "hora_inicio": "19:05:00", "hora_fin": null
+  },
+  "total": 40
+}
+```
+* **Errores:**
+
+| Código | Cuándo | `codigo` |
+|--------|--------|----------|
+| 400 | `personas` no es un entero de 0 a 999 (el máximo es un límite técnico contra errores de tipeo, no una regla del negocio) | — |
+| 404 | La orden no existe | — |
+| 409 | El día está cerrado | `DIA_CERRADO` |
+| 409 | La orden ya está cobrada | — |
+| 409 | La orden cobra los juegos por tamaño | `ORDEN_POR_TAMANO` |
+| 409 | Bajar por debajo de las entradas ya pagadas en la cuenta por ítems (#36) | `ITEM_PAGADO` |
+| 409 | `0` personas, la entrada es el último ítem y la orden tiene descuentos (#44: primero se quita el descuento) | `ORDEN_CON_DESCUENTOS` |
+| 409 | El total quedaría por debajo de lo ya cobrado | `PAGADO_SUPERA_TOTAL` |
+
+### Cambiar el Modo de Cobro de Juegos de una Orden (#231)
+
+* **Ruta:** `PUT /api/v1/ordenes/:id/modo-juegos`
+* **Acceso:** `ADMIN`, `CAJERO`, `MESERO` (permiso `ordenes.tomar`, ⚠ valor de prueba aprobado por Marcelo el 16/12/2026)
+* **Cuerpo de la Solicitud (JSON):** `{ "modo": "TAMANO" }` o `{ "modo": "ENTRADA" }`
+* Una orden cambia solo **entre el modo con que empezó y `TAMANO`** (D7 del plan de #228): una orden que empezó en entrada puede pasar a cobro por juego y volver; una que empezó por tamaño no puede pasar a entrada, porque no tiene precio de entrada (`precio_entrada` es `null`).
+* Solo si la orden **no tiene juegos ni entradas cargadas**: primero se quitan. Así no se pierde nada cobrado ni quedan préstamos y entradas mezclados. Los productos no importan.
+* Pedir el modo que la orden ya tiene responde 200 y no cambia nada.
+* Bloquea jornada (`FOR SHARE`) → orden (`FOR UPDATE`), como cargar personas. ⚠ Quién cambió el modo no queda registrado: no hay bitácora todavía (#46, #66).
+* **Respuesta Exitosa (200 OK):** `{ "id": 46, "modo_juegos": "TAMANO", "precio_entrada": "10.00" }`
+* **Errores:** `400` el modo no es `TAMANO` ni `ENTRADA`; `404` la orden no existe; `409` el día está cerrado (`DIA_CERRADO`), la orden ya está cobrada, tiene juegos o entradas cargadas (`ORDEN_CON_JUEGOS`) o empezó por tamaño y se pide `ENTRADA` (`ORDEN_EMPEZO_POR_TAMANO`).
 
 ### Enviar un Pedido por Lote (PWA del personal, #202)
 
@@ -1143,7 +1193,7 @@ Procesamiento de datos estadísticos agregados para auditoría del negocio. Requ
 * **Parámetros Query (Opcionales para filtrado personalizado):** `?inicio=YYYY-MM-DD&fin=YYYY-MM-DD`
   * Son días **de Bolivia** (`America/La_Paz`): `inicio` desde las 00:00 y `fin` hasta las 23:59:59.999 de ese día. Antes se leían en UTC y una venta a las 21:00 caía en el día siguiente (#27). Las `etiquetas` de las gráficas también son días de Bolivia.
   * Una fecha con otro formato responde `400`. También `400` si llega una sola de las dos fechas o si `inicio` es posterior a `fin` (#31). Sin ninguna, "Todo".
-* **Qué cuenta (una sola fuente, #31):** solo las órdenes **cobradas** (`finalizado`, no borradas) y sus pagos. Cada orden cuenta el **día de su cobro** (`orden.cobrada_en`, desde #36; antes la fecha de su último pago), aunque se haya abierto el día anterior; una orden abierta no cuenta, aunque ya tenga pagos parciales. De ahí salen todos los números: `ingresos`, `efectivo` y `qr` (suma de pagos), `ordenes`, las `graficas` (por día de cobro) y los `rankings` (suman **cantidades**, también el de juegos). `distribucion` reparte lo pagado de cada orden en proporción a lo que valían sus productos y sus juegos (precio cobrado, #22), así que `comida + juegos = ingresos` aunque haya descuentos. Antes la gráfica y `ordenes` incluían las órdenes abiertas (`Orden.total`), y el ranking de juegos contaba filas.
+* **Qué cuenta (una sola fuente, #31):** solo las órdenes **cobradas** (`finalizado`, no borradas) y sus pagos. Cada orden cuenta el **día de su cobro** (`orden.cobrada_en`, desde #36; antes la fecha de su último pago), aunque se haya abierto el día anterior; una orden abierta no cuenta, aunque ya tenga pagos parciales. De ahí salen todos los números: `ingresos`, `efectivo` y `qr` (suma de pagos), `ordenes`, las `graficas` (por día de cobro) y los `rankings` (suman **cantidades**, también el de juegos; las entradas por persona no aparecen en el ranking de juegos, #231). `distribucion` reparte lo pagado de cada orden en proporción a lo que valían sus productos y sus juegos (precio cobrado, #22), así que `comida + juegos = ingresos` aunque haya descuentos. Antes la gráfica y `ordenes` incluían las órdenes abiertas (`Orden.total`), y el ranking de juegos contaba filas.
 * **Promedios:** se dividen por `dias`, los días reales del rango **contando los dos extremos** (del 09 al 15, 7 días). Antes, con `Math.ceil` sobre un rango que termina a las 23:59:59, salía un día de más. Sin rango, `dias` va del primer al último día con cobros. Una orden con total 0 (cerrada sin pagos, descuento del 100 %) **cuenta** desde #36: suma 1 en `ordenes` y en la gráfica de órdenes, 0 en ingresos, y la distribución la salta. Antes no aparecía porque no tenía pagos.
 * **Respuesta Exitosa (200 OK):**
 ```json
@@ -1162,6 +1212,10 @@ Procesamiento de datos estadísticos agregados para auditoría del negocio. Requ
     "comida": 3850.00,
     "juegos": 1600.00
   },
+  "entradas": {
+    "personas": 96,
+    "monto": 912.00
+  },
   "graficas": {
     "etiquetas": ["2026-05-21", "2026-05-22"],
     "ingresos": [450.00, 890.00],
@@ -1174,6 +1228,8 @@ Procesamiento de datos estadísticos agregados para auditoría del negocio. Requ
 }
 
 ```
+
+* **Entradas por persona (#231):** suman en `distribucion.juegos`. `entradas.personas` es cuántas personas pagaron entrada en el rango y `entradas.monto`, lo cobrado por ellas: su parte de lo pagado de cada orden, repartido igual que `distribucion` (con un descuento del 10 %, 4 entradas de 10.00 suman 36.00). Por eso `entradas.monto` nunca supera `distribucion.juegos`.
 
 ### Control de Descuentos (solo el administrador)
 
@@ -1468,6 +1524,7 @@ Control detallado de los tiempos de juego prestados en las mesas y vinculados a 
   {
     "id": 34,
     "orden_id": 45,
+    "tipo": "PRESTAMO",
     "juego_id": 1,
     "hora_inicio": "14:00:00",
     "hora_fin": null,
@@ -1484,6 +1541,7 @@ Control detallado de los tiempos de juego prestados en las mesas y vinculados a 
 ```
 
 * `precio_unitario` es el precio cobrado por unidad, fijado al agregar el juego (#22). Un juego borrado del catálogo sigue apareciendo con sus datos en `Juego`.
+* `tipo` (#231): `PRESTAMO` (un juego prestado) o `ENTRADA` (la entrada por persona: `juego_id` y `Juego` son `null` y `cantidad` es el número de personas). La entrada se carga con `PUT /ordenes/:id/entrada`.
 
 ### Agregar un Juego a una Orden (Iniciar Préstamo)
 * **Ruta:** `POST /api/v1/ordenes-juegos`
@@ -1516,7 +1574,7 @@ Control detallado de los tiempos de juego prestados en las mesas y vinculados a 
 ```
 
 * El servidor guarda en `precio_unitario` el precio **del tamaño del juego** en ese momento (#22, #37). Si después cambia el precio del tamaño, este préstamo sigue cobrando el guardado. Prestar el mismo juego otra vez crea **otra línea**, con el precio de ese momento (D4).
-* Errores: `404` si la orden no existe, `409` si ya está cobrada (#124, ver *Pedidos simultáneos* en el módulo 7) y `409` `JUEGO_SIN_TAMANO` si el juego no tiene tamaño (no debería pasar después de la migración de #37; así no se presta gratis por error).
+* Errores: `404` si la orden no existe, `409` si ya está cobrada (#124, ver *Pedidos simultáneos* en el módulo 7), `409` `ORDEN_EN_MODO_ENTRADA` si la orden cobra la entrada por persona (#231: en ese modo los juegos no se prestan sueltos; la orden pasa primero a cobro por juego con `PUT /ordenes/:id/modo-juegos`) y `409` `JUEGO_SIN_TAMANO` si el juego no tiene tamaño (no debería pasar después de la migración de #37; así no se presta gratis por error).
 
 ### Finalizar Préstamo de Juego (Fijar Hora de Fin)
 * **Ruta:** `PATCH /api/v1/ordenes-juegos/:id/terminar`
