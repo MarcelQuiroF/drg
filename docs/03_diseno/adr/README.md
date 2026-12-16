@@ -10,13 +10,14 @@ Qué es un ADR y cómo se escribe: ver [`../README.md`](../README.md#adr-archite
 | [004](004-respaldos.md) | Respaldos con `pg_dump` diario y copia fuera de la PC | Aceptado |
 | [005](005-cliente-movil.md) | Cliente móvil para meseros con React Native + Expo | Reemplazado por ADR-012 |
 | [006](006-impresion-comandas.md) | Impresión de comandas desde el servidor local | Aceptado |
-| [007](007-precios-juegos-por-tamano.md) | Precios de juegos por tamaño y precio cobrado en la orden | Aceptado |
+| [007](007-precios-juegos-por-tamano.md) | Precios de juegos por tamaño y precio cobrado en la orden | Aceptado, en parte reemplazado por ADR-014 |
 | [008](008-rbac-permisos-por-accion.md) | Control de acceso por roles con permisos por acción (RBAC) | Aceptado |
 | [009](009-cobro-por-persona.md) | Cobro por persona con un solo flujo de pago | Propuesto |
 | [010](010-despliegue-internet.md) | Despliegue accesible desde internet en un servidor en la nube (reemplaza al ADR-003) | Aceptado |
 | [011](011-historial-de-puntos.md) | Historial de movimientos de puntos (Dragomonedas) y asignación fuera del cobro | Propuesto |
 | [012](012-pwa-del-personal.md) | PWA del personal para meseros, cocina y cafetería (reemplaza al ADR-005) | Propuesto |
 | [013](013-landing-en-el-repo.md) | La landing entra al repo como un proyecto aparte, se publica en Cloudflare Pages y lee el catálogo del sistema | Propuesto |
+| [014](014-configuracion-y-entrada-por-persona.md) | Configuración tipada del local y entrada por persona (modo por tamaño o entrada, en parte reemplaza al ADR-007) | Propuesto |
 
 Los ADR 001 a 008 se escribieron en la issue #10, uno por PR, y Marcelo los aprobó el 25/11/2026 (#91). Un ADR nuevo entra como **Propuesto**. Cuando Marcelo lo aprueba en la revisión del PR, el estado se cambia a **Aceptado** (en el ADR y en esta tabla) antes del merge.
 

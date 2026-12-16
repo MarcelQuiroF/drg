@@ -235,12 +235,12 @@ Mostrarle la lista de requisitos marcados como **I** (imprescindibles) y pedirle
 
 ## H. Landing dentro del sistema
 
-> Preguntas agregadas el 15/12/2026 (ADR-013, #213). La landing de Alex pasa a leer el catálogo del sistema. Todas son **⚠ pendiente de definir con el dueño**; mientras tanto rige el valor de prueba.
+> Preguntas agregadas el 15/12/2026 (ADR-013, #213); P-41 y P-42, el 16/12/2026 (ADR-014, #229). La landing de Alex pasa a leer el catálogo del sistema. Todas son **⚠ pendiente de definir con el dueño**; mientras tanto rige el valor de prueba.
 
 **P-35 · Pase libre** *(agregada el 15/12/2026)*
 - La landing anuncia «Pase libre: 10 Bs por persona, juega todo lo que quieras». ¿Así se cobra hoy? ¿Reemplaza al precio por tamaño de cada juego (RF-57, ADR-007) o conviven?
 *Por qué:* RN-04 cobra por préstamo según el tamaño. Si el pase libre existe, cambia el cobro (ADR-009) y es una regla nueva.
-*Propuesta:* precio por tamaño; la landing no se toca hasta que el dueño responda.
+*Propuesta (16/12/2026, ADR-014):* **conviven, por configuración**: el administrador elige el modo del local (por tamaño o entrada por persona) y el precio de la entrada (RF-69, RF-70, RN-24). Al desplegar queda el modo por tamaño y la entrada en 10 Bs, sin cobrarse hasta que el dueño responda; la landing no se toca.
 
 **P-36 · Tamaño de cada juego** *(agregada el 15/12/2026)*
 - ¿Qué tamaño (etiqueta de color) tiene cada uno de los 250 juegos de la landing?
@@ -265,6 +265,16 @@ Mostrarle la lista de requisitos marcados como **I** (imprescindibles) y pedirle
 - ¿Las reservas que hoy llegan por WhatsApp deberían entrar al sistema, o siguen por WhatsApp?
 *Por qué:* RN-03 dice que las reservas las registra el personal; que entren solas es un requisito nuevo.
 *Propuesta:* siguen por WhatsApp.
+
+**P-41 · Juegos en el modo entrada** *(agregada el 16/12/2026)*
+- Con la entrada por persona, ¿se sigue anotando qué juegos saca cada mesa (a 0 Bs), para saber cuáles se usan y que vuelvan al estante?
+*Por qué:* RF-38 y RF-39 registran cada préstamo para cobrarlo; sin cobro, el registro sería solo de control.
+*Propuesta:* no se anotan (prueba).
+
+**P-42 · Condiciones de la entrada** *(agregada el 16/12/2026)*
+- ¿La entrada tiene condiciones: un límite de tiempo, un precio distinto para niños, o algo que no incluye?
+*Por qué:* la landing dice «juega todo lo que quieras»; un límite o un precio por edad serían reglas nuevas (RN-24).
+*Propuesta:* un solo precio por persona y sin límite de tiempo (prueba).
 
 ---
 
@@ -308,12 +318,14 @@ Mostrarle la lista de requisitos marcados como **I** (imprescindibles) y pedirle
 | P-32 Celulares de los meseros | Pendiente. Mientras tanto, cualquiera, con "Cerrar sesión" a mano | Prueba | RF-65 |
 | P-33 Aviso de "Listo" con el celular bloqueado | Pendiente. Mientras tanto, solo con la PWA abierta | Prueba | RF-65, RNF-04 |
 | P-34 Comida pendiente de una mesa pagada | Pendiente. Mientras tanto, cocina la sigue viendo mientras el día esté abierto | Prueba | RF-64 |
-| P-35 Pase libre de 10 Bs | Pendiente. Mientras tanto, precio por tamaño (RF-57) | Prueba | RF-57, RN-04 |
+| P-35 Pase libre de 10 Bs | Pendiente. Mientras tanto, conviven por configuración; al desplegar, modo por tamaño y entrada en 10 Bs (ADR-014) | Prueba | RF-57, RN-04, RF-69, RF-70, RN-24 |
 | P-36 Tamaño de cada juego | Pendiente. Mientras tanto, sin tamaño: el POS no los presta | Prueba | RF-37, RF-57 |
 | P-37 Precios del menú de la landing | Pendiente. Mientras tanto, los de la landing | Prueba | RF-67 |
 | P-38 Zona de cada categoría del menú | Pendiente. Mientras tanto, Pizzas y Otros en Cocina; Bebidas, Frappes y Cafés en Cafetería | Prueba | RF-64 |
 | P-39 Juegos desactivados en la página | Pendiente. Mientras tanto, solo los activos | Prueba | RF-67 |
 | P-40 Reservas desde la landing | Pendiente. Mientras tanto, siguen por WhatsApp | Prueba | RN-03 |
+| P-41 Juegos en el modo entrada | Pendiente. Mientras tanto, no se anotan | Prueba | RF-70, RN-24 |
+| P-42 Condiciones de la entrada | Pendiente. Mientras tanto, un solo precio y sin límite de tiempo | Prueba | RF-70, RN-24 |
 
 **Requisito nuevo sin pregunta:** mover una orden abierta a otra mesa (RF-55), para cuando un grupo chico ocupa una mesa grande y llega un grupo más grande. La mesa de destino tiene que estar libre y sin reserva próxima (RN-15).
 
@@ -337,4 +349,5 @@ Lista corta para la presentación del MVP al dueño, en orden de importancia:
     - **Dragomonedas (P-17, P-24 a P-28):** confirmar las reglas de RF-59 a RF-63 y RN-19 a RN-23: el nombre, los topes (prueba: 100 puntos por número y 10 números por cobro), si el cajero resta en la carga masiva, si basta el número o hace falta un PIN, si se aceptan números extranjeros y si ya hay puntos que cargar. Y para qué servirán los puntos (por ahora no hay canje).
 14. **P-29 a P-34** · PWA del personal (ADR-012): si cocina y cafetería usan pantalla y si se sigue imprimiendo (P-29), quién prepara las bebidas (P-30), si el mesero cobra desde el celular o solo en la caja (P-31), qué celulares usan (P-32), si el aviso de "Listo" tiene que llegar con el celular bloqueado (P-33) y qué pasa con la comida de una mesa que ya pagó (P-34).
 15. **P-35 a P-40** · Landing dentro del sistema (ADR-013): si el pase libre de 10 Bs existe y qué hace con el precio por tamaño (P-35), el tamaño de cada juego (P-36), los precios del menú (P-37), la zona de cada categoría (P-38), si la página muestra los juegos desactivados (P-39) y si las reservas entran al sistema (P-40).
+    - **Entrada por persona (ADR-014, P-35, P-41 y P-42):** si conviven el cobro por tamaño y la entrada (prueba: sí, por configuración), si en modo entrada se anotan los juegos que saca cada mesa (prueba: no) y si la entrada tiene condiciones como límite de tiempo o precio para niños (prueba: un solo precio y sin límite).
 16. **Confirmar con el dueño** las respuestas de Marcelo, sobre todo la tabla de atrasos (RN-01) y los descuentos sin tope (RN-06).
