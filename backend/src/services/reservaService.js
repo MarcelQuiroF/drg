@@ -1,10 +1,10 @@
-const { Reserva, Cliente, Mesa, Configuracion } = require('../models');
+const { Reserva, Cliente, Mesa } = require('../models');
+const configuracionService = require('./configuracionService');
 const { Op } = require('sequelize');
 const httpCodes = require('../utils/httpCodes');
 
 async function verificarDisponibilidad(mesaId, fechaHora, excluirReservaId) {
-    const configBuffer = await Configuracion.findOne({ where: { clave: 'ventana_bloqueo' } });
-    const bufferMinutes = configBuffer ? configBuffer.valor : 120;
+    const { ventana_bloqueo: bufferMinutes } = await configuracionService.leer(['ventana_bloqueo']);
     const bufferMs = bufferMinutes * 60 * 1000;
 
     const fechaInicio = new Date(fechaHora);
@@ -26,8 +26,8 @@ async function verificarDisponibilidad(mesaId, fechaHora, excluirReservaId) {
 }
 
 async function procesarExpiraciones() {
-    const config = await Configuracion.findOne({ where: { clave: 'minutos_tolerancia' } });
-    const toleranciaMins = config ? config.valor : 20;
+    // RN-02. Sin valor de respaldo (#230): antes, si faltaba la clave, se usaban 20 min en lugar de 30
+    const { minutos_tolerancia: toleranciaMins } = await configuracionService.leer(['minutos_tolerancia']);
 
     const limiteExpiracion = new Date(new Date().getTime() - toleranciaMins * 60 * 1000);
 

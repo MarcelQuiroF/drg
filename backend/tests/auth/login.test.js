@@ -134,7 +134,7 @@ describe('Configuración de reservas', () => {
         expect(res.status).toBe(200);
         const fila = await Configuracion.findOne({ where: { clave: 'ventana_llegada' } });
         expect(Number(fila.valor)).toBe(0);
-        await fila.update({ valor: 30 });
+        await fila.update({ valor: '30' });
     });
 
     test('T2b · una clave que no existe se rechaza y no se crea (#25)', async () => {

@@ -33,6 +33,9 @@ const CATALOGO = Object.freeze({
     'empleados.gestionar': 'Crear y editar empleados y horarios',
     'reportes.ver': 'Ver el dashboard',
     'configuracion.editar': 'Cambiar los tiempos de reserva y otros valores',
+    // #230 (ADR-014): no está en ningún rol, solo el ADMIN
+    'configuracion.cobro':
+        'Cambiar cómo se cobran los juegos y el precio de la entrada, y ver el historial de la configuración',
     'importacion.usar': 'Importar desde Excel y descargar las plantillas',
     'dia.ver': 'Saber si el día está abierto, sin montos ni quién lo abrió',
     'dia.abrir_cerrar': 'Ver el estado del día, abrirlo y cerrarlo (con CI y contraseña)',

@@ -1,0 +1,108 @@
+'use strict';
+
+// Catálogo de la configuración del local (#230, D2 del plan de #228, ADR-014). Es la única lista de las
+// claves que el código conoce: por cada una, su grupo, su tipo, cómo se muestra, sus límites y el
+// permiso que la cambia. Los valores no están aquí: viven en la tabla configuracion (los inserta la
+// migración, porque en producción no se corre el seed) y se leen con configuracionService.leer.
+//
+// Una prueba comprueba que el catálogo y la base tienen las mismas claves
+// (tests/configuracion/configuracion.test.js), como catalogoPermisos.test.js con los permisos.
+//
+// Los mínimos y máximos son límites técnicos contra errores de tipeo, no reglas del negocio: las
+// reglas (30 min de tolerancia, 10 Bs la entrada) son los valores guardados, y las decide el dueño.
+
+const TIPOS = Object.freeze({ ENTERO: 'ENTERO', DINERO: 'DINERO', OPCION: 'OPCION' });
+
+const GRUPOS = Object.freeze({ RESERVAS: 'reservas', COBRO: 'cobro', DRAGOMONEDAS: 'dragomonedas' });
+
+// Un día en minutos: ninguna ventana de reservas tiene sentido más larga
+const MAX_MINUTOS = 1440;
+
+const minutos = (etiqueta, regla) => ({
+    grupo: GRUPOS.RESERVAS,
+    tipo: TIPOS.ENTERO,
+    etiqueta,
+    regla,
+    unidad: 'min',
+    minimo: 0,
+    maximo: MAX_MINUTOS,
+    permiso: 'configuracion.editar'
+});
+
+const CATALOGO = Object.freeze({
+    // Reservas: las cambian el cajero, el mesero y el admin (RN-16), desde el modal de la pantalla de
+    // reservas y desde la pantalla de configuración del admin (D9)
+    minutos_tolerancia: minutos(
+        'Tolerancia de una reserva: pasado este tiempo sin que llegue el cliente, la reserva expira y la mesa se libera',
+        'RN-02'
+    ),
+    ventana_llegada: minutos(
+        'Cuántos minutos antes de la hora la mesa pasa a "reservada" y abrir una orden ahí marca la llegada',
+        'RN-12'
+    ),
+    ventana_bloqueo: minutos(
+        'Separación mínima entre dos reservas de la misma mesa, y ventana de "reserva próxima" al mover una orden',
+        'RN-12, RN-15'
+    ),
+
+    // Cobro de los juegos (ADR-014): solo el ADMIN, porque es dinero (D3)
+    modo_cobro_juegos: {
+        grupo: GRUPOS.COBRO,
+        tipo: TIPOS.OPCION,
+        etiqueta: 'Cómo se cobran los juegos en las órdenes nuevas',
+        regla: 'RN-24',
+        opciones: Object.freeze([
+            Object.freeze({ valor: 'TAMANO', etiqueta: 'Por tamaño de juego' }),
+            Object.freeze({ valor: 'ENTRADA', etiqueta: 'Entrada por persona' })
+        ]),
+        permiso: 'configuracion.cobro'
+    },
+    precio_entrada: {
+        grupo: GRUPOS.COBRO,
+        tipo: TIPOS.DINERO,
+        etiqueta: 'Precio de la entrada por persona',
+        regla: 'RN-24 (⚠ valor de prueba, P-35)',
+        unidad: 'Bs',
+        minimo: 0,
+        maximo: 9999.99,
+        permiso: 'configuracion.cobro'
+    },
+
+    // Dragomonedas (#164, #167): solo el administrador, con PUT /puntos/configuracion
+    puntos_max_por_numero: {
+        grupo: GRUPOS.DRAGOMONEDAS,
+        tipo: TIPOS.ENTERO,
+        etiqueta: 'Máximo de Dragomonedas a un número en un cobro',
+        regla: '⚠ valor de prueba, P-24',
+        unidad: 'Dragomonedas',
+        minimo: 1,
+        maximo: 1000000,
+        permiso: 'puntos.ajustar'
+    },
+    puntos_max_numeros: {
+        grupo: GRUPOS.DRAGOMONEDAS,
+        tipo: TIPOS.ENTERO,
+        etiqueta: 'Máximo de números que reciben Dragomonedas en un cobro',
+        regla: '⚠ valor de prueba, P-24',
+        unidad: 'números',
+        minimo: 1,
+        // El diálogo del POS consulta los saldos de todos de una vez, y POST /puntos/saldos acepta 50
+        maximo: 50,
+        permiso: 'puntos.ajustar'
+    },
+    puntos_carga_masiva_cajero: {
+        grupo: GRUPOS.DRAGOMONEDAS,
+        tipo: TIPOS.ENTERO,
+        etiqueta: 'El cajero puede usar la carga masiva de Dragomonedas (1 sí, 0 no)',
+        regla: 'Plan de puntos, D6',
+        minimo: 0,
+        maximo: 1,
+        permiso: 'puntos.ajustar'
+    }
+});
+
+const existeClave = (clave) => typeof clave === 'string' && Object.prototype.hasOwnProperty.call(CATALOGO, clave);
+
+const clavesDelGrupo = (grupo) => Object.keys(CATALOGO).filter((clave) => CATALOGO[clave].grupo === grupo);
+
+module.exports = { CATALOGO, TIPOS, GRUPOS, existeClave, clavesDelGrupo };
