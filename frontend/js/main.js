@@ -15,6 +15,7 @@ import { initAdminProductos } from './modules/adminProductos.js';
 import { initAdminEspacio } from './modules/adminEspacio.js';
 import { initAdminEmpleados } from './modules/adminEmpleados.js';
 import { initAdminImportacion } from './modules/adminImportacion.js';
+import { initAdminAsistencias } from './modules/adminAsistencias.js';
 import { initAdminDescuentos } from './modules/adminDescuentos.js';
 import { initAdminPuntos } from './modules/adminPuntos.js';
 import { initAdminConfiguracion } from './modules/adminConfiguracion.js';
@@ -95,6 +96,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     if (path.includes('indexAdmin.html')) {
         cargarHTML('../html/admin-registros.html', initAdminDashboard);
+
+        document.getElementById('menu-admin-asistencias')?.addEventListener('click', () => {
+            cargarHTML('../html/admin-asistencias.html', initAdminAsistencias);
+        });
 
         document.getElementById('menu-admin-registros')?.addEventListener('click', () => {
             cargarHTML('../html/admin-registros.html', initAdminDashboard);

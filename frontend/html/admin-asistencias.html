@@ -1,0 +1,16 @@
+<header class="main-header">
+    <h1>Asistencias del mes</h1>
+</header>
+<section class="contenido reporte-asistencias">
+    <label>Mes del reporte <input id="mes-asistencias" type="month" required></label>
+    <div id="lista-asistencias" aria-live="polite"></div>
+    <dialog id="ventana-neto" aria-labelledby="titulo-neto">
+        <h3 id="titulo-neto"></h3>
+        <p id="dias-neto"></p>
+        <label>Sueldo mensual (Bs) <input id="sueldo-mensual" type="number" min="0" step="0.01" autocomplete="off"></label>
+        <p>Marca «Aceptado» para aplicar el descuento.</p>
+        <div id="lineas-neto"></div>
+        <output id="resultado-neto"></output>
+        <button type="button" id="cerrar-neto">Cerrar</button>
+    </dialog>
+</section>

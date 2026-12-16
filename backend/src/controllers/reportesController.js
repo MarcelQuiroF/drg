@@ -4,6 +4,7 @@ const { fechaLocal, inicioDelDia, finDelDia, diasDelRango } = require('../utils/
 const { Op } = require('sequelize');
 // Misma consulta que el resumen del cierre del día (#34)
 const { ordenesCobradas } = require('../services/cobrosService');
+const { reporteMensual } = require('../services/reporteAsistenciasService');
 const { netoPorLinea } = require('../services/descuentoService');
 
 // Dashboard (#31). UNA sola fuente para todos los números: las órdenes COBRADAS y sus pagos.
@@ -165,4 +166,12 @@ async function obtenerDatosDashboard(req, res, next) {
     }
 }
 
-module.exports = { obtenerDatosDashboard };
+async function obtenerAsistencias(req, res, next) {
+    try {
+        res.json(await reporteMensual(req.query.mes));
+    } catch (error) {
+        next(error);
+    }
+}
+
+module.exports = { obtenerDatosDashboard, obtenerAsistencias };

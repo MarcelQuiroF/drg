@@ -1262,6 +1262,14 @@ Procesamiento de datos estadísticos agregados para auditoría del negocio. Requ
 
 * **Entradas por persona (#231):** suman en `distribucion.juegos`. `entradas.personas` es cuántas personas pagaron entrada en el rango y `entradas.monto`, lo cobrado por ellas: su parte de lo pagado de cada orden, repartido igual que `distribucion` (con un descuento del 10 %, 4 entradas de 10.00 suman 36.00). Por eso `entradas.monto` nunca supera `distribucion.juegos`.
 
+### Reporte mensual de asistencias (RF-45, #62)
+
+`GET /api/v1/reportes/asistencias?mes=AAAA-MM` requiere `reportes.ver` (solo ADMIN). Solo lectura. Devuelve 400 si falta el mes o es inválido.
+
+La respuesta 200 incluye `mes` y `empleados`. Cada empleado activo o con registros del mes trae `empleado_id`, `nombre`, `dias_de_trabajo_del_mes` (fechas con horario vigente), `porcentaje_acumulado` y `asistencias`. Cada registro incluye `fecha` de Bolivia, `estado` (PRESENTE, FALTA o PERMISO), `aprobado`, `minutos` de atraso y `descuento_porcentual` según el descuento registrado (RN-01). El acumulado suma los porcentajes del mes, incluso pendientes de confirmación, y excluye anulaciones (RN-11).
+
+⚠ Valores de prueba pendientes de confirmar con el dueño. La ventana divide el sueldo entre los días con horario y aplica a ese pago diario el porcentaje por atraso o el 100 % por falta o permiso. Solo se aplican las líneas aceptadas. Inicialmente se aceptan atrasos y faltas confirmados. Permisos y registros sin confirmar quedan sin marcar. El neto se redondea a dos decimales en Bs. El sueldo y las casillas se descartan al cerrar y nunca se envían al servidor.
+
 ### Control de Descuentos (solo el administrador)
 
 * **Ruta:** `GET /api/v1/descuentos`

@@ -1,0 +1,65 @@
+.reporte-asistencias {
+    padding: 20px;
+    overflow-wrap: anywhere;
+}
+
+.reporte-asistencias article,
+#ventana-neto {
+    padding: 20px;
+    background: var(--blanco);
+    border: 1px solid var(--gris-17);
+    border-radius: 12px;
+}
+
+.reporte-asistencias article {
+    margin-top: 16px;
+    display: grid;
+    gap: 8px;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+}
+
+.reporte-asistencias article button {
+    grid-column: 2;
+    grid-row: 1 / 3;
+}
+
+.reporte-asistencias article p {
+    grid-column: 1 / -1;
+}
+
+.reporte-asistencias button,
+.reporte-asistencias input:not([type='checkbox']) {
+    padding: 10px;
+    border-radius: 8px;
+    border: 1px solid var(--gris-17);
+    max-width: 100%;
+}
+
+.reporte-asistencias button {
+    cursor: pointer;
+    background: var(--color-primario);
+    color: var(--blanco);
+}
+
+#ventana-neto {
+    margin: auto;
+    width: min(92vw, 560px);
+    max-height: 90vh;
+}
+
+#ventana-neto::backdrop {
+    background: var(--negro-a50);
+}
+
+#ventana-neto label,
+#ventana-neto output,
+#ventana-neto p {
+    display: block;
+    margin: 12px 0;
+}
+
+#ventana-neto output {
+    font-size: 1.15rem;
+    font-weight: bold;
+}
