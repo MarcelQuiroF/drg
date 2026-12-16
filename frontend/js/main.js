@@ -17,6 +17,7 @@ import { initAdminEmpleados } from './modules/adminEmpleados.js';
 import { initAdminImportacion } from './modules/adminImportacion.js';
 import { initAdminDescuentos } from './modules/adminDescuentos.js';
 import { initAdminPuntos } from './modules/adminPuntos.js';
+import { initAdminConfiguracion } from './modules/adminConfiguracion.js';
 
 const token = localStorage.getItem('token_drg');
 const rol = localStorage.getItem('usuario_rol');
@@ -121,6 +122,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         });
         document.getElementById('menu-admin-puntos')?.addEventListener('click', () => {
             cargarHTML('../html/admin-puntos.html', initAdminPuntos);
+        });
+        document.getElementById('menu-admin-configuracion')?.addEventListener('click', () => {
+            cargarHTML('../html/admin-configuracion.html', initAdminConfiguracion);
         });
     } else {
         cargarHTML('../html/mesas.html', initMesas);

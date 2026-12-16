@@ -249,7 +249,7 @@ Desde #36 no existe el módulo `/pagos` (`GET`, `POST /pagos` y `DELETE /pagos/:
 |--------|------|---------|:-----:|:------:|:------:|:------:|:---------:|-------|
 | GET | `/reportes/dashboard` | `reportes.ver` | ✅ | ❌ | ❌ | ❌ | ❌ | RF-51 |
 | GET | `/descuentos` | `descuentos.controlar` | ✅ | ❌ | ❌ | ❌ | ❌ | RF-49: control de los descuentos, que no tienen tope ni autorización (RN-06, #39) |
-| GET | `/configuracion` | solo sesión | ✅ | ✅ | ✅ | ✅ | ✅ | La pantalla de reservas lee las ventanas de tiempo |
+| GET | `/configuracion` | solo sesión | ✅ | ✅ | ✅ | ✅ | ✅ | Reservas lee los tiempos. El panel del ADMIN usa el catálogo en Configuración (#232) para editar reservas y cobro, consultar el historial y enlazar a Dragomonedas |
 | GET | `/configuracion/descuentos-atraso` | `asistencia.registrar` | ✅ | ✅ | ✅ | ❌ | ❌ | Lo usa la pantalla de asistencia |
 | PUT | `/configuracion` | `configuracion.editar` | ✅ | ✅ | ✅ | ❌ | ❌ | RN-16: el cajero y el mesero ajustan los tiempos de reserva desde su pantalla. **T2 deja de ser un bug.** Desde #25 valida los valores: enteros ≥ 0 y solo claves que existen (400). Solo las claves de reservas: las `puntos_*` (#164) y las del cobro (#230) responden 400 aunque las mande el ADMIN, porque tienen su propia ruta |
 | PUT | `/configuracion/cobro` | `configuracion.cobro` | ✅ | ❌ | ❌ | ❌ | ❌ | #230 (ADR-014): el modo de cobro de los juegos y el precio de la entrada |
