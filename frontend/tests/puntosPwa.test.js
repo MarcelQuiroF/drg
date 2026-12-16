@@ -3,7 +3,38 @@ import { access, readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 import telefonoServidor from '../../backend/src/utils/telefono.js';
-import { armarVista, consultarPuntos, esCelularBoliviano, normalizarTelefono } from '../puntos/logica.js';
+import {
+    armarVista,
+    consultarPuntos,
+    esCelularBoliviano,
+    normalizarTelefono,
+    consultaInicial,
+    telefonoParaGuardar
+} from '../puntos/logica.js';
+
+test('solo precarga y consulta un celular válido guardado sin separadores', () => {
+    assert.deepEqual(consultaInicial('61234567'), { telefono: '61234567', consultar: true });
+    for (const valor of [null, '', '51234567', '+59171234567', '7123 4567', 'texto']) {
+        assert.deepEqual(consultaInicial(valor), { telefono: '', consultar: false });
+    }
+});
+
+test('recuerda por defecto el celular consultado y permite olvidarlo', () => {
+    assert.equal(telefonoParaGuardar('71234567'), '71234567');
+    assert.equal(telefonoParaGuardar('71234567', false), null);
+    assert.equal(telefonoParaGuardar('71234567', true), '71234567');
+    assert.equal(telefonoParaGuardar('texto'), null);
+});
+
+test('la consulta conserva la espera indicada por la API sin reintentar', async () => {
+    let llamadas = 0;
+    const vista = await consultarPuntos('71234567', async () => {
+        llamadas++;
+        return new Response(null, { status: 429, headers: { 'Retry-After': '73' } });
+    });
+    assert.equal(llamadas, 1);
+    assert.equal(vista.espera, 73);
+});
 
 test('normaliza y valida los celulares igual que el backend', () => {
     const casos = [

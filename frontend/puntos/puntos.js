@@ -1,4 +1,12 @@
-import { armarVista, consultarPuntos, esCelularBoliviano, NOMBRE_PUNTOS, normalizarTelefono } from './logica.js';
+import {
+    armarVista,
+    consultaInicial,
+    consultarPuntos,
+    esCelularBoliviano,
+    NOMBRE_PUNTOS,
+    normalizarTelefono,
+    telefonoParaGuardar
+} from './logica.js';
 
 const formulario = document.querySelector('#consulta');
 const campo = document.querySelector('#telefono');
@@ -8,6 +16,7 @@ const saldo = document.querySelector('#saldo');
 const cantidad = document.querySelector('#cantidad');
 const accionesSaldo = document.querySelector('#acciones-saldo');
 const recordar = document.querySelector('#recordar');
+const etiquetaRecordar = document.querySelector('.recordar');
 const claveTelefono = 'drg.puntos.telefono';
 
 let telefonoConsultado;
@@ -19,19 +28,10 @@ document.querySelector('#nombre-puntos').textContent = NOMBRE_PUNTOS;
 document.querySelector('#unidad').textContent = NOMBRE_PUNTOS;
 botonConsultar.textContent = `Ver mis ${NOMBRE_PUNTOS}`;
 
-try {
-    const guardado = localStorage.getItem(claveTelefono);
-    if (esCelularBoliviano(guardado)) {
-        campo.value = guardado;
-        recordar.checked = true;
-    }
-} catch {
-    // La consulta funciona aunque el navegador bloquee el almacenamiento.
-}
-
-function guardarPreferencia() {
+function guardarPreferencia(telefono) {
+    recordar.checked = telefono !== null;
     try {
-        if (recordar.checked) localStorage.setItem(claveTelefono, telefonoConsultado);
+        if (recordar.checked) localStorage.setItem(claveTelefono, telefono);
         else localStorage.removeItem(claveTelefono);
     } catch {
         recordar.checked = false;
@@ -60,6 +60,7 @@ function mostrarVista(vista) {
         saldo.hidden = false;
         cantidad.textContent = String(vista.puntos);
         accionesSaldo.hidden = false;
+        etiquetaRecordar.hidden = false;
         recordar.focus();
     }
 }
@@ -75,6 +76,7 @@ formulario.addEventListener('submit', async (evento) => {
     }
 
     consultando = true;
+    accionesSaldo.hidden = true;
     campo.readOnly = true;
     actualizarBoton();
     mostrarVista({ mensaje: 'Consultando…' });
@@ -82,7 +84,9 @@ formulario.addEventListener('submit', async (evento) => {
     const vista = await consultarPuntos(telefono);
     if (vista.puntos !== undefined) {
         telefonoConsultado = telefono;
-        if (recordar.checked) guardarPreferencia();
+        guardarPreferencia(telefonoParaGuardar(telefono));
+    } else if (telefonoConsultado) {
+        accionesSaldo.hidden = false;
     }
     consultando = false;
     campo.readOnly = false;
@@ -90,9 +94,15 @@ formulario.addEventListener('submit', async (evento) => {
     actualizarBoton();
 });
 
-recordar.addEventListener('change', guardarPreferencia);
+recordar.addEventListener('change', () =>
+    guardarPreferencia(telefonoParaGuardar(telefonoConsultado, recordar.checked))
+);
 campo.addEventListener('input', () => campo.removeAttribute('aria-invalid'));
 document.querySelector('#otra-consulta').addEventListener('click', () => {
+    guardarPreferencia(null);
+    telefonoConsultado = null;
+    etiquetaRecordar.hidden = true;
+    if (Date.now() >= reintentarDesde) mostrarVista({});
     saldo.hidden = true;
     cantidad.textContent = '';
     accionesSaldo.hidden = true;
@@ -102,6 +112,19 @@ document.querySelector('#otra-consulta').addEventListener('click', () => {
 });
 
 actualizarBoton();
+
+let guardado;
+try {
+    guardado = localStorage.getItem(claveTelefono);
+} catch {
+    // La consulta funciona aunque el navegador bloquee el almacenamiento.
+}
+const inicio = consultaInicial(guardado);
+if (inicio.consultar) {
+    campo.value = inicio.telefono;
+    telefonoConsultado = inicio.telefono;
+    formulario.requestSubmit();
+}
 
 const instalacion = document.querySelector('#instalacion');
 const botonInstalar = document.querySelector('#instalar');
