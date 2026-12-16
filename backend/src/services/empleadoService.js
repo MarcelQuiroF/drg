@@ -11,6 +11,14 @@ function errorConEstado(status, mensaje) {
     return error;
 }
 
+// Sequelize solo identifica el campo duplicado si el detalle de PostgreSQL está en inglés.
+function manejarErrorDeEscritura(error) {
+    if (error.parent?.code === '23505' && error.parent.constraint === 'empleado_ci_key') {
+        throw errorConEstado(400, Empleado.getAttributes().ci.unique.msg);
+    }
+    throw error;
+}
+
 function validarRol(rol) {
     if (!ROLES.includes(rol)) {
         throw errorConEstado(400, `Rol inválido: "${rol ?? ''}". Los roles del sistema son ${ROLES.join(', ')}.`);
@@ -79,7 +87,7 @@ async function crearEmpleado(datos) {
         rol,
         direccion,
         activo: true
-    });
+    }).catch(manejarErrorDeEscritura);
 
     return sinContrasenia(nuevoEmpleado);
 }
@@ -139,7 +147,7 @@ async function actualizarEmpleado(id, datos) {
             empleado.contrasenia = contrasenia;
         }
 
-        await empleado.save({ transaction: t });
+        await empleado.save({ transaction: t }).catch(manejarErrorDeEscritura);
 
         // Agenda de horarios, si se envió (el borrado de los anteriores se revisa en #61)
         if (horarios && Array.isArray(horarios)) {

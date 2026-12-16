@@ -222,12 +222,33 @@ describe('CI, teléfono y correo (#60)', () => {
                 .post('/empleados')
                 .send({ nombre: 'Repetido', ci, contrasenia: 'x', rol: 'MESERO' });
             expect(res.status).toBe(400);
-            expect(res.body.message).toMatch(/ya está registrada/);
+            expect(res.body.message).toBe('Esta Cédula de Identidad (CI) ya está registrada');
         }
 
         const otro = await crear('MESERO');
         const edit = await admin.put(`/empleados/${otro.id}`).send(cuerpoDelFormulario(otro, { ci: ` ${emp.ci}` }));
         expect(edit.status).toBe(400);
+        expect(edit.body.message).toBe('Esta Cédula de Identidad (CI) ya está registrada');
+    });
+
+    test.each([
+        ['empleado_ci_key', 'Esta Cédula de Identidad (CI) ya está registrada'],
+        ['otra_restriccion', 'Error de validación de datos.']
+    ])('sin detalle de Sequelize, la respuesta depende de la restricción %s (#208)', async (constraint, mensaje) => {
+        const crearEmpleado = jest.spyOn(Empleado, 'create').mockRejectedValueOnce({
+            name: 'SequelizeUniqueConstraintError',
+            parent: { code: '23505', constraint },
+            errors: []
+        });
+        try {
+            const res = await admin
+                .post('/empleados')
+                .send({ nombre: 'Repetido', ci: '1234567', contrasenia: 'x', rol: 'MESERO' });
+            expect(res.status).toBe(400);
+            expect(res.body.message).toBe(mensaje);
+        } finally {
+            crearEmpleado.mockRestore();
+        }
     });
 
     test('un CI de solo espacios responde 400', async () => {

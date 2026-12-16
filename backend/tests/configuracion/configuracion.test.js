@@ -80,16 +80,16 @@ describe('Catálogo y base', () => {
             sequelize.query('UPDATE configuracion SET valor = :valor WHERE clave = :clave', {
                 replacements: { clave, valor }
             })
-        ).rejects.toThrow(/check constraint/);
+        ).rejects.toMatchObject({ parent: { code: '23514' } });
     });
 
     test('la base no deja cambiar el tipo del precio ni del modo', async () => {
         await expect(
             sequelize.query("UPDATE configuracion SET tipo = 'ENTERO', valor = '10' WHERE clave = 'precio_entrada'")
-        ).rejects.toThrow(/configuracion_precio_entrada_es_dinero/);
+        ).rejects.toMatchObject({ parent: { code: '23514', constraint: 'configuracion_precio_entrada_es_dinero' } });
         await expect(
             sequelize.query("UPDATE configuracion SET tipo = 'ENTERO', valor = '1' WHERE clave = 'modo_cobro_juegos'")
-        ).rejects.toThrow(/configuracion_modo_cobro_juegos/);
+        ).rejects.toMatchObject({ parent: { code: '23514', constraint: 'configuracion_modo_cobro_juegos' } });
     });
 });
 
