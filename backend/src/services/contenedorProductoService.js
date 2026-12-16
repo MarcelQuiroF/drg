@@ -14,6 +14,13 @@ const {
 const { bloquearDiaAbierto } = require('../utils/jornada');
 const { leerComentario, normalizarComentario } = require('../utils/comentario');
 
+async function comprobarDisponibilidad(id, t) {
+    const producto = await Producto.findByPk(id, { transaction: t, lock: t.LOCK.SHARE });
+    if (!producto) throw new Error('El producto no existe.');
+    if (producto.estado === false) throw errorConEstado(409, 'El producto está agotado.');
+    return producto;
+}
+
 // Todas las operaciones empiezan bloqueando la orden (bloquearOrden, #124): sin eso, pedidos
 // simultáneos del mismo producto perdían unidades y el total quedaba por debajo de lo pedido.
 async function agregarItem(datos) {
@@ -21,8 +28,7 @@ async function agregarItem(datos) {
         await bloquearDiaAbierto(t);
         await bloquearOrden(datos.orden_id, t);
 
-        const producto = await Producto.findByPk(datos.producto_id, { transaction: t });
-        if (!producto) throw new Error('El producto no existe.');
+        const producto = await comprobarDisponibilidad(datos.producto_id, t);
         const comentario = leerComentario(datos.comentario);
 
         // Con la orden bloqueada, esta búsqueda ve la línea que haya creado un pedido anterior:
@@ -157,6 +163,7 @@ async function actualizarItem(id, datos) {
             if (!Number.isInteger(cantidad) || cantidad < 1 || cantidad > 2_147_483_647) {
                 throw errorConEstado(400, 'La cantidad debe ser un número entero positivo válido.');
             }
+            if (cantidad > item.cantidad) await comprobarDisponibilidad(item.producto_id, t);
             if (cantidad !== item.cantidad) cambios.cantidad_recibido = calcularCantidadRecibida(item, cantidad);
             // #36: no por debajo de las unidades ya pagadas en la cuenta por ítems
             await comprobarUnidadesPagadas(item, cantidad, t);

@@ -74,10 +74,9 @@ async function eliminarProducto(id) {
     return true;
 }
 
-async function toggleEstado(id) {
-    const producto = await Producto.findByPk(id);
-    if (!producto) return null;
-    return await producto.update({ activado: !producto.activado });
+async function fijarDisponibilidad(id, disponible) {
+    const [, productos] = await Producto.update({ estado: disponible }, { where: { id }, returning: true });
+    return productos[0];
 }
 
 module.exports = {
@@ -86,5 +85,5 @@ module.exports = {
     obtenerProductoPorId,
     actualizarProducto,
     eliminarProducto,
-    toggleEstado
+    fijarDisponibilidad
 };

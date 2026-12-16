@@ -10,6 +10,7 @@ router.get('/', requierePermiso('catalogo.ver'), productoController.listar);
 router.get('/:id', requierePermiso('catalogo.ver'), productoController.obtenerPorId);
 router.post('/', requierePermiso('catalogo.gestionar'), productoController.crear);
 router.put('/:id', requierePermiso('catalogo.gestionar'), productoController.actualizar);
+router.put('/:id/disponibilidad', requierePermiso('productos.disponibilidad'), productoController.fijarDisponibilidad);
 router.delete('/:id', requierePermiso('catalogo.gestionar'), productoController.eliminar);
 
 module.exports = router;

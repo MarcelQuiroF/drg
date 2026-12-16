@@ -1,5 +1,5 @@
 import { authFetch } from '../api.js';
-import { escaparHTML, rutaImagen } from '../utils.js';
+import { escaparHTML, rutaImagen, mostrarNotificacion } from '../utils.js';
 import { pintarEtiquetaTamano, textoOpcionTamano, textoPrecio, colorSeguro } from '../tamanos.js';
 import {
     DIFICULTADES,
@@ -214,6 +214,31 @@ const renderInventory = () => {
         img.onerror = () => {
             img.src = imgDefault;
         };
+
+        const boton = clon.querySelector('.btn-disponibilidad');
+        if (item.type === 'producto') {
+            const agotado = item.estado === false;
+            boton.hidden = false;
+            boton.textContent = agotado ? 'Agotado · Reponer' : 'Marcar agotado';
+            boton.onclick = async (evento) => {
+                evento.stopPropagation();
+                boton.disabled = true;
+                try {
+                    const res = await authFetch(`/productos/${item.id}/disponibilidad`, {
+                        method: 'PUT',
+                        body: JSON.stringify({ disponible: agotado })
+                    });
+                    if (!res.ok) throw new Error();
+                    await loadInventory();
+                } catch {
+                    mostrarNotificacion('Error', 'No se pudo cambiar la disponibilidad del producto.');
+                } finally {
+                    boton.disabled = false;
+                }
+            };
+        } else {
+            boton.remove();
+        }
 
         const btnToggle = clon.querySelector('.btn-toggle-status');
         if (btnToggle) {

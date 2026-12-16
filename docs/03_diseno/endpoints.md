@@ -465,6 +465,13 @@ Gestión del catálogo de comidas, bebidas y consumibles del establecimiento. Re
 
 
 
+### Marcar o desmarcar un producto agotado (#53, RF-33)
+
+* `PUT /api/v1/productos/:id/disponibilidad` requiere `productos.disponibilidad` (solo ADMIN).
+* Cuerpo `{ "disponible": false }` para marcarlo agotado o `true` para reponerlo. Devuelve el producto actualizado (200). Cambia `estado` sin modificar `activado`.
+* Responde 400 si falta el booleano, 403 sin permiso y 404 si el producto no existe.
+* El POS omite los agotados. Agregarlos a una orden o aumentar su cantidad devuelve 409, también en pedidos por lote (`PRODUCTO_AGOTADO`).
+
 ---
 
 ## 5. Módulo de Juegos (`/api/v1/juegos`)
@@ -2403,10 +2410,11 @@ Los juegos y el menú que muestra la landing de la página web (ADR-013). Es una
   "juegos": [{ "nombre": "Pandemic", "imagen": "/img/pandemic.webp", "jugadores_min": 2, "jugadores_max": 4,
                "tiempo_min": 45, "tiempo_max": 60, "dificultad": "MEDIO_DIFICIL", "edad_minima": 8,
                "generos": ["Cooperativo"], "descripcion": "…" }],
-  "menu": [{ "categoria": "Pizzas", "nombre": "Draco clásica", "descripcion": "…", "precio": "50.00" }]
+  "menu": [{ "categoria": "Pizzas", "nombre": "Draco clásica", "descripcion": "…", "precio": "50.00", "disponible": true }]
 }
 ```
   * `juegos` va ordenado por nombre. `tiempo_min` es la duración mínima de la partida (puede ser `null`) y `tiempo_max` es `tiempo_partida`. `dificultad` es `FACIL`, `MEDIO`, `MEDIO_DIFICIL`, `DIFICIL` o `null` (por confirmar). `edad_minima`, `descripcion` e `imagen` pueden ser `null`. `generos` son los nombres de sus categorías, por orden alfabético (lista vacía si no tiene).
+  * Los productos activos agotados siguen en el menú con `disponible: false`.
   * `menu` va ordenado por categoría y nombre; los productos sin categoría van al final con `categoria: null`. Si un producto tuviera varias categorías se usa la primera por orden alfabético. `precio` es texto con dos decimales, como en el resto de la API.
 * **Caché:** `Cache-Control: public, max-age=300` y `ETag`. Con `If-None-Match` igual responde **304** sin cuerpo. Un cambio en el catálogo tarda hasta 5 minutos en verse. (La consulta del saldo sigue con `no-store`.)
 * **CORS (solo en esta ruta):** acepta únicamente los orígenes de `LANDING_ORIGINS` (mismas reglas que `CORS_ORIGINS`: esquema, servidor y puerto, sin ruta ni `*`). Solo `GET` y `HEAD`, sin credenciales, con `Vary: Origin`. Un origen que no está en la lista no recibe cabeceras CORS. El resto de la API **no** acepta el origen de la landing. Además responde `Cross-Origin-Resource-Policy: cross-origin`, porque helmet pone `same-origin` en toda la API y la landing, que es otro origen, tiene que poder leerla.

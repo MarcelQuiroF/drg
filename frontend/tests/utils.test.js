@@ -2,7 +2,15 @@
 // sin dependencias: `npm run test:frontend` desde la raíz (también corre en el CI).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { escaparHTML, urlSegura } from '../js/utils.js';
+import { escaparHTML, urlSegura, productoDisponible } from '../js/utils.js';
+
+test('solo se ofrecen productos activos que no estén agotados', () => {
+    for (const activado of [true, false]) {
+        for (const estado of [true, false]) {
+            assert.equal(productoDisponible({ activado, estado }), activado && estado);
+        }
+    }
+});
 
 test('escaparHTML convierte los cinco caracteres especiales de HTML', () => {
     assert.equal(

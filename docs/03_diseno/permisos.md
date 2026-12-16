@@ -41,6 +41,7 @@ Las rutas no se protegen por **rol**, sino por **permiso** (ADR-008): cada ruta 
 | Permiso | Qué permite | CAJERO | MESERO | COCINA | CAFETERIA | PWA (`pedidos`) |
 |---------|-------------|:------:|:------:|:------:|:---------:|:---------------:|
 | `catalogo.ver` | Ver productos | ✅ | ✅ | ❌ | ❌ | ✅ |
+| `productos.disponibilidad` | Marcar y desmarcar productos agotados | ❌ | ❌ | ❌ | ❌ | ❌ |
 | `catalogo.gestionar` | Crear, editar y borrar productos, juegos y categorías, y crear, editar y desactivar tamaños de juego | ❌ | ❌ | ❌ | ❌ | ❌ |
 | `espacio.ver` | Ver pisos y mesas | ✅ | ✅ | ❌ | ❌ | ✅ |
 | `espacio.gestionar` | Crear, editar y borrar pisos y mesas | ❌ | ❌ | ❌ | ❌ | ❌ |
@@ -80,7 +81,7 @@ Las rutas no se protegen por **rol**, sino por **permiso** (ADR-008): cada ruta 
 
 Los cuatro permisos `puntos.*` (Dragomonedas) entraron juntos en #164, aunque `puntos.carga_masiva` y `puntos.ver` los usan rutas de issues posteriores del plan de puntos (la carga masiva y las pantallas del administrador). ⚠ `puntos.carga_masiva`: tenerlo no alcanza; el cajero la usa solo si el administrador la habilitó (`puntos_carga_masiva_cajero`), y eso lo revisa el servicio dentro de su transacción, no un middleware. Que el mesero no la tenga es un valor de prueba.
 
-**Permisos previstos** por el backlog (se agregan al catálogo cuando se implementen): `productos.disponibilidad` (pendiente de P-12, #53) y `permisos.gestionar` (solo ADMIN, fijo, #87).
+**Permisos previstos** por el backlog (se agregan al catálogo cuando se implementen): `permisos.gestionar` (solo ADMIN, fijo, #87).
 
 ### Alcance de sesión (#200)
 
@@ -128,6 +129,7 @@ La columna **Permiso** dice qué permiso pide la ruta (ver el catálogo): `🌐 
 | GET | `/productos/:id` | `catalogo.ver` | ✅ | ✅ | ✅ | ❌ | ❌ | |
 | POST | `/productos` | `catalogo.gestionar` | ✅ | ❌ | ❌ | ❌ | ❌ | Sin la revisión a mano del controlador desde #25 |
 | PUT | `/productos/:id` | `catalogo.gestionar` | ✅ | ❌ | ❌ | ❌ | ❌ | Ídem |
+| PUT | `/productos/:id/disponibilidad` | `productos.disponibilidad` | ✅ | ❌ | ❌ | ❌ | ❌ | RF-33 |
 | DELETE | `/productos/:id` | `catalogo.gestionar` | ✅ | ❌ | ❌ | ❌ | ❌ | Ídem |
 | GET | `/juegos` | 🌐 público | 🌐 | 🌐 | 🌐 | 🌐 | 🌐 | Catálogo de clientes. Qué juegos mostrar: P-18 (#58) |
 | GET | `/juegos/:id` | 🌐 público | 🌐 | 🌐 | 🌐 | 🌐 | 🌐 | |
@@ -303,7 +305,7 @@ Antes de #25 las rutas se protegían por rol con `authorize([...])` y algunas no
 |-----------------------------|---------|:-----:|:------:|:------:|--------|
 | `PUT /categorias/:id` (#56) | `catalogo.gestionar` | ✅ | ❌ | ❌ | RF-35 |
 | `PUT /ordenes-juegos/:id` (#42) | `ordenes.tomar` | ✅ | ✅ | ✅ | Igual que el resto de los ítems |
-| Marcar un producto agotado (#53) | `productos.disponibilidad` | ✅ | ⚠ | ⚠ | Pendiente (P-12) |
+| Marcar un producto agotado (#53) | `productos.disponibilidad` | ✅ | ❌ | ❌ | RF-33 |
 | Reporte mensual de atrasos (#62) | `reportes.ver` | ✅ | ❌ | ❌ | RF-45 |
 | Operaciones por empleado (#47) | `reportes.ver` | ✅ | ❌ | ❌ | RF-50 |
 

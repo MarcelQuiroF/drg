@@ -35,6 +35,7 @@ function itemDelMenu(producto) {
         // alfabético para que el resultado no cambie de una consulta a otra. Sin categoría: null.
         categoria: nombresDe(producto)[0] ?? null,
         nombre: producto.nombre,
+        disponible: producto.estado !== false,
         descripcion: producto.descripcion,
         // DECIMAL llega como texto ("50.00"): así no pierde decimales y la landing decide cómo mostrarlo
         precio: producto.precio
