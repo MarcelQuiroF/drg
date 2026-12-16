@@ -108,7 +108,12 @@ async function leerCuenta(orden, transaction) {
         pendientes: Math.max(0, item.cantidad - (pagadas[item.id] || 0))
     });
     const lineasProducto = productos.map((p) => linea(p, pagadasProducto, p.Producto?.nombre || 'Producto'));
-    const lineasJuego = juegos.map((j) => linea(j, pagadasJuego, j.Juego?.nombre || 'Juego'));
+    // La entrada por persona (#231) es una línea de juegos sin juego: se muestra como "Entrada", con
+    // una unidad por persona, y cada quien paga la suya como cualquier ítem
+    const lineasJuego = juegos.map((j) => ({
+        ...linea(j, pagadasJuego, j.tipo === 'ENTRADA' ? 'Entrada' : j.Juego?.nombre || 'Juego'),
+        tipo: j.tipo
+    }));
 
     const subtotal = [...lineasProducto, ...lineasJuego].reduce((s, l) => s + l.precio * l.cantidad, 0);
     const total = aCentavos(orden.total);
@@ -222,6 +227,7 @@ function cuentaComoJSON(cuenta) {
     const linea = (l) => ({
         id: l.id,
         nombre: l.nombre,
+        ...(l.tipo ? { tipo: l.tipo } : {}),
         precio_unitario: aBs(l.precio),
         cantidad: l.cantidad,
         pagadas: l.pagadas,

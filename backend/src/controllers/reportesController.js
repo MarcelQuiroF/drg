@@ -57,7 +57,7 @@ async function obtenerDatosDashboard(req, res, next) {
                 where: deLasCobradas
             }),
             ContenedorJuego.findAll({
-                attributes: ['orden_id', 'cantidad', 'precio_unitario'],
+                attributes: ['orden_id', 'tipo', 'cantidad', 'precio_unitario'],
                 include: [{ model: Juego, attributes: ['nombre'], paranoid: false }],
                 where: deLasCobradas
             }),
@@ -86,21 +86,37 @@ async function obtenerDatosDashboard(req, res, next) {
             items.forEach((item) => {
                 bruto[item.orden_id] ??= { comida: 0, juegos: 0 };
                 bruto[item.orden_id][tipo] += parseFloat(item.precio_unitario) * item.cantidad;
+                if (!ranking) return;
                 const nombre = item[modelo]?.nombre || 'Desconocido';
                 ranking[nombre] = (ranking[nombre] || 0) + item.cantidad;
             });
         sumar(productosVendidos, 'comida', rankingComida, 'Producto');
-        sumar(juegosPrestados, 'juegos', rankingJuegos, 'Juego');
+        // La entrada por persona (#231) suma en los ingresos de juegos, pero no es un juego prestado:
+        // fuera del ranking (antes de separarla saldría como "Desconocido")
+        const prestamos = juegosPrestados.filter((j) => j.tipo !== 'ENTRADA');
+        const entradas = juegosPrestados.filter((j) => j.tipo === 'ENTRADA');
+        sumar(prestamos, 'juegos', rankingJuegos, 'Juego');
+        sumar(entradas, 'juegos', null);
+        const brutoEntradas = {};
+        let personasConEntrada = 0;
+        entradas.forEach((e) => {
+            brutoEntradas[e.orden_id] = (brutoEntradas[e.orden_id] || 0) + parseFloat(e.precio_unitario) * e.cantidad;
+            personasConEntrada += e.cantidad;
+        });
 
-        // 3. Distribución: lo pagado de cada orden, repartido según lo que valía cada tipo
+        // 3. Distribución: lo pagado de cada orden, repartido según lo que valía cada tipo. Las entradas
+        //    se reparten igual (su parte de lo pagado): así, con un descuento, "Entradas" muestra lo que
+        //    de verdad se cobró por ellas y nunca supera los ingresos de juegos
         let ingresosComida = 0;
         let ingresosJuegos = 0;
+        let ingresosEntradas = 0;
         for (const id of ids) {
             const pagado = pagadoPorOrden[id] || 0;
             const { comida = 0, juegos = 0 } = bruto[id] || {};
             if (comida + juegos === 0) continue;
             ingresosComida += (pagado * comida) / (comida + juegos);
             ingresosJuegos += (pagado * juegos) / (comida + juegos);
+            ingresosEntradas += (pagado * (brutoEntradas[id] || 0)) / (comida + juegos);
         }
 
         // 4. Gráficas por día de cobro
@@ -131,6 +147,8 @@ async function obtenerDatosDashboard(req, res, next) {
                 dias
             },
             distribucion: { comida: redondear(ingresosComida), juegos: redondear(ingresosJuegos) },
+            // #231: personas con entrada y lo cobrado por ellas (ya incluido en distribucion.juegos)
+            entradas: { personas: personasConEntrada, monto: redondear(ingresosEntradas) },
             graficas: {
                 etiquetas,
                 ingresos: etiquetas.map((d) => redondear(porDia[d].ingresos)),
