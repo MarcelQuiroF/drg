@@ -60,6 +60,12 @@ async function crearOrden(mesaId, usuarioId) {
             ['modo_cobro_juegos', 'precio_entrada'],
             { transaction: t }
         );
+
+        // #250 (D8 de #244): la llegada se marca antes de crear la orden para que la orden nazca con
+        // su reserva, en el mismo INSERT. Va en esta transacción: si algo falla, ni la reserva queda
+        // en LLEGO ni la orden existe.
+        const reserva = await registrarLlegadaAutomatica(mesa.id, t);
+
         const nuevaOrden = await Orden.create(
             {
                 mesa_id: mesa.id,
@@ -67,14 +73,13 @@ async function crearOrden(mesaId, usuarioId) {
                 finalizado: false,
                 modo_juegos: modo,
                 // NULL si empezó por tamaño: así se sabe que no puede pasar a entrada (D7)
-                precio_entrada: modo === 'ENTRADA' ? configuracionService.centavosATexto(centavosEntrada) : null
+                precio_entrada: modo === 'ENTRADA' ? configuracionService.centavosATexto(centavosEntrada) : null,
+                reserva_id: reserva ? reserva.id : null
             },
             { transaction: t }
         );
 
         await mesa.update({ estado: 1 }, { transaction: t });
-
-        await registrarLlegadaAutomatica(mesa.id, t);
 
         return nuevaOrden;
     });
@@ -105,9 +110,17 @@ async function listarOrdenes(filtros = {}) {
     });
 }
 
+// Lo que se muestra de la reserva de una orden: cuándo era, para cuántos y de qué cliente
+const RESERVA_DE_ORDEN = ['id', 'hora', 'estado', 'cantidad_personas', 'cliente_id'];
+
 async function obtenerOrdenPorId(id) {
     return await Orden.findByPk(id, {
-        include: [{ model: Mesa }]
+        include: [
+            { model: Mesa },
+            // #250: de qué reserva vino (null si no vino de una o si la orden es de antes del cambio).
+            // paranoid: false para que el dato no desaparezca si algún día se borra la reserva.
+            { model: Reserva, attributes: RESERVA_DE_ORDEN, paranoid: false }
+        ]
     });
 }
 
@@ -440,6 +453,12 @@ async function removerDescuento(ordenId, descuentoId) {
 // Todas las consultas usan la transacción de crearOrden: si una pidiera otra conexión al pool
 // mientras la mesa está bloqueada, con varios pedidos esperando el bloqueo el pool se agota
 // y la transacción que tiene el bloqueo no termina nunca (#45).
+//
+// Devuelve la reserva que pasó a LLEGO (o null) para que la orden la guarde (#250). La reserva se lee
+// con bloqueo (FOR UPDATE), después de la mesa: si en ese instante alguien la cancela o la edita, una
+// de las dos peticiones espera a la otra y PostgreSQL vuelve a mirar el estado; así la orden nunca
+// guarda una reserva que ya no estaba PENDIENTE. Antes el UPDATE ya bloqueaba la misma fila después de
+// la mesa: el orden de los bloqueos no cambia.
 async function registrarLlegadaAutomatica(mesaId, transaction) {
     const { ventana_llegada: ventanaAnticipacionMins, minutos_tolerancia: toleranciaRetrasoMins } =
         await configuracionService.leer(['ventana_llegada', 'minutos_tolerancia'], { transaction });
@@ -457,13 +476,15 @@ async function registrarLlegadaAutomatica(mesaId, transaction) {
                 ]
             }
         },
-        transaction
+        transaction,
+        lock: transaction.LOCK.UPDATE
     });
 
     if (reserva) {
         await reserva.update({ estado: 'LLEGO' }, { transaction });
         console.log(`[Sistema] Reserva ${reserva.id} detectada. Estado: LLEGÓ.`);
     }
+    return reserva;
 }
 
 async function actualizarNotasDeOrden(ordenId, nuevasNotas) {
