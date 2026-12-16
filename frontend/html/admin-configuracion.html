@@ -1,0 +1,42 @@
+<header class="main-header">
+    <h1>Configuración</h1>
+</header>
+
+<div class="contenido" id="admin-configuracion">
+    <p id="estado-catalogo" role="status">Cargando configuración…</p>
+    <div class="formularios-configuracion">
+        <section>
+            <h2>Reservas</h2>
+            <form id="config-reservas">
+                <fieldset disabled>
+                    <button class="btn-add" type="submit">Guardar reservas</button>
+                </fieldset>
+                <p role="status"></p>
+            </form>
+        </section>
+        <section>
+            <h2>Cobro de juegos</h2>
+            <p>Las órdenes abiertas siguen con el modo y el precio con que empezaron</p>
+            <form id="config-cobro">
+                <fieldset disabled>
+                    <button class="btn-add" type="submit">Guardar cobro</button>
+                </fieldset>
+                <p role="status"></p>
+            </form>
+        </section>
+    </div>
+    <section>
+        <h2>Dragomonedas</h2>
+        <a href="../html/admin-puntos.html" id="abrir-puntos">Configurar Dragomonedas <i class="fa-solid fa-arrow-right"></i></a>
+    </section>
+    <section>
+        <h2>Historial</h2>
+        <p role="status" id="estado-historial">Cargando historial…</p>
+        <div class="tabla-descuentos-contenedor">
+            <table class="tabla-descuentos" aria-label="Últimos 50 cambios de configuración">
+                <thead><tr><th>Fecha y hora (Bolivia)</th><th>Empleado</th><th>Configuración</th><th>Antes</th><th>Después</th></tr></thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </section>
+</div>
