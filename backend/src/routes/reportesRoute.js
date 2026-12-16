@@ -5,6 +5,7 @@ const { authenticate } = require('../middlewares/authMiddleware');
 const { requierePermiso } = require('../middlewares/permisoMiddleware');
 
 router.use(authenticate);
+router.get('/asistencias', requierePermiso('reportes.ver'), reportesController.obtenerAsistencias);
 
 router.get('/dashboard', requierePermiso('reportes.ver'), reportesController.obtenerDatosDashboard);
 

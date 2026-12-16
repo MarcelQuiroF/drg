@@ -33,7 +33,7 @@ const CATALOGO = Object.freeze({
     'asistencia.registrar': 'Ver la asistencia del día y registrar llegadas',
     'asistencia.aprobar': 'Aprobar o anular asistencias (con firma)',
     'empleados.gestionar': 'Crear y editar empleados y horarios',
-    'reportes.ver': 'Ver el dashboard',
+    'reportes.ver': 'Ver el dashboard y el reporte mensual de asistencias',
     'configuracion.editar': 'Cambiar los tiempos de reserva y otros valores',
     // #230 (ADR-014): no está en ningún rol, solo el ADMIN
     'configuracion.cobro':

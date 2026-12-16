@@ -61,7 +61,7 @@ Las rutas no se protegen por **rol**, sino por **permiso** (ADR-008): cada ruta 
 | `asistencia.registrar` | Ver la asistencia del día y registrar llegadas | ✅ | ✅ | ❌ | ❌ | ❌ |
 | `asistencia.aprobar` | Aprobar o anular asistencias (con firma) | ✅ | ❌ ⚠ | ❌ | ❌ | ❌ |
 | `empleados.gestionar` | Crear y editar empleados y horarios | ❌ | ❌ | ❌ | ❌ | ❌ |
-| `reportes.ver` | Ver el dashboard | ❌ | ❌ | ❌ | ❌ | ❌ |
+| `reportes.ver` | Ver el dashboard y el reporte mensual de asistencias | ❌ | ❌ | ❌ | ❌ | ❌ |
 | `configuracion.editar` | Cambiar los tiempos de reserva y otros valores | ✅ | ✅ | ❌ | ❌ | ❌ |
 | `configuracion.cobro` | Cambiar cómo se cobran los juegos y el precio de la entrada, y ver el historial de la configuración | ❌ | ❌ | ❌ | ❌ | ❌ |
 | `importacion.usar` | Importar desde Excel y descargar las plantillas | ❌ | ❌ | ❌ | ❌ | ❌ |
@@ -251,6 +251,7 @@ Desde #36 no existe el módulo `/pagos` (`GET`, `POST /pagos` y `DELETE /pagos/:
 
 | Método | Ruta | Permiso | ADMIN | CAJERO | MESERO | COCINA | CAFETERIA | Notas |
 |--------|------|---------|:-----:|:------:|:------:|:------:|:---------:|-------|
+| GET | `/reportes/asistencias` | `reportes.ver` | ✅ | ❌ | ❌ | ❌ | ❌ | RF-45 |
 | GET | `/reportes/dashboard` | `reportes.ver` | ✅ | ❌ | ❌ | ❌ | ❌ | RF-51 |
 | GET | `/descuentos` | `descuentos.controlar` | ✅ | ❌ | ❌ | ❌ | ❌ | RF-49: control de los descuentos, que no tienen tope ni autorización (RN-06, #39) |
 | GET | `/configuracion` | solo sesión | ✅ | ✅ | ✅ | ✅ | ✅ | Reservas lee los tiempos. El panel del ADMIN usa el catálogo en Configuración (#232) para editar reservas y cobro, consultar el historial y enlazar a Dragomonedas |
@@ -306,7 +307,6 @@ Antes de #25 las rutas se protegían por rol con `authorize([...])` y algunas no
 | `PUT /categorias/:id` (#56) | `catalogo.gestionar` | ✅ | ❌ | ❌ | RF-35 |
 | `PUT /ordenes-juegos/:id` (#42) | `ordenes.tomar` | ✅ | ✅ | ✅ | Igual que el resto de los ítems |
 | Marcar un producto agotado (#53) | `productos.disponibilidad` | ✅ | ❌ | ❌ | RF-33 |
-| Reporte mensual de atrasos (#62) | `reportes.ver` | ✅ | ❌ | ❌ | RF-45 |
 | Operaciones por empleado (#47) | `reportes.ver` | ✅ | ❌ | ❌ | RF-50 |
 
 ## Cómo se mantiene esta matriz
