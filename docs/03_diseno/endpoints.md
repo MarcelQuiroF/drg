@@ -885,7 +885,7 @@ Desde #36 hay **un solo flujo de cobro** (RF-18, RF-20, RN-07, RN-14). Reemplaza
 
 * **Un cobro** es lo que paga **una persona**: una línea `EFECTIVO`, una `QR` o las dos (pago mixto). Puede pagar **todo lo que falta**, **un monto** o **sus ítems** (las unidades que consumió).
 * **Lo que falta** = total − pagado. La orden queda **cobrada** (`finalizado`, `cobrada_en`, la mesa se libera) cuando lo que falta es **≤ 0.50 Bs** (RN-07). Es la única tolerancia del sistema. Si no, queda **pagada parcialmente** y la mesa sigue ocupada.
-* **Por ítems**, lo que paga la persona (a cobrar) lo calcula el servidor: el valor de sus unidades (`precio_unitario × cantidad`) con el mismo % de descuento que tiene la orden (`total / subtotal`), redondeado al centavo y como máximo lo que falta. ⚠ Reparto proporcional: valor de prueba hasta el 10/12 (P-02). Si elige **todas** las unidades que quedan sin pagar, paga exactamente lo que falta (absorbe los centavos del redondeo y lo que otros pagaron por monto). Se acepta pagar entre `a cobrar − 0.50` y `a cobrar`. Cada unidad queda asociada al cobro que la cubrió y no se cobra dos veces.
+* **Por ítems**, lo que paga la persona (a cobrar) lo calcula el servidor: el valor **neto** de sus unidades (`precio_unitario × cantidad`, menos su parte del descuento propio de la línea, #248) con el mismo % de descuento general que tiene la orden (`total / subtotal neto`), redondeado al centavo y como máximo lo que falta. Sin descuentos por ítem, el neto es el subtotal y el resultado es el de antes. ⚠ Reparto proporcional: valor de prueba hasta el 10/12 (P-02). Si elige **todas** las unidades que quedan sin pagar, paga exactamente lo que falta (absorbe los centavos del redondeo y lo que otros pagaron por monto). Se acepta pagar entre `a cobrar − 0.50` y `a cobrar`. Cada unidad queda asociada al cobro que la cubrió y no se cobra dos veces.
 * **Nada por encima de lo que corresponde:** la suma de los pagos nunca supera el a cobrar (todo lo que falta, o lo de los ítems). Un **QR mayor se rechaza** (RN-14: la diferencia se devuelve aparte). En efectivo, el POS registra solo lo que corresponde y muestra el **vuelto** (RF-20), que no se guarda. Así lo pagado nunca supera el total.
 * **Día abierto:** cobrar, cerrar sin pago y anular exigen el día abierto (`409 DIA_CERRADO`, #34). Bloqueos, siempre en este orden: jornada (`FOR SHARE`) → orden (`FOR UPDATE`) → mesa.
 * **Montos:** números, como en el dashboard. En los pedidos, `monto` puede ser número o texto numérico, mayor a 0 y con hasta 2 decimales; `tipo` no distingue mayúsculas.
@@ -895,6 +895,7 @@ Desde #36 hay **un solo flujo de cobro** (RF-18, RF-20, RN-07, RN-14). Reemplaza
 * **Ruta:** `GET /api/v1/ordenes/:id/cuenta` (permiso `ordenes.ver`)
 * **Selección (opcional):** `?productos=31:1,32:2&juegos=7:1` (línea de la orden `:` unidades) agrega `seleccion.a_cobrar`: lo que paga esa selección. Solo lee; el POS lo pide cada vez que cambia la selección, así el único que calcula dinero es el servidor (P10).
 * **Respuesta Exitosa (200 OK):** `estado` es `ABIERTA` (sin cobros), `PARCIAL` o `COBRADA`. `productos` y `juegos` son las líneas de la orden (`id` de `contenedor_producto` / `contenedor_juego`) con sus unidades `pagadas` y `pendientes`; `cobros`, los cobros activos. Cada línea de `juegos` trae `tipo`: `PRESTAMO` (un juego, con su nombre) o `ENTRADA` (la entrada por persona, con nombre `"Entrada"` y una unidad por persona, #231). Cada persona paga su entrada como cualquier ítem: con 4 entradas de 10.00 y un 10 % de descuento, una entrada cobra 9.00.
+* **Descuentos (#248):** `descuentos` sigue siendo `subtotal − total` (todo lo descontado). `lista_descuentos` trae cada descuento vigente: `tipo` (`MONTO` o `PORCENTAJE`), `valor`, `motivo`, `item` (`null` si es de toda la cuenta, o `{ "tipo": "producto" | "juego", "id" }` con la línea) y `descontado` (los Bs que de verdad descontó). Una línea con descuento propio trae además `descuento` (Bs); las demás no traen el campo. Con 2 cafés de 10, un juego de 15 con 5 Bs propios y 10 % general: total 27.00, y en la cuenta por ítems el juego y cada café pagan 9.00.
 ```json
 {
   "orden_id": 12, "mesa_id": 3, "estado": "PARCIAL",
@@ -976,7 +977,7 @@ Con pagos parciales, las operaciones que bajan el total se comprueban en un solo
 ### Aplicar Descuento a una Orden
 * **Ruta:** `POST /api/v1/ordenes/:id/descuento`
 * **Acceso:** `ADMIN`, `CAJERO`, `MESERO` (permiso `ordenes.descontar`; RN-06: sin tope ni autorización)
-* **Cuerpo de la Solicitud (JSON):** un monto en Bs **o** un porcentaje del subtotal, y el motivo.
+* **Cuerpo de la Solicitud (JSON):** un monto en Bs **o** un porcentaje, y el motivo. Opcionales: `item` (descuento de una línea, #248) y `clave` (idempotencia, #248).
   ```json
   {
     "monto": 11,
@@ -986,19 +987,39 @@ Con pagos parciales, las operaciones que bajan el total se comprueban en un solo
   ```json
   { "porcentaje": 10, "comentario": "Cliente frecuente" }
   ```
+  ```json
+  {
+    "monto": 5,
+    "comentario": "Canje de Dragomonedas",
+    "item": { "tipo": "juego", "id": 7 },
+    "clave": "3f1c2a8e-5b7d-4c1e-9a2f-6d8e0b4c7a19"
+  }
+  ```
+* **Valor:** `monto` mayor a 0 con hasta 2 decimales, o `porcentaje` entero de 1 a 100 (`400` si no; antes un 12.5 % o un 150 % fallaban recién al guardar).
+* **Cálculo único del total (#248, D2):** primero cada descuento por ítem baja **su línea** (un monto, o un porcentaje del valor de la línea), nunca por debajo de 0. Después los descuentos generales se aplican sobre el **subtotal neto** (la suma de las líneas ya con sus descuentos propios): un porcentaje general se calcula sobre ese neto. El total nunca baja de 0. Sin descuentos por ítem, el total es el de siempre. La mitad de un centavo se redondea hacia abajo en el descuento (como pasaba al redondear el total).
+* **Descuento por ítem** (`item`: `{ "tipo": "producto" | "juego", "id" }`, el `id` de `contenedor_producto` o `contenedor_juego`; la entrada por persona es una línea de juegos). Reglas (D3, valores de prueba aprobados por Marcelo el 16/12/2026):
+  * No puede superar lo que le queda a su línea (su valor menos sus otros descuentos propios): `409 DESCUENTO_SUPERA_ITEM` con `descuento_bs` y `queda_item`, sin opción de confirmar.
+  * No se pone en una línea con unidades ya pagadas en la cuenta por ítems: `409 ITEM_PAGADO` (cambiaría lo que debía pagar alguien que ya pagó).
+  * Con varias unidades, el descuento se reparte entre todas en la cuenta por ítems.
+  * La línea ya no se quita, ni se baja su cantidad o sus personas por debajo de su descuento (`409 ITEM_CON_DESCUENTO`), y un producto igual pedido después va en una línea nueva (ver el módulo de productos en órdenes).
+* **Clave (`clave`, opcional, H2 de #244):** un UUID que el POS genera al abrir el diálogo y reusa en cada reintento. Si la respuesta se pierde y el pedido vuelve con la misma clave y lo mismo (orden, valor, motivo e ítem, del mismo empleado), no se crea otro descuento: responde `200` con `"repetido": true` y el descuento ya guardado (aunque después se haya quitado). La misma clave con otra cosa responde `409 CLAVE_USADA`. Sin clave, cada pedido crea un descuento, como antes. La base no deja dos descuentos con la misma clave (índice único).
 * **Motivo obligatorio** (RN-06, #39): `comentario` sin espacios en los bordes, de 1 a 255 caracteres.
 * **Quién lo aplicó** se guarda en `descuento.empleado_id`, a partir de la sesión (lo que mande el navegador no cuenta).
-* **Aviso si supera lo que queda por pagar** (#39): si el descuento en Bs (el monto, o el porcentaje del subtotal) es **mayor** que el total actual de la orden, la orden quedaría en 0. El servidor no aplica nada y responde `409` con `"codigo": "DESCUENTO_SUPERA_TOTAL"`, `descuento_bs` y `por_pagar`. Para aplicarlo igual, se repite el pedido con `"confirmar": true`. Un descuento igual al total (100 %) no avisa.
+* **Aviso si supera lo que queda por pagar** (#39): si el descuento en Bs (el monto, o el porcentaje del subtotal neto) es **mayor** que el total actual de la orden (con un descuento por ítem: si dejaría el total por debajo de 0), la orden quedaría en 0. El servidor no aplica nada y responde `409` con `"codigo": "DESCUENTO_SUPERA_TOTAL"`, `descuento_bs` y `por_pagar`. Para aplicarlo igual, se repite el pedido con `"confirmar": true`. Un descuento igual al total (100 %) no avisa.
 * **Respuesta Exitosa (200 OK):**
 ```json
 {
   "message": "Descuento aplicado correctamente.",
-  "descuento": { "id": 14, "porcentaje": 0, "monto": "11.00", "comentario": "Cumpleaños", "empleado_id": 3 }
+  "descuento": {
+    "id": 14, "porcentaje": 0, "monto": "11.00", "comentario": "Cumpleaños", "empleado_id": 3,
+    "contenedor_producto_id": null, "contenedor_juego_id": null, "clave": null, "huella": null
+  },
+  "repetido": false
 }
 ```
 * **Errores:**
-  * `400`: sin monto ni porcentaje, o sin motivo (o de más de 255 caracteres).
-  * `404`: la orden no existe. `409`: la orden ya está cobrada, o el descuento supera el total y no se confirmó, o la orden tiene cobros y el descuento supera lo que falta (`PAGADO_SUPERA_TOTAL`, #36), o la orden no tiene productos ni juegos (`ORDEN_SIN_ITEMS`, #44: no quedan órdenes solo con descuentos).
+  * `400`: sin monto ni porcentaje, un valor inválido, sin motivo (o de más de 255 caracteres), un `item` mal escrito, una línea que no es de la orden (`ITEM_DE_OTRA_ORDEN`) o una `clave` que no es un UUID.
+  * `404`: la orden no existe. `409`: la orden ya está cobrada, o el descuento supera el total y no se confirmó, o la orden tiene cobros y el descuento supera lo que falta (`PAGADO_SUPERA_TOTAL`, #36), o la orden no tiene productos ni juegos (`ORDEN_SIN_ITEMS`, #44: no quedan órdenes solo con descuentos), o `DESCUENTO_SUPERA_ITEM`, `ITEM_PAGADO` o `CLAVE_USADA` (#248).
 
 ### Listar Descuentos Aplicados a una Orden
 * **Ruta:** `GET /api/v1/ordenes/:id/descuentos`
@@ -1016,14 +1037,16 @@ Con pagos parciales, las operaciones que bajan el total se comprueban en un solo
 ### Quitar Descuento de una Orden
 
 * **Ruta:** `DELETE /api/v1/ordenes/:ordenId/descuento/:descuentoId`
-* **Acceso:** `ADMIN`, `CAJERO`, `MESERO`
+* **Acceso:** `ADMIN`, `CAJERO`, `MESERO` (permiso `ordenes.descontar`)
+* Con la orden bloqueada, busca el descuento **en esa orden** (H1 de #244, #248): antes daba de baja un descuento de otra orden y solo recalculaba esta, y la otra quedaba con un total viejo, más bajo. Recalcula el total.
 * **Respuesta Exitosa (200 OK):**
 ```json
 {
-  "message": "Descuento removido de la orden con éxito."
+  "message": "Descuento eliminado."
 }
 
 ```
+* **Errores:** `404` la orden no existe, o el descuento no es de esa orden, ya se quitó o el id no es válido (no cambia nada); `409` la orden ya está cobrada, el descuento es de una línea con unidades ya pagadas (`ITEM_PAGADO`, #248) o el total quedaría por debajo de lo pagado (`PAGADO_SUPERA_TOTAL`).
 
 ### Actualizar Notas o Comentarios de la Orden
 * **Ruta:** `PUT /api/v1/ordenes/:id` 
@@ -1105,6 +1128,7 @@ Con pagos parciales, las operaciones que bajan el total se comprueban en un solo
 | 409 | La orden ya está cobrada | — |
 | 409 | La orden cobra los juegos por tamaño | `ORDEN_POR_TAMANO` |
 | 409 | Bajar por debajo de las entradas ya pagadas en la cuenta por ítems (#36) | `ITEM_PAGADO` |
+| 409 | Bajar las personas por debajo del descuento propio de la entrada, o quitarla (`0`) con un descuento propio (#248) | `ITEM_CON_DESCUENTO` |
 | 409 | `0` personas, la entrada es el último ítem y la orden tiene descuentos (#44: primero se quita el descuento) | `ORDEN_CON_DESCUENTOS` |
 | 409 | El total quedaría por debajo de lo ya cobrado | `PAGADO_SUPERA_TOTAL` |
 
@@ -1193,7 +1217,7 @@ Procesamiento de datos estadísticos agregados para auditoría del negocio. Requ
 * **Parámetros Query (Opcionales para filtrado personalizado):** `?inicio=YYYY-MM-DD&fin=YYYY-MM-DD`
   * Son días **de Bolivia** (`America/La_Paz`): `inicio` desde las 00:00 y `fin` hasta las 23:59:59.999 de ese día. Antes se leían en UTC y una venta a las 21:00 caía en el día siguiente (#27). Las `etiquetas` de las gráficas también son días de Bolivia.
   * Una fecha con otro formato responde `400`. También `400` si llega una sola de las dos fechas o si `inicio` es posterior a `fin` (#31). Sin ninguna, "Todo".
-* **Qué cuenta (una sola fuente, #31):** solo las órdenes **cobradas** (`finalizado`, no borradas) y sus pagos. Cada orden cuenta el **día de su cobro** (`orden.cobrada_en`, desde #36; antes la fecha de su último pago), aunque se haya abierto el día anterior; una orden abierta no cuenta, aunque ya tenga pagos parciales. De ahí salen todos los números: `ingresos`, `efectivo` y `qr` (suma de pagos), `ordenes`, las `graficas` (por día de cobro) y los `rankings` (suman **cantidades**, también el de juegos; las entradas por persona no aparecen en el ranking de juegos, #231). `distribucion` reparte lo pagado de cada orden en proporción a lo que valían sus productos y sus juegos (precio cobrado, #22), así que `comida + juegos = ingresos` aunque haya descuentos. Antes la gráfica y `ordenes` incluían las órdenes abiertas (`Orden.total`), y el ranking de juegos contaba filas.
+* **Qué cuenta (una sola fuente, #31):** solo las órdenes **cobradas** (`finalizado`, no borradas) y sus pagos. Cada orden cuenta el **día de su cobro** (`orden.cobrada_en`, desde #36; antes la fecha de su último pago), aunque se haya abierto el día anterior; una orden abierta no cuenta, aunque ya tenga pagos parciales. De ahí salen todos los números: `ingresos`, `efectivo` y `qr` (suma de pagos), `ordenes`, las `graficas` (por día de cobro) y los `rankings` (suman **cantidades**, también el de juegos; las entradas por persona no aparecen en el ranking de juegos, #231). `distribucion` reparte lo pagado de cada orden en proporción a lo que valían sus productos y sus juegos (precio cobrado, #22; desde #248, el **neto** de cada línea, con su descuento propio: un juego pagado con un descuento propio no suma a "juegos" lo que entró por la comida), así que `comida + juegos = ingresos` aunque haya descuentos. Antes la gráfica y `ordenes` incluían las órdenes abiertas (`Orden.total`), y el ranking de juegos contaba filas.
 * **Promedios:** se dividen por `dias`, los días reales del rango **contando los dos extremos** (del 09 al 15, 7 días). Antes, con `Math.ceil` sobre un rango que termina a las 23:59:59, salía un día de más. Sin rango, `dias` va del primer al último día con cobros. Una orden con total 0 (cerrada sin pagos, descuento del 100 %) **cuenta** desde #36: suma 1 en `ordenes` y en la gráfica de órdenes, 0 en ingresos, y la distribución la salta. Antes no aparecía porque no tenía pagos.
 * **Respuesta Exitosa (200 OK):**
 ```json
@@ -1237,7 +1261,7 @@ Procesamiento de datos estadísticos agregados para auditoría del negocio. Requ
 * **Acceso:** `ADMIN` (permiso `descuentos.controlar`; RF-49). Los descuentos no tienen tope ni autorización (RN-06): el control es este listado.
 * **Parámetros de consulta (opcionales):** `desde` y `hasta` (`YYYY-MM-DD`, días de Bolivia, los dos extremos incluidos; van juntos) y `empleado_id`.
 * Lista los descuentos **vigentes** (los quitados de la orden no aparecen) de órdenes que no se borraron, del más nuevo al más viejo.
-* `descontado`: lo que de verdad descontó en Bs, calculado como el total: un porcentaje sobre el subtotal y, si los descuentos suman más que el subtotal, solo hasta llegar a 0 (en el orden en que se aplicaron). La suma de `descontado` es lo que las órdenes dejaron de cobrar. En una orden abierta puede cambiar si se agregan ítems.
+* `descontado`: lo que de verdad descontó en Bs, con el mismo cálculo del total (#248): un descuento por ítem, lo que bajó su línea; un porcentaje general, sobre el subtotal neto; y, si los descuentos suman más que el subtotal, solo hasta llegar a 0 (en el orden en que se aplicaron). La suma de `descontado` es lo que las órdenes dejaron de cobrar. En una orden abierta puede cambiar si se agregan ítems.
 * Los descuentos de antes de #39 no guardaron quién los aplicó: llegan con `"empleado": null`.
 * **Respuesta Exitosa (200 OK):**
 ```json
@@ -1598,7 +1622,7 @@ Control detallado de los tiempos de juego prestados en las mesas y vinculados a 
 
 * **Acceso:** Autenticado (Cualquier rol operativo)
 
-* **Errores `409`** (no se quita nada): el juego ya se pagó en la cuenta por ítems (`ITEM_PAGADO`, #36), o es el último ítem y la orden tiene descuentos (`ORDEN_CON_DESCUENTOS`, #44: primero se quita el descuento). Quitar el último ítem deja la orden abierta y vacía.
+* **Errores `409`** (no se quita nada): el juego ya se pagó en la cuenta por ítems (`ITEM_PAGADO`, #36), tiene un descuento propio (`ITEM_CON_DESCUENTO`, #248: primero se quita el descuento), o es el último ítem y la orden tiene descuentos (`ORDEN_CON_DESCUENTOS`, #44: primero se quita el descuento). Quitar el último ítem deja la orden abierta y vacía.
 
 
 * **Respuesta Exitosa (200 OK):**
@@ -1676,7 +1700,8 @@ Control e inserción detallada de los platos, bebidas y snacks vinculados a una 
 
 * El servidor guarda en `precio_unitario` el precio del producto en ese momento (#22). Si la orden ya tiene ese producto **con el mismo precio**, se suma la cantidad a esa línea; si el precio cambió desde entonces, se crea una línea nueva con el precio nuevo.
 * Con varios pedidos del mismo producto a la vez se suman todas las unidades en **una sola línea** (#124). Errores: `404` si la orden no existe y `409` si ya está cobrada (ver *Pedidos simultáneos* en el módulo 7).
-* Desde #202 solo se suma a una línea **de la web** (`pedido_id` nulo) **con el mismo comentario** (sin comentario es lo mismo que `""`). Antes, "Hamburguesa normal" se sumaba a "Hamburguesa sin cebolla" y el comentario quedaba para todas. Las líneas de un pedido de la PWA (`POST /ordenes/:id/pedidos`) nunca se suman. `comentario`: texto de hasta 255 (`400` si es más largo); se guarda sin espacios a los lados, y vacío como `null`.
+* Desde #202 solo se suma a una línea **de la web** (`pedido_id` nulo) **con el mismo comentario** (sin comentario es lo mismo que `""`). Antes, "Hamburguesa normal" se sumaba a "Hamburguesa sin cebolla" y el comentario quedaba para todas. Las líneas de un pedido de la PWA (`POST /ordenes/:id/pedidos`) nunca se suman.
+* Desde #248 (D3) **nunca se suma a una línea con un descuento propio**: el producto igual pedido después va en una línea nueva, sin descuento (si no, el 50 % de un café alcanzaría a los cafés de después). `comentario`: texto de hasta 255 (`400` si es más largo); se guarda sin espacios a los lados, y vacío como `null`.
 
 
 
@@ -1695,6 +1720,7 @@ Control e inserción detallada de los platos, bebidas y snacks vinculados a una 
 * Si se envía `cantidad`, debe ser un número entero mayor que cero. Una cantidad inválida responde `400 Bad Request` y no guarda cambios.
 * Si cambia la cantidad, las unidades empezadas son la suma de `cantidad_preparando`, `cantidad_terminado` y `cantidad_enviado`. Se permite bajar hasta esa suma inclusive. Solo se recalcula `cantidad_recibido` como la cantidad nueva menos las unidades empezadas. Editar solo el comentario deja intactos los contadores.
 * Si la cantidad cambia y queda por debajo de las unidades empezadas, la ruta responde `409 Conflict` con `codigo: "ITEM_EN_PREPARACION"` y `empezadas` (#44), y no guarda cambios, incluido el comentario. La regla del límite es un valor de prueba. ⚠ pendiente de definir con el dueño.
+* Con un descuento propio (#248), la cantidad no baja si el descuento quedaría mayor que la línea: `409 ITEM_CON_DESCUENTO` ("quite primero el descuento"). Un porcentaje baja con la línea, así que nunca lo impide.
 * **El comentario solo cambia mientras ninguna unidad empezó** (#202). Si cocina ya empezó alguna (en preparación, lista o entregada), cambiarlo responde `409` con `codigo: "ITEM_EN_PREPARACION"` y `empezadas`, y no guarda nada: cocina está haciendo el plato con el comentario anterior. Lo que haga falta se pide en otra línea. Mandar el mismo comentario (o solo la cantidad) sí se acepta. ⚠ Propuesta del plan de la PWA (D5), pendiente de definir con el dueño.
 
 
@@ -1715,6 +1741,7 @@ Control e inserción detallada de los platos, bebidas y snacks vinculados a una 
 * **Errores `409`** (no se quita nada):
   * `ITEM_PAGADO`: alguna unidad ya se pagó en la cuenta por ítems (#36).
   * `ITEM_EN_PREPARACION`: cocina ya empezó alguna unidad (en preparación, terminada o entregada), con `empezadas` (#44). Misma regla que bajar la cantidad (#43). Si no se va a cobrar, se aplica un descuento con el motivo. ⚠ Valor de prueba, pendiente de definir con el dueño.
+  * `ITEM_CON_DESCUENTO`: la línea tiene un descuento propio (#248); primero se quita el descuento.
   * `ORDEN_CON_DESCUENTOS`: es el último ítem y la orden tiene descuentos; primero se quita el descuento (#44).
 * Quitar el último ítem deja la orden abierta y vacía; no la borra (#44).
 * **Respuesta Exitosa (200 OK):**
