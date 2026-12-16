@@ -24,7 +24,13 @@ beforeAll(async () => {
 });
 
 // Cada prueba empieza con la configuración de la migración: interruptor apagado y topes de prueba
-const CONFIGURACION_INICIAL = { carga_masiva_cajero: false, max_por_numero: 100, max_numeros: 10 };
+// #249: también si se canjea en modo entrada (D12, apagado)
+const CONFIGURACION_INICIAL = {
+    carga_masiva_cajero: false,
+    max_por_numero: 100,
+    max_numeros: 10,
+    canje_modo_entrada: false
+};
 beforeEach(async () => {
     expect((await admin.put('/puntos/configuracion').send(CONFIGURACION_INICIAL)).status).toBe(200);
 });
@@ -62,7 +68,7 @@ describe('Configuración de los puntos (solo el administrador)', () => {
     test('PUT /puntos/configuracion cambia solo los valores que llegan y devuelve la configuración', async () => {
         const res = await admin.put('/puntos/configuracion').send({ carga_masiva_cajero: true, max_numeros: 5 });
         expect(res.status).toBe(200);
-        expect(res.body).toEqual({ carga_masiva_cajero: true, max_por_numero: 100, max_numeros: 5 });
+        expect(res.body).toEqual({ ...CONFIGURACION_INICIAL, carga_masiva_cajero: true, max_numeros: 5 });
         expect(await valorGuardado('puntos_carga_masiva_cajero')).toBe(1);
         expect(await valorGuardado('puntos_max_numeros')).toBe(5);
     });
@@ -78,7 +84,10 @@ describe('Configuración de los puntos (solo el administrador)', () => {
             { max_por_numero: 1.5 },
             { max_por_numero: 1000001 },
             { max_numeros: 51 },
-            { carga_masiva_cajero: true, max_numeros: 0 }
+            { carga_masiva_cajero: true, max_numeros: 0 },
+            { canje_modo_entrada: 1 },
+            { canje_modo_entrada: 'si' },
+            { canje_modo_entrada: true, max_numeros: 0 }
         ];
         for (const cuerpo of invalidos) {
             const res = await admin.put('/puntos/configuracion').send(cuerpo);

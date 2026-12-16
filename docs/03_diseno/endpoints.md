@@ -795,6 +795,7 @@ Registro de la clientela para control de reservas, consumos y cuentas recurrente
 * **Ruta:** `DELETE /api/v1/clientes/:id`
 * **Acceso:** `ADMIN`
 * ⚠ Un cliente con Dragomonedas no se borra: **409** `CLIENTE_CON_PUNTOS` (#164, D10 del plan de puntos, valor de prueba).
+* Tampoco un cliente con un canje en una orden abierta, aunque haya quedado en 0: **409** `CLIENTE_CON_CANJE` (#249). Si no, quitar ese descuento le devolvería las monedas a un cliente borrado. Con la orden cobrada, se puede borrar.
 * **Respuesta Exitosa (200 OK):**
 ```json
 {
@@ -1028,6 +1029,57 @@ Con pagos parciales, las operaciones que bajan el total se comprueban en un solo
   * `400`: sin monto ni porcentaje, un valor inválido, sin motivo (o de más de 255 caracteres), un `item` mal escrito, una línea que no es de la orden (`ITEM_DE_OTRA_ORDEN`) o una `clave` que no es un UUID.
   * `404`: la orden no existe. `409`: la orden ya está cobrada, o el descuento supera el total y no se confirmó, o la orden tiene cobros y el descuento supera lo que falta (`PAGADO_SUPERA_TOTAL`, #36), o la orden no tiene productos ni juegos (`ORDEN_SIN_ITEMS`, #44: no quedan órdenes solo con descuentos), o `DESCUENTO_SUPERA_ITEM`, `ITEM_PAGADO` o `CLAVE_USADA` (#248).
 
+### Canjear Dragomonedas como descuento (#249, RF-72)
+* **Ruta:** `POST /api/v1/ordenes/:id/canjes`
+* **Acceso:** `ADMIN`, `CAJERO`, `MESERO`, con los permisos `ordenes.descontar` **y** `puntos.canjear` (D7 del plan de #244). No desde la PWA del mesero (alcance `pedidos`): `403 FUERA_DE_LA_APLICACION`, porque se cobra en la caja.
+* **Qué hace (ADR-015, D4):** crea un descuento (general o de un ítem, con **las mismas reglas** que `POST /ordenes/:id/descuento`) y una operación de Dragomonedas de tipo `CANJE` que resta monedas a **un** número, atada a ese descuento (`operacion_puntos.descuento_id`). Los dos se guardan en la misma transacción: o quedan los dos, o ninguno.
+* **Cuerpo de la Solicitud (JSON):** lo mismo que un descuento (un `monto` en Bs **o** un `porcentaje`, el motivo en `comentario`, `item` opcional y `confirmar`), más el número y las monedas. La `clave` es **obligatoria**.
+  ```json
+  {
+    "clave": "5c0a7f3e-2b1d-4e8a-9c6f-0d3b7e1a4f22",
+    "telefono": "71234567",
+    "puntos": 30,
+    "monto": 15,
+    "comentario": "Canje de Dragomonedas",
+    "item": { "tipo": "juego", "id": 7 }
+  }
+  ```
+* **Valores de prueba** (⚠ pendientes de definir con el dueño, aprobados por Marcelo el 16/12/2026):
+  * ⚠ **Sin tasa** (D10, P-43): quien cobra escribe el descuento en Bs y las monedas; el servidor no los relaciona. El control es el panel del administrador.
+  * ⚠ **Sin tope**, solo el saldo (D11, P-44). `puntos`: entero de 1 a 1 000 000 (límite técnico).
+  * ⚠ En una orden en **modo entrada**, solo si el administrador prende `canje_modo_entrada` en `PUT /puntos/configuracion` (D12, P-45; apagado por defecto).
+* **Solo con el día abierto**, como la asignación (RN-21). **El número tiene que tener saldo:** un número que no es cliente tiene saldo 0 (no se crea).
+* **Idempotencia (D6):** la `clave` queda en `descuento.clave` (única). Un reintento con la misma clave y lo mismo (orden, valor, motivo, ítem, número y monedas, del mismo empleado) responde `200` con `"repetido": true` y lo que se hizo, aunque después se haya cerrado el día o quitado el descuento. La misma clave con otra cosa (o en `POST /ordenes/:id/descuento`) responde `409 CLAVE_USADA`.
+* **Concurrencia:** busca la clave → jornada `FOR SHARE` → orden `FOR UPDATE` → vuelve a buscar la clave → cliente `FOR UPDATE`. Dos canjes del mismo número a la vez se esperan en el cliente: el segundo lee el saldo ya bajado y recibe `409 SALDO_INSUFICIENTE`. Si dos reintentos llegan juntos, el índice único de la clave hace fallar al segundo, que responde como reintento. El `CHECK (puntos >= 0)` de la base frena un saldo negativo aunque una comprobación se escapara.
+* **Respuesta Exitosa (201 Created; 200 si `repetido`):**
+```json
+{
+  "message": "Canje aplicado correctamente.",
+  "descuento": {
+    "id": 31, "porcentaje": 0, "monto": "15.00", "comentario": "Canje de Dragomonedas", "empleado_id": 2,
+    "contenedor_producto_id": null, "contenedor_juego_id": 7, "clave": "5c0a7f3e-…", "huella": "…"
+  },
+  "canje": { "operacion_id": 52, "telefono": "71234567", "puntos": 30, "saldo": 70 },
+  "total": 21,
+  "repetido": false
+}
+```
+  `canje.puntos` son las monedas descontadas y `canje.saldo`, el saldo que dejó el canje. `total` es el total de la orden después del canje (en un reintento, el de ahora).
+* **Lo canjeado vive con su descuento (D5):** quitar el descuento o borrar la orden devuelve las monedas con una `REVERSION` (ver abajo). ⚠ Anular un cobro **no** las devuelve: el descuento sigue en la orden (RN-22, valor de prueba, P-46). Un `CANJE` no se revierte desde el historial del administrador (`409 ES_CANJE`, sección 20).
+* **Errores** (en ninguno se guarda nada):
+
+| Código | Cuándo | `codigo` |
+|--------|--------|----------|
+| 400 | Falta la `clave` o no es un UUID; monedas que no son un entero de 1 a 1 000 000; los mismos 400 de un descuento (valor, motivo, `item`, `ITEM_DE_OTRA_ORDEN`) | — |
+| 400 | Un número que no es celular boliviano | `NUMERO_INVALIDO` |
+| 403 | Sin `ordenes.descontar` o sin `puntos.canjear` (trae `permiso`); desde la PWA, `FUERA_DE_LA_APLICACION` | — |
+| 404 | La orden no existe | — |
+| 409 | El día está cerrado | `DIA_CERRADO` |
+| 409 | El saldo no alcanza, o el número no es cliente. Trae `telefono` y `saldo` | `SALDO_INSUFICIENTE` |
+| 409 | ⚠ La orden cobra con entrada por persona y el interruptor está apagado | `CANJE_EN_MODO_ENTRADA` |
+| 409 | Los mismos 409 de un descuento: orden cobrada, `DESCUENTO_SUPERA_TOTAL` (se confirma con `confirmar: true`), `PAGADO_SUPERA_TOTAL`, `ORDEN_SIN_ITEMS`, `DESCUENTO_SUPERA_ITEM`, `ITEM_PAGADO` | |
+| 409 | La `clave` ya se usó con otro contenido | `CLAVE_USADA` |
+
 ### Listar Descuentos Aplicados a una Orden
 * **Ruta:** `GET /api/v1/ordenes/:id/descuentos`
 * **Acceso:** `ADMIN`, `CAJERO`, `MESERO`
@@ -1046,6 +1098,7 @@ Con pagos parciales, las operaciones que bajan el total se comprueban en un solo
 * **Ruta:** `DELETE /api/v1/ordenes/:ordenId/descuento/:descuentoId`
 * **Acceso:** `ADMIN`, `CAJERO`, `MESERO` (permiso `ordenes.descontar`)
 * Con la orden bloqueada, busca el descuento **en esa orden** (H1 de #244, #248): antes daba de baja un descuento de otra orden y solo recalculaba esta, y la otra quedaba con un total viejo, más bajo. Recalcula el total.
+* **Si el descuento es un canje de Dragomonedas (#249, D5):** en la misma transacción devuelve las monedas al cliente con una operación `REVERSION` (con el `descuento_id` y `revierte_a` apuntando al movimiento del canje). Bloquea orden → cliente, en el mismo orden que el canje. Una devolución suma, así que nunca falla por saldo. Pide además `puntos.canjear` (D7): sin él (por ejemplo, desde la PWA del mesero) responde `403 CANJE_REQUIERE_PERMISO` y no cambia nada.
 * **Respuesta Exitosa (200 OK):**
 ```json
 {
@@ -1053,7 +1106,7 @@ Con pagos parciales, las operaciones que bajan el total se comprueban en un solo
 }
 
 ```
-* **Errores:** `404` la orden no existe, o el descuento no es de esa orden, ya se quitó o el id no es válido (no cambia nada); `409` la orden ya está cobrada, el descuento es de una línea con unidades ya pagadas (`ITEM_PAGADO`, #248) o el total quedaría por debajo de lo pagado (`PAGADO_SUPERA_TOTAL`).
+* **Errores:** `403 CANJE_REQUIERE_PERMISO` el descuento es un canje y la sesión no tiene `puntos.canjear` (#249); `404` la orden no existe, o el descuento no es de esa orden, ya se quitó o el id no es válido (no cambia nada); `409` la orden ya está cobrada, el descuento es de una línea con unidades ya pagadas (`ITEM_PAGADO`, #248) o el total quedaría por debajo de lo pagado (`PAGADO_SUPERA_TOTAL`).
 
 ### Actualizar Notas o Comentarios de la Orden
 * **Ruta:** `PUT /api/v1/ordenes/:id` 
@@ -1080,6 +1133,7 @@ Con pagos parciales, las operaciones que bajan el total se comprueban en un solo
 * **Qué borra (#44):** la orden y, en la misma transacción, todo lo que cuelga de ella: sus productos, sus juegos y sus descuentos (borrado lógico). Borrar una orden es quitar todos sus ítems de una vez, con las mismas reglas que quitar cada uno. La mesa queda libre.
 * La pantalla de la orden lo usa en el botón **Liberar mesa**, que solo aparece con la orden vacía. Quitar el último ítem ya no borra la orden: queda abierta y vacía (#44).
 * ⚠ Quién borró la orden no queda registrado (bitácora pendiente, #46, #66) ni se pide un motivo: pendiente de definir con el dueño (P-21).
+* **Canjes (#249, D5):** si un descuento de la orden es un canje de Dragomonedas, las monedas vuelven al cliente en la misma transacción (una `REVERSION` por descuento), antes de dar de baja los descuentos. Como al quitar el descuento, pide `puntos.canjear` (`403 CANJE_REQUIERE_PERMISO` desde la PWA del mesero).
 * **Respuesta Exitosa (200 OK):**
   ```json
 {
@@ -1088,7 +1142,8 @@ Con pagos parciales, las operaciones que bajan el total se comprueban en un solo
 ```
 * **Errores:**
   * `404`: la orden no existe.
-  * `409`: la orden ya está cerrada (sus ítems y descuentos son el registro de lo vendido); o tiene cobros activos (`ORDEN_CON_COBROS`, hay que anularlos antes, #36); o cocina ya empezó alguna de sus unidades (`ITEM_EN_PREPARACION`, con `empezadas`, #44). En esos casos no se borra nada.
+  * `403`: tiene un canje y la sesión no tiene `puntos.canjear` (`CANJE_REQUIERE_PERMISO`, #249).
+  * `409`: la orden ya está cerrada (sus ítems y descuentos son el registro de lo vendido); o tiene cobros activos (`ORDEN_CON_COBROS`, hay que anularlos antes, #36); o cocina ya empezó alguna de sus unidades (`ITEM_EN_PREPARACION`, con `empezadas`, #44). En esos casos no se borra nada (ni vuelven las monedas).
 
 ### Mover una Orden a Otra Mesa
 
@@ -2328,7 +2383,7 @@ Puntos de fidelidad (plan de puntos v2). Cada cliente se identifica por su **nú
 * **Cuerpo:** `{ "clave": "…", "motivo": "Número mal escrito" }`.
 * Crea un movimiento de signo contrario que apunta al original (`revierte_a`). Sirve, por ejemplo, para un número mal escrito: se revierte y se asigna al número correcto con un ajuste. Un número que ya recibió en un cobro no vuelve a recibir en ese cobro, aunque se haya revertido.
 * **Respuesta (201 Created):** la operación, de tipo `REVERSION`.
-* **Errores:** `400` id, clave o motivo inválidos; `404` el movimiento no existe; `409` `YA_REVERTIDO` (un movimiento se revierte una sola vez), `ES_REVERSION` (una reversión no se revierte), `SALDO_INSUFICIENTE` (el cliente ya no tiene esos puntos) o `CLAVE_USADA`.
+* **Errores:** `400` id, clave o motivo inválidos; `404` el movimiento no existe; `409` `YA_REVERTIDO` (un movimiento se revierte una sola vez), `ES_REVERSION` (una reversión no se revierte), `ES_CANJE` (un canje se deshace quitando su descuento de la orden, #249; trae `descuento_id`), `SALDO_INSUFICIENTE` (el cliente ya no tiene esos puntos) o `CLAVE_USADA`.
 
 ### #167: carga masiva y configuración
 
@@ -2368,10 +2423,10 @@ Puntos de fidelidad (plan de puntos v2). Cada cliente se identifica por su **nú
 * **Rutas:** `GET` y `PUT /api/v1/puntos/configuracion` (permiso `puntos.ajustar`: solo ADMIN). Son las únicas que cambian las claves `puntos_*`: `PUT /configuracion` (sección 9) las rechaza, porque la usan el cajero y el mesero.
 * **Respuesta (200 OK), de las dos:**
 ```json
-{ "carga_masiva_cajero": false, "max_por_numero": 100, "max_numeros": 10 }
+{ "carga_masiva_cajero": false, "max_por_numero": 100, "max_numeros": 10, "canje_modo_entrada": false }
 ```
-  `carga_masiva_cajero` es `puntos_carga_masiva_cajero` (0 o 1 en la tabla); `max_por_numero` y `max_numeros`, los topes de la asignación después del cobro (⚠ valores de prueba, P-24). `max_por_numero` también es el tope del CAJERO en la carga masiva.
-* **Cuerpo de `PUT`:** uno o varios de esos valores; los que no llegan no cambian. `carga_masiva_cajero`: `true` o `false`. `max_por_numero`: entero de 1 a 1 000 000. `max_numeros`: entero de 1 a 50 (el diálogo del POS consulta los saldos de todos los números de una vez, y `POST /puntos/saldos` acepta 50 como máximo).
+  `carga_masiva_cajero` es `puntos_carga_masiva_cajero` (0 o 1 en la tabla); `max_por_numero` y `max_numeros`, los topes de la asignación después del cobro (⚠ valores de prueba, P-24). `max_por_numero` también es el tope del CAJERO en la carga masiva. `canje_modo_entrada` es `puntos_canje_modo_entrada` (#249): si una orden con entrada por persona acepta canjes (⚠ D12, P-45; apagado).
+* **Cuerpo de `PUT`:** uno o varios de esos valores; los que no llegan no cambian. `carga_masiva_cajero` y `canje_modo_entrada`: `true` o `false`. `max_por_numero`: entero de 1 a 1 000 000. `max_numeros`: entero de 1 a 50 (el diálogo del POS consulta los saldos de todos los números de una vez, y `POST /puntos/saldos` acepta 50 como máximo).
 * Desde #230 cada valor que cambia queda en el historial de la configuración (`GET /configuracion/cambios`, sección 9), con quién lo cambió y el valor anterior.
 * **Errores:** `400` sin valores, con un nombre que no existe o con un valor inválido (no cambia ninguno, ni los válidos que venían junto); `403` el CAJERO y el MESERO.
 
@@ -2436,7 +2491,7 @@ Las tres consultas de **Dragomonedas** (#175) exigen `puntos.ver` (solo ADMIN). 
 | Ruta | Parámetros | Resultados |
 |------|------------|------------|
 | `GET /api/v1/puntos/clientes` | `busqueda` opcional (parte del número o nombre, sin distinguir mayúsculas) y `pagina` | `clientes: [{ id, telefono, nombre, puntos, ultima_actividad }]`. Incluye clientes vigentes con al menos un movimiento, incluso si su saldo es 0. |
-| `GET /api/v1/puntos/clientes/:id/movimientos` | ID del cliente y `pagina` | `cliente: { id, telefono, nombre, puntos }` y `movimientos: [{ id, fecha, tipo, puntos, saldo_resultante, empleado, cobro_id, motivo, revierte_a, revertido }]`. Devuelve **404** si el cliente no existe o ya no está vigente. |
-| `GET /api/v1/puntos/operaciones` | `desde` y `hasta` (ambas o ninguna, `AAAA-MM-DD`, días completos de Bolivia), `empleado_id`, `tipo` (`ASIGNACION`, `AJUSTE`, `CARGA_MASIVA`, `REVERSION`) y `pagina` | `operaciones: [{ id, fecha, tipo, empleado, cobro_id, motivo, lineas: [{ telefono, puntos }] }]`. Los filtros de empleado y tipo son opcionales. |
+| `GET /api/v1/puntos/clientes/:id/movimientos` | ID del cliente y `pagina` | `cliente: { id, telefono, nombre, puntos }` y `movimientos: [{ id, fecha, tipo, puntos, saldo_resultante, empleado, cobro_id, motivo, revierte_a, descuento_id, orden_id, revertido }]`. Devuelve **404** si el cliente no existe o ya no está vigente. |
+| `GET /api/v1/puntos/operaciones` | `desde` y `hasta` (ambas o ninguna, `AAAA-MM-DD`, días completos de Bolivia), `empleado_id`, `tipo` (`ASIGNACION`, `AJUSTE`, `CARGA_MASIVA`, `REVERSION`, `CANJE`) y `pagina` | `operaciones: [{ id, fecha, tipo, empleado, cobro_id, motivo, descuento_id, orden_id, lineas: [{ telefono, puntos }] }]`. Los filtros de empleado y tipo son opcionales. |
 
-`empleado` contiene el nombre de quien registró la operación o `null` si no consta. El control devuelve también `empleados: [{ id, nombre }]` con los autores del historial para el selector, independientemente de los filtros aplicados. El administrador ve el número completo. Los ajustes y reversiones usan las rutas de escritura de esta sección con `puntos.ajustar`, motivo obligatorio y la misma `clave` al reintentar.
+`empleado` contiene el nombre de quien registró la operación o `null` si no consta. `descuento_id` y `orden_id` (#249) solo vienen llenos en un `CANJE` y en la `REVERSION` que lo devuelve: el descuento y la orden del canje. El control devuelve también `empleados: [{ id, nombre }]` con los autores del historial para el selector, independientemente de los filtros aplicados. El administrador ve el número completo. Los ajustes y reversiones usan las rutas de escritura de esta sección con `puntos.ajustar`, motivo obligatorio y la misma `clave` al reintentar.
