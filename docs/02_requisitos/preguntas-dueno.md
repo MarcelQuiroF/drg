@@ -278,6 +278,32 @@ Mostrarle la lista de requisitos marcados como **I** (imprescindibles) y pedirle
 
 ---
 
+## I. Canje de Dragomonedas
+
+> Preguntas agregadas el 16/12/2026 (ADR-015, #244). El dueño pidió el canje como descuento (RF-72) y faltan cuatro datos. Todas son **⚠ pendiente de definir con el dueño**; mientras tanto rige el valor de prueba, que se cambia sin migrar datos.
+
+**P-43 · Valor de una Dragomoneda en Bs** *(agregada el 16/12/2026)*
+- ¿Cuánto vale una Dragomoneda al canjearla? ¿Una tasa fija (por ejemplo, 1 Dragomoneda = X Bs) o lo decide quien cobra? ¿Un juego tiene un precio en Dragomonedas según su tamaño?
+*Por qué:* sin una tasa, dos cajeros pueden descontar distinto por las mismas monedas. Con los descuentos sin tope (RN-06), el control es el panel del administrador.
+*Propuesta:* sin tasa: quien cobra escribe el descuento en Bs y las monedas, como en RN-19 (prueba).
+
+**P-44 · Topes del canje** *(agregada el 16/12/2026)*
+- ¿Hay un máximo de Dragomonedas por cobro o por ítem?
+*Por qué:* sin tope, un cliente puede pagar toda una cuenta con monedas si tiene saldo.
+*Propuesta:* sin tope, solo el saldo del cliente (prueba).
+
+**P-45 · Canje en el modo entrada** *(agregada el 16/12/2026)*
+- Cuando la mesa paga la entrada por persona (ADR-014) y no los juegos por préstamo, ¿se puede canjear Dragomonedas?
+*Por qué:* el dueño dijo que el canje es "cuando se está cobrando por juego y no por entrada".
+*Propuesta:* no; un interruptor del administrador lo permite (prueba).
+
+**P-46 · Lo canjeado al anular un cobro** *(agregada el 16/12/2026)*
+- Si se anula un cobro de una orden con un canje, ¿las Dragomonedas vuelven al cliente?
+*Por qué:* la orden reabierta conserva el descuento. Si las monedas vuelven, el cliente tendría el descuento y las monedas (RN-22).
+*Propuesta:* se quedan canjeadas; solo vuelven si se quita el descuento o se borra la orden (prueba).
+
+---
+
 ## Respuestas
 
 **M** = respondió Marcelo (25/11/2026). **Dueño** = lo respondió el dueño en la entrevista de diciembre de 2026. **Prueba** = valor provisional para desarrollar, que se confirma con el dueño.
@@ -326,6 +352,10 @@ Mostrarle la lista de requisitos marcados como **I** (imprescindibles) y pedirle
 | P-40 Reservas desde la landing | Las reservas **siguen por WhatsApp**; la landing solo arma la plantilla del mensaje | Dueño | RN-03, RF-67 |
 | P-41 Juegos en el modo entrada | Pendiente. Mientras tanto, no se anotan | Prueba | RF-70, RN-24 |
 | P-42 Condiciones de la entrada | Pendiente. Mientras tanto, un solo precio y sin límite de tiempo | Prueba | RF-70, RN-24 |
+| P-43 Valor de una Dragomoneda en Bs | Pendiente. Mientras tanto, sin tasa: quien cobra escribe los Bs y las monedas | Prueba | RF-72, RN-20 |
+| P-44 Topes del canje | Pendiente. Mientras tanto, sin tope: solo el saldo | Prueba | RF-72 |
+| P-45 Canje en el modo entrada | Pendiente. Mientras tanto, no (interruptor del administrador, apagado) | Prueba | RF-72 |
+| P-46 Lo canjeado al anular un cobro | Pendiente. Mientras tanto, se queda canjeado | Prueba | RN-22 |
 
 **Otras respuestas del dueño (sin código de pregunta):**
 
