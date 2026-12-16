@@ -92,6 +92,7 @@ const cargarDatosDashboard = async () => {
         if (res.ok) {
             const data = await res.json();
             actualizarKPIs(data.totales);
+            actualizarEntradas(data.entradas);
             dibujarGraficas(data);
             actualizarRankings(data.rankings);
         } else {
@@ -115,6 +116,14 @@ const actualizarKPIs = (totales) => {
 
     document.getElementById('kpi-qr').textContent = `${pctQR.toFixed(1)}%`;
     document.getElementById('kpi-efectivo').textContent = `${pctEfectivo.toFixed(1)}%`;
+};
+
+// Entradas por persona del rango (#233): "N personas · X Bs", como las calcula la API (#231)
+const actualizarEntradas = (entradas) => {
+    const personas = Number(entradas?.personas ?? 0);
+    document.getElementById('kpi-entradas-personas').textContent =
+        `${personas} ${personas === 1 ? 'persona' : 'personas'}`;
+    document.getElementById('kpi-entradas-monto').textContent = `Bs ${Number(entradas?.monto ?? 0).toFixed(2)}`;
 };
 
 const actualizarRankings = (rankings) => {

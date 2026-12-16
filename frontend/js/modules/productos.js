@@ -5,6 +5,17 @@ import { initMesas } from './mesas.js';
 import { abrirMoverOrden } from './moverOrden.js';
 import { abrirModalCobro, cerrarModalCobro } from './cobrar.js';
 import { pintarEtiquetaTamano } from '../tamanos.js';
+import {
+    MODO_ENTRADA,
+    esLineaEntrada,
+    modoDelLocal,
+    textoModo,
+    personasCargadas,
+    textoLineaEntrada,
+    opcionCambioModo,
+    ajustarPersonas,
+    mensajeDeError
+} from '../entrada.js';
 
 let ORDEN_ACTUAL_ID = null;
 // Promesa de la apertura en curso: mientras se abre la orden, los demás clics esperan a la
@@ -14,6 +25,12 @@ let ITEM_PARA_COMENTAR = null;
 let ITEM_PARA_ELIMINAR = null;
 // Descuento que el servidor avisó que supera el total y espera confirmación (#39)
 let DESCUENTO_POR_CONFIRMAR = null;
+// La orden abierta de la mesa (con su modo de cobro de juegos) y sus líneas de juegos, para decidir qué ofrece
+// la sección de juegos y la franja del modo (#233). Salen de la API, no se calculan aquí.
+let ORDEN_ACTUAL = null;
+let LINEAS_JUEGOS = [];
+// Categoría que se está viendo en el catálogo, para volver a pintar la entrada tras guardarla
+let CATEGORIA_ACTUAL = 'comida';
 
 export const cargarProductosPage = async (mesaId) => {
     const cuerpo = document.getElementById('cuerpo');
@@ -30,6 +47,8 @@ export const cargarProductosPage = async (mesaId) => {
         if (tituloMesa) tituloMesa.textContent = `Mesa (ID: ${mesaId})`;
 
         ORDEN_ACTUAL_ID = null;
+        ORDEN_ACTUAL = null;
+        LINEAS_JUEGOS = [];
         APERTURA_EN_CURSO = null;
         await verificarOrdenActiva(mesaId);
         cargarProductos('comida');
@@ -46,6 +65,7 @@ const verificarOrdenActiva = async (mesaId) => {
             const ordenes = await res.json();
             if (ordenes.length > 0) {
                 ORDEN_ACTUAL_ID = ordenes[0].id;
+                ORDEN_ACTUAL = ordenes[0];
                 const notepad = document.getElementById('notepad-textarea');
                 if (notepad) notepad.value = ordenes[0].notas || '';
 
@@ -53,6 +73,9 @@ const verificarOrdenActiva = async (mesaId) => {
                 actualizarFaltaVisual(ORDEN_ACTUAL_ID);
                 cargarDetalleOrden(ORDEN_ACTUAL_ID);
             } else {
+                ORDEN_ACTUAL = null;
+                LINEAS_JUEGOS = [];
+                pintarModoOrden();
                 const panelMesa = document.getElementById('mesa-productos');
                 if (panelMesa) panelMesa.innerHTML = '';
                 actualizarTotalVisual(0);
@@ -69,6 +92,7 @@ const cargarProductos = async (tipo) => {
     const contenedor = document.getElementById('productos-container');
     if (!contenedor) return;
     contenedor.innerHTML = '<p class="productos-cargando">Cargando...</p>';
+    CATEGORIA_ACTUAL = tipo;
 
     document.querySelectorAll('.btn-categoria').forEach((btn) => btn.classList.remove('active'));
 
@@ -78,6 +102,12 @@ const cargarProductos = async (tipo) => {
 
         if (tipo === 'juego') {
             esJuego = true;
+            // #233: en modo entrada no se ofrece el catálogo de juegos, solo la entrada por persona
+            const modo = await modoDeLaMesa();
+            if (modo.modo_juegos === MODO_ENTRADA) {
+                renderizarEntrada(contenedor, modo.precio_entrada);
+                return;
+            }
             const res = await authFetch('/juegos');
             if (res.ok) {
                 const todosJuegos = await res.json();
@@ -98,6 +128,156 @@ const cargarProductos = async (tipo) => {
         contenedor.innerHTML = '<p>Error cargando datos.</p>';
         console.error(error);
     }
+};
+
+// El modo de cobro de los juegos de esta mesa: el de su orden abierta (la orden se queda con el modo con que
+// empezó) o, si todavía no hay orden, el del local (GET /configuracion lo puede leer cualquier rol)
+const modoDeLaMesa = async () => {
+    if (ORDEN_ACTUAL) return ORDEN_ACTUAL;
+    try {
+        const res = await authFetch('/configuracion');
+        if (res && res.ok) return modoDelLocal(await res.json());
+    } catch (error) {
+        console.error('Error leyendo el modo de cobro:', error);
+    }
+    return modoDelLocal(null);
+};
+
+// Franja de arriba de la orden: el modo y, si se puede, el botón para cambiarlo
+const pintarModoOrden = () => {
+    const franja = document.getElementById('modo-orden');
+    if (!franja) return;
+    const boton = document.getElementById('btn-cambiar-modo');
+    if (!ORDEN_ACTUAL) {
+        franja.hidden = true;
+        return;
+    }
+    document.getElementById('modo-orden-texto').textContent = textoModo(ORDEN_ACTUAL);
+    const opcion = opcionCambioModo(ORDEN_ACTUAL, LINEAS_JUEGOS);
+    boton.hidden = !opcion;
+    boton.textContent = opcion ? opcion.texto : '';
+    boton.dataset.modo = opcion ? opcion.modo : '';
+    franja.hidden = false;
+};
+
+// PUT /ordenes/:id/modo-juegos. Los 409 (ORDEN_CON_JUEGOS, DIA_CERRADO…) se muestran con su mensaje
+const cambiarModoOrden = async (modo) => {
+    if (!ORDEN_ACTUAL_ID || !modo) return;
+    try {
+        const res = await authFetch(`/ordenes/${ORDEN_ACTUAL_ID}/modo-juegos`, {
+            method: 'PUT',
+            body: JSON.stringify({ modo })
+        });
+        if (!res) return;
+        if (!res.ok) {
+            const datos = await res.json().catch(() => ({}));
+            mostrarNotificacion('Aviso', mensajeDeError(datos, 'No se pudo cambiar el modo de la orden.'));
+            return;
+        }
+        await verificarOrdenActiva(sessionStorage.getItem('mesaSeleccionada'));
+        if (CATEGORIA_ACTUAL === 'juego') cargarProductos('juego');
+    } catch (error) {
+        console.error('Error cambiando el modo de cobro:', error);
+    }
+};
+
+// La única tarjeta de la sección de juegos en modo entrada: contador de personas y "Guardar".
+// El total de personas lo manda el POS y el precio y los montos, la API (RF-70).
+const renderizarEntrada = (contenedor, precioEntrada) => {
+    contenedor.innerHTML = '';
+    let personas = personasCargadas(LINEAS_JUEGOS);
+
+    const tarjeta = document.createElement('div');
+    tarjeta.className = 'entrada-card';
+
+    const titulo = document.createElement('h3');
+    titulo.textContent = 'Entrada por persona';
+    const precio = document.createElement('p');
+    precio.className = 'precio-producto';
+    precio.textContent = `Bs ${Number(precioEntrada ?? 0).toFixed(2)} por persona`;
+
+    const contador = document.createElement('div');
+    contador.className = 'entrada-contador';
+    const btnMenos = document.createElement('button');
+    btnMenos.type = 'button';
+    btnMenos.className = 'entrada-btn';
+    btnMenos.setAttribute('aria-label', 'Una persona menos');
+    btnMenos.textContent = '−';
+    const numero = document.createElement('span');
+    numero.className = 'entrada-numero';
+    const btnMas = document.createElement('button');
+    btnMas.type = 'button';
+    btnMas.className = 'entrada-btn';
+    btnMas.setAttribute('aria-label', 'Una persona más');
+    btnMas.textContent = '+';
+
+    const btnGuardar = document.createElement('button');
+    btnGuardar.type = 'button';
+    btnGuardar.className = 'btn-primary entrada-guardar';
+    btnGuardar.textContent = 'Guardar';
+
+    const pintar = () => {
+        numero.textContent = String(personas);
+        // Sin cambios no hay nada que guardar
+        btnGuardar.disabled = personas === personasCargadas(LINEAS_JUEGOS);
+    };
+    btnMenos.onclick = () => {
+        personas = ajustarPersonas(personas, -1);
+        pintar();
+    };
+    btnMas.onclick = () => {
+        personas = ajustarPersonas(personas, 1);
+        pintar();
+    };
+    btnGuardar.onclick = async () => {
+        btnGuardar.disabled = true;
+        const guardado = await guardarEntrada(personas);
+        if (!guardado) pintar();
+    };
+
+    contador.append(btnMenos, numero, btnMas);
+    tarjeta.append(titulo, precio, contador, btnGuardar);
+    contenedor.appendChild(tarjeta);
+    pintar();
+};
+
+// PUT /ordenes/:id/entrada con el TOTAL de personas (no "+1": repetirlo no cobra dos veces). Abre la orden si
+// la mesa todavía no tiene. Devuelve true si se guardó.
+const guardarEntrada = async (personas) => {
+    try {
+        if (!ORDEN_ACTUAL_ID) {
+            const ordenId = await abrirOrdenUnaVez(sessionStorage.getItem('mesaSeleccionada'));
+            if (!ordenId) return false;
+        }
+        const res = await authFetch(`/ordenes/${ORDEN_ACTUAL_ID}/entrada`, {
+            method: 'PUT',
+            body: JSON.stringify({ personas })
+        });
+        if (!res) return false;
+        if (!res.ok) {
+            // 409: ITEM_PAGADO, ORDEN_POR_TAMANO, DIA_CERRADO, ORDEN_CON_DESCUENTOS…
+            const datos = await res.json().catch(() => ({}));
+            mostrarNotificacion('Aviso', mensajeDeError(datos, 'No se pudo guardar la entrada.'));
+            return false;
+        }
+        await verificarOrdenActiva(sessionStorage.getItem('mesaSeleccionada'));
+        if (CATEGORIA_ACTUAL === 'juego') cargarProductos('juego');
+        return true;
+    } catch (error) {
+        console.error('Error guardando la entrada:', error);
+        return false;
+    }
+};
+
+// Con las líneas "+" y "−" de la orden: manda el total nuevo, no la diferencia
+const cambiarEntrada = async (item, cambio) => {
+    const nuevas = ajustarPersonas(item.cantidad, cambio);
+    if (nuevas === 0) {
+        ITEM_PARA_ELIMINAR = { ...item, endpoint: '/ordenes-juegos' };
+        abrirModalEliminar('Entrada');
+        return;
+    }
+    await guardarEntrada(nuevas);
 };
 
 const mostrarErrorDescuento = (mensaje) => {
@@ -255,18 +435,32 @@ const cargarDetalleOrden = async (ordenId) => {
 
         if (resJuegos.ok) {
             const juegos = await resJuegos.json();
+            LINEAS_JUEGOS = juegos;
             items = items.concat(
-                juegos.map((j) => ({
-                    id: j.id,
-                    nombre: j.Juego.nombre,
-                    precio: j.precio_unitario,
-                    indigo: j.cantidad,
-                    cantidad: j.cantidad,
-                    comentario: j.comentario,
-                    tipo: 'juego'
-                }))
+                juegos.map((j) =>
+                    // La entrada por persona no tiene juego (#231): no se lee j.Juego.nombre
+                    esLineaEntrada(j)
+                        ? {
+                              id: j.id,
+                              nombre: 'Entrada',
+                              precio: j.precio_unitario,
+                              cantidad: j.cantidad,
+                              comentario: j.comentario,
+                              tipo: 'entrada',
+                              textoLinea: textoLineaEntrada(j)
+                          }
+                        : {
+                              id: j.id,
+                              nombre: j.Juego.nombre,
+                              precio: j.precio_unitario,
+                              cantidad: j.cantidad,
+                              comentario: j.comentario,
+                              tipo: 'juego'
+                          }
+                )
             );
         }
+        pintarModoOrden();
 
         let listaDescuentos = [];
         if (resDesc.ok) {
@@ -292,8 +486,14 @@ const cargarDetalleOrden = async (ordenId) => {
         items.forEach((item) => {
             const clon = template.content.cloneNode(true);
 
-            clon.querySelector('.item-texto').textContent = `${item.cantidad} x ${item.nombre}`;
-            clon.querySelector('.item-subtotal').textContent = `Bs ${(item.precio * item.cantidad).toFixed(2)}`;
+            const esEntrada = item.tipo === 'entrada';
+            // "Entrada × 4 — 40.00 Bs": el precio es el que se guardó al abrir la orden
+            clon.querySelector('.item-texto').textContent = esEntrada
+                ? item.textoLinea
+                : `${item.cantidad} x ${item.nombre}`;
+            clon.querySelector('.item-subtotal').textContent = esEntrada
+                ? ''
+                : `Bs ${(item.precio * item.cantidad).toFixed(2)}`;
 
             const iconComentario = clon.querySelector('.btn-comentario');
             const textComentario = clon.querySelector('.item-comentario-texto');
@@ -310,6 +510,14 @@ const cargarDetalleOrden = async (ordenId) => {
 
             const btnRestar = clon.querySelector('.btn-restar');
             btnRestar.onclick = () => gestionarCantidad(item, -1);
+
+            // La entrada se cambia con el total de personas (PUT /entrada), no con el PUT de juegos (#42)
+            if (esEntrada) {
+                iconComentario.style.display = 'none';
+                const btnSumar = clon.querySelector('.btn-sumar');
+                btnSumar.hidden = false;
+                btnSumar.onclick = () => cambiarEntrada(item, 1);
+            }
 
             contenedor.appendChild(clon);
         });
@@ -382,6 +590,7 @@ const guardarComentario = async (itemId, tipo, comentario) => {
 };
 
 const gestionarCantidad = async (item, cambio) => {
+    if (item.tipo === 'entrada') return cambiarEntrada(item, cambio);
     try {
         const nuevaCantidad = item.cantidad + cambio;
         const endpoint = item.tipo === 'producto' ? '/ordenes-productos' : '/ordenes-juegos';
@@ -545,6 +754,9 @@ const inicializarEventosProductos = () => {
     }
 
     initNotepadLogic();
+
+    const btnCambiarModo = document.getElementById('btn-cambiar-modo');
+    if (btnCambiarModo) btnCambiarModo.onclick = () => cambiarModoOrden(btnCambiarModo.dataset.modo);
 
     // MODAL DE COMENTARIO
     const btnSaveComment = document.getElementById('btn-save-comment');

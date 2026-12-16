@@ -43,6 +43,11 @@
 
         <div class="cuerpo-productos">
             <div class="contenedor-productos-mesa">
+                <!-- #233: cómo se cobran los juegos en esta orden (de la API) y, si se puede, cambiarlo -->
+                <div id="modo-orden" class="modo-orden" hidden>
+                    <span id="modo-orden-texto"></span>
+                    <button id="btn-cambiar-modo" class="modo-orden-boton" type="button" hidden></button>
+                </div>
                 <div id="mesa-productos"></div>
             </div>
 
@@ -114,6 +119,7 @@
         <div class="item-orden-izquierda">
             
             <i class="fa-solid fa-circle-minus btn-restar" title="Restar 1"></i>
+            <i class="fa-solid fa-circle-plus btn-sumar" title="Sumar 1" hidden></i>
 
             <div class="item-orden-textos">
                 <span class="item-texto"></span>
