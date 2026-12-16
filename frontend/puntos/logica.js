@@ -16,6 +16,15 @@ export function normalizarTelefono(valor) {
 
 export const esCelularBoliviano = (texto) => typeof texto === 'string' && CELULAR_BOLIVIA.test(texto);
 
+export function consultaInicial(guardado) {
+    const consultar = esCelularBoliviano(guardado);
+    return { telefono: consultar ? guardado : '', consultar };
+}
+
+export function telefonoParaGuardar(telefono, recordar = true) {
+    return recordar && esCelularBoliviano(telefono) ? telefono : null;
+}
+
 export function armarVista({ estado, puntos, sinConexion = false, reintentar }) {
     if (sinConexion) return { mensaje: 'Para ver tu saldo necesitas internet' };
     if (estado === 400) return { mensaje: 'Revisa tu número de celular', invalido: true };
