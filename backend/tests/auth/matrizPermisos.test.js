@@ -9,12 +9,13 @@
 // ni 403); lo que hace cada ruta se prueba en su módulo.
 
 const { comoRol, anonimo } = require('../soporte/api');
-const { ROLES, leerMatriz, esPublica } = require('../soporte/permisosDoc');
+const { ROLES, leerMatriz, leerCatalogo, esPublica, permisoQueFalta } = require('../soporte/permisosDoc');
 
 const ID_INEXISTENTE = '999999';
 const rutaConIds = (ruta) => ruta.replace(/:\w+/g, ID_INEXISTENTE);
 
 const MATRIZ = leerMatriz();
+const DOC = leerCatalogo();
 
 // Que cada ruta montada tenga su fila (y ninguna sobre) lo comprueba catalogoPermisos.test.js; aquí
 // basta con que el documento se haya leído. Sin un número fijo, agregar una ruta no obliga a
@@ -53,7 +54,8 @@ describe.each(MATRIZ.map((f) => [`${f.metodo} ${f.ruta}`, f]))('%s', (_nombre, f
                 expect([401, 403]).not.toContain(res.status);
             } else {
                 expect(res.status).toBe(403);
-                expect(res.body.permiso).toBe(fila.permiso);
+                // Con varios permisos, el 403 nombra el primero que le falta (#249)
+                expect(res.body.permiso).toBe(permisoQueFalta(fila, rol, DOC).permiso);
             }
         });
     }

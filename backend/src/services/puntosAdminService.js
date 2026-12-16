@@ -6,7 +6,10 @@ const { fechaLocal, inicioDelDia, finDelDia } = require('../utils/fechas');
 const { errorConEstado } = require('../utils/orderUtils');
 
 const POR_PAGINA = 20;
-const TIPOS = ['ASIGNACION', 'AJUSTE', 'CARGA_MASIVA', 'REVERSION'];
+const TIPOS = ['ASIGNACION', 'AJUSTE', 'CARGA_MASIVA', 'REVERSION', 'CANJE'];
+// #249: un CANJE (o la devolución de uno) trae su descuento y la orden de ese descuento
+const ORDEN_DEL_DESCUENTO = `(SELECT od.orden_id FROM orden_descuento od WHERE od.descuento_id = o.descuento_id
+                             ORDER BY od.orden_id LIMIT 1)`;
 const CAMPOS_CLIENTE = ['id', 'telefono', 'nombre', 'puntos'];
 
 function enteroPositivo(valor, campo, maximo = 2147483647) {
@@ -69,6 +72,7 @@ async function listarMovimientos(id, { pagina }) {
             const { filas, ...paginacion } = await paginar(
                 `SELECT m.id, m."createdAt" AS fecha, o.tipo, m.puntos, m.saldo_resultante,
                     e.nombre AS empleado, o.cobro_id, o.motivo, m.revierte_a,
+                    o.descuento_id, ${ORDEN_DEL_DESCUENTO} AS orden_id,
                     EXISTS (SELECT 1 FROM movimiento_puntos r WHERE r.revierte_a = m.id) AS revertido
              FROM movimiento_puntos m JOIN operacion_puntos o ON o.id = m.operacion_id
              LEFT JOIN empleado e ON e.id = o.registrado_por
@@ -100,7 +104,8 @@ async function listarOperaciones({ desde, hasta, empleado_id: empleadoId, tipo, 
     const tipoFiltro = texto(tipo, 'tipo');
     if (tipoFiltro && !TIPOS.includes(tipoFiltro)) throw errorConEstado(400, 'Tipo de operación inválido.');
     const { filas, ...paginacion } = await paginar(
-        `SELECT o.id, o."createdAt" AS fecha, o.tipo, e.nombre AS empleado, o.cobro_id, o.motivo
+        `SELECT o.id, o."createdAt" AS fecha, o.tipo, e.nombre AS empleado, o.cobro_id, o.motivo,
+                o.descuento_id, ${ORDEN_DEL_DESCUENTO} AS orden_id
          FROM operacion_puntos o LEFT JOIN empleado e ON e.id = o.registrado_por
          WHERE ($inicio::timestamptz IS NULL OR o."createdAt" BETWEEN $inicio AND $fin)
            AND ($empleado::integer IS NULL OR o.registrado_por = $empleado)

@@ -1,0 +1,502 @@
+'use strict';
+
+// Canje de Dragomonedas como descuento (#249; plan de #244, decisiones D4 a D7 y D10 a D12; ADR-015).
+// Un canje es un descuento de la orden más una operación CANJE que resta monedas a un número, en la
+// misma transacción. Lo canjeado vive mientras viva su descuento. La migración se prueba en
+// tests/infraestructura/migracionCanje.test.js.
+const { randomUUID } = require('crypto');
+const { comoRol, comoRolEnPedidos, cobrarEnEfectivo } = require('../soporte/api');
+const { producto, juegoConPrecio, mesaLibre } = require('../soporte/datos');
+const { comprobarSaldos } = require('../soporte/puntos');
+const { Cliente, Descuento, MovimientoPuntos, Orden, OperacionPuntos, sequelize } = require('../../src/models');
+
+const PEDIDOS = 8;
+const MOTIVO = 'Canje de Dragomonedas';
+
+let mesero;
+let cajero;
+let admin;
+let cocina;
+let meseroPwa;
+let juego15;
+
+beforeAll(async () => {
+    mesero = await comoRol('MESERO');
+    cajero = await comoRol('CAJERO');
+    admin = await comoRol('ADMIN');
+    cocina = await comoRol('COCINA');
+    meseroPwa = await comoRolEnPedidos('MESERO');
+    juego15 = await juegoConPrecio('Juego del canje', 15);
+});
+
+// En todo el archivo, el saldo de cada cliente es la suma de su historial (puntos = SUM(movimientos))
+afterEach(comprobarSaldos);
+
+// Una orden abierta con un Cappuccino (18 Bs) y, si se pide, un préstamo de 15 Bs
+async function ordenNueva({ conJuego = false } = {}) {
+    const mesa = await mesaLibre();
+    const orden = (await mesero.post('/ordenes').send({ mesa_id: mesa.id })).body.orden;
+    const cappuccino = await producto('Cappuccino');
+    const p = await mesero
+        .post('/ordenes-productos')
+        .send({ orden_id: orden.id, producto_id: cappuccino.id, cantidad: 1 });
+    expect(p.status).toBe(201);
+    let juego = null;
+    if (conJuego) {
+        const j = await mesero.post('/ordenes-juegos').send({ orden_id: orden.id, juego_id: juego15.id, cantidad: 1 });
+        expect(j.status).toBe(201);
+        juego = j.body.id;
+    }
+    return { ...orden, cafes: p.body.id, juego };
+}
+
+// El admin le da monedas a un número con un ajuste
+async function darMonedas(telefono, puntos) {
+    const res = await admin.post('/puntos/ajustes').send({ clave: randomUUID(), telefono, puntos, motivo: 'Prueba' });
+    expect(res.status).toBe(201);
+}
+
+const canjear = (api, ordenId, datos = {}) =>
+    api.post(`/ordenes/${ordenId}/canjes`).send({ clave: randomUUID(), comentario: MOTIVO, ...datos });
+const quitar = (api, ordenId, descuentoId) => api.delete(`/ordenes/${ordenId}/descuento/${descuentoId}`);
+const saldoDe = async (telefono) => (await Cliente.findOne({ where: { telefono } }))?.puntos ?? null;
+const totalDe = async (ordenId) => Number((await Orden.findByPk(ordenId, { paranoid: false })).total);
+const canjeDe = (descuentoId) =>
+    OperacionPuntos.findOne({
+        where: { tipo: 'CANJE', descuento_id: descuentoId },
+        include: [{ model: MovimientoPuntos, as: 'movimientos' }]
+    });
+const devolucionesDe = (descuentoId) =>
+    OperacionPuntos.findAll({ where: { tipo: 'REVERSION', descuento_id: descuentoId } });
+
+async function cerrarElDia() {
+    await sequelize.query('UPDATE jornada SET cerrada_en = now(), cerrada_por = abierta_por WHERE cerrada_en IS NULL');
+}
+async function reabrirElDia() {
+    await sequelize.query(
+        `UPDATE jornada SET cerrada_en = NULL, cerrada_por = NULL
+         WHERE id = (SELECT id FROM jornada ORDER BY abierta_en DESC LIMIT 1)`
+    );
+}
+
+describe('Canjear', () => {
+    test('100 Dragomonedas, canje de 30 por 15 Bs: 201, saldo 70, motivo y CANJE con su descuento en el historial', async () => {
+        await darMonedas('72490001', 100);
+        const orden = await ordenNueva();
+        const res = await canjear(cajero, orden.id, { telefono: '7249-0001', puntos: 30, monto: 15 });
+
+        expect(res.status).toBe(201);
+        expect(res.body.repetido).toBe(false);
+        expect(res.body.canje).toMatchObject({ telefono: '72490001', puntos: 30, saldo: 70 });
+        expect(res.body.total).toBe(3);
+        expect(res.body.descuento).toMatchObject({ comentario: MOTIVO, contenedor_producto_id: null });
+        expect(Number(res.body.descuento.monto)).toBe(15);
+        expect(await saldoDe('72490001')).toBe(70);
+        expect(await totalDe(orden.id)).toBe(3);
+
+        const operacion = await canjeDe(res.body.descuento.id);
+        expect(operacion).toMatchObject({ id: res.body.canje.operacion_id, tipo: 'CANJE', motivo: null });
+        expect(operacion.movimientos).toHaveLength(1);
+        expect(operacion.movimientos[0]).toMatchObject({ puntos: -30, saldo_resultante: 70, cobro_id: null });
+
+        // El historial del administrador muestra el canje con su descuento y su orden
+        const cliente = await Cliente.findOne({ where: { telefono: '72490001' } });
+        const historial = await admin.get(`/puntos/clientes/${cliente.id}/movimientos`);
+        expect(historial.status).toBe(200);
+        expect(historial.body.movimientos[0]).toMatchObject({
+            tipo: 'CANJE',
+            puntos: -30,
+            descuento_id: res.body.descuento.id,
+            orden_id: orden.id,
+            revertido: false
+        });
+    });
+
+    test('canje de un ítem (D1): el descuento baja esa línea; más que lo que le queda, 409 y no se toca el saldo', async () => {
+        await darMonedas('72490002', 50);
+        const orden = await ordenNueva({ conJuego: true });
+        const item = { tipo: 'juego', id: orden.juego };
+
+        const pasado = await canjear(mesero, orden.id, { telefono: '72490002', puntos: 20, monto: 16, item });
+        expect(pasado.status).toBe(409);
+        expect(pasado.body.codigo).toBe('DESCUENTO_SUPERA_ITEM');
+        expect(await saldoDe('72490002')).toBe(50);
+
+        const res = await canjear(mesero, orden.id, { telefono: '72490002', puntos: 20, porcentaje: 100, item });
+        expect(res.status).toBe(201);
+        expect(res.body.descuento).toMatchObject({ contenedor_juego_id: orden.juego, porcentaje: 100 });
+        expect(res.body.total).toBe(18);
+        expect(await saldoDe('72490002')).toBe(30);
+    });
+
+    test('un número que no es cliente: 409 SALDO_INSUFICIENTE con saldo 0, sin crear el cliente ni el descuento', async () => {
+        const orden = await ordenNueva();
+        const res = await canjear(cajero, orden.id, { telefono: '72490003', puntos: 1, monto: 1 });
+        expect(res.status).toBe(409);
+        expect(res.body).toMatchObject({ codigo: 'SALDO_INSUFICIENTE', telefono: '72490003', saldo: 0 });
+        expect(await Cliente.count({ where: { telefono: '72490003' }, paranoid: false })).toBe(0);
+        expect(await totalDe(orden.id)).toBe(18);
+    });
+
+    test('más monedas que el saldo: 409 SALDO_INSUFICIENTE con el saldo, y no se guarda el descuento', async () => {
+        await darMonedas('72490004', 10);
+        const orden = await ordenNueva();
+        const antes = await Descuento.count();
+        const res = await canjear(cajero, orden.id, { telefono: '72490004', puntos: 11, monto: 5 });
+        expect(res.status).toBe(409);
+        expect(res.body).toMatchObject({ codigo: 'SALDO_INSUFICIENTE', saldo: 10 });
+        expect(await Descuento.count()).toBe(antes);
+        expect(await saldoDe('72490004')).toBe(10);
+    });
+
+    test('con el día cerrado: 409 DIA_CERRADO y no cambia nada', async () => {
+        await darMonedas('72490005', 10);
+        const orden = await ordenNueva();
+        await cerrarElDia();
+        try {
+            const res = await canjear(cajero, orden.id, { telefono: '72490005', puntos: 5, monto: 5 });
+            expect(res.status).toBe(409);
+            expect(res.body.codigo).toBe('DIA_CERRADO');
+        } finally {
+            await reabrirElDia();
+        }
+        expect(await saldoDe('72490005')).toBe(10);
+        expect(await totalDe(orden.id)).toBe(18);
+    });
+
+    test('un descuento mayor que lo que falta pide confirmar (DESCUENTO_SUPERA_TOTAL); confirmado, se aplica', async () => {
+        await darMonedas('72490006', 40);
+        const orden = await ordenNueva();
+        const datos = { telefono: '72490006', puntos: 40, monto: 20, clave: randomUUID() };
+        const aviso = await canjear(cajero, orden.id, datos);
+        expect(aviso.status).toBe(409);
+        expect(aviso.body.codigo).toBe('DESCUENTO_SUPERA_TOTAL');
+        expect(await saldoDe('72490006')).toBe(40);
+
+        const res = await canjear(cajero, orden.id, { ...datos, confirmar: true });
+        expect(res.status).toBe(201);
+        expect(res.body.total).toBe(0);
+        expect(await saldoDe('72490006')).toBe(0);
+    });
+
+    test.each([
+        ['sin clave', { clave: undefined }, 400, undefined],
+        ['clave que no es UUID', { clave: 'abc' }, 400, undefined],
+        ['número inválido', { telefono: '123' }, 400, 'NUMERO_INVALIDO'],
+        ['0 monedas', { puntos: 0 }, 400, undefined],
+        ['monedas con decimales', { puntos: 1.5 }, 400, undefined],
+        ['sin motivo', { comentario: '' }, 400, undefined],
+        ['sin porcentaje ni monto', { monto: undefined }, 400, undefined],
+        ['ítem de otra orden', { item: { tipo: 'producto', id: 999999 } }, 400, 'ITEM_DE_OTRA_ORDEN']
+    ])('%s: responde el error y no cambia nada', async (_nombre, cambio, status, codigo) => {
+        await darMonedas('72490007', 5);
+        const orden = await ordenNueva();
+        const antes = await saldoDe('72490007');
+        const res = await canjear(cajero, orden.id, { telefono: '72490007', puntos: 1, monto: 1, ...cambio });
+        expect(res.status).toBe(status);
+        if (codigo) expect(res.body.codigo).toBe(codigo);
+        expect(await saldoDe('72490007')).toBe(antes);
+        expect(await totalDe(orden.id)).toBe(18);
+    });
+
+    test('una orden que no existe: 404; una cobrada: 409', async () => {
+        await darMonedas('72490008', 5);
+        expect((await canjear(cajero, 999999, { telefono: '72490008', puntos: 1, monto: 1 })).status).toBe(404);
+        const orden = await ordenNueva();
+        expect((await cobrarEnEfectivo(cajero, orden.id)).status).toBe(201);
+        expect((await canjear(cajero, orden.id, { telefono: '72490008', puntos: 1, monto: 1 })).status).toBe(409);
+        expect(await saldoDe('72490008')).toBe(5);
+    });
+});
+
+describe('Idempotencia (D6)', () => {
+    test('un reintento con la misma clave responde 200 repetido, aunque después se cierre el día', async () => {
+        await darMonedas('72490011', 20);
+        const orden = await ordenNueva();
+        const datos = { clave: randomUUID(), telefono: '72490011', puntos: 10, monto: 5 };
+        const primero = await canjear(cajero, orden.id, datos);
+        expect(primero.status).toBe(201);
+
+        const otra = await canjear(cajero, orden.id, datos);
+        expect(otra.status).toBe(200);
+        expect(otra.body).toMatchObject({ repetido: true, canje: primero.body.canje, total: 13 });
+        expect(otra.body.descuento.id).toBe(primero.body.descuento.id);
+
+        await cerrarElDia();
+        try {
+            expect((await canjear(cajero, orden.id, datos)).status).toBe(200);
+        } finally {
+            await reabrirElDia();
+        }
+        expect(await saldoDe('72490011')).toBe(10);
+        expect(await OperacionPuntos.count({ where: { tipo: 'CANJE', descuento_id: primero.body.descuento.id } })).toBe(
+            1
+        );
+    });
+
+    test('la misma clave con otro contenido, o en POST /descuento: 409 CLAVE_USADA', async () => {
+        await darMonedas('72490012', 20);
+        const orden = await ordenNueva();
+        const clave = randomUUID();
+        expect((await canjear(cajero, orden.id, { clave, telefono: '72490012', puntos: 10, monto: 5 })).status).toBe(
+            201
+        );
+
+        const distinto = await canjear(cajero, orden.id, { clave, telefono: '72490012', puntos: 11, monto: 5 });
+        expect(distinto.status).toBe(409);
+        expect(distinto.body.codigo).toBe('CLAVE_USADA');
+        const comoDescuento = await cajero
+            .post(`/ordenes/${orden.id}/descuento`)
+            .send({ clave, comentario: MOTIVO, monto: 5 });
+        expect(comoDescuento.status).toBe(409);
+        expect(comoDescuento.body.codigo).toBe('CLAVE_USADA');
+        // Otro empleado con la misma clave tampoco es un reintento
+        expect((await canjear(mesero, orden.id, { clave, telefono: '72490012', puntos: 10, monto: 5 })).status).toBe(
+            409
+        );
+        expect(await saldoDe('72490012')).toBe(10);
+    });
+
+    test(`${PEDIDOS} reintentos con la misma clave que llegan juntos: un descuento y un movimiento`, async () => {
+        await darMonedas('72490013', 50);
+        const orden = await ordenNueva();
+        const datos = { clave: randomUUID(), telefono: '72490013', puntos: 5, monto: 2 };
+        const respuestas = await Promise.all(Array.from({ length: PEDIDOS }, () => canjear(cajero, orden.id, datos)));
+
+        expect(respuestas.map((r) => r.status).sort()).toEqual([...Array(PEDIDOS - 1).fill(200), 201]);
+        expect(await Descuento.count({ where: { clave: datos.clave } })).toBe(1);
+        const descuento = await Descuento.findOne({ where: { clave: datos.clave } });
+        expect(await OperacionPuntos.count({ where: { descuento_id: descuento.id } })).toBe(1);
+        expect(await saldoDe('72490013')).toBe(45);
+        expect(await totalDe(orden.id)).toBe(16);
+    });
+});
+
+describe('Canjes a la vez del mismo número', () => {
+    test('dos canjes de 60 con saldo 100, a la vez: uno 201, el otro 409 SALDO_INSUFICIENTE, saldo 40', async () => {
+        await darMonedas('72490021', 100);
+        const ordenes = [await ordenNueva(), await ordenNueva()];
+        const respuestas = await Promise.all(
+            ordenes.map((o, i) => canjear([cajero, mesero][i], o.id, { telefono: '72490021', puntos: 60, monto: 5 }))
+        );
+        expect(respuestas.map((r) => r.status).sort()).toEqual([201, 409]);
+        expect(respuestas.find((r) => r.status === 409).body).toMatchObject({
+            codigo: 'SALDO_INSUFICIENTE',
+            saldo: 40
+        });
+        expect(await saldoDe('72490021')).toBe(40);
+    });
+
+    test(`${PEDIDOS} canjes de 60 en órdenes distintas con saldo 100: solo uno entra y el saldo nunca es negativo`, async () => {
+        await darMonedas('72490022', 100);
+        const ordenes = [];
+        for (let i = 0; i < PEDIDOS; i++) ordenes.push(await ordenNueva());
+        const respuestas = await Promise.all(
+            ordenes.map((o, i) =>
+                canjear(i % 2 === 0 ? cajero : mesero, o.id, { telefono: '72490022', puntos: 60, monto: 5 })
+            )
+        );
+        expect(respuestas.map((r) => r.status).sort()).toEqual([201, ...Array(PEDIDOS - 1).fill(409)]);
+        expect(await saldoDe('72490022')).toBe(40);
+        const totales = await Promise.all(ordenes.map((o) => totalDe(o.id)));
+        expect(totales.filter((t) => t === 13)).toHaveLength(1);
+        expect(totales.filter((t) => t === 18)).toHaveLength(PEDIDOS - 1);
+    });
+
+    test('canjear y quitar ese descuento a la vez: o quedan los dos o ninguno', async () => {
+        await darMonedas('72490023', 30);
+        const orden = await ordenNueva();
+        const primero = await canjear(cajero, orden.id, { telefono: '72490023', puntos: 10, monto: 3 });
+        expect(primero.status).toBe(201);
+        const [quitado, otro] = await Promise.all([
+            quitar(cajero, orden.id, primero.body.descuento.id),
+            canjear(mesero, orden.id, { telefono: '72490023', puntos: 10, monto: 3 })
+        ]);
+        expect(quitado.status).toBe(200);
+        expect(otro.status).toBe(201);
+        expect(await saldoDe('72490023')).toBe(20);
+        expect(await totalDe(orden.id)).toBe(15);
+    });
+});
+
+describe('Lo canjeado vive con su descuento (D5)', () => {
+    test('quitar el descuento devuelve las monedas con una REVERSION que apunta al canje', async () => {
+        await darMonedas('72490031', 50);
+        const orden = await ordenNueva();
+        const res = await canjear(cajero, orden.id, { telefono: '72490031', puntos: 20, monto: 10 });
+        expect(await saldoDe('72490031')).toBe(30);
+
+        const quitado = await quitar(mesero, orden.id, res.body.descuento.id);
+        expect(quitado.status).toBe(200);
+        expect(await saldoDe('72490031')).toBe(50);
+        expect(await totalDe(orden.id)).toBe(18);
+
+        const canje = await canjeDe(res.body.descuento.id);
+        const [devolucion] = await devolucionesDe(res.body.descuento.id);
+        const movimientos = await MovimientoPuntos.findAll({ where: { operacion_id: devolucion.id } });
+        expect(movimientos).toHaveLength(1);
+        expect(movimientos[0]).toMatchObject({ puntos: 20, saldo_resultante: 50, revierte_a: canje.movimientos[0].id });
+        // El historial del admin marca el canje como devuelto
+        const cliente = await Cliente.findOne({ where: { telefono: '72490031' } });
+        const { body } = await admin.get(`/puntos/clientes/${cliente.id}/movimientos`);
+        expect(body.movimientos.find((m) => m.tipo === 'CANJE')).toMatchObject({ revertido: true, orden_id: orden.id });
+    });
+
+    test('borrar la orden devuelve las monedas de todos sus canjes en la misma operación', async () => {
+        await darMonedas('72490032', 10);
+        await darMonedas('72490033', 10);
+        const orden = await ordenNueva();
+        const a = await canjear(cajero, orden.id, { telefono: '72490032', puntos: 4, monto: 2 });
+        const b = await canjear(cajero, orden.id, { telefono: '72490033', puntos: 6, monto: 3 });
+        expect([a.status, b.status]).toEqual([201, 201]);
+
+        const borrada = await cajero.delete(`/ordenes/${orden.id}`);
+        expect(borrada.status).toBe(200);
+        expect(await saldoDe('72490032')).toBe(10);
+        expect(await saldoDe('72490033')).toBe(10);
+        expect(await devolucionesDe(a.body.descuento.id)).toHaveLength(1);
+        expect(await devolucionesDe(b.body.descuento.id)).toHaveLength(1);
+    });
+
+    test('si borrar la orden falla (cocina ya empezó), las monedas no vuelven', async () => {
+        await darMonedas('72490034', 10);
+        const orden = await ordenNueva();
+        expect((await canjear(cajero, orden.id, { telefono: '72490034', puntos: 5, monto: 2 })).status).toBe(201);
+        await sequelize.query(
+            'UPDATE contenedor_producto SET cantidad_recibido = 0, cantidad_preparando = 1 WHERE id = :id',
+            {
+                replacements: { id: orden.cafes }
+            }
+        );
+        expect((await cajero.delete(`/ordenes/${orden.id}`)).status).toBe(409);
+        expect(await saldoDe('72490034')).toBe(5);
+    });
+
+    test('anular un cobro de la orden no devuelve lo canjeado (RN-22, valor de prueba)', async () => {
+        await darMonedas('72490035', 10);
+        const orden = await ordenNueva();
+        const res = await canjear(cajero, orden.id, { telefono: '72490035', puntos: 10, monto: 8 });
+        const cobro = await cobrarEnEfectivo(cajero, orden.id);
+        expect(cobro.status).toBe(201);
+
+        expect((await cajero.delete(`/ordenes/${orden.id}/cobros/${cobro.body.cobro.id}`)).status).toBe(200);
+        expect(await saldoDe('72490035')).toBe(0);
+        expect(await devolucionesDe(res.body.descuento.id)).toHaveLength(0);
+        expect(await totalDe(orden.id)).toBe(10);
+    });
+
+    test('revertir un CANJE desde el historial del admin: 409 ES_CANJE', async () => {
+        await darMonedas('72490036', 10);
+        const orden = await ordenNueva();
+        const res = await canjear(cajero, orden.id, { telefono: '72490036', puntos: 3, monto: 1 });
+        const canje = await canjeDe(res.body.descuento.id);
+        const revertir = await admin
+            .post(`/puntos/movimientos/${canje.movimientos[0].id}/reversion`)
+            .send({ clave: randomUUID(), motivo: 'Intento' });
+        expect(revertir.status).toBe(409);
+        expect(revertir.body).toMatchObject({ codigo: 'ES_CANJE', descuento_id: res.body.descuento.id });
+        expect(await saldoDe('72490036')).toBe(7);
+    });
+
+    test('borrar un cliente con un canje en una orden abierta: 409 CLIENTE_CON_CANJE; con la orden cobrada, se borra', async () => {
+        await darMonedas('72490037', 10);
+        const orden = await ordenNueva();
+        expect((await canjear(cajero, orden.id, { telefono: '72490037', puntos: 10, monto: 5 })).status).toBe(201);
+        const cliente = await Cliente.findOne({ where: { telefono: '72490037' } });
+
+        const res = await admin.delete(`/clientes/${cliente.id}`);
+        expect(res.status).toBe(409);
+        expect(res.body.codigo).toBe('CLIENTE_CON_CANJE');
+
+        expect((await cobrarEnEfectivo(cajero, orden.id)).status).toBe(201);
+        expect((await admin.delete(`/clientes/${cliente.id}`)).status).toBe(200);
+    });
+});
+
+describe('Permisos (D7)', () => {
+    test('el cajero y el mesero canjean; cocina recibe 403', async () => {
+        await darMonedas('72490041', 10);
+        for (const api of [cajero, mesero]) {
+            const orden = await ordenNueva();
+            expect((await canjear(api, orden.id, { telefono: '72490041', puntos: 1, monto: 1 })).status).toBe(201);
+        }
+        const orden = await ordenNueva();
+        const res = await canjear(cocina, orden.id, { telefono: '72490041', puntos: 1, monto: 1 });
+        expect(res.status).toBe(403);
+        expect(await saldoDe('72490041')).toBe(8);
+    });
+
+    test('la PWA del mesero no canjea, no quita un descuento con canje ni borra su orden; sí quita uno sin canje', async () => {
+        await darMonedas('72490042', 10);
+        const orden = await ordenNueva();
+
+        const desdeLaPwa = await canjear(meseroPwa, orden.id, { telefono: '72490042', puntos: 1, monto: 1 });
+        expect(desdeLaPwa.status).toBe(403);
+        expect(desdeLaPwa.body).toMatchObject({ codigo: 'FUERA_DE_LA_APLICACION', permiso: 'puntos.canjear' });
+
+        const res = await canjear(cajero, orden.id, { telefono: '72490042', puntos: 4, monto: 2 });
+        const quitado = await quitar(meseroPwa, orden.id, res.body.descuento.id);
+        expect(quitado.status).toBe(403);
+        expect(quitado.body).toMatchObject({ codigo: 'CANJE_REQUIERE_PERMISO', permiso: 'puntos.canjear' });
+        const borrada = await meseroPwa.delete(`/ordenes/${orden.id}`);
+        expect(borrada.status).toBe(403);
+        expect(borrada.body.codigo).toBe('CANJE_REQUIERE_PERMISO');
+        expect(await saldoDe('72490042')).toBe(6);
+        expect(await totalDe(orden.id)).toBe(16);
+
+        const comun = await meseroPwa.post(`/ordenes/${orden.id}/descuento`).send({ comentario: 'Cortesía', monto: 1 });
+        expect(comun.status).toBe(200);
+        expect((await quitar(meseroPwa, orden.id, comun.body.descuento.id)).status).toBe(200);
+    });
+});
+
+describe('Modo entrada (D12, ⚠ P-45)', () => {
+    afterEach(async () => {
+        expect((await admin.put('/puntos/configuracion').send({ canje_modo_entrada: false })).status).toBe(200);
+        expect((await admin.put('/configuracion/cobro').send({ modo_cobro_juegos: 'TAMANO' })).status).toBe(200);
+    });
+
+    test('con el interruptor apagado, 409 CANJE_EN_MODO_ENTRADA; prendido, 201', async () => {
+        await darMonedas('72490051', 10);
+        expect((await admin.put('/configuracion/cobro').send({ modo_cobro_juegos: 'ENTRADA' })).status).toBe(200);
+        const orden = await ordenNueva();
+        expect((await mesero.put(`/ordenes/${orden.id}/entrada`).send({ personas: 2 })).status).toBe(200);
+
+        const apagado = await canjear(cajero, orden.id, { telefono: '72490051', puntos: 5, monto: 5 });
+        expect(apagado.status).toBe(409);
+        expect(apagado.body.codigo).toBe('CANJE_EN_MODO_ENTRADA');
+        expect(await saldoDe('72490051')).toBe(10);
+
+        const prender = await admin.put('/puntos/configuracion').send({ canje_modo_entrada: true });
+        expect(prender.status).toBe(200);
+        expect(prender.body.canje_modo_entrada).toBe(true);
+        const prendido = await canjear(cajero, orden.id, { telefono: '72490051', puntos: 5, monto: 5 });
+        expect(prendido.status).toBe(201);
+        expect(await saldoDe('72490051')).toBe(5);
+    });
+
+    test('el interruptor no se cambia por PUT /configuracion, aunque lo mande el admin', async () => {
+        const res = await admin
+            .put('/configuracion')
+            .send({ configuraciones: [{ clave: 'puntos_canje_modo_entrada', valor: 1 }] });
+        expect(res.status).toBe(400);
+        expect((await admin.get('/puntos/configuracion')).body.canje_modo_entrada).toBe(false);
+    });
+});
+
+describe('Control de operaciones del administrador', () => {
+    test('filtra por el tipo CANJE y cada canje trae su descuento y su orden', async () => {
+        await darMonedas('72490061', 10);
+        const orden = await ordenNueva();
+        const res = await canjear(cajero, orden.id, { telefono: '72490061', puntos: 2, monto: 1 });
+
+        const lista = await admin.get('/puntos/operaciones?tipo=CANJE');
+        expect(lista.status).toBe(200);
+        expect(lista.body.operaciones.length).toBeGreaterThan(0);
+        expect(lista.body.operaciones.every((o) => o.tipo === 'CANJE')).toBe(true);
+        expect(lista.body.operaciones.find((o) => o.descuento_id === res.body.descuento.id)).toMatchObject({
+            orden_id: orden.id,
+            lineas: [{ telefono: '72490061', puntos: -2 }]
+        });
+    });
+});

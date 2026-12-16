@@ -1,5 +1,5 @@
 const { Cliente, sequelize } = require('../models');
-const { Op } = require('sequelize');
+const { Op, QueryTypes } = require('sequelize');
 const { normalizarTelefono, esTelefonoValido } = require('../utils/telefono');
 const { errorConEstado } = require('../utils/orderUtils');
 
@@ -77,6 +77,28 @@ async function eliminarCliente(id) {
                 `El cliente tiene ${cliente.puntos} Dragomonedas: no se puede borrar mientras tenga saldo.`
             );
             error.datos = { codigo: 'CLIENTE_CON_PUNTOS' };
+            throw error;
+        }
+        // #249 (D5): con 0 monedas pero con un canje en una orden abierta, quitar ese descuento le devolvería
+        // las monedas a un cliente borrado. Con el cliente bloqueado, ningún canje ni devolución suya está
+        // en curso.
+        const [{ canjes }] = await sequelize.query(
+            `SELECT count(*)::int AS canjes
+             FROM movimiento_puntos m
+             JOIN operacion_puntos op ON op.id = m.operacion_id AND op.tipo = 'CANJE'
+             JOIN descuento d ON d.id = op.descuento_id AND d."deletedAt" IS NULL
+             JOIN orden_descuento od ON od.descuento_id = d.id AND od."deletedAt" IS NULL
+             JOIN orden o ON o.id = od.orden_id AND o."deletedAt" IS NULL AND o.finalizado = false
+             WHERE m.cliente_id = :clienteId
+               AND NOT EXISTS (SELECT 1 FROM movimiento_puntos r WHERE r.revierte_a = m.id)`,
+            { replacements: { clienteId: cliente.id }, type: QueryTypes.SELECT, transaction: t }
+        );
+        if (canjes > 0) {
+            const error = errorConEstado(
+                409,
+                'El cliente tiene un canje de Dragomonedas en una orden abierta: quite ese descuento o cobre la orden antes de borrarlo.'
+            );
+            error.datos = { codigo: 'CLIENTE_CON_CANJE', canjes };
             throw error;
         }
         await cliente.destroy({ transaction: t });

@@ -67,13 +67,20 @@ async function solicitar(ruta, opciones) {
 
 function iniciarConfiguracion(formulario, estado, recargar) {
     const campos = formulario.querySelector('fieldset');
-    const { carga_masiva_cajero: interruptor, max_por_numero: porNumero, max_numeros: porCobro } = formulario.elements;
+    const {
+        carga_masiva_cajero: interruptor,
+        max_por_numero: porNumero,
+        max_numeros: porCobro,
+        // #249 (D12, ⚠ P-45): si se canjean Dragomonedas en una orden con entrada por persona
+        canje_modo_entrada: canjeEnEntrada
+    } = formulario.elements;
     const ruta = '/puntos/configuracion';
 
     function mostrar(datos) {
         interruptor.checked = datos.carga_masiva_cajero;
         porNumero.value = datos.max_por_numero;
         porCobro.value = datos.max_numeros;
+        canjeEnEntrada.checked = datos.canje_modo_entrada;
     }
 
     async function cargar() {
@@ -101,7 +108,8 @@ function iniciarConfiguracion(formulario, estado, recargar) {
                     body: JSON.stringify({
                         carga_masiva_cajero: interruptor.checked,
                         max_por_numero: porNumero.valueAsNumber,
-                        max_numeros: porCobro.valueAsNumber
+                        max_numeros: porCobro.valueAsNumber,
+                        canje_modo_entrada: canjeEnEntrada.checked
                     })
                 })
             );

@@ -10,6 +10,8 @@ const {
     Reserva
 } = require('../models');
 const configuracionService = require('./configuracionService');
+const puntosService = require('./puntosService');
+const { permisosDe } = require('../config/permisos');
 
 const {
     bloquearOrden,
@@ -115,7 +117,8 @@ async function obtenerOrdenPorId(id) {
 // cada uno: nada cobrado y nada que cocina ya haya empezado. Antes se borraba solo la orden y sus
 // ítems, juegos y descuentos quedaban vivos, apuntando a una orden que ya no existía.
 // Una orden cerrada no se borra: sus ítems y descuentos son el registro de lo que se vendió.
-async function eliminarOrden(id) {
+// #249 (D5): si un descuento tiene un canje, sus monedas vuelven al cliente en la misma transacción.
+async function eliminarOrden(id, empleado = {}) {
     return await sequelize.transaction(async (t) => {
         // Bloquea la orden antes de leer sus ítems (#124); 404 si no existe, 409 si ya se cerró
         const orden = await bloquearOrden(id, t);
@@ -146,6 +149,9 @@ async function eliminarOrden(id) {
                 transaction: t
             })
         ).map((od) => od.descuento_id);
+        // #249: borrar un canje pide el mismo permiso que quitar su descuento (D7)
+        const conCanje = await puntosService.descuentosConCanje(descuentoIds, t);
+        if (conCanje.length > 0) exigirPermisoDeCanje(empleado, 'La orden tiene un canje de Dragomonedas');
         await ContenedorProducto.destroy({ where: { orden_id: orden.id }, transaction: t });
         await ContenedorJuego.destroy({ where: { orden_id: orden.id }, transaction: t });
         await OrdenDescuento.destroy({ where: { orden_id: orden.id }, transaction: t });
@@ -155,6 +161,9 @@ async function eliminarOrden(id) {
 
         // ⚠ Quién borró la orden no queda registrado: no hay bitácora todavía (#46, #66, P-21)
         await Mesa.update({ estado: 0 }, { where: { id: orden.mesa_id }, transaction: t });
+        // Las monedas vuelven en la misma transacción, con los clientes bloqueados al final (orden de
+        // AGENTS.md: jornada → orden → mesa → cliente)
+        if (conCanje.length > 0) await puntosService.devolverCanjes(conCanje, empleado.id ?? null, t);
         await orden.destroy({ transaction: t });
         return true;
     });
@@ -171,6 +180,20 @@ function errorConCodigo(status, mensaje, codigo, datos = {}) {
     const error = errorConEstado(status, mensaje);
     error.datos = { codigo, ...datos };
     return error;
+}
+
+// #249 (D7): quitar un descuento con canje (o borrar su orden) devuelve monedas, así que pide el mismo
+// permiso que canjear, con el rol y el alcance de la sesión: la PWA del mesero (alcance `pedidos`) no
+// lo tiene. Se revisa en el servicio y no en la ruta porque depende del descuento, que se lee con la
+// orden bloqueada.
+function exigirPermisoDeCanje(empleado, contexto) {
+    if (permisosDe(empleado?.rol, empleado?.alcance ?? null).includes('puntos.canjear')) return;
+    throw errorConCodigo(
+        403,
+        `${contexto}: eso se hace en la caja, con el permiso de canjear Dragomonedas (puntos.canjear).`,
+        'CANJE_REQUIERE_PERMISO',
+        { permiso: 'puntos.canjear' }
+    );
 }
 
 // Porcentaje entero de 1 a 100, o monto mayor a 0 con hasta 2 decimales (400). Antes llegaban a la
@@ -229,6 +252,16 @@ async function buscarDescuentoRepetido(clave, huella, empleadoId, transaction) {
     return { descuento, repetido: true };
 }
 
+// Motivo, valor e ítem de un descuento (400); los usan aplicarDescuento y canjear
+function leerDescuento(datos) {
+    const motivo = String(datos.comentario ?? '').trim();
+    if (!motivo) throw errorConEstado(400, 'El motivo del descuento es obligatorio (RN-06).');
+    if (motivo.length > LARGO_MOTIVO) {
+        throw errorConEstado(400, `El motivo no puede tener más de ${LARGO_MOTIVO} caracteres.`);
+    }
+    return { motivo, valor: leerValor(datos), item: leerItem(datos.item) };
+}
+
 // RN-06 (#39): todo descuento lleva un motivo y guarda quién lo aplicó. Sin tope ni autorización:
 // el control lo hace el administrador después (GET /descuentos). Si el descuento supera lo que
 // queda por pagar, la orden quedaría en 0: se avisa (409 DESCUENTO_SUPERA_TOTAL) y solo se aplica
@@ -240,13 +273,7 @@ async function buscarDescuentoRepetido(clave, huella, empleadoId, transaction) {
 // #248: con `item` el descuento es de una línea (D1, D3); con `clave`, un reintento no crea otro (H2).
 // Devuelve { descuento, repetido }.
 async function aplicarDescuento(ordenId, datos) {
-    const motivo = String(datos.comentario ?? '').trim();
-    if (!motivo) throw errorConEstado(400, 'El motivo del descuento es obligatorio (RN-06).');
-    if (motivo.length > LARGO_MOTIVO) {
-        throw errorConEstado(400, `El motivo no puede tener más de ${LARGO_MOTIVO} caracteres.`);
-    }
-    const valor = leerValor(datos);
-    const item = leerItem(datos.item);
+    const { motivo, valor, item } = leerDescuento(datos);
     const clave = leerClave(datos.clave);
     const empleadoId = datos.empleadoId ?? null;
     const pedido = { motivo, valor, item, empleadoId, confirmar: datos.confirmar === true };
@@ -273,13 +300,32 @@ async function aplicarDescuento(ordenId, datos) {
     }
 }
 
-async function crearDescuento(ordenId, { motivo, valor, item, empleadoId, confirmar, clave, huella, revisar }, t) {
+async function crearDescuento(
+    ordenId,
+    { motivo, valor, item, empleadoId, confirmar, clave, huella, revisar, canje },
+    t
+) {
     // El descuento por porcentaje se calcula sobre el subtotal: con la orden bloqueada, incluye
     // los ítems que se agregaron justo antes (#124)
     const orden = await bloquearOrden(ordenId, t);
     if (revisar) {
         const repetido = await revisar(t);
         if (repetido) return repetido;
+    }
+
+    // #249: el canje bloquea al cliente DESPUÉS de la orden (jornada → orden → cliente) y revisa el saldo
+    // antes de validar el descuento, así quien cobra no confirma un descuento que después no se puede pagar
+    let cliente = null;
+    if (canje) {
+        // ⚠ D12 (P-45): en modo entrada, solo si el administrador prendió el interruptor
+        if (orden.modo_juegos === 'ENTRADA' && !(await puntosService.canjeEnModoEntradaPermitido(t))) {
+            throw errorConCodigo(
+                409,
+                'Esta orden cobra los juegos con entrada por persona: el canje de Dragomonedas no está habilitado para estas órdenes.',
+                'CANJE_EN_MODO_ENTRADA'
+            );
+        }
+        cliente = await puntosService.bloquearClienteParaCanje(canje.telefono, canje.puntos, t);
     }
 
     // #44: una orden sin productos ni juegos no lleva descuentos (quedaría solo con descuentos)
@@ -376,9 +422,77 @@ async function crearDescuento(ordenId, { motivo, valor, item, empleadoId, confir
 
     await OrdenDescuento.create({ orden_id: orden.id, descuento_id: nuevoDescuento.id }, { transaction: t });
 
-    await actualizarTotalOrden(orden.id, t);
+    const total = await actualizarTotalOrden(orden.id, t);
 
-    return { descuento: nuevoDescuento, repetido: false };
+    if (!canje) return { descuento: nuevoDescuento, repetido: false };
+    const hecho = await puntosService.registrarCanje(
+        { cliente, puntos: canje.puntos, descuentoId: nuevoDescuento.id, empleadoId },
+        t
+    );
+    return { descuento: nuevoDescuento, canje: hecho, total, repetido: false };
+}
+
+/**
+ * POST /ordenes/:id/canjes (#249; D4 a D6 y D10 a D12 del plan de #244; ADR-015). Un descuento (general
+ * o de un ítem, con las mismas reglas que POST /ordenes/:id/descuento) más un CANJE que resta monedas a
+ * UN número, en una sola transacción: o quedan los dos, o ninguno.
+ * - ⚠ Sin tasa (D10, P-43): quien cobra escribe el descuento y las monedas. ⚠ Sin tope, solo el saldo
+ *   (D11, P-44).
+ * - Solo con el día abierto (409 DIA_CERRADO), como la asignación (RN-21).
+ * - La clave es obligatoria (UUID del diálogo) y queda en descuento.clave: un reintento con lo mismo
+ *   responde 200 `repetido` (aunque después se haya cerrado el día o quitado el descuento); con otra
+ *   cosa, 409 CLAVE_USADA.
+ * Bloqueos (AGENTS.md): busca la clave → jornada FOR SHARE → orden FOR UPDATE → vuelve a buscar la clave
+ * → cliente FOR UPDATE. Si dos reintentos llegan juntos, el UNIQUE de descuento.clave hace fallar al
+ * segundo y se responde como reintento. El CHECK (puntos >= 0) de la base frena un saldo negativo aunque
+ * una comprobación se escapara.
+ * @returns {{ descuento, canje: { operacion_id, telefono, puntos, saldo }, total, repetido }}
+ */
+async function canjear(ordenId, datos = {}, empleadoId = null) {
+    const { motivo, valor, item } = leerDescuento(datos);
+    const clave = leerClave(datos.clave);
+    if (!clave) {
+        throw errorConEstado(400, 'Falta la clave del canje (un UUID que genera la pantalla al abrir el diálogo).');
+    }
+    const canje = puntosService.leerCanje(datos);
+    const huella = huellaDe({ tipo: 'CANJE', orden: String(ordenId), motivo, ...valor, item, ...canje });
+
+    // Un reintento responde lo que se hizo: el descuento, su canje y el total de la orden de ahora
+    const revisar = async (t) => {
+        const repetido = await buscarDescuentoRepetido(clave, huella, empleadoId, t);
+        if (!repetido) return null;
+        const orden = await Orden.findByPk(ordenId, { attributes: ['total'], paranoid: false, transaction: t });
+        return {
+            ...repetido,
+            canje: await puntosService.canjeDeDescuento(repetido.descuento.id, t),
+            total: orden ? Number(orden.total) : null
+        };
+    };
+    const pedido = {
+        motivo,
+        valor,
+        item,
+        empleadoId,
+        confirmar: datos.confirmar === true,
+        clave,
+        huella,
+        revisar,
+        canje
+    };
+    try {
+        return await sequelize.transaction(async (t) => {
+            const repetido = await revisar(t);
+            if (repetido) return repetido;
+            await bloquearDiaAbierto(t);
+            return crearDescuento(ordenId, pedido, t);
+        });
+    } catch (error) {
+        if (error instanceof UniqueConstraintError && error.parent?.constraint === RESTRICCION_CLAVE) {
+            const repetido = await sequelize.transaction((t) => revisar(t));
+            if (repetido) return repetido;
+        }
+        throw error;
+    }
 }
 
 async function obtenerDescuentosPorOrden(ordenId) {
@@ -392,7 +506,9 @@ async function obtenerDescuentosPorOrden(ordenId) {
 // fuera de OTRA orden, y solo recalculaba esta: la otra quedaba con un total viejo, más bajo, y se
 // cobraba eso. Ahora el descuento se busca en esta orden, con ella bloqueada: si no está, 404 y no
 // cambia nada.
-async function removerDescuento(ordenId, descuentoId) {
+// #249 (D5, D7): si el descuento tiene un canje, pide puntos.canjear (403 CANJE_REQUIERE_PERMISO) y
+// devuelve las monedas en la misma transacción.
+async function removerDescuento(ordenId, descuentoId, empleado = {}) {
     const id = Number(descuentoId);
     if (!Number.isSafeInteger(id) || id <= 0) throw errorConEstado(404, 'El descuento no existe en esta orden.');
 
@@ -426,6 +542,11 @@ async function removerDescuento(ordenId, descuentoId) {
                     { pagadas }
                 );
             }
+        }
+
+        if ((await puntosService.descuentosConCanje([descuento.id], t)).length > 0) {
+            exigirPermisoDeCanje(empleado, 'Ese descuento es un canje de Dragomonedas');
+            await puntosService.devolverCanjes([descuento.id], empleado.id ?? null, t);
         }
 
         await OrdenDescuento.destroy({ where: { orden_id: orden.id, descuento_id: id }, transaction: t });
@@ -562,6 +683,7 @@ module.exports = {
     obtenerOrdenPorId,
     eliminarOrden,
     aplicarDescuento,
+    canjear,
     obtenerDescuentosPorOrden,
     removerDescuento,
     registrarLlegadaAutomatica,

@@ -15,7 +15,7 @@ const {
     cobrarEnEfectivo,
     USUARIOS
 } = require('../soporte/api');
-const { leerMatriz, leerCatalogo, esPublica, soloSesion } = require('../soporte/permisosDoc');
+const { leerMatriz, leerCatalogo, esPublica, soloSesion, permisoQueFalta } = require('../soporte/permisosDoc');
 const { producto, mesaLibre } = require('../soporte/datos');
 const { permisosDe } = require('../../src/config/permisos');
 const { Orden, Jornada } = require('../../src/models');
@@ -85,14 +85,16 @@ describe.each(['ADMIN', 'MESERO', 'COCINA'])('Sesión pedidos del %s, ruta por r
     test.each(filas.map((f) => [`${f.metodo} ${f.ruta}`, f]))('%s', async (_nombre, fila) => {
         const api = await comoRolEnPedidos(rol);
         const res = await api[fila.metodo.toLowerCase()](rutaConIds(fila.ruta)).send({});
-        if (!fila.permite[rol]) {
+        // Con varios permisos (#249), manda el primero que falta, en el orden de la ruta
+        const falta = permisoQueFalta(fila, rol, DOC, { pedidos: true });
+        if (!falta) {
+            expect([401, 403]).not.toContain(res.status);
+        } else if (falta.falta === 'ROL') {
             expect(res.status).toBe(403);
             expect(res.body.codigo).toBeUndefined();
-            expect(res.body.permiso).toBe(fila.permiso);
-        } else if (DOC[fila.permiso].pedidos) {
-            expect([401, 403]).not.toContain(res.status);
+            expect(res.body.permiso).toBe(falta.permiso);
         } else {
-            esperarFueraDeLaAplicacion(res, fila.permiso);
+            esperarFueraDeLaAplicacion(res, falta.permiso);
         }
     });
 });

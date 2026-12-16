@@ -29,6 +29,13 @@ router.delete('/:id', requierePermiso('ordenes.eliminar'), ordenController.elimi
 router.post('/:id/pedidos', requierePermiso('ordenes.tomar'), pedidoController.registrar);
 
 router.post('/:id/descuento', requierePermiso('ordenes.descontar'), ordenController.aplicarDescuento);
+// #249 (D6, D7): canje de Dragomonedas como descuento. Pide los dos permisos: es un descuento y resta monedas
+router.post(
+    '/:id/canjes',
+    requierePermiso('ordenes.descontar'),
+    requierePermiso('puntos.canjear'),
+    ordenController.canjear
+);
 
 router.get('/:id/descuentos', requierePermiso('ordenes.ver'), ordenController.listarDescuentos);
 router.delete(

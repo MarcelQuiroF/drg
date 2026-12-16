@@ -99,16 +99,19 @@ describe('Matriz de permisos.md frente a las rutas montadas', () => {
     });
 
     test.each(MATRIZ.map((f) => [`${f.metodo} ${f.ruta}`, f]))('%s declara el permiso de su fila', (clave, fila) => {
-        const esperado = esPublica(fila) || soloSesion(fila) ? [] : [fila.permiso];
+        const esperado = esPublica(fila) || soloSesion(fila) ? [] : fila.permisos;
         expect(montadas[clave]).toEqual(esperado);
     });
 
-    test.each(MATRIZ.filter((f) => DOC[f.permiso]).map((f) => [`${f.metodo} ${f.ruta}`, f]))(
+    // Con varios permisos (#249), el rol tiene que tenerlos todos
+    test.each(MATRIZ.filter((f) => f.permisos.every((p) => DOC[p])).map((f) => [`${f.metodo} ${f.ruta}`, f]))(
         '%s: las columnas de los roles coinciden con el catálogo',
         (_clave, fila) => {
             expect(fila.permite).toEqual({
                 ADMIN: true,
-                ...Object.fromEntries(ROLES.filter((r) => r !== 'ADMIN').map((r) => [r, DOC[fila.permiso][r]]))
+                ...Object.fromEntries(
+                    ROLES.filter((r) => r !== 'ADMIN').map((r) => [r, fila.permisos.every((p) => DOC[p][r])])
+                )
             });
         }
     );

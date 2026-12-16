@@ -79,6 +79,24 @@ async function aplicarDescuento(req, res, next) {
     }
 }
 
+// #249: canje de Dragomonedas como descuento. 201 con el descuento, el canje y el total; un reintento
+// con la misma clave, 200 con repetido: true
+async function canjear(req, res, next) {
+    try {
+        const resultado = await ordenService.canjear(req.params.id, req.body ?? {}, req.empleado.id);
+        const { repetido } = resultado;
+        res.status(repetido ? httpCodes.OK.code : httpCodes.CREATED.code).json({
+            message: repetido ? 'El canje ya estaba aplicado.' : 'Canje aplicado correctamente.',
+            descuento: resultado.descuento,
+            canje: resultado.canje,
+            total: resultado.total,
+            repetido
+        });
+    } catch (error) {
+        next(error);
+    }
+}
+
 async function listar(req, res, next) {
     try {
         const filtros = {
@@ -131,7 +149,8 @@ async function anularCobro(req, res, next) {
 
 async function eliminar(req, res, next) {
     try {
-        const exito = await ordenService.eliminarOrden(req.params.id);
+        // #249: quien borra (rol y alcance) decide si puede devolver un canje, y queda en la devolución
+        const exito = await ordenService.eliminarOrden(req.params.id, req.empleado);
         if (!exito) return res.status(httpCodes.NOT_FOUND.code).json({ message: 'Orden no encontrada.' });
         res.status(httpCodes.OK.code).json({ message: 'Orden eliminada.' });
     } catch (error) {
@@ -142,7 +161,7 @@ async function eliminar(req, res, next) {
 async function quitarDescuento(req, res, next) {
     try {
         const { ordenId, descuentoId } = req.params;
-        await ordenService.removerDescuento(ordenId, descuentoId);
+        await ordenService.removerDescuento(ordenId, descuentoId, req.empleado);
         res.status(httpCodes.OK.code).json({ message: 'Descuento eliminado.' });
     } catch (error) {
         console.error('ERROR REAL EN QUITAR DESCUENTO:', error);
@@ -215,6 +234,7 @@ module.exports = {
     cargarEntrada,
     cambiarModoJuegos,
     quitarDescuento,
+    canjear,
     listar,
     cuenta,
     registrarCobro,

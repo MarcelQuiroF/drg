@@ -23,6 +23,11 @@
 //
 // La asignación va en OTRA petición y otra transacción, después del cobro: registrarCobro no se toca,
 // y un error en los puntos (un número mal escrito, el tope) nunca deshace un cobro.
+//
+// El canje (#249, D4 y D5 del plan de #244; ADR-015) es lo contrario: un descuento de la orden más una
+// operación CANJE que resta monedas a UN número, en la MISMA transacción (la de ordenService.canjear).
+// Lo canjeado vive mientras viva su descuento: quitarlo o borrar la orden devuelve las monedas con una
+// REVERSION (devolverCanjes). Un CANJE no se revierte desde el historial del administrador (ES_CANJE).
 
 const crypto = require('crypto');
 const { UniqueConstraintError } = require('sequelize');
@@ -38,7 +43,9 @@ const TIPO = Object.freeze({
     ASIGNACION: 'ASIGNACION',
     AJUSTE: 'AJUSTE',
     CARGA_MASIVA: 'CARGA_MASIVA',
-    REVERSION: 'REVERSION'
+    REVERSION: 'REVERSION',
+    // #249: monedas que se descuentan como un descuento de la orden (operacion_puntos.descuento_id)
+    CANJE: 'CANJE'
 });
 
 // Cuántos números se consultan de una vez en POST /puntos/saldos (límite técnico, como el de la carga
@@ -158,6 +165,7 @@ async function leerResultado(operacionId, transaction) {
             clave: operacion.clave,
             tipo: operacion.tipo,
             cobro_id: operacion.cobro_id,
+            descuento_id: operacion.descuento_id,
             motivo: operacion.motivo,
             registrado_por: operacion.registrado_por,
             createdAt: operacion.createdAt
@@ -250,7 +258,7 @@ async function bloquearClientes(telefonos, transaction, { crear }) {
 /**
  * Guarda la operación y sus movimientos, y actualiza los saldos. Se llama con los clientes ya
  * bloqueados. Si una línea dejaría un saldo negativo, 409 y la transacción se deshace entera.
- * @param {{ clave, huella, tipo, cobroId?, motivo?, empleadoId }} datos
+ * @param {{ clave, huella, tipo, cobroId?, descuentoId?, motivo?, empleadoId }} datos
  * @param {Array<{ cliente, puntos, cobroId?, revierteA? }>} lineas
  */
 async function aplicarOperacion(datos, lineas, transaction) {
@@ -260,6 +268,7 @@ async function aplicarOperacion(datos, lineas, transaction) {
             huella: datos.huella,
             tipo: datos.tipo,
             cobro_id: datos.cobroId ?? null,
+            descuento_id: datos.descuentoId ?? null,
             motivo: datos.motivo ?? null,
             registrado_por: datos.empleadoId ?? null
         },
@@ -466,6 +475,17 @@ async function revertirMovimiento(movimientoId, datos = {}, empleadoId) {
         if (movimiento.revierte_a !== null) {
             throw errorConCodigo(409, 'Ese movimiento ya es una reversión: no se revierte.', 'ES_REVERSION');
         }
+        // #249 (D5): lo canjeado vive con su descuento. Revertir el CANJE solo devolvería las monedas y el
+        // descuento seguiría en la orden: el cliente tendría las dos cosas. Se quita el descuento.
+        const operacion = await OperacionPuntos.findByPk(movimiento.operacion_id, { transaction: t });
+        if (operacion.tipo === TIPO.CANJE) {
+            throw errorConCodigo(
+                409,
+                'Ese movimiento es un canje: para devolver las monedas, quite su descuento de la orden.',
+                'ES_CANJE',
+                { descuento_id: operacion.descuento_id }
+            );
+        }
         // Con el cliente bloqueado: toda reversión bloquea antes al cliente, así que nadie la está haciendo
         const reversion = await MovimientoPuntos.findOne({ where: { revierte_a: movimiento.id }, transaction: t });
         if (reversion) {
@@ -538,6 +558,165 @@ async function revertirDeCobro(cobroId, empleadoId, transaction) {
 }
 
 // ---------------------------------------------------------------------------------------------
+// #249: canje de Dragomonedas como descuento (D4 y D5 del plan de #244; ADR-015)
+// ---------------------------------------------------------------------------------------------
+
+const CLAVE_CANJE_MODO_ENTRADA = 'puntos_canje_modo_entrada';
+
+/**
+ * Valida el número y las monedas de un canje (400). ⚠ Sin tope: solo el saldo (D11, P-44); el límite de
+ * MAX_PUNTOS_AJUSTE es técnico, para que la columna integer no se desborde.
+ * @returns {{ telefono: string, puntos: number }} puntos > 0: las monedas que se descuentan
+ */
+function leerCanje({ telefono, puntos } = {}) {
+    const numero = leerCelular(telefono);
+    const monedas = leerEntero(puntos);
+    if (monedas === null || monedas < 1 || monedas > MAX_PUNTOS_AJUSTE) {
+        throw errorConEstado(400, `Las Dragomonedas del canje tienen que ser un entero de 1 a ${MAX_PUNTOS_AJUSTE}.`);
+    }
+    return { telefono: numero, puntos: monedas };
+}
+
+// ⚠ D12 (P-45): si una orden en modo entrada acepta canjes. Apagado por defecto.
+async function canjeEnModoEntradaPermitido(transaction) {
+    const valores = await configuracionService.leer([CLAVE_CANJE_MODO_ENTRADA], { transaction });
+    return valores[CLAVE_CANJE_MODO_ENTRADA] === 1;
+}
+
+/**
+ * Bloquea (FOR UPDATE) al cliente del canje y revisa que le alcance el saldo. La llama ordenService
+ * dentro de la transacción del canje, DESPUÉS de bloquear la jornada y la orden (orden de AGENTS.md).
+ * Un número que no es cliente no tiene saldo: 409 SALDO_INSUFICIENTE con saldo 0, y no se crea.
+ * Dos canjes del mismo número a la vez se esperan aquí: el segundo lee el saldo ya bajado.
+ */
+async function bloquearClienteParaCanje(telefono, puntos, transaction) {
+    const cliente = (await bloquearClientes([telefono], transaction, { crear: false })).get(telefono);
+    const saldo = cliente?.puntos ?? 0;
+    if (saldo < puntos) {
+        throw errorConCodigo(
+            409,
+            `El número ${telefono} tiene ${saldo} Dragomonedas: no alcanza para canjear ${puntos}.`,
+            'SALDO_INSUFICIENTE',
+            { telefono, saldo }
+        );
+    }
+    return cliente;
+}
+
+/**
+ * Guarda la operación CANJE del descuento recién creado y resta las monedas. Va en la transacción del
+ * canje, con el cliente ya bloqueado (bloquearClienteParaCanje). La clave de la operación es propia: la
+ * idempotencia del canje la lleva el descuento (descuento.clave, D6).
+ * El motivo no se copia: es el del descuento, que está atado por descuento_id.
+ */
+async function registrarCanje({ cliente, puntos, descuentoId, empleadoId }, transaction) {
+    const resultado = await aplicarOperacion(
+        {
+            clave: crypto.randomUUID(),
+            huella: huellaDe({ tipo: TIPO.CANJE, descuento_id: descuentoId, cliente_id: cliente.id, puntos }),
+            tipo: TIPO.CANJE,
+            descuentoId,
+            empleadoId
+        },
+        [{ cliente, puntos: -puntos }],
+        transaction
+    );
+    return canjeDeResultado(resultado);
+}
+
+// { operacion_id, telefono, puntos (las monedas canjeadas, positivas), saldo (el que dejó el canje) }
+function canjeDeResultado({ operacion, lineas: [linea] }) {
+    return { operacion_id: operacion.id, telefono: linea.telefono, puntos: -linea.puntos, saldo: linea.saldo };
+}
+
+/**
+ * El canje de un descuento, si tiene (para responder un reintento): lo mismo que registrarCanje.
+ * @returns {Promise<object|null>}
+ */
+async function canjeDeDescuento(descuentoId, transaction) {
+    const operacion = await OperacionPuntos.findOne({
+        where: { tipo: TIPO.CANJE, descuento_id: descuentoId },
+        attributes: ['id'],
+        transaction
+    });
+    return operacion ? canjeDeResultado(await leerResultado(operacion.id, transaction)) : null;
+}
+
+// Los descuentos de la lista que tienen un canje (para pedir el permiso antes de quitarlos)
+async function descuentosConCanje(descuentoIds, transaction) {
+    if (descuentoIds.length === 0) return [];
+    const canjes = await OperacionPuntos.findAll({
+        where: { tipo: TIPO.CANJE, descuento_id: descuentoIds },
+        attributes: ['descuento_id'],
+        transaction
+    });
+    return canjes.map((c) => c.descuento_id);
+}
+
+/**
+ * Devuelve las monedas de los canjes de esos descuentos, con una REVERSION por descuento (con su
+ * descuento_id y `revierte_a` al movimiento del canje). La llaman removerDescuento y eliminarOrden
+ * DENTRO de su transacción, con la orden ya bloqueada: el descuento se quita y las monedas vuelven, o
+ * ninguna de las dos cosas.
+ *
+ * Bloquea a los clientes por id (orden de AGENTS.md: orden → cliente). Una devolución suma, así que
+ * nunca falla por saldo. Se devuelve también a un cliente borrado (paranoid: false): sus monedas están en
+ * el historial, y el descuento se tiene que poder quitar igual. Un canje ya devuelto no se devuelve dos
+ * veces (UNIQUE revierte_a; aquí se salta).
+ * @returns {Promise<object[]>} las operaciones de devolución
+ */
+async function devolverCanjes(descuentoIds, empleadoId, transaction) {
+    if (descuentoIds.length === 0) return [];
+    const canjes = await OperacionPuntos.findAll({
+        where: { tipo: TIPO.CANJE, descuento_id: descuentoIds },
+        include: [{ model: MovimientoPuntos, as: 'movimientos' }],
+        order: [['id', 'ASC']],
+        transaction
+    });
+    if (canjes.length === 0) return [];
+
+    const movimientos = canjes.flatMap((c) => c.movimientos);
+    const clientes = await Cliente.findAll({
+        where: { id: [...new Set(movimientos.map((m) => m.cliente_id))] },
+        order: [['id', 'ASC']],
+        lock: transaction.LOCK.UPDATE,
+        paranoid: false,
+        transaction
+    });
+    const porId = new Map(clientes.map((c) => [c.id, c]));
+    // Con los clientes bloqueados: nadie más puede estar devolviendo estos canjes
+    const devueltos = new Set(
+        (
+            await MovimientoPuntos.findAll({
+                where: { revierte_a: movimientos.map((m) => m.id) },
+                attributes: ['revierte_a'],
+                transaction
+            })
+        ).map((m) => m.revierte_a)
+    );
+
+    const devoluciones = [];
+    for (const canje of canjes) {
+        const pendientes = canje.movimientos.filter((m) => !devueltos.has(m.id));
+        if (pendientes.length === 0) continue;
+        devoluciones.push(
+            await aplicarOperacion(
+                {
+                    clave: crypto.randomUUID(),
+                    huella: huellaDe({ tipo: TIPO.REVERSION, descuento_id: canje.descuento_id }),
+                    tipo: TIPO.REVERSION,
+                    descuentoId: canje.descuento_id,
+                    empleadoId
+                },
+                pendientes.map((m) => ({ cliente: porId.get(m.cliente_id), puntos: -m.puntos, revierteA: m.id })),
+                transaction
+            )
+        );
+    }
+    return devoluciones;
+}
+
+// ---------------------------------------------------------------------------------------------
 // #167 (I-4): carga masiva y configuración de los puntos
 // ---------------------------------------------------------------------------------------------
 
@@ -548,8 +727,12 @@ const MAX_LINEAS_CARGA = 50;
 const CLAVES_CONFIGURACION = Object.freeze({
     carga_masiva_cajero: 'puntos_carga_masiva_cajero',
     max_por_numero: CLAVES_TOPES.porNumero,
-    max_numeros: CLAVES_TOPES.numeros
+    max_numeros: CLAVES_TOPES.numeros,
+    // #249 (D12, ⚠ P-45): si se canjea en una orden con entrada por persona
+    canje_modo_entrada: CLAVE_CANJE_MODO_ENTRADA
 });
+// Los valores sí/no: en la API son true o false, en la base 1 o 0
+const INTERRUPTORES = new Set(['carga_masiva_cajero', 'canje_modo_entrada']);
 
 // Quien puede ajustar (el administrador, puntos.ajustar) usa la carga masiva siempre, puede restar y no
 // tiene el tope por número: es el que corrige. Los demás roles con puntos.carga_masiva (el cajero), solo
@@ -564,12 +747,14 @@ async function leerConfiguracion(transaction) {
     return {
         carga_masiva_cajero: valor(CLAVES_CONFIGURACION.carga_masiva_cajero) === 1,
         max_por_numero: valor(CLAVES_CONFIGURACION.max_por_numero),
-        max_numeros: valor(CLAVES_CONFIGURACION.max_numeros)
+        max_numeros: valor(CLAVES_CONFIGURACION.max_numeros),
+        canje_modo_entrada: valor(CLAVES_CONFIGURACION.canje_modo_entrada) === 1
     };
 }
 
 /**
- * GET /puntos/configuracion (administrador): el interruptor de la carga masiva y los topes.
+ * GET /puntos/configuracion (administrador): el interruptor de la carga masiva, los topes y, desde #249,
+ * si se canjea en modo entrada.
  */
 async function obtenerConfiguracion() {
     return leerConfiguracion();
@@ -578,6 +763,7 @@ async function obtenerConfiguracion() {
 /**
  * PUT /puntos/configuracion (administrador). Cambia uno o varios valores; o cambian todos o ninguno.
  * - `carga_masiva_cajero`: true o false (D6: un sí/no).
+ * - `canje_modo_entrada`: true o false (#249, D12 del plan de #244; ⚠ P-45).
  * - `max_por_numero`: de 1 a 1 000 000 (el límite técnico de los ajustes).
  * - `max_numeros`: de 1 a 50, porque el diálogo del POS consulta los saldos de todos los números de una
  *   vez y POST /puntos/saldos acepta 50 como máximo.
@@ -587,7 +773,7 @@ async function actualizarConfiguracion(datos, empleadoId) {
     if (datos === null || typeof datos !== 'object' || Array.isArray(datos) || Object.keys(datos).length === 0) {
         throw errorConEstado(
             400,
-            'Mande al menos uno de estos valores: carga_masiva_cajero, max_por_numero o max_numeros.'
+            'Mande al menos uno de estos valores: carga_masiva_cajero, max_por_numero, max_numeros o canje_modo_entrada.'
         );
     }
     // Los mismos límites que el catálogo de la configuración (config/configuracion.js), que también los
@@ -599,9 +785,8 @@ async function actualizarConfiguracion(datos, empleadoId) {
     const cambios = Object.entries(datos).map(([nombre, valor]) => {
         const clave = CLAVES_CONFIGURACION[nombre];
         if (!clave) throw errorConEstado(400, `"${nombre}" no es un valor de la configuración de Dragomonedas.`);
-        if (nombre === 'carga_masiva_cajero') {
-            if (typeof valor !== 'boolean')
-                throw errorConEstado(400, '"carga_masiva_cajero" tiene que ser true o false.');
+        if (INTERRUPTORES.has(nombre)) {
+            if (typeof valor !== 'boolean') throw errorConEstado(400, `"${nombre}" tiene que ser true o false.`);
             return { clave, valor: valor ? 1 : 0 };
         }
         const numero = leerEntero(valor);
@@ -736,5 +921,12 @@ module.exports = {
     obtenerConfiguracion,
     actualizarConfiguracion,
     estadoCargaMasiva,
-    cargaMasiva
+    cargaMasiva,
+    leerCanje,
+    canjeEnModoEntradaPermitido,
+    bloquearClienteParaCanje,
+    registrarCanje,
+    canjeDeDescuento,
+    descuentosConCanje,
+    devolverCanjes
 };
