@@ -4,6 +4,7 @@ const {
     bloquearOrden,
     actualizarTotalOrden,
     comprobarUnidadesPagadas,
+    comprobarDescuentosDeLinea,
     // Qué impide quitar una línea: unidades pagadas, empezadas en cocina o dejar solo descuentos (#44)
     comprobarQueSePuedeQuitar,
     unidadesEmpezadas,
@@ -31,13 +32,18 @@ async function agregarItem(datos) {
         // Desde #202, además, solo a una línea de la web (no de un pedido de la PWA, que guarda su hora)
         // y con el mismo comentario: antes "Hamburguesa normal" se sumaba a "Hamburguesa sin cebolla"
         // y el comentario quedaba para todas. Sin comentario es null o '' (las líneas viejas de la web).
+        // Desde #248 (D3), nunca a una línea con un descuento propio: el 50 % de un café no alcanza a los
+        // cafés que se piden después. El producto igual va en una línea nueva, sin descuento.
         const itemExistente = await ContenedorProducto.findOne({
             where: {
                 orden_id: datos.orden_id,
                 producto_id: datos.producto_id,
                 precio_unitario: producto.precio,
                 pedido_id: null,
-                comentario: comentario === null ? { [Op.or]: [null, ''] } : comentario
+                comentario: comentario === null ? { [Op.or]: [null, ''] } : comentario,
+                [Op.and]: sequelize.literal(
+                    'NOT EXISTS (SELECT 1 FROM descuento d WHERE d.contenedor_producto_id = "ContenedorProducto".id AND d."deletedAt" IS NULL)'
+                )
             },
             order: [['id', 'ASC']],
             transaction: t
@@ -154,6 +160,8 @@ async function actualizarItem(id, datos) {
             if (cantidad !== item.cantidad) cambios.cantidad_recibido = calcularCantidadRecibida(item, cantidad);
             // #36: no por debajo de las unidades ya pagadas en la cuenta por ítems
             await comprobarUnidadesPagadas(item, cantidad, t);
+            // #248 (D3): ni por debajo de su descuento propio
+            await comprobarDescuentosDeLinea(item, cantidad, t);
             cambios.cantidad = cantidad;
         }
         await item.update(cambios, { transaction: t });

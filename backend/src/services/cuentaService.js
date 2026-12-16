@@ -27,7 +27,14 @@ const {
     Empleado,
     sequelize
 } = require('../models');
-const { bloquearOrden, errorConEstado } = require('../utils/orderUtils');
+const {
+    bloquearOrden,
+    errorConEstado,
+    descuentosDeOrden,
+    descuentoDeTotal,
+    lineasDeTotal
+} = require('../utils/orderUtils');
+const { calcularTotales, valorDeUnidades, claveDeLinea } = require('../utils/totales');
 const { bloquearDiaAbierto } = require('../utils/jornada');
 const { TOLERANCIA_CENTAVOS, aCentavos, aBs, textoBs, montoEnCentavos, aCobrarPorItems } = require('../utils/dinero');
 const reloj = require('../utils/reloj');
@@ -48,7 +55,7 @@ function errorConCodigo(status, mensaje, codigo, datos = {}) {
 // Lee todo lo que hace falta para cobrar: líneas de la orden con sus unidades pagadas y los cobros
 // activos con sus pagos. Todo en centavos. Con transacción: se llama con la orden ya bloqueada.
 async function leerCuenta(orden, transaction) {
-    const [productos, juegos, cobros] = await Promise.all([
+    const [productos, juegos, descuentos, cobros] = await Promise.all([
         ContenedorProducto.findAll({
             where: { orden_id: orden.id },
             include: [{ model: Producto, attributes: ['nombre'], paranoid: false }],
@@ -61,6 +68,7 @@ async function leerCuenta(orden, transaction) {
             order: [['id', 'ASC']],
             transaction
         }),
+        descuentosDeOrden(orden.id, transaction),
         // Cobro es paranoid: los anulados no vienen. Sus pagos anulados tampoco (deletedAt).
         Cobro.findAll({
             where: { orden_id: orden.id },
@@ -99,30 +107,62 @@ async function leerCuenta(orden, transaction) {
         return { cobro: c, pagos, monto };
     });
 
-    const linea = (item, pagadas, nombre) => ({
+    // #248: el cálculo único (utils/totales.js) da el neto de cada línea (con su descuento propio) y lo
+    // que descontó cada descuento. El total sigue siendo el que guardó la orden.
+    const calculo = calcularTotales({
+        lineas: lineasDeTotal(productos, juegos),
+        descuentos: descuentos.map(descuentoDeTotal)
+    });
+
+    const linea = (item, pagadas, nombre, clave) => ({
         id: item.id,
         nombre,
         precio: aCentavos(item.precio_unitario),
         cantidad: item.cantidad,
         pagadas: pagadas[item.id] || 0,
-        pendientes: Math.max(0, item.cantidad - (pagadas[item.id] || 0))
+        pendientes: Math.max(0, item.cantidad - (pagadas[item.id] || 0)),
+        calculo: calculo.lineas[clave]
     });
-    const lineasProducto = productos.map((p) => linea(p, pagadasProducto, p.Producto?.nombre || 'Producto'));
+    const lineasProducto = productos.map((p) =>
+        linea(p, pagadasProducto, p.Producto?.nombre || 'Producto', claveDeLinea('producto', p.id))
+    );
     // La entrada por persona (#231) es una línea de juegos sin juego: se muestra como "Entrada", con
     // una unidad por persona, y cada quien paga la suya como cualquier ítem
     const lineasJuego = juegos.map((j) => ({
-        ...linea(j, pagadasJuego, j.tipo === 'ENTRADA' ? 'Entrada' : j.Juego?.nombre || 'Juego'),
+        ...linea(
+            j,
+            pagadasJuego,
+            j.tipo === 'ENTRADA' ? 'Entrada' : j.Juego?.nombre || 'Juego',
+            claveDeLinea('juego', j.id)
+        ),
         tipo: j.tipo
     }));
 
-    const subtotal = [...lineasProducto, ...lineasJuego].reduce((s, l) => s + l.precio * l.cantidad, 0);
+    const listaDescuentos = descuentos.map((d) => {
+        const esMonto = parseFloat(d.monto) > 0;
+        return {
+            id: d.id,
+            tipo: esMonto ? 'MONTO' : 'PORCENTAJE',
+            valor: esMonto ? parseFloat(d.monto) : Number(d.porcentaje),
+            motivo: d.comentario,
+            item: d.contenedor_producto_id
+                ? { tipo: 'producto', id: d.contenedor_producto_id }
+                : d.contenedor_juego_id
+                  ? { tipo: 'juego', id: d.contenedor_juego_id }
+                  : null,
+            descontado: calculo.descontado[d.id] ?? 0
+        };
+    });
+
     const total = aCentavos(orden.total);
     return {
         orden,
         productos: lineasProducto,
         juegos: lineasJuego,
+        descuentos: listaDescuentos,
         cobros: cobrosLeidos,
-        subtotal,
+        subtotal: calculo.subtotal,
+        neto: calculo.neto,
         total,
         pagado,
         falta: total - pagado
@@ -182,7 +222,8 @@ function aCobrarDeSeleccion(cuenta, sel) {
                     { linea: id, pendientes: linea.pendientes }
                 );
             }
-            valor += linea.precio * cantidad;
+            // #248: lo que valen esas unidades con el descuento propio de su línea (repartido entre todas)
+            valor += valorDeUnidades(linea.calculo, linea.cantidad, cantidad);
         }
     };
     revisar(sel.productos, cuenta.productos, 'producto');
@@ -193,9 +234,11 @@ function aCobrarDeSeleccion(cuenta, sel) {
         ...cuenta.juegos.map((l) => [l, sel.juegos])
     ].every(([l, mapa]) => l.pendientes === (mapa.get(l.id) || 0));
 
+    // P-02 proporcional sobre el NETO (D2): cada unidad paga su neto × total ÷ subtotal neto. Sin
+    // descuentos por ítem, el neto es el subtotal y el resultado es el de antes.
     return aCobrarPorItems({
         valor,
-        subtotal: cuenta.subtotal,
+        subtotal: cuenta.neto,
         total: cuenta.total,
         falta: cuenta.falta,
         todasLasPendientes
@@ -231,7 +274,10 @@ function cuentaComoJSON(cuenta) {
         precio_unitario: aBs(l.precio),
         cantidad: l.cantidad,
         pagadas: l.pagadas,
-        pendientes: l.pendientes
+        pendientes: l.pendientes,
+        // #248: el descuento propio de la línea, en Bs. Solo en las líneas que lo tienen: así la cuenta de
+        // una orden sin descuentos por ítem es la misma de antes
+        ...(l.calculo?.descuento > 0 ? { descuento: aBs(l.calculo.descuento) } : {})
     });
     return {
         orden_id: cuenta.orden.id,
@@ -239,6 +285,8 @@ function cuentaComoJSON(cuenta) {
         estado: estadoDe(cuenta),
         subtotal: aBs(cuenta.subtotal),
         descuentos: aBs(Math.max(0, cuenta.subtotal - cuenta.total)),
+        // #248: cada descuento vigente, general (item: null) o de una línea, con los Bs que descontó
+        lista_descuentos: cuenta.descuentos.map((d) => ({ ...d, descontado: aBs(d.descontado) })),
         total: aBs(cuenta.total),
         pagado: aBs(cuenta.pagado),
         falta: aBs(Math.max(0, cuenta.falta)),
