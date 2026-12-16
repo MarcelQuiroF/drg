@@ -138,6 +138,10 @@ async function leerCuenta(orden, transaction) {
         tipo: j.tipo
     }));
 
+    const canjes = await puntosService.canjesDeDescuentos(
+        descuentos.map((d) => d.id),
+        transaction
+    );
     const listaDescuentos = descuentos.map((d) => {
         const esMonto = parseFloat(d.monto) > 0;
         return {
@@ -150,7 +154,9 @@ async function leerCuenta(orden, transaction) {
                 : d.contenedor_juego_id
                   ? { tipo: 'juego', id: d.contenedor_juego_id }
                   : null,
-            descontado: calculo.descontado[d.id] ?? 0
+            descontado: calculo.descontado[d.id] ?? 0,
+            // #251: si es un canje de Dragomonedas, el número y las monedas (el POS los muestra)
+            canje: canjes.get(d.id) ?? null
         };
     });
 
