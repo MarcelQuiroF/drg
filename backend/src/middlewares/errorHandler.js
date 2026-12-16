@@ -30,7 +30,7 @@ function errorHandler(err, req, res, next) {
         errorMessage = reglaUnica;
     } else if (err.name === 'SequelizeValidationError' || err.name === 'SequelizeUniqueConstraintError') {
         statusCode = httpCodes.BAD_REQUEST.code;
-        errorMessage = err.errors ? err.errors.map((e) => e.message).join('; ') : 'Error de validación de datos.';
+        errorMessage = err.errors?.map((e) => e.message).join('; ') || 'Error de validación de datos.';
     } else if (err.name === 'SequelizeDatabaseError') {
         statusCode = httpCodes.INTERNAL_SERVER_ERROR.code;
         errorMessage = 'Error en la base de datos.';
