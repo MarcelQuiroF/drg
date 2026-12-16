@@ -3,12 +3,20 @@ import { esCelularBoliviano, generarClave, normalizarTelefono } from '../puntos.
 import { fechaLocalISO, horaLocal } from '../utils.js';
 
 const POR_PAGINA = 20;
-const TIPOS = { ASIGNACION: 'Asignación', AJUSTE: 'Ajuste', CARGA_MASIVA: 'Carga masiva', REVERSION: 'Reversión' };
+const TIPOS = {
+    ASIGNACION: 'Asignación',
+    AJUSTE: 'Ajuste',
+    CARGA_MASIVA: 'Carga masiva',
+    REVERSION: 'Reversión',
+    CANJE: 'Canje'
+};
+export const etiquetaMovimiento = ({ tipo, orden_id: ordenId }) =>
+    ordenId ? `${TIPOS[tipo]} · Orden #${ordenId}` : TIPOS[tipo];
 const fechaHora = (fecha) => `${fechaLocalISO(fecha)} ${horaLocal(fecha)}`;
 const conSigno = (puntos) => (puntos > 0 ? `+${puntos}` : String(puntos));
 const cobro = (id) => (id === null ? '—' : `#${id}`);
 
-export const puedeRevertir = (movimiento) => movimiento.tipo !== 'REVERSION' && !movimiento.revertido;
+export const puedeRevertir = ({ tipo, revertido }) => tipo !== 'REVERSION' && tipo !== 'CANJE' && !revertido;
 
 export function armarCorreccion(clave, movimientoId, { telefono, puntos, motivo }) {
     const razon = motivo.trim();
@@ -217,7 +225,7 @@ export async function initAdminPuntos() {
                     filas,
                     movimientos.map((m) => [
                         fechaHora(m.fecha),
-                        TIPOS[m.tipo],
+                        etiquetaMovimiento(m),
                         conSigno(m.puntos),
                         m.saldo_resultante,
                         m.empleado,
@@ -227,7 +235,9 @@ export async function initAdminPuntos() {
                             ? boton('Revertir', () => abrirCorreccion(m))
                             : m.revertido
                               ? 'Revertido'
-                              : `Revierte #${m.revierte_a}`
+                              : m.tipo === 'CANJE'
+                                ? 'Se revierte al quitar el descuento'
+                                : `Revierte #${m.revierte_a}`
                     ]),
                     8
                 );
@@ -257,7 +267,14 @@ export async function initAdminPuntos() {
                             item.textContent = `${linea.telefono ?? 'Sin número'} · ${conSigno(linea.puntos)}`;
                             lineas.append(item);
                         }
-                        return [fechaHora(o.fecha), TIPOS[o.tipo], o.empleado, cobro(o.cobro_id), o.motivo, lineas];
+                        return [
+                            fechaHora(o.fecha),
+                            etiquetaMovimiento(o),
+                            o.empleado,
+                            cobro(o.cobro_id),
+                            o.motivo,
+                            lineas
+                        ];
                     }),
                     6
                 );

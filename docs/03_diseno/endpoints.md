@@ -1339,7 +1339,10 @@ La respuesta 200 incluye `mes` y `empleados`. Cada empleado activo o con registr
 
 * **Ruta:** `GET /api/v1/descuentos`
 * **Acceso:** `ADMIN` (permiso `descuentos.controlar`; RF-49). Los descuentos no tienen tope ni autorización (RN-06): el control es este listado.
-* **Parámetros de consulta (opcionales):** `desde` y `hasta` (`YYYY-MM-DD`, días de Bolivia, los dos extremos incluidos; van juntos) y `empleado_id`.
+* **Parámetros de consulta (opcionales):** `desde` y `hasta` (`YYYY-MM-DD`, días de Bolivia, los dos extremos incluidos; van juntos), `empleado_id` y `con_canje=1` (solo descuentos con canje, también en los totales).
+* `hora` indica cuándo se aplicó el descuento y `orden.hora` cuándo se abrió la orden (HH:mm de Bolivia). Se conserva `mesa` también en la raíz de cada descuento.
+* `orden.reserva` trae `{ id, hora, cliente }` con el instante de la reserva y el nombre del titular, o `null` si la orden no tiene reserva registrada.
+* `item` trae `{ tipo, id, nombre }` de la línea (`producto` o `juego`, incluida la entrada), o `null` para toda la cuenta. `canje` trae `{ telefono, nombre, monedas }` con la cantidad positiva de Dragomonedas usadas, o `null` si no hubo canje.
 * Lista los descuentos **vigentes** (los quitados de la orden no aparecen) de órdenes que no se borraron, del más nuevo al más viejo.
 * `descontado`: lo que de verdad descontó en Bs, con el mismo cálculo del total (#248): un descuento por ítem, lo que bajó su línea; un porcentaje general, sobre el subtotal neto; y, si los descuentos suman más que el subtotal, solo hasta llegar a 0 (en el orden en que se aplicaron). La suma de `descontado` es lo que las órdenes dejaron de cobrar. En una orden abierta puede cambiar si se agregan ítems.
 * Los descuentos de antes de #39 no guardaron quién los aplicó: llegan con `"empleado": null`.
@@ -1350,7 +1353,14 @@ La respuesta 200 incluye `mes` y `empleados`. Cada empleado activo o con registr
     {
       "id": 14,
       "fecha": "2026-11-26T02:55:10.000Z",
-      "orden": { "id": 6, "cobrada": false, "total": 0 },
+      "hora": "22:55",
+      "orden": {
+        "id": 6, "cobrada": false, "total": 0, "hora": "21:10",
+        "mesa": { "id": 1, "nombre": "Mesa 1 (Ventana)", "numero": 1 },
+        "reserva": null
+      },
+      "item": null,
+      "canje": null,
       "mesa": { "id": 1, "nombre": "Mesa 1 (Ventana)", "numero": 1 },
       "tipo": "MONTO",
       "valor": 100,

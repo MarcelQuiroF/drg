@@ -1,6 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { armarCorreccion, puedeRevertir } from '../js/modules/adminPuntos.js';
+import { armarCorreccion, etiquetaMovimiento, puedeRevertir } from '../js/modules/adminPuntos.js';
+
+test('un canje solo se deshace quitando el descuento', () => {
+    assert.equal(etiquetaMovimiento({ tipo: 'CANJE', orden_id: 42 }), 'Canje · Orden #42');
+    assert.equal(etiquetaMovimiento({ tipo: 'CANJE', orden_id: null }), 'Canje');
+    assert.equal(puedeRevertir({ tipo: 'CANJE', revertido: false }), false);
+});
 
 test('un ajuste conserva la clave recibida y normaliza número, puntos y motivo', () => {
     const campos = { telefono: '+591 7001-7501', puntos: '-15', motivo: '  Corregir saldo  ' };

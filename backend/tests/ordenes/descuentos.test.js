@@ -135,7 +135,7 @@ describe('DC4 · listado de control del administrador (GET /descuentos)', () => 
         const porMotivo = Object.fromEntries(descuentos.map((d) => [d.motivo, d]));
         expect(porMotivo['Cumpleaños']).toEqual(
             expect.objectContaining({
-                orden: { id: orden1.id, cobrada: false, total: 0 },
+                orden: expect.objectContaining({ id: orden1.id, cobrada: false, total: 0, reserva: null }),
                 mesa: expect.objectContaining({ nombre: 'Mesa del control 1' }),
                 tipo: 'MONTO',
                 valor: 50,

@@ -159,6 +159,9 @@ db.Cliente.hasMany(db.MovimientoPuntos, { as: 'movimientos', foreignKey: 'client
 db.OperacionPuntos.belongsTo(db.Cobro, { foreignKey: 'cobro_id' });
 db.OperacionPuntos.belongsTo(db.Empleado, { as: 'registrador', foreignKey: 'registrado_por' });
 db.OperacionPuntos.belongsTo(db.Descuento, { foreignKey: 'descuento_id' });
+db.Descuento.belongsTo(db.ContenedorProducto, { foreignKey: 'contenedor_producto_id' });
+db.Descuento.belongsTo(db.ContenedorJuego, { foreignKey: 'contenedor_juego_id' });
+db.Descuento.hasOne(db.OperacionPuntos, { as: 'canje', foreignKey: 'descuento_id', scope: { tipo: 'CANJE' } });
 
 db.Cliente.hasMany(db.ContenedorTransaccion, { foreignKey: 'cliente_id' });
 db.ContenedorTransaccion.belongsTo(db.Cliente, { foreignKey: 'cliente_id' });
