@@ -1,6 +1,6 @@
 # Requisitos de DRG – Mesa Dragón
 
-> **Versión 0.7 · 15/12/2026 · Estado: revisado por Marcelo; pendiente de validar con el dueño (presentación del MVP, 10/12/2026).**
+> **Versión 0.8 · 16/12/2026 · Estado: revisado por Marcelo; pendiente de validar con el dueño (presentación del MVP, 10/12/2026).**
 > Reconstruidos a partir de los documentos del equipo original (ver [Fuentes en el contexto del negocio](../01_negocio/contexto.md#fuentes)). Se reescribieron para que cada requisito sea **uno solo, verificable y con su fuente**. Donde los documentos se contradicen o falta un dato, el requisito remite a una pregunta (`P-xx`) de [`preguntas-dueno.md`](preguntas-dueno.md).
 > El estado de cada requisito en el sistema actual está en [`matriz-brechas.md`](matriz-brechas.md).
 
@@ -100,6 +100,8 @@
 | RF-40 | El cliente consulta el catálogo de juegos desde un QR, sin iniciar sesión: busca por nombre, filtra por categoría y ve jugadores, tiempo, edad mínima y el enlace a las reglas. Es solo de consulta (P-18) | E2, CU 3.1, IR | I | pendiente |
 | RF-67 | La **página pública** (landing) muestra los **juegos y el menú del catálogo del sistema**, sin iniciar sesión: lee los mismos datos que usa el personal, así que un cambio de precio o un producto agotado se ve en la página sin editar nada aparte. Los juegos se separan de los productos del menú (`categoria.tipo`, ADR-013). Solo muestra datos del catálogo, nunca clientes, órdenes ni empleados. Amplía RF-40 | Marcelo 15/12 (#213) | D | prueba. ⚠ ¿Se muestran los juegos desactivados? (P-39) |
 | RF-68 | Cada **producto** del menú tiene una **descripción** opcional (por ejemplo, los ingredientes de una pizza), que se edita en el panel de administración y se muestra en la página pública (RF-67). Cada variante del menú (entera, media, por porción) es un producto con la variante en el nombre (ADR-013) | Marcelo 15/12 (#213) | D | prueba |
+| RF-69 | El administrador abre una pantalla de **Configuración** en el panel y ve y cambia en un solo lugar: los **tiempos de las reservas** (tolerancia, ventana de llegada y separación entre reservas), el **modo de cobro de los juegos** (por tamaño o entrada por persona) y el **precio de la entrada**. Cada cambio queda en un **historial** con quién lo hizo, cuándo, el valor anterior y el nuevo (ADR-014) | Marcelo 15/12 (#228) | D | prueba. ⚠ El pase libre y su precio: P-35 |
+| RF-70 | En el modo **entrada por persona**, la sección de juegos de la orden ofrece solo "Entrada" × número de personas, y la entrada entra al total, a los descuentos y a la cuenta por ítems como cualquier otra línea de juegos. Una orden puede **pasar a cobro por juego** (por tamaño) y volver a la entrada mientras no tenga líneas de juegos del modo que deja (ADR-014) | Marcelo 15/12 (#228) | D | prueba. ⚠ ¿Se anotan los juegos en modo entrada? (P-41) ¿Condiciones de la entrada? (P-42) |
 
 ### 1.8 Empleados y asistencia
 
@@ -162,7 +164,7 @@
 | RN-01 | **Descuento por atraso, sobre el pago diario.** Se aplica desde que se cruza cada umbral: menos de 10 min, sin descuento; desde 10 min, −10 %; desde 20 min, −20 %; más de 25 min, **no se paga el día** (−100 %) | M1 (audio del 24/11/2026) | Marcelo 25/11. **Reemplaza** la tabla de E2 y CU 1.8 (5/10/20/60 min), que ya no está vigente. El seed del sistema (15 min → 10) también está mal |
 | RN-02 | **Tolerancia de reserva:** si el cliente no llega en **30 minutos**, la mesa se libera | E1, E2, M1 | Marcelo 25/11. ⚠ El sistema usa 20 min por defecto (`minutos_tolerancia`): hay que cambiarlo |
 | RN-03 | Las reservas no tienen costo. Llegan por WhatsApp y **siempre las registra el personal**: el cliente no tiene acceso al sistema interno | E1, E2 | pendiente |
-| RN-04 | Los juegos se cobran **por préstamo, no por tiempo**. El precio depende del **tamaño** del juego (RF-57). Cada juego prestado se cobra: si una mesa saca dos juegos, paga dos | E1, DW, M1 | Marcelo 25/11 |
+| RN-04 | Los juegos se cobran **por préstamo, no por tiempo**. El precio depende del **tamaño** del juego (RF-57). Cada juego prestado se cobra: si una mesa saca dos juegos, paga dos. **Nota:** esto vale en el modo por tamaño; en el modo entrada por persona se cobra la entrada (RN-24, ADR-014) | E1, DW, M1 | Marcelo 25/11 |
 | RN-05 | El cobro se hace al final del servicio | E1 | pendiente |
 | RN-06 | Todo descuento a una orden necesita un **comentario** con el motivo (los habituales: cumpleaños, comida entregada por error). Lo aplican el **cajero o el mesero**, **sin tope y sin doble verificación**. El control se hace después, en la sección de descuentos del administrador (RF-49) | E2, CU 1.2, M1 | Marcelo 25/11 |
 | RN-07 | La orden solo se cierra cuando lo pagado cubre el total, con una **tolerancia de redondeo de 0.50 Bs** | CU 1.1, TW, M1 | Marcelo 25/11. Desde #36 hay una sola tolerancia (0.50 Bs) en el único flujo de cobro (antes convivían 0.01 Bs y 0.50 Bs) |
@@ -182,6 +184,7 @@
 | RN-21 | **Un puntaje, un cobro real:** las Dragomonedas de una asignación salen de un **cobro del día abierto y no anulado**. Un número recibe puntos **una sola vez por cobro**, aunque después se revierta. Cobrar sin pago (cerrar una cuenta en cero) no da puntos. Un cobro de un día ya cerrado se compensa con un ajuste del administrador | Marcelo 09/12 (P-17) | prueba (propuesta del plan) |
 | RN-22 | **Anular un cobro revierte sus puntos**, en la misma operación. Si el cliente ya tiene menos de lo que recibió, se revierte lo que tiene y la anulación se hace igual: **un saldo de puntos nunca impide corregir dinero** | Marcelo 09/12 (P-17) | prueba (propuesta del plan) |
 | RN-23 | **Un cliente es su número de celular:** se guarda sin espacios ni prefijo (`71234567`), un número es un solo cliente (el mismo que usa para reservar) y, para los puntos, tiene que ser un **celular boliviano de 8 dígitos** que empieza con 6 o 7. Un cliente con Dragomonedas no se borra. La consulta del cliente solo devuelve el saldo, y un número que no existe responde 0 para no revelar quién es cliente | Marcelo 09/12 (P-17) | prueba (P-26, P-27) |
+| RN-24 | **Modo de cobro de los juegos:** hay **un modo para todo el local**: por tamaño (RN-04) o entrada por persona (precio de prueba: 10 Bs). Una orden abierta **se queda con el modo y el precio con que empezó**, aunque el administrador los cambie después. Los **descuentos de la orden aplican también a la entrada**. **Solo el administrador** cambia el modo y el precio de la entrada; el cajero y el mesero siguen cambiando los tiempos de reserva (RN-16) | Marcelo 15/12 y 16/12 (#228) | prueba. ⚠ P-35, P-41 y P-42 |
 
 ---
 
@@ -224,3 +227,4 @@
 | 0.5 | 10/12/2026 | Módulo de Dragomonedas (issue #166): RF-59 a RF-63 y RN-19 a RN-23, con valores de prueba hasta confirmarlos con el dueño (P-24 a P-28). El núcleo está en `main` desde #164 |
 | 0.6 | 10/12/2026 | PWA del personal (issue #198, ADR-012): nuevos RF-64 a RF-66 con valores de prueba (P-29 a P-34); RF-16 pasa a reemplazado por RF-64; se ajustan RF-15, RNF-03, RNF-04 y RNF-08 |
 | 0.7 | 15/12/2026 | Landing de Alex dentro de DRG (issue #214, ADR-013): nuevos RF-67 y RF-68; RF-37 suma dificultad, descripción y tiempo mínimo; preguntas P-35 a P-40 con valores de prueba |
+| 0.8 | 16/12/2026 | Configuración del local y entrada por persona (issue #229, ADR-014): nuevos RF-69, RF-70 y RN-24; nota en RN-04; P-35 con propuesta y nuevas P-41 y P-42 con valores de prueba |
