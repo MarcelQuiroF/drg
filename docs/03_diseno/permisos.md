@@ -192,7 +192,8 @@ La columna **Permiso** dice qué permiso pide la ruta (ver el catálogo): `🌐 
 | GET | `/ordenes-juegos` | `ordenes.ver` | ✅ | ✅ | ✅ | ❌ | ❌ | |
 | POST | `/ordenes-juegos` | `ordenes.tomar` | ✅ | ✅ | ✅ | ❌ | ❌ | |
 | PATCH | `/ordenes-juegos/:id/terminar` | `ordenes.tomar` | ✅ | ✅ | ✅ | ❌ | ❌ | |
-| DELETE | `/ordenes-juegos/:id` | `ordenes.tomar` | ✅ | ✅ | ✅ | ❌ | ❌ | Falta `PUT /ordenes-juegos/:id` (#42) |
+| PUT | `/ordenes-juegos/:id` | `ordenes.tomar` | ✅ | ✅ | ✅ | ❌ | ❌ | Solo admite `cantidad` (solo para bajar) y `comentario` (#42). La entrada por persona no: va por `PUT /ordenes/:id/entrada` |
+| DELETE | `/ordenes-juegos/:id` | `ordenes.tomar` | ✅ | ✅ | ✅ | ❌ | ❌ | |
 
 ### Pagos
 
@@ -318,7 +319,6 @@ Antes de #25 las rutas se protegían por rol con `authorize([...])` y algunas no
 
 | Endpoint (nombre tentativo) | Permiso | ADMIN | CAJERO | MESERO | Fuente |
 |-----------------------------|---------|:-----:|:------:|:------:|--------|
-| `PUT /ordenes-juegos/:id` (#42) | `ordenes.tomar` | ✅ | ✅ | ✅ | Igual que el resto de los ítems |
 | Marcar un producto agotado (#53) | `productos.disponibilidad` | ✅ | ❌ | ❌ | RF-33 |
 | Operaciones por empleado (#47) | `reportes.ver` | ✅ | ❌ | ❌ | RF-50 |
 

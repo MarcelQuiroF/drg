@@ -32,6 +32,18 @@ async function listar(req, res, next) {
     }
 }
 
+// #42: solo cantidad (para bajar) y comentario; los demás campos se ignoran
+async function actualizar(req, res, next) {
+    try {
+        const linea = await contenedorJuegoService.actualizarJuego(req.params.id, req.body);
+        if (!linea) return res.status(httpCodes.NOT_FOUND.code).json({ message: 'Registro de juego no encontrado.' });
+
+        res.status(httpCodes.OK.code).json(linea);
+    } catch (error) {
+        next(error);
+    }
+}
+
 async function finalizarJuego(req, res, next) {
     try {
         const actualizado = await contenedorJuegoService.terminarJuego(req.params.id);
@@ -58,4 +70,4 @@ async function eliminar(req, res, next) {
     }
 }
 
-module.exports = { agregar, listar, finalizarJuego, eliminar };
+module.exports = { agregar, listar, actualizar, finalizarJuego, eliminar };

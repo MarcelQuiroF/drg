@@ -224,11 +224,11 @@ describe('Total de la orden', () => {
 });
 
 describe('Ítems de la orden', () => {
-    test.failing('P2 · cambiar la cantidad de un juego de la orden (#42)', async () => {
+    test('P2 · cambiar la cantidad de un juego de la orden (#42)', async () => {
         const orden = await abrirOrden(await mesaLibre());
         const item = await agregarJuego(orden, 'Catan', 2);
         const res = await api.put(`/ordenes-juegos/${item.id}`).send({ cantidad: 1 });
-        expect(res.status).toBe(200); // hoy 404: la ruta no existe
+        expect(res.status).toBe(200); // antes de #42, 404: la ruta no existía
         expect(await totalDe(orden)).toBe(25);
     });
 

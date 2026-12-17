@@ -1767,6 +1767,29 @@ Control detallado de los tiempos de juego prestados en las mesas y vinculados a 
 * El servidor guarda en `precio_unitario` el precio **del tamaño del juego** en ese momento (#22, #37). Si después cambia el precio del tamaño, este préstamo sigue cobrando el guardado. Prestar el mismo juego otra vez crea **otra línea**, con el precio de ese momento (D4).
 * Errores: `404` si la orden no existe, `409` si ya está cobrada (#124, ver *Pedidos simultáneos* en el módulo 7), `409` `ORDEN_EN_MODO_ENTRADA` si la orden cobra la entrada por persona (#231: en ese modo los juegos no se prestan sueltos; la orden pasa primero a cobro por juego con `PUT /ordenes/:id/modo-juegos`) y `409` `JUEGO_SIN_TAMANO` si el juego no tiene tamaño (no debería pasar después de la migración de #37; así no se presta gratis por error).
 
+### Cambiar la Cantidad o el Comentario de un Juego en la Orden
+* **Ruta:** `PUT /api/v1/ordenes-juegos/:id` (#42)
+* **Acceso:** `ordenes.tomar` (ADMIN, CAJERO y MESERO)
+* **Cuerpo de la Solicitud (JSON):**
+  ```json
+  {
+    "cantidad": 1,
+    "comentario": "Falta el dado azul"
+  }
+  ```
+
+* Solo se aceptan `cantidad` y `comentario`, ambos opcionales. Los demás campos (precio, juego, orden, tipo, horas) se ignoran: el precio cobrado no cambia (#22). Es lo que usan el "−" y la nota de un juego en el POS.
+* `cantidad`: entero mayor que cero (`400` si no; para quitar el juego entero está `DELETE`). **Solo baja** o se queda igual: subirla responde `409` con `"codigo": "CANTIDAD_SOLO_BAJA"` y la cantidad actual. Otra copia del juego se presta otra vez con `POST /ordenes-juegos`, que crea otra línea con el precio del tamaño de ese momento (D4 de #37). Si el `PUT` subiera, las copias nuevas se cobrarían al precio viejo guardado en la línea y heredarían su descuento propio (como la entrada en #263).
+* `comentario`: texto de hasta 255 (`400` si es más largo); se guarda sin espacios a los lados, y vacío como `null`. A diferencia de los productos, no hay cocina de por medio: el comentario de un juego siempre se puede cambiar.
+* Al cambiar la cantidad se recalcula `orden.total`, con la orden bloqueada (#124).
+* **Respuesta Exitosa (200 OK):** la línea, con `Juego.nombre`, como en `POST`.
+* **Errores** (no se guarda nada, tampoco el comentario):
+  * `404` si la línea no existe.
+  * `409` si la orden ya está cobrada, o `DIA_CERRADO` con el día cerrado (#34).
+  * `409 ITEM_PAGADO`: no baja por debajo de las copias ya pagadas en la cuenta por ítems (#36), con `pagadas`.
+  * `409 ITEM_CON_DESCUENTO`: con un descuento propio en Bs, no baja si el descuento quedaría mayor que la línea (#248). Un porcentaje baja con la línea, así que no lo impide.
+  * `409 LINEA_DE_ENTRADA`: la entrada por persona (`tipo: "ENTRADA"`) no se cambia aquí, sino con `PUT /ordenes/:id/entrada` (#231).
+
 ### Finalizar Préstamo de Juego (Fijar Hora de Fin)
 * **Ruta:** `PATCH /api/v1/ordenes-juegos/:id/terminar`
 * **Acceso:** Autenticado (Cualquier rol operativo)
@@ -2114,7 +2137,7 @@ El día de trabajo (jornada) se abre, se cierra y se reabre en el servidor (#34,
 * **Reglas:**
   * Un solo día abierto a la vez y una jornada por fecha (restricciones únicas en la base). La fecha es el día de Bolivia en que se abrió.
   * Abrir y cerrar piden el **CI y la contraseña de quien lo hace** (como la llegada, RF-43): quien tiene la sesión presta la pantalla. Tiene que ser un empleado activo con el permiso.
-  * **Con el día cerrado (o sin abrir), estas rutas responden `409`** con `"codigo": "DIA_CERRADO"`: `POST /ordenes`, `POST /ordenes/:id/cobros`, `DELETE /ordenes/:id/cobros/:cobroId` (#36), `POST /ordenes/:id/pedidos` (#202), `POST /ordenes-productos`, `POST /ordenes-juegos`, `POST /comandas/:id/preparar` y `POST /comandas/:id/entregar` (#204). Lo demás (ver mesas, órdenes, reservas…) sigue funcionando.
+  * **Con el día cerrado (o sin abrir), estas rutas responden `409`** con `"codigo": "DIA_CERRADO"`: `POST /ordenes`, `POST /ordenes/:id/cobros`, `DELETE /ordenes/:id/cobros/:cobroId` (#36), `POST /ordenes/:id/pedidos` (#202), `POST /ordenes-productos`, `POST /ordenes-juegos`, `PUT /ordenes-juegos/:id` (#42), `POST /comandas/:id/preparar` y `POST /comandas/:id/entregar` (#204). Lo demás (ver mesas, órdenes, reservas…) sigue funcionando.
   * No se puede cerrar con órdenes abiertas (⚠ decisión de Marcelo, confirmar con el dueño el 10/12): hay que cobrarlas o borrarlas antes.
   * **Reabrir** (#35) vuelve a poner abierta **la misma jornada**: el índice que garantiza un solo día abierto, el candado de `DIA_CERRADO` y el cierre no cambian. Solo se reabre el último día cerrado (⚠ valor de prueba, P-09). Cada reapertura queda en `jornada_reapertura`.
 
