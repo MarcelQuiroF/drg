@@ -3,11 +3,14 @@ const {
     bloquearOrden,
     actualizarTotalOrden,
     comprobarQueSePuedeQuitar,
+    comprobarUnidadesPagadas,
+    comprobarDescuentosDeLinea,
     errorConEstado
 } = require('../utils/orderUtils');
 // El día tiene que estar abierto (#34): candado de la jornada, siempre antes que los demás
 const { bloquearDiaAbierto } = require('../utils/jornada');
 const { MODOS, TIPOS_DE_LINEA } = require('./entradaService');
+const { leerComentario, normalizarComentario } = require('../utils/comentario');
 
 const { leerClave, huellaDe, errorClaveUsada, conIdempotencia } = require('../utils/idempotencia');
 
@@ -129,6 +132,76 @@ async function listarPorOrden(ordenId) {
     });
 }
 
+// PUT /ordenes-juegos/:id (#42): cambia la cantidad o el comentario de un préstamo. Nada más: el precio,
+// el juego, la orden y las horas no se tocan por aquí (#22).
+//
+// - La cantidad solo BAJA (o se queda igual). Para más copias se presta otra vez con POST, que crea
+//   otra línea con el precio del tamaño de ESE momento (D4 de #37, ⚠ confirmar con el dueño). Si el
+//   PUT dejara subir, las copias nuevas se cobrarían al precio viejo guardado en la línea, y además
+//   heredarían su descuento propio (el mismo problema que #263 cerró para la entrada). Es la misma
+//   regla que ya usa el POS: el "+" crea línea nueva (#251).
+// - Bajar no puede dejar la línea por debajo de lo ya pagado en la cuenta por ítems (ITEM_PAGADO, #36)
+//   ni de su descuento propio (ITEM_CON_DESCUENTO, #248). Para quitar la línea entera está DELETE.
+// - La entrada por persona (tipo ENTRADA) no se cambia aquí, sino con PUT /ordenes/:id/entrada, que
+//   cuida sus propias reglas (#231, #263).
+//
+// Bloqueos, como en todo cambio de dinero: jornada (día abierto, #34) → orden (#124). El ítem se lee
+// dos veces: la primera para saber su orden, la segunda ya con la orden bloqueada (pudo cambiar o
+// borrarse mientras se esperaba). Devuelve null si no existe.
+async function actualizarJuego(id, datos) {
+    const { cantidad, comentario } = datos ?? {};
+    if (cantidad !== undefined && (!Number.isInteger(cantidad) || cantidad < 1 || cantidad > 2_147_483_647)) {
+        throw errorConEstado(
+            400,
+            'La cantidad debe ser un número entero positivo válido (para quitar el juego, use DELETE).'
+        );
+    }
+    const nuevoComentario = comentario === undefined ? undefined : leerComentario(comentario);
+
+    return await sequelize.transaction(async (t) => {
+        await bloquearDiaAbierto(t);
+        const encontrado = await ContenedorJuego.findByPk(id, { transaction: t });
+        if (!encontrado) return null;
+        await bloquearOrden(encontrado.orden_id, t);
+        const linea = await ContenedorJuego.findByPk(id, { transaction: t });
+        if (!linea) return null;
+
+        if (linea.tipo === TIPOS_DE_LINEA.ENTRADA) {
+            const error = errorConEstado(
+                409,
+                'La entrada por persona se cambia con el número de personas (PUT /ordenes/:id/entrada), no aquí.'
+            );
+            error.datos = { codigo: 'LINEA_DE_ENTRADA' };
+            throw error;
+        }
+
+        const cambios = {};
+        if (nuevoComentario !== undefined && nuevoComentario !== normalizarComentario(linea.comentario)) {
+            cambios.comentario = nuevoComentario;
+        }
+        if (cantidad !== undefined && cantidad !== linea.cantidad) {
+            if (cantidad > linea.cantidad) {
+                const error = errorConEstado(
+                    409,
+                    'La cantidad de un juego solo se puede bajar: para otra copia, preste el juego otra vez (se cobra al precio de hoy).'
+                );
+                error.datos = { codigo: 'CANTIDAD_SOLO_BAJA', cantidad: linea.cantidad };
+                throw error;
+            }
+            await comprobarUnidadesPagadas(linea, cantidad, t); // #36
+            await comprobarDescuentosDeLinea(linea, cantidad, t); // #248 (D3)
+            cambios.cantidad = cantidad;
+        }
+
+        if (Object.keys(cambios).length > 0) {
+            await linea.update(cambios, { transaction: t });
+            await actualizarTotalOrden(linea.orden_id, t);
+        }
+
+        return await conNombreDelJuego(linea.id, t);
+    });
+}
+
 async function terminarJuego(id) {
     const item = await ContenedorJuego.findByPk(id);
     if (!item) return null;
@@ -159,6 +232,7 @@ async function eliminarJuego(id) {
 module.exports = {
     agregarJuego,
     listarPorOrden,
+    actualizarJuego,
     terminarJuego,
     eliminarJuego
 };
