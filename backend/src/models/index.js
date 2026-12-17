@@ -163,6 +163,10 @@ db.Descuento.belongsTo(db.ContenedorProducto, { foreignKey: 'contenedor_producto
 db.Descuento.belongsTo(db.ContenedorJuego, { foreignKey: 'contenedor_juego_id' });
 db.Descuento.hasOne(db.OperacionPuntos, { as: 'canje', foreignKey: 'descuento_id', scope: { tipo: 'CANJE' } });
 
+// Modo sin internet (#288, ADR-016): cada subida de la cola y sus operaciones
+db.LoteSinConexion.hasMany(db.OperacionSinConexion, { as: 'operaciones', foreignKey: 'lote_id' });
+db.OperacionSinConexion.belongsTo(db.LoteSinConexion, { as: 'lote', foreignKey: 'lote_id' });
+
 db.Cliente.hasMany(db.ContenedorTransaccion, { foreignKey: 'cliente_id' });
 db.ContenedorTransaccion.belongsTo(db.Cliente, { foreignKey: 'cliente_id' });
 
