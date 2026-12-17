@@ -8,12 +8,13 @@
 // - Después de un cobro parcial el modal sigue abierto con la cuenta nueva (siguiente persona).
 import { authFetch } from '../api.js';
 import { horaLocal } from '../utils.js';
-import { aCentavos, calcularPago, seleccionComoCuerpo, seleccionComoQuery, textoBs } from '../cobro.js';
+import { aCentavos, calcularPago, cuerpoDelCobro, seleccionComoQuery, textoBs } from '../cobro.js';
+import { generarClave } from '../puntos.js';
 import { descuentosDeLinea, nombreDeLinea, textoDescuento } from '../descuento.js';
 import { abrirDialogoDescuento } from './descuento.js';
 
 const ROLES_QUE_ANULAN = ['ADMIN', 'CAJERO']; // pagos.anular; la protección real es la del servidor
-const CODIGOS_QUE_RECARGAN = ['PAGO_SUPERA', 'ITEM_YA_PAGADO', 'PAGO_INSUFICIENTE'];
+const CODIGOS_QUE_RECARGAN = ['PAGO_SUPERA', 'ITEM_YA_PAGADO', 'PAGO_INSUFICIENTE', 'CLAVE_USADA'];
 
 let estado = null;
 
@@ -39,7 +40,19 @@ const nuevaSeleccion = () => ({ productos: new Map(), juegos: new Map() });
  *        alCambiar: cambió lo pagado (cobro parcial o anulado)
  */
 export async function abrirModalCobro(ordenId, acciones = {}) {
-    estado = { ordenId, acciones, cuenta: null, modo: 'todo', seleccion: nuevaSeleccion(), aCobrar: 0, consulta: 0 };
+    // #282: la clave del cobro en curso. Se reusa si el pedido falla (sin respuesta, doble clic): si el
+    // primero sí llegó, el servidor responde el mismo cobro (repetido) o, si cambió el monto,
+    // CLAVE_USADA, y nunca cobra dos veces. Se genera otra después de cada cobro registrado.
+    estado = {
+        ordenId,
+        acciones,
+        cuenta: null,
+        modo: 'todo',
+        seleccion: nuevaSeleccion(),
+        aCobrar: 0,
+        consulta: 0,
+        clave: generarClave()
+    };
     prepararEventos();
     limpiarPago();
     mostrarError('');
@@ -296,8 +309,12 @@ async function confirmar() {
     if (!estado?.cuenta) return;
     const boton = $('btn-confirm-payment');
     const cerrarSinPago = estado.modo === 'todo' && sinFalta();
-    const cuerpo = { pagos: cerrarSinPago ? [] : estado.pago?.pagos || [] };
-    if (estado.modo === 'items') Object.assign(cuerpo, seleccionComoCuerpo(estado.seleccion));
+    const cuerpo = cuerpoDelCobro({
+        pagos: cerrarSinPago ? [] : estado.pago?.pagos || [],
+        seleccion: estado.seleccion,
+        porItems: estado.modo === 'items',
+        clave: estado.clave
+    });
     const vuelto = cerrarSinPago ? 0 : estado.pago?.vuelto || 0;
 
     boton.disabled = true;
@@ -309,10 +326,14 @@ async function confirmar() {
         const datos = await res.json().catch(() => ({}));
         if (!res.ok) {
             mostrarError(datos.message || 'No se pudo registrar el cobro.');
+            // CLAVE_USADA: un intento anterior sin respuesta sí se registró, con otros datos. La cuenta
+            // recargada lo muestra; el siguiente cobro va con otra clave
+            if (datos.codigo === 'CLAVE_USADA') estado.clave = generarClave();
             if (CODIGOS_QUE_RECARGAN.includes(datos.codigo)) await cargarCuenta();
             else boton.disabled = false;
             return;
         }
+        estado.clave = generarClave(); // registrado (o ya lo estaba): el siguiente cobro es otro
         const conVuelto = vuelto > 0 ? ` Vuelto: ${textoBs(vuelto)}.` : '';
         if (datos.cobro) {
             void import('./puntosTrasCobro.js')

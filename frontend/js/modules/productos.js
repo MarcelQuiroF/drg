@@ -14,6 +14,7 @@ import { abrirModalCobro, cerrarModalCobro } from './cobrar.js';
 import { abrirDialogoDescuento } from './descuento.js';
 import { descuentosDeLinea, descuentosGenerales, textoDescuento, tipoDeItem } from '../descuento.js';
 import { pintarEtiquetaTamano } from '../tamanos.js';
+import { generarClave } from '../puntos.js';
 import {
     MODO_ENTRADA,
     esLineaEntrada,
@@ -31,6 +32,9 @@ let ORDEN_ACTUAL_ID = null;
 // Promesa de la apertura en curso: mientras se abre la orden, los demás clics esperan a la
 // misma petición en lugar de mandar otro POST /ordenes (#45)
 let APERTURA_EN_CURSO = null;
+// #282: clave de la apertura de la mesa elegida. Se reusa si el POST /ordenes falla sin respuesta: si
+// el primero sí abrió la orden, el servidor la devuelve (repetido) en lugar de "mesa ocupada"
+let CLAVE_APERTURA = null;
 let ITEM_PARA_COMENTAR = null;
 let ITEM_PARA_ELIMINAR = null;
 // La orden abierta de la mesa (con su modo de cobro de juegos) y sus líneas de juegos, para decidir qué ofrece
@@ -61,6 +65,7 @@ export const cargarProductosPage = async (mesaId) => {
         LINEAS_JUEGOS = [];
         LISTA_DESCUENTOS = [];
         APERTURA_EN_CURSO = null;
+        CLAVE_APERTURA = generarClave();
         await verificarOrdenActiva(mesaId);
         cargarProductos('comida');
         inicializarEventosProductos();
@@ -362,17 +367,20 @@ const renderizarCatalogo = (contenedor, items, esJuego) => {
 const abrirOrdenUnaVez = (mesaId) => {
     if (!APERTURA_EN_CURSO) {
         APERTURA_EN_CURSO = (async () => {
+            CLAVE_APERTURA ??= generarClave();
             const resOrden = await authFetch('/ordenes', {
                 method: 'POST',
-                body: JSON.stringify({ mesa_id: mesaId })
+                body: JSON.stringify({ mesa_id: mesaId, clave: CLAVE_APERTURA })
             });
             if (!resOrden) return null;
             const dataOrden = await resOrden.json().catch(() => ({}));
             if (!resOrden.ok) {
+                if (dataOrden.codigo === 'CLAVE_USADA') CLAVE_APERTURA = null;
                 mostrarNotificacion('Error', dataOrden.message || 'No se pudo abrir la mesa.');
                 return null;
             }
             ORDEN_ACTUAL_ID = dataOrden.orden.id;
+            CLAVE_APERTURA = null; // abierta: la próxima apertura (otra orden) lleva otra clave
             return ORDEN_ACTUAL_ID;
         })().finally(() => {
             APERTURA_EN_CURSO = null;
