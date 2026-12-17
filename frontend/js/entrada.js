@@ -58,3 +58,18 @@ export const ajustarPersonas = (actual, cambio) =>
 // El mensaje de un error de la API (400/409…); ningún error queda en silencio
 export const mensajeDeError = (datos, respaldo) =>
     typeof datos?.message === 'string' && datos.message.trim() !== '' ? datos.message : respaldo;
+
+// #263: la entrada es una sola línea y no se parte en una nueva como un producto. Con un descuento propio, las
+// personas que se suman lo heredarían, así que el servidor responde 409 ITEM_CON_DESCUENTO. El POS avisa antes
+// de mandar el pedido (el servidor sigue siendo el que decide). Bajar las personas no se frena aquí.
+export const AVISO_ENTRADA_CON_DESCUENTO =
+    'La entrada tiene un descuento propio y las personas nuevas lo heredarían: para sumar personas, quite primero el descuento.';
+
+// `listaDescuentos` es la `lista_descuentos` de GET /ordenes/:id/cuenta; un descuento propio trae item { tipo, id }.
+// Devuelve el aviso, o null si se puede mandar.
+export const avisoAlSumarPersonas = (lineasJuegos, listaDescuentos, nuevas) => {
+    const entrada = (lineasJuegos ?? []).find(esLineaEntrada);
+    if (!entrada || nuevas <= (Number(entrada.cantidad) || 0)) return null;
+    const conDescuento = (listaDescuentos ?? []).some((d) => d.item?.tipo === 'juego' && d.item.id === entrada.id);
+    return conDescuento ? AVISO_ENTRADA_CON_DESCUENTO : null;
+};

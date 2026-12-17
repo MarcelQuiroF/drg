@@ -23,7 +23,8 @@ import {
     textoLineaEntrada,
     opcionCambioModo,
     ajustarPersonas,
-    mensajeDeError
+    mensajeDeError,
+    avisoAlSumarPersonas
 } from '../entrada.js';
 
 let ORDEN_ACTUAL_ID = null;
@@ -36,6 +37,8 @@ let ITEM_PARA_ELIMINAR = null;
 // la sección de juegos y la franja del modo (#233). Salen de la API, no se calculan aquí.
 let ORDEN_ACTUAL = null;
 let LINEAS_JUEGOS = [];
+// Los descuentos de la cuenta (lista_descuentos), para avisar antes de sumar personas a una entrada con descuento (#263)
+let LISTA_DESCUENTOS = [];
 // Categoría que se está viendo en el catálogo, para volver a pintar la entrada tras guardarla
 let CATEGORIA_ACTUAL = 'comida';
 
@@ -56,6 +59,7 @@ export const cargarProductosPage = async (mesaId) => {
         ORDEN_ACTUAL_ID = null;
         ORDEN_ACTUAL = null;
         LINEAS_JUEGOS = [];
+        LISTA_DESCUENTOS = [];
         APERTURA_EN_CURSO = null;
         await verificarOrdenActiva(mesaId);
         cargarProductos('comida');
@@ -82,6 +86,7 @@ const verificarOrdenActiva = async (mesaId) => {
             } else {
                 ORDEN_ACTUAL = null;
                 LINEAS_JUEGOS = [];
+                LISTA_DESCUENTOS = [];
                 pintarModoOrden();
                 const panelMesa = document.getElementById('mesa-productos');
                 if (panelMesa) panelMesa.innerHTML = '';
@@ -251,6 +256,13 @@ const renderizarEntrada = (contenedor, precioEntrada) => {
 // PUT /ordenes/:id/entrada con el TOTAL de personas (no "+1": repetirlo no cobra dos veces). Abre la orden si
 // la mesa todavía no tiene. Devuelve true si se guardó.
 const guardarEntrada = async (personas) => {
+    // #263: con un descuento propio en la entrada, sumar personas se frena antes de mandarlo (el servidor
+    // respondería 409 ITEM_CON_DESCUENTO con el mismo aviso)
+    const aviso = avisoAlSumarPersonas(LINEAS_JUEGOS, LISTA_DESCUENTOS, personas);
+    if (aviso) {
+        mostrarNotificacion('Aviso', aviso);
+        return false;
+    }
     try {
         if (!ORDEN_ACTUAL_ID) {
             const ordenId = await abrirOrdenUnaVez(sessionStorage.getItem('mesaSeleccionada'));
@@ -262,7 +274,7 @@ const guardarEntrada = async (personas) => {
         });
         if (!res) return false;
         if (!res.ok) {
-            // 409: ITEM_PAGADO, ORDEN_POR_TAMANO, DIA_CERRADO, ORDEN_CON_DESCUENTOS…
+            // 409: ITEM_PAGADO, ITEM_CON_DESCUENTO (#248, #263), ORDEN_POR_TAMANO, DIA_CERRADO, ORDEN_CON_DESCUENTOS…
             const datos = await res.json().catch(() => ({}));
             mostrarNotificacion('Aviso', mensajeDeError(datos, 'No se pudo guardar la entrada.'));
             return false;
@@ -487,6 +499,7 @@ const cargarDetalleOrden = async (ordenId) => {
 
         let listaDescuentos = [];
         if (resCuenta.ok) listaDescuentos = (await resCuenta.json()).lista_descuentos ?? [];
+        LISTA_DESCUENTOS = listaDescuentos;
 
         // #44: una orden vacía no se borra sola; el botón la borra y libera la mesa
         mostrarLiberarMesa(items.length === 0);
