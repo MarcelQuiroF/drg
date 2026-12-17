@@ -1,4 +1,5 @@
-const { Empleado, Horario, sequelize } = require('../models');
+const { Empleado, Horario, Asistencia, sequelize } = require('../models');
+const { DIAS_SEMANA, normalizarDia, segundosDelDia } = require('../utils/atraso');
 const { normalizarTelefono, esTelefonoValido } = require('../utils/telefono');
 
 // Roles del sistema (ADR-008). COCINA y CAFETERIA (#200) solo ven y preparan comandas desde la PWA
@@ -62,12 +63,70 @@ function sinContrasenia(empleado) {
     return datos;
 }
 
+async function buscarHorarioVigente(empleado_id, id) {
+    return Horario.scope('vigentes').findOne({ where: { id, empleado_id } });
+}
+
 async function listar() {
     return await Empleado.findAll({
         attributes: { exclude: ['contrasenia'] },
-        include: [{ model: Horario }],
+        include: [{ model: Horario.scope('vigentes'), required: false }],
         order: [['nombre', 'ASC']]
     });
+}
+
+function validarHorarios(horarios) {
+    if (!Array.isArray(horarios)) throw errorConEstado(400, 'Horarios debe ser una lista.');
+    const dias = new Set();
+    const horaValida = (hora) => typeof hora === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(hora);
+    return horarios.map((h) => {
+        const dia = normalizarDia(h?.dia);
+        if (!DIAS_SEMANA.includes(dia) || dias.has(dia)) throw errorConEstado(400, 'Día inválido o repetido.');
+        dias.add(dia);
+        const { hora_entrada, hora_salida } = h;
+        if (!horaValida(hora_entrada) || !horaValida(hora_salida)) {
+            throw errorConEstado(400, 'Indique entrada y salida en formato HH:MM o HH:MM:SS.');
+        }
+        if (segundosDelDia(hora_salida) <= segundosDelDia(hora_entrada)) {
+            throw errorConEstado(400, 'La salida debe ser posterior a la entrada.');
+        }
+        return { dia, hora_entrada, hora_salida };
+    });
+}
+
+async function guardarAgenda(empleado_id, horarios, t) {
+    const agenda = validarHorarios(horarios);
+    const anteriores = await Horario.findAll({
+        where: { empleado_id },
+        order: [['id', 'ASC']],
+        lock: t.LOCK.UPDATE,
+        transaction: t
+    });
+    const vigentes = new Map();
+    for (const horario of anteriores) {
+        if (agenda.some((h) => h.dia === horario.dia)) vigentes.set(horario.dia, horario);
+        else await horario.destroy({ transaction: t });
+    }
+    for (const h of agenda) {
+        const actual = vigentes.get(h.dia);
+        if (actual) {
+            if (
+                actual.hora_salida &&
+                segundosDelDia(actual.hora_entrada) === segundosDelDia(h.hora_entrada) &&
+                segundosDelDia(actual.hora_salida) === segundosDelDia(h.hora_salida)
+            )
+                continue;
+            // Los reportes calculan el atraso con la entrada original, incluso tras editar la agenda.
+            const usada = await Asistencia.findOne({
+                where: { horario_id: actual.id },
+                attributes: ['id'],
+                paranoid: false,
+                transaction: t
+            });
+            if (!usada) await actual.destroy({ transaction: t });
+        }
+        await Horario.create({ ...h, empleado_id }, { transaction: t });
+    }
 }
 
 async function crearEmpleado(datos) {
@@ -78,18 +137,23 @@ async function crearEmpleado(datos) {
     }
     validarRol(rol);
 
-    const nuevoEmpleado = await Empleado.create({
-        nombre,
-        ci: limpiarCi(ci),
-        telefono: limpiarTelefono(telefono),
-        correo: limpiarCorreo(correo),
-        contrasenia,
-        rol,
-        direccion,
-        activo: true
-    }).catch(manejarErrorDeEscritura);
-
-    return sinContrasenia(nuevoEmpleado);
+    return sequelize.transaction(async (t) => {
+        const nuevoEmpleado = await Empleado.create(
+            {
+                nombre,
+                ci: limpiarCi(ci),
+                telefono: limpiarTelefono(telefono),
+                correo: limpiarCorreo(correo),
+                contrasenia,
+                rol,
+                direccion,
+                activo: true
+            },
+            { transaction: t }
+        ).catch(manejarErrorDeEscritura);
+        if (datos.horarios !== undefined) await guardarAgenda(nuevoEmpleado.id, datos.horarios, t);
+        return sinContrasenia(nuevoEmpleado);
+    });
 }
 
 // El sistema no puede quedarse sin un ADMIN activo: es el único que crea empleados y cambia
@@ -132,6 +196,8 @@ async function actualizarEmpleado(id, datos) {
 
         await verificarQueQuedaUnAdmin(empleado, { rol, activo }, t);
 
+        if (horarios !== undefined) await empleado.reload({ lock: t.LOCK.UPDATE, transaction: t });
+
         // Solo se cambia lo que viene en el cuerpo
         if (nombre !== undefined) empleado.nombre = nombre;
         if (ci !== undefined) empleado.ci = limpiarCi(ci);
@@ -149,26 +215,14 @@ async function actualizarEmpleado(id, datos) {
 
         await empleado.save({ transaction: t }).catch(manejarErrorDeEscritura);
 
-        // Agenda de horarios, si se envió (el borrado de los anteriores se revisa en #61)
-        if (horarios && Array.isArray(horarios)) {
-            await Horario.destroy({ where: { empleado_id: id }, transaction: t });
-
-            if (horarios.length > 0) {
-                const nuevosHorarios = horarios.map((h) => ({
-                    dia: h.dia,
-                    hora_entrada: h.hora_entrada,
-                    empleado_id: id
-                }));
-                await Horario.bulkCreate(nuevosHorarios, { transaction: t });
-            }
-        }
-
+        if (horarios !== undefined) await guardarAgenda(empleado.id, horarios, t);
         return empleado;
     });
 }
 
 module.exports = {
     ROLES,
+    buscarHorarioVigente,
     listar,
     crearEmpleado,
     actualizarEmpleado

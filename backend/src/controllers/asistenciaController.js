@@ -1,3 +1,4 @@
+const { buscarHorarioVigente } = require('../services/empleadoService');
 const { Asistencia, Empleado, Horario, DescuentoAtraso } = require('../models');
 const httpCodes = require('../utils/httpCodes');
 const { tienePermiso } = require('../config/permisos');
@@ -25,7 +26,7 @@ async function registrarAsistencia(req, res, next) {
                 message: 'El empleado no tiene un horario para hoy: no se puede registrar la llegada.'
             });
         }
-        const horario = await Horario.findOne({ where: { id: horario_id, empleado_id } });
+        const horario = await buscarHorarioVigente(empleado_id, horario_id);
         if (!horario) {
             return res.status(httpCodes.BAD_REQUEST.code).json({
                 message: 'El horario indicado no existe o no es de ese empleado.'
@@ -86,7 +87,7 @@ async function listarHoy(req, res, next) {
             },
             include: [
                 { model: Empleado, attributes: ['id', 'nombre', 'rol', 'ci'] },
-                { model: Horario, attributes: ['hora_entrada'] },
+                { model: Horario, attributes: ['hora_entrada'], paranoid: false },
                 // El descuento que calculó el servidor al registrar la llegada (#29)
                 { model: DescuentoAtraso, attributes: ['id', 'cantidad_tiempo', 'descuento_porcentual'] }
             ],

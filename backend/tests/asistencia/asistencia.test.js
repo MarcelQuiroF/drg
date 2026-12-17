@@ -152,21 +152,52 @@ describe('Horarios del empleado', () => {
         expect(res.status).toBe(200);
     }
 
-    test.failing('A5 · guardar un horario con hora de salida conserva entrada y salida (#61)', async () => {
+    test.each([
+        ['24:00', '13:00'],
+        ['05:00', '13:60'],
+        ['05:00', '05:00:00'],
+        ['05:00', '04:59'],
+        ['05:00', null]
+    ])('rechaza %s a %s sin cambiar la agenda (#61)', async (hora_entrada, hora_salida) => {
+        const { empleado: e, horario } = await empleadoConHorarioHoy();
+        const res = await admin
+            .put(`/empleados/${e.id}`)
+            .send({ horarios: [{ dia: horario.dia, hora_entrada, hora_salida }] });
+        expect(res.status).toBe(400);
+        expect((await Horario.findByPk(horario.id)).hora_entrada).toBe(horario.hora_entrada);
+    });
+
+    test('al crear un empleado guarda las dos horas del formulario (#61)', async () => {
+        const res = await admin.post('/empleados').send({
+            nombre: 'Prueba horario',
+            ci: '910001LP',
+            contrasenia: 'no-se-usa',
+            rol: 'MESERO',
+            horarios: [{ dia: 'LUNES', hora_entrada: '05:00', hora_salida: '13:00' }]
+        });
+        expect(res.status).toBe(201);
+        const agenda = (await admin.get('/empleados')).body.find((emp) => emp.id === res.body.data.id).Horarios;
+        expect(agenda).toMatchObject([{ dia: 'LUNES', hora_entrada: '05:00:00', hora_salida: '13:00:00' }]);
+    });
+
+    test('A5 · guardar un horario con hora de salida conserva entrada y salida (#61)', async () => {
         const { empleado: e } = await empleadoConHorarioHoy();
         await guardarHorarios(e, [{ dia: 'LUNES', hora_entrada: '05:00:00', hora_salida: '13:00:00' }]);
         const guardado = await Horario.findOne({ where: { empleado_id: e.id, dia: 'LUNES' }, rejectOnEmpty: true });
         expect(guardado.hora_entrada).toBe('05:00:00');
-        expect(guardado.hora_salida).toBe('13:00:00'); // hoy null
+        expect(guardado.hora_salida).toBe('13:00:00');
     });
 
-    test.failing(
-        'editar los horarios no deja asistencias anteriores apuntando a un horario borrado (#61)',
-        async () => {
-            const { empleado: e, horario } = await empleadoConHorarioHoy();
-            expect((await registrarLlegada({ empleado_id: e.id, horario_id: horario.id })).status).toBe(201);
-            await guardarHorarios(e, [{ dia: horario.dia, hora_entrada: '08:00:00', hora_salida: '16:00:00' }]);
-            expect(await Horario.findByPk(horario.id)).not.toBeNull(); // hoy null: destroy + bulkCreate
-        }
-    );
+    test('editar los horarios no deja asistencias anteriores apuntando a un horario borrado (#61)', async () => {
+        const { empleado: e, horario } = await empleadoConHorarioHoy();
+        expect((await registrarLlegada({ empleado_id: e.id, horario_id: horario.id })).status).toBe(201);
+        await guardarHorarios(e, [{ dia: horario.dia, hora_entrada: '08:00:00', hora_salida: '16:00:00' }]);
+        expect(await Horario.findByPk(horario.id)).not.toBeNull();
+        const agenda = (await admin.get('/empleados')).body.find((emp) => emp.id === e.id).Horarios;
+        expect(agenda).toMatchObject([{ dia: horario.dia, hora_entrada: '08:00:00', hora_salida: '16:00:00' }]);
+        expect((await registrarLlegada({ empleado_id: e.id, horario_id: horario.id })).status).toBe(400);
+        await guardarHorarios(e, []);
+        const hoy = (await cajero.get('/asistencias/hoy')).body;
+        expect(hoy.find((a) => a.horario_id === horario.id).Horario.hora_entrada).toBe(horario.hora_entrada);
+    });
 });

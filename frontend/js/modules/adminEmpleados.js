@@ -3,6 +3,7 @@ import { mostrarNotificacion, escaparHTML } from '../utils.js';
 
 let allEmployees = [];
 let localSchedules = [];
+let agendaEditada = false;
 let currentStatusFilter = 'active';
 let currentDayFilter = 'all';
 let searchStr = '';
@@ -54,9 +55,10 @@ const setupEventListeners = () => {
 
     document.querySelectorAll('.schedule-row').forEach((row) => {
         const chk = row.querySelector('.chk-day');
-        const timeInput = row.querySelector('.time-input');
-        chk.onchange = (e) => {
-            timeInput.disabled = !e.target.checked;
+        chk.onchange = () => {
+            row.querySelectorAll('.time-input').forEach((campo) => {
+                campo.disabled = !chk.checked;
+            });
         };
     });
 };
@@ -130,8 +132,13 @@ const renderEmployees = () => {
 
 const openEmployeeModal = (emp = null) => {
     EDIT_ID = emp ? emp.id : null;
+    agendaEditada = false;
     localSchedules = emp
-        ? (emp.Horarios || []).map((h) => ({ dia: h.dia, hora_entrada: h.hora_entrada.substring(0, 5) }))
+        ? (emp.Horarios || []).map((h) => ({
+              dia: h.dia,
+              hora_entrada: h.hora_entrada.replace(/^(\d\d:\d\d):00$/, '$1'),
+              hora_salida: h.hora_salida?.replace(/^(\d\d:\d\d):00$/, '$1') ?? ''
+          }))
         : [];
 
     const setVal = (id, val) => {
@@ -170,7 +177,7 @@ const renderScheduleTags = () => {
         .map(
             (h) => `
         <span class="tag">
-            <span><strong>${escaparHTML(h.dia)}</strong> a las ${escaparHTML(h.hora_entrada)}</span>
+            <span><strong>${escaparHTML(h.dia)}</strong> ${escaparHTML(h.hora_entrada)} – ${escaparHTML(h.hora_salida || 'sin salida')}</span>
         </span>
     `
         )
@@ -183,18 +190,14 @@ const openScheduleModal = (e) => {
     document.querySelectorAll('.schedule-row').forEach((row) => {
         const day = row.dataset.day;
         const chk = row.querySelector('.chk-day');
-        const timeInput = row.querySelector('.time-input');
-
         const saved = localSchedules.find((h) => h.dia === day);
-        if (saved) {
-            chk.checked = true;
-            timeInput.disabled = false;
-            timeInput.value = saved.hora_entrada;
-        } else {
-            chk.checked = false;
-            timeInput.disabled = true;
-            timeInput.value = '16:00';
-        }
+        chk.checked = Boolean(saved);
+        const entrada = row.querySelector('.entrada');
+        const salida = row.querySelector('.salida');
+        entrada.disabled = salida.disabled = !saved;
+        entrada.value = saved?.hora_entrada ?? '16:00';
+        salida.value = saved?.hora_salida ?? '';
+        salida.setCustomValidity('');
     });
 
     document.getElementById('schedule-modal').className = 'custom-modal-visible sub-modal';
@@ -206,19 +209,18 @@ const closeScheduleModal = () => {
 
 const saveScheduleState = () => {
     const tempSchedules = [];
-    document.querySelectorAll('.schedule-row').forEach((row) => {
-        const day = row.dataset.day;
-        const chk = row.querySelector('.chk-day');
-        const timeInput = row.querySelector('.time-input');
+    for (const row of document.querySelectorAll('.schedule-row')) {
+        if (!row.querySelector('.chk-day').checked) continue;
+        const entrada = row.querySelector('.entrada');
+        const salida = row.querySelector('.salida');
+        salida.setCustomValidity(
+            salida.valueAsNumber <= entrada.valueAsNumber ? 'La salida debe ser posterior a la entrada.' : ''
+        );
+        if (!entrada.reportValidity() || !salida.reportValidity()) return;
+        tempSchedules.push({ dia: row.dataset.day, hora_entrada: entrada.value, hora_salida: salida.value });
+    }
 
-        if (chk.checked) {
-            tempSchedules.push({
-                dia: day,
-                hora_entrada: timeInput.value
-            });
-        }
-    });
-
+    agendaEditada = true;
     localSchedules = tempSchedules;
     renderScheduleTags();
     closeScheduleModal();
@@ -246,9 +248,11 @@ const handleSaveEmployee = async () => {
         telefono,
         rol: document.getElementById('emp-rol').value,
         activo: document.getElementById('emp-activo').value === 'true',
-        horarios: localSchedules,
         correo: correoVal.trim() !== '' ? correoVal : null
     };
+
+    // No reenviar agendas antiguas sin salida al editar solo los datos del empleado.
+    if (agendaEditada) data.horarios = localSchedules;
 
     if (contrasenia.trim() !== '') {
         data.contrasenia = contrasenia;
