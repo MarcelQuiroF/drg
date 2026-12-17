@@ -1531,6 +1531,9 @@ Clasificación del catálogo de productos y juegos disponibles. Desde #216 cada 
     "nombre": "Bebidas Calientes",
     "tipo": "PRODUCTO"
   }
+  ```
+
+* Al crear y editar, se recortan los espacios exteriores. Un nombre vacío o ausente devuelve **400**. Si otra categoría activa de cualquier tipo tiene el mismo nombre, sin distinguir mayúsculas, devuelve **409** (#56).
 
 * `tipo` (#216): `JUEGO` o `PRODUCTO`, sin importar mayúsculas; otro valor → **400**. **Si no viene, crea una de `PRODUCTO`**: el panel todavía no lo manda y así sigue funcionando hasta #220, que lo enviará siempre.
 
@@ -1546,6 +1549,14 @@ Clasificación del catálogo de productos y juegos disponibles. Desde #216 cada 
 
 ```
 
+
+### Editar el nombre de una categoría (#56)
+
+* **Ruta:** `PUT /api/v1/categorias/:id`
+* **Acceso:** solo ADMIN con JWT y permiso `catalogo.gestionar`.
+* **Cuerpo JSON:** `{"nombre": "Infusiones"}`.
+* **200:** devuelve la categoría actualizada. Conserva el id, el tipo y las asociaciones. Se puede enviar el mismo nombre. Se ignoran los demás campos.
+* **Errores:** **400** por nombre inválido, **404** si la categoría no existe y **409** por nombre repetido.
 
 ### Eliminar Categoría (Borrado Lógico)
 * **Ruta:** `DELETE /api/v1/categorias/:id`

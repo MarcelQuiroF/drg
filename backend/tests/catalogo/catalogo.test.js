@@ -62,6 +62,44 @@ describe('Precio cero y campos editables (#52)', () => {
 });
 
 describe('Categorías', () => {
+    test.each(['PRODUCTO', 'JUEGO'])('#56 renombra %s sin cambiar el tipo ni chocar consigo misma', async (tipo) => {
+        const { id } = await categoria(`Original ${tipo}`, tipo);
+        const nombre = `Nuevo ${tipo}`;
+        const ruta = `/categorias/${id}`;
+        const res = await admin.put(ruta).send({ nombre, tipo: tipo === 'JUEGO' ? 'PRODUCTO' : 'JUEGO' });
+        expect(res.status).toBe(200);
+        expect(res.body).toMatchObject({ id, nombre, tipo });
+        expect((await admin.put(ruta).send({ nombre })).status).toBe(200);
+        expect((await admin.get('/categorias')).body).toContainEqual(expect.objectContaining({ id, nombre, tipo }));
+    });
+
+    test('#56 crear y editar rechazan nombres repetidos sin distinguir mayúsculas ni espacios externos', async () => {
+        await categoria('Especiales');
+        const otra = await categoria('Infantiles', 'JUEGO');
+        const datos = { nombre: ' ESPECIALES ' };
+        expect((await admin.put(`/categorias/${otra.id}`).send(datos)).status).toBe(409);
+        expect((await admin.post('/categorias').send(datos)).status).toBe(409);
+    });
+
+    test('#56 dos altas simultáneas del mismo nombre dejan una sola categoría', async () => {
+        const crear = () => admin.post('/categorias').send({ nombre: 'Simultáneas' });
+        const respuestas = await Promise.all([crear(), crear()]);
+        expect(respuestas.map((r) => r.status).sort()).toEqual([201, 409]);
+    });
+
+    test('#56 exige nombre y categoría existente', async () => {
+        const { id } = await categoria('Sin cambios');
+        for (const nombre of [undefined, '', '   ', 42]) {
+            expect((await admin.put(`/categorias/${id}`).send({ nombre })).status).toBe(400);
+        }
+        expect((await admin.put('/categorias/999999').send({ nombre: 'Ausente' })).status).toBe(404);
+    });
+
+    test('#56 solo el ADMIN puede editar', async () => {
+        const cajero = await comoRol('CAJERO');
+        expect((await cajero.put('/categorias/1').send({ nombre: 'Cambio' })).status).toBe(403);
+    });
+
     test('el ADMIN crea, lista y elimina una categoría', async () => {
         const nueva = await categoria('Bebidas calientes');
         expect((await admin.get('/categorias')).body.map((c) => c.id)).toContain(nueva.id);
@@ -186,10 +224,10 @@ describe('Juegos', () => {
     });
 
     test('F2 · crear un juego con categorías responde 201 y las guarda (#24)', async () => {
-        const cat = await categoria('Estrategia', 'JUEGO');
+        const cat = await categoria('Estrategia avanzada', 'JUEGO');
         const res = await admin.post('/juegos').send(juegoValido({ nombre: 'Carcassonne', categorias: [cat.id] }));
         expect(res.status).toBe(201); // antes 500: juego.setCategorias is not a function
-        expect(nombresDe(res.body)).toEqual(['Estrategia']);
+        expect(nombresDe(res.body)).toEqual(['Estrategia avanzada']);
     });
 
     test('F2 · editar las categorías de un juego responde 200 y las guarda (#24)', async () => {

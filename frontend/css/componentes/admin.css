@@ -408,6 +408,14 @@
     box-shadow: 0 4px 10px var(--negro-a10);
 }
 
+[data-editar-categoria] {
+    border: 0;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    padding: 3px 6px;
+}
+
 .category-option {
     padding: 10px;
     cursor: pointer;
