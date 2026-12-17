@@ -11,7 +11,11 @@ module.exports = (sequelize, DataTypes) => {
             fecha: { type: DataTypes.DATE, allowNull: false },
             // Quién lo registró y quién lo anuló, desde la sesión (NULL en los cobros migrados)
             registrado_por: { type: DataTypes.INTEGER, allowNull: true },
-            anulado_por: { type: DataTypes.INTEGER, allowNull: true }
+            anulado_por: { type: DataTypes.INTEGER, allowNull: true },
+            // Idempotencia (#282, ADR-016): la clave (UUID) que manda la caja y la huella (SHA-256) de lo
+            // pedido. Las dos nulas si se cobró sin clave. UNIQUE cobro_clave_unica
+            clave: { type: DataTypes.UUID, allowNull: true },
+            huella: { type: DataTypes.CHAR(64), allowNull: true }
         },
         {
             tableName: 'cobro',

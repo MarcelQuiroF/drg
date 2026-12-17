@@ -31,60 +31,102 @@ const crypto = require('crypto');
 const { UniqueConstraintError } = require('sequelize');
 // El día tiene que estar abierto (#34): candado de la jornada, siempre antes que los demás
 const { bloquearDiaAbierto } = require('../utils/jornada');
+const {
+    leerClave: leerClaveIdempotencia,
+    huellaDe: huellaIdempotencia,
+    errorClaveUsada,
+    conIdempotencia
+} = require('../utils/idempotencia');
 const { Op } = require('sequelize');
 
 // Abre una orden en una mesa libre o reservada. La fila de la mesa se lee con bloqueo
 // (SELECT … FOR UPDATE): si llegan dos pedidos a la vez para la misma mesa (doble clic,
 // dos meseros), el segundo espera a que el primero termine y después ve la mesa ocupada.
 // Sin el bloqueo, con READ COMMITTED los dos leían la mesa libre y abrían dos órdenes (#45).
-// eslint-disable-next-line no-unused-vars -- usuarioId se guardará en la orden con #46 (RF-13)
-async function crearOrden(mesaId, usuarioId) {
-    return await sequelize.transaction(async (t) => {
-        await bloquearDiaAbierto(t);
-        const mesa = await Mesa.findByPk(mesaId, { transaction: t, lock: t.LOCK.UPDATE });
-        if (!mesa) throw errorConEstado(404, 'La mesa no existe.');
-        if (!mesa.activo) throw errorConEstado(409, 'La mesa está desactivada.');
+//
+// #282 (ADR-016, decisión 14): con `clave`, un reintento (respuesta perdida, doble clic) responde la
+// orden que ya abrió, con `repetido: true`, en lugar de "la mesa ya está ocupada". La misma clave en
+// otra mesa es 409 CLAVE_USADA. Devuelve { orden, repetido }.
+// usuarioId se guardará en la orden con #46 (RF-13)
+async function crearOrden(mesaId, usuarioId, { clave: claveRecibida } = {}) {
+    const clave = leerClaveIdempotencia(claveRecibida, 'de la orden');
+    const huella = clave ? huellaIdempotencia({ mesa: Number(mesaId) }) : null;
+    const revisar = (t) => buscarOrdenRepetida(clave, huella, t);
 
-        const piso = await Piso.findByPk(mesa.piso_id, { transaction: t });
-        if (!piso || !piso.activo) throw errorConEstado(409, 'El piso de la mesa está desactivado.');
-
-        // `estado` es un resumen; lo que no se puede repetir es una orden abierta en la mesa
-        const abiertas = await Orden.count({ where: { mesa_id: mesa.id, finalizado: false }, transaction: t });
-        if (mesa.estado === 1 || abiertas > 0) {
-            throw errorConEstado(409, 'La mesa ya está ocupada y con orden abierta.');
-        }
-
-        // #231 (D5): la orden se queda con el modo de cobro de juegos y el precio de la entrada que tiene
-        // el local al abrirla; si el admin los cambia después, esta orden no cambia. Los dos se leen en
-        // UNA consulta, sin bloquearlos: si el admin los cambia en el mismo instante, la orden toma la
-        // configuración de antes o la de después, completa, nunca el modo nuevo con el precio viejo.
-        const { modo_cobro_juegos: modo, precio_entrada: centavosEntrada } = await configuracionService.leer(
-            ['modo_cobro_juegos', 'precio_entrada'],
-            { transaction: t }
-        );
-
-        // #250 (D8 de #244): la llegada se marca antes de crear la orden para que la orden nazca con
-        // su reserva, en el mismo INSERT. Va en esta transacción: si algo falla, ni la reserva queda
-        // en LLEGO ni la orden existe.
-        const reserva = await registrarLlegadaAutomatica(mesa.id, t);
-
-        const nuevaOrden = await Orden.create(
-            {
-                mesa_id: mesa.id,
-                total: 0,
-                finalizado: false,
-                modo_juegos: modo,
-                // NULL si empezó por tamaño: así se sabe que no puede pasar a entrada (D7)
-                precio_entrada: modo === 'ENTRADA' ? configuracionService.centavosATexto(centavosEntrada) : null,
-                reserva_id: reserva ? reserva.id : null
-            },
-            { transaction: t }
-        );
-
-        await mesa.update({ estado: 1 }, { transaction: t });
-
-        return nuevaOrden;
+    return conIdempotencia({
+        clave,
+        restriccion: 'orden_clave_unica',
+        revisar,
+        trabajo: (t) => abrirOrden(mesaId, { clave, huella, revisar }, t)
     });
+}
+
+// Si la clave ya abrió una orden: en la misma mesa es un reintento (devuelve esa orden, aunque después
+// se haya cobrado o borrado); en otra mesa, 409.
+async function buscarOrdenRepetida(clave, huella, transaction) {
+    const orden = await Orden.findOne({ where: { clave }, paranoid: false, transaction });
+    if (!orden) return null;
+    if (orden.huella !== huella) {
+        throw errorClaveUsada('Esa clave ya se usó para abrir otra mesa: vuelva a elegir la mesa.');
+    }
+    return { orden, repetido: true };
+}
+
+async function abrirOrden(mesaId, { clave, huella, revisar }, t) {
+    await bloquearDiaAbierto(t);
+    const mesa = await Mesa.findByPk(mesaId, { transaction: t, lock: t.LOCK.UPDATE });
+    if (!mesa) throw errorConEstado(404, 'La mesa no existe.');
+
+    // #282: si el original estaba en curso en esta mesa, este reintento esperó en el bloqueo de la
+    // mesa y ahora lo ve: responde como reintento en lugar de "la mesa ya está ocupada"
+    if (clave) {
+        const repetida = await revisar(t);
+        if (repetida) return repetida;
+    }
+
+    if (!mesa.activo) throw errorConEstado(409, 'La mesa está desactivada.');
+
+    const piso = await Piso.findByPk(mesa.piso_id, { transaction: t });
+    if (!piso || !piso.activo) throw errorConEstado(409, 'El piso de la mesa está desactivado.');
+
+    // `estado` es un resumen; lo que no se puede repetir es una orden abierta en la mesa
+    const abiertas = await Orden.count({ where: { mesa_id: mesa.id, finalizado: false }, transaction: t });
+    if (mesa.estado === 1 || abiertas > 0) {
+        throw errorConEstado(409, 'La mesa ya está ocupada y con orden abierta.');
+    }
+
+    // #231 (D5): la orden se queda con el modo de cobro de juegos y el precio de la entrada que tiene
+    // el local al abrirla; si el admin los cambia después, esta orden no cambia. Los dos se leen en
+    // UNA consulta, sin bloquearlos: si el admin los cambia en el mismo instante, la orden toma la
+    // configuración de antes o la de después, completa, nunca el modo nuevo con el precio viejo.
+    const { modo_cobro_juegos: modo, precio_entrada: centavosEntrada } = await configuracionService.leer(
+        ['modo_cobro_juegos', 'precio_entrada'],
+        { transaction: t }
+    );
+
+    // #250 (D8 de #244): la llegada se marca antes de crear la orden para que la orden nazca con
+    // su reserva, en el mismo INSERT. Va en esta transacción: si algo falla, ni la reserva queda
+    // en LLEGO ni la orden existe.
+    const reserva = await registrarLlegadaAutomatica(mesa.id, t);
+
+    const nuevaOrden = await Orden.create(
+        {
+            mesa_id: mesa.id,
+            total: 0,
+            finalizado: false,
+            modo_juegos: modo,
+            // NULL si empezó por tamaño: así se sabe que no puede pasar a entrada (D7)
+            precio_entrada: modo === 'ENTRADA' ? configuracionService.centavosATexto(centavosEntrada) : null,
+            reserva_id: reserva ? reserva.id : null,
+            clave,
+            huella
+        },
+        { transaction: t }
+    );
+
+    await mesa.update({ estado: 1 }, { transaction: t });
+
+    return { orden: nuevaOrden, repetido: false };
 }
 
 async function listarOrdenes(filtros = {}) {

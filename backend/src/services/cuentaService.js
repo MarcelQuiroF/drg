@@ -38,6 +38,7 @@ const { calcularTotales, valorDeUnidades, claveDeLinea } = require('../utils/tot
 const { bloquearDiaAbierto } = require('../utils/jornada');
 const { TOLERANCIA_CENTAVOS, aCentavos, aBs, textoBs, montoEnCentavos, aCobrarPorItems } = require('../utils/dinero');
 const reloj = require('../utils/reloj');
+const { leerClave, huellaDe, errorClaveUsada, conIdempotencia } = require('../utils/idempotencia');
 const puntosService = require('./puntosService');
 
 const TIPOS_DE_PAGO = ['EFECTIVO', 'QR'];
@@ -81,9 +82,12 @@ async function leerCuenta(orden, transaction) {
                 },
                 { model: Empleado, as: 'registrador', attributes: ['id', 'nombre'], paranoid: false }
             ],
+            // Los pagos de cada cobro, en el orden en que se registraron. Sin este orden, PostgreSQL los
+            // devuelve como le convenga al plan de la consulta (cambió al agregar la clave única, #282)
             order: [
                 ['fecha', 'ASC'],
-                ['id', 'ASC']
+                ['id', 'ASC'],
+                [{ model: ContenedorTransaccion, as: 'pagos' }, 'id', 'ASC']
             ],
             transaction
         })
@@ -382,75 +386,150 @@ async function registrarCobro(ordenId, datos = {}, empleadoId) {
     if (porItems && pagos.length === 0)
         throw errorConEstado(400, 'Para cobrar por ítems falta el detalle de los pagos.');
 
-    return sequelize.transaction(async (t) => {
-        await bloquearDiaAbierto(t);
-        const orden = await bloquearOrden(ordenId, t);
-        const cuenta = await leerCuenta(orden, t);
-        const fecha = reloj.ahora();
+    // #282 (ADR-016, decisión 14): con `clave`, un reintento (respuesta perdida, doble clic) responde el
+    // cobro de la primera vez, con `repetido: true`, y no cobra dos veces. La misma clave con otros
+    // pagos, otros ítems, otra orden u otra persona es 409 CLAVE_USADA.
+    const clave = leerClave(datos.clave, 'del cobro');
+    if (clave && pagos.length === 0) {
+        throw errorConEstado(
+            400,
+            'Cerrar sin pago no lleva clave: no registra dinero y un reintento encuentra la orden ya cerrada.'
+        );
+    }
+    const huella = clave ? huellaDe(contenidoDelCobro(ordenId, pagos, sel)) : null;
+    const revisar = (t) => buscarCobroRepetido(clave, huella, empleadoId, t);
 
-        // Cerrar sin pago: descuento del 100 %, o un descuento que dejó lo que falta dentro de la
-        // tolerancia. Un descuento nunca cierra la orden solo (liberaría la mesa con el grupo jugando).
-        if (pagos.length === 0) {
-            if (cuenta.productos.length + cuenta.juegos.length === 0) {
-                throw errorConCodigo(409, 'La orden no tiene ítems: bórrela en lugar de cobrarla.', 'ORDEN_VACIA');
-            }
-            if (cuenta.falta > TOLERANCIA_CENTAVOS) {
-                throw errorConEstado(
-                    400,
-                    `Falta cobrar ${textoBs(cuenta.falta)}: falta el detalle de los pagos (QR y/o EFECTIVO).`
-                );
-            }
-            await cerrarOrden(orden, fecha, t);
-            return { cobro: null, cuenta: cuentaComoJSON(await leerCuenta(orden, t)) };
+    return conIdempotencia({
+        clave,
+        restriccion: 'cobro_clave_unica',
+        revisar,
+        trabajo: (t) => cobrar(ordenId, { pagos, sel, porItems, empleadoId, clave, huella, revisar }, t)
+    });
+}
+
+// Lo que identifica un cobro, en un orden fijo: dos reintentos con lo mismo dan la misma huella aunque
+// los pagos o los ítems lleguen en otro orden
+function contenidoDelCobro(ordenId, pagos, sel) {
+    const porId = (mapa) => [...mapa].sort(([a], [b]) => a - b);
+    return {
+        orden: Number(ordenId),
+        pagos: [...pagos].sort((a, b) => a.tipo.localeCompare(b.tipo)).map((p) => [p.tipo, p.centavos]),
+        productos: porId(sel.productos),
+        juegos: porId(sel.juegos)
+    };
+}
+
+// Si la clave ya registró un cobro: con lo mismo y la misma persona es un reintento (devuelve ese cobro y
+// la cuenta como está ahora, aunque después se haya anulado o cerrado el día); con otra cosa, 409.
+async function buscarCobroRepetido(clave, huella, empleadoId, transaction) {
+    const cobro = await Cobro.findOne({
+        where: { clave },
+        include: [
+            // Si el cobro se anuló, sus pagos también (borrado lógico): se leen igual
+            { model: ContenedorTransaccion, as: 'pagos', attributes: ['id', 'tipo', 'cantidad'], paranoid: false },
+            {
+                model: CobroItem,
+                as: 'items',
+                attributes: ['contenedor_producto_id', 'contenedor_juego_id', 'cantidad']
+            },
+            { model: Empleado, as: 'registrador', attributes: ['id', 'nombre'], paranoid: false }
+        ],
+        order: [[{ model: ContenedorTransaccion, as: 'pagos' }, 'id', 'ASC']],
+        paranoid: false,
+        transaction
+    });
+    if (!cobro) return null;
+    if (cobro.huella !== huella || cobro.registrado_por !== (empleadoId ?? null)) {
+        throw errorCobroClaveUsada();
+    }
+    const pagos = cobro.pagos.map((p) => ({ tipo: p.tipo, centavos: aCentavos(p.cantidad) }));
+    const monto = pagos.reduce((suma, p) => suma + p.centavos, 0);
+    const orden = await Orden.findByPk(cobro.orden_id, { paranoid: false, transaction });
+    return {
+        cobro: { ...cobroComoJSON({ cobro, pagos, monto }), ...(cobro.deletedAt ? { anulado: true } : {}) },
+        cuenta: cuentaComoJSON(await leerCuenta(orden, transaction)),
+        repetido: true
+    };
+}
+
+const errorCobroClaveUsada = () =>
+    errorClaveUsada('Esa clave ya se usó para otro cobro: revise la cuenta antes de volver a cobrar.');
+
+async function cobrar(ordenId, { pagos, sel, porItems, empleadoId, clave, huella, revisar }, t) {
+    await bloquearDiaAbierto(t);
+    // La orden se bloquea aunque esté cobrada: si el original la cerró mientras este reintento
+    // esperaba el bloqueo, se responde como reintento y no "la orden ya está cobrada" (#282)
+    const orden = await bloquearOrden(ordenId, t, { abierta: false });
+    if (clave) {
+        const repetido = await revisar(t);
+        if (repetido) return repetido;
+    }
+    if (orden.finalizado) throw errorConEstado(409, 'La orden ya está cobrada y no se puede modificar.');
+    const cuenta = await leerCuenta(orden, t);
+    const fecha = reloj.ahora();
+
+    // Cerrar sin pago: descuento del 100 %, o un descuento que dejó lo que falta dentro de la
+    // tolerancia. Un descuento nunca cierra la orden solo (liberaría la mesa con el grupo jugando).
+    if (pagos.length === 0) {
+        if (cuenta.productos.length + cuenta.juegos.length === 0) {
+            throw errorConCodigo(409, 'La orden no tiene ítems: bórrela en lugar de cobrarla.', 'ORDEN_VACIA');
         }
-
-        const aCobrar = porItems ? aCobrarDeSeleccion(cuenta, sel) : Math.max(0, cuenta.falta);
-        const suma = pagos.reduce((s, p) => s + p.centavos, 0);
-        if (suma > aCobrar) throw errorPagoSupera(pagos, suma, aCobrar, cuenta.falta);
-        // Por ítems se acepta pagar hasta 0.50 menos (los centavos quedan para el siguiente)
-        if (porItems && suma < aCobrar - TOLERANCIA_CENTAVOS) {
-            throw errorConCodigo(
-                409,
-                `Faltan ${textoBs(aCobrar - suma)}: los ítems elegidos suman ${textoBs(aCobrar)}.`,
-                'PAGO_INSUFICIENTE',
-                { a_cobrar: aBs(aCobrar), falta: aBs(Math.max(0, cuenta.falta)) }
+        if (cuenta.falta > TOLERANCIA_CENTAVOS) {
+            throw errorConEstado(
+                400,
+                `Falta cobrar ${textoBs(cuenta.falta)}: falta el detalle de los pagos (QR y/o EFECTIVO).`
             );
         }
+        await cerrarOrden(orden, fecha, t);
+        return { cobro: null, cuenta: cuentaComoJSON(await leerCuenta(orden, t)), repetido: false };
+    }
 
-        const cobro = await Cobro.create(
-            { orden_id: orden.id, fecha, registrado_por: empleadoId ?? null },
+    const aCobrar = porItems ? aCobrarDeSeleccion(cuenta, sel) : Math.max(0, cuenta.falta);
+    const suma = pagos.reduce((s, p) => s + p.centavos, 0);
+    if (suma > aCobrar) throw errorPagoSupera(pagos, suma, aCobrar, cuenta.falta);
+    // Por ítems se acepta pagar hasta 0.50 menos (los centavos quedan para el siguiente)
+    if (porItems && suma < aCobrar - TOLERANCIA_CENTAVOS) {
+        throw errorConCodigo(
+            409,
+            `Faltan ${textoBs(aCobrar - suma)}: los ítems elegidos suman ${textoBs(aCobrar)}.`,
+            'PAGO_INSUFICIENTE',
+            { a_cobrar: aBs(aCobrar), falta: aBs(Math.max(0, cuenta.falta)) }
+        );
+    }
+
+    const cobro = await Cobro.create(
+        { orden_id: orden.id, fecha, registrado_por: empleadoId ?? null, clave, huella },
+        { transaction: t }
+    );
+    for (const pago of pagos) {
+        await ContenedorTransaccion.create(
+            {
+                orden_id: orden.id,
+                cobro_id: cobro.id,
+                fecha,
+                tipo: pago.tipo,
+                cantidad: aBs(pago.centavos).toFixed(2),
+                activo: true
+            },
             { transaction: t }
         );
-        for (const pago of pagos) {
-            await ContenedorTransaccion.create(
-                {
-                    orden_id: orden.id,
-                    cobro_id: cobro.id,
-                    fecha,
-                    tipo: pago.tipo,
-                    cantidad: aBs(pago.centavos).toFixed(2),
-                    activo: true
-                },
-                { transaction: t }
-            );
-        }
-        const unidades = [
-            ...[...sel.productos].map(([id, cantidad]) => ({
-                cobro_id: cobro.id,
-                contenedor_producto_id: id,
-                cantidad
-            })),
-            ...[...sel.juegos].map(([id, cantidad]) => ({ cobro_id: cobro.id, contenedor_juego_id: id, cantidad }))
-        ];
-        if (unidades.length > 0) await CobroItem.bulkCreate(unidades, { transaction: t });
+    }
+    const unidades = [
+        ...[...sel.productos].map(([id, cantidad]) => ({
+            cobro_id: cobro.id,
+            contenedor_producto_id: id,
+            cantidad
+        })),
+        ...[...sel.juegos].map(([id, cantidad]) => ({ cobro_id: cobro.id, contenedor_juego_id: id, cantidad }))
+    ];
+    if (unidades.length > 0) await CobroItem.bulkCreate(unidades, { transaction: t });
 
-        // Cierre automático: lo que falta quedó dentro de la tolerancia (RN-07)
-        if (cuenta.total - (cuenta.pagado + suma) <= TOLERANCIA_CENTAVOS) await cerrarOrden(orden, fecha, t);
+    // Cierre automático: lo que falta quedó dentro de la tolerancia (RN-07)
+    if (cuenta.total - (cuenta.pagado + suma) <= TOLERANCIA_CENTAVOS) await cerrarOrden(orden, fecha, t);
 
-        const nueva = await leerCuenta(orden, t);
-        const registrado = nueva.cobros.find((c) => c.cobro.id === cobro.id);
-        return { cobro: cobroComoJSON(registrado), cuenta: cuentaComoJSON(nueva) };
-    });
+    const nueva = await leerCuenta(orden, t);
+    const registrado = nueva.cobros.find((c) => c.cobro.id === cobro.id);
+    return { cobro: cobroComoJSON(registrado), cuenta: cuentaComoJSON(nueva), repetido: false };
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -79,3 +79,15 @@ export function seleccionComoCuerpo({ productos = new Map(), juegos = new Map() 
         [...mapa].filter(([, cantidad]) => cantidad > 0).map(([id, cantidad]) => ({ id, cantidad }));
     return { productos: lista(productos), juegos: lista(juegos) };
 }
+
+/**
+ * Cuerpo de POST /ordenes/:id/cobros (#36, #282). La `clave` (UUID) va solo si hay pagos: cerrar sin
+ * pago no registra dinero y el servidor la rechaza (400). Por ítems, agrega la selección.
+ * @param {{ pagos: Array, seleccion?: object, porItems?: boolean, clave: string }} p
+ */
+export function cuerpoDelCobro({ pagos, seleccion, porItems = false, clave }) {
+    const cuerpo = { pagos };
+    if (porItems) Object.assign(cuerpo, seleccionComoCuerpo(seleccion));
+    if (pagos.length > 0) cuerpo.clave = clave;
+    return cuerpo;
+}

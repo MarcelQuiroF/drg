@@ -10,11 +10,15 @@ async function crear(req, res, next) {
             return res.status(httpCodes.BAD_REQUEST.code).json({ message: 'Se requiere el ID de la mesa.' });
         }
 
-        const nuevaOrden = await ordenService.crearOrden(mesa_id, req.empleado.id);
+        // #282: con clave, un reintento responde 200 con la misma orden y repetido: true
+        const { orden, repetido } = await ordenService.crearOrden(mesa_id, req.empleado.id, {
+            clave: req.body.clave
+        });
 
-        res.status(httpCodes.CREATED.code).json({
-            message: 'Orden abierta exitosamente.',
-            orden: nuevaOrden
+        res.status(repetido ? httpCodes.OK.code : httpCodes.CREATED.code).json({
+            message: repetido ? 'La orden ya estaba abierta.' : 'Orden abierta exitosamente.',
+            orden,
+            repetido
         });
     } catch (error) {
         next(error);
@@ -127,10 +131,12 @@ async function registrarCobro(req, res, next) {
         const resultado = await cuentaService.registrarCobro(req.params.id, req.body, req.empleado.id);
         const { cuenta: estado } = resultado;
         let message;
-        if (!resultado.cobro) message = 'Orden cerrada sin pago y mesa liberada.';
+        // #282: un reintento con la misma clave responde 200 con el cobro de la primera vez
+        if (resultado.repetido) message = 'El cobro ya estaba registrado.';
+        else if (!resultado.cobro) message = 'Orden cerrada sin pago y mesa liberada.';
         else if (estado.estado === 'COBRADA') message = 'Cobro registrado. ¡Orden cobrada y mesa liberada!';
         else message = `Cobro registrado. Falta Bs ${estado.falta.toFixed(2)}.`;
-        const status = resultado.cobro ? httpCodes.CREATED.code : httpCodes.OK.code;
+        const status = resultado.cobro && !resultado.repetido ? httpCodes.CREATED.code : httpCodes.OK.code;
         res.status(status).json({ message, ...resultado });
     } catch (error) {
         next(error);

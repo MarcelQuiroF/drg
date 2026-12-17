@@ -1,6 +1,6 @@
 # ADR-016: Modo sin internet de la caja
 
-- **Estado:** Propuesto <!-- pasa a Aceptado cuando Marcelo lo apruebe en el PR -->
+- **Estado:** Aceptado (17/12/2026, aprobado por Marcelo después del merge del PR #269)
 - **Fecha:** 2026-12-17
 - **Issue:** #267
 - **Relacionado:** [ADR-006](006-impresion-comandas.md) · [ADR-010](010-despliegue-internet.md) · [ADR-011](011-historial-de-puntos.md) · [ADR-012](012-pwa-del-personal.md) · [ADR-014](014-configuracion-y-entrada-por-persona.md) · [ADR-015](015-canje-y-descuento-por-item.md) · RNF-02, RNF-11 · RF-15, RF-18, RF-22, RF-56, RF-72, RF-76 · RN-06, RN-07, RN-16 · P-01, P-10, P-13, P-47 a P-52

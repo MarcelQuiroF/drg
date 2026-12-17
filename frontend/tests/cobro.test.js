@@ -2,7 +2,14 @@
 // tolerancia (RN-07) y centavos. Montos del plan: orden de 61.00 y cuenta por ítems de 54.90.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { aCentavos, calcularPago, seleccionComoQuery, seleccionComoCuerpo, textoBs } from '../js/cobro.js';
+import {
+    aCentavos,
+    calcularPago,
+    cuerpoDelCobro,
+    seleccionComoQuery,
+    seleccionComoCuerpo,
+    textoBs
+} from '../js/cobro.js';
 
 const pago = (aCobrar, qr, recibido) => calcularPago({ aCobrar, qr, recibido, tolerancia: 0.5 });
 
@@ -76,4 +83,20 @@ test('la selección de ítems va a la URL y al cuerpo sin las líneas en 0', () 
         juegos: [{ id: 7, cantidad: 1 }]
     });
     assert.equal(seleccionComoQuery({ productos: new Map(), juegos: new Map() }), '');
+});
+
+// #282: la clave del cobro va con los pagos; cerrar sin pago no la lleva (el servidor respondería 400)
+test('cuerpo del cobro: con pagos lleva la clave; cerrar sin pago, no; por ítems agrega la selección', () => {
+    const clave = '0b9f7c1e-3a2d-4c5b-8e6f-7a8b9c0d1e2f';
+    const pagos = [{ tipo: 'EFECTIVO', monto: '61.00' }];
+    assert.deepEqual(cuerpoDelCobro({ pagos, clave }), { pagos, clave });
+    assert.deepEqual(cuerpoDelCobro({ pagos: [], clave }), { pagos: [] });
+
+    const seleccion = { productos: new Map([[31, 1]]), juegos: new Map([[7, 0]]) };
+    assert.deepEqual(cuerpoDelCobro({ pagos, seleccion, porItems: true, clave }), {
+        pagos,
+        productos: [{ id: 31, cantidad: 1 }],
+        juegos: [],
+        clave
+    });
 });

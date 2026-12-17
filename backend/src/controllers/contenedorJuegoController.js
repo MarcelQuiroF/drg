@@ -11,8 +11,9 @@ async function agregar(req, res, next) {
             });
         }
 
-        const nuevo = await contenedorJuegoService.agregarJuego(req.body);
-        res.status(httpCodes.CREATED.code).json(nuevo);
+        // #282: con clave, un reintento responde 200 con el mismo préstamo y repetido: true
+        const { linea, repetido } = await contenedorJuegoService.agregarJuego(req.body);
+        res.status(repetido ? httpCodes.OK.code : httpCodes.CREATED.code).json({ ...linea.toJSON(), repetido });
     } catch (error) {
         next(error);
     }

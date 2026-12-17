@@ -31,7 +31,11 @@ module.exports = (sequelize, DataTypes) => {
             notas: {
                 type: DataTypes.TEXT,
                 allowNull: true
-            }
+            },
+            // Idempotencia (#282, ADR-016): la clave (UUID) que manda la caja y la huella (SHA-256) de lo
+            // pedido. Las dos nulas si se abrió sin clave. UNIQUE orden_clave_unica
+            clave: { type: DataTypes.UUID, allowNull: true },
+            huella: { type: DataTypes.CHAR(64), allowNull: true }
         },
         {
             tableName: 'orden',
