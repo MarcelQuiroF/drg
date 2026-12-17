@@ -1,8 +1,17 @@
 'use strict';
 
+const crypto = require('crypto');
 const { anonimo, comoRol, comoRolEnPedidos, cobrarEnEfectivo } = require('./soporte/api');
 const { mesaLibre, juegoConPrecio } = require('./soporte/datos');
-const { sequelize, Producto, Cliente, ContenedorTransaccion, TamanoJuego, Jornada } = require('../src/models');
+const {
+    sequelize,
+    Producto,
+    Cliente,
+    ContenedorProducto,
+    ContenedorTransaccion,
+    TamanoJuego,
+    Jornada
+} = require('../src/models');
 
 const ruta = '/sin-conexion/foto';
 
@@ -44,6 +53,12 @@ test('foto de una orden con descuento y pago parcial, sin datos personales', asy
         .send({ orden_id, producto_id: cafe.id, cantidad: 2, comentario: 'Sin azúcar' })
         .expect(201);
     await api.post('/ordenes-juegos').send({ orden_id, juego_id: juego.id, cantidad: 1 }).expect(201);
+    // #293: uno de los dos cafés ya salió en la comanda
+    const lineaCafe = await ContenedorProducto.findOne({ where: { orden_id } });
+    await api
+        .post(`/ordenes/${orden_id}/impresiones`)
+        .send({ clave: crypto.randomUUID(), zona: 'CAFETERIA', lineas: [{ linea: lineaCafe.id, cantidad: 1 }] })
+        .expect(201);
     await api.post(`/ordenes/${orden_id}/descuento`).send({ monto: 3, comentario: 'Prueba' }).expect(200);
     await api
         .post(`/ordenes/${orden_id}/cobros`)
@@ -76,7 +91,7 @@ test('foto de una orden con descuento y pago parcial, sin datos personales', asy
     expect(abierta.productos[0]).toMatchObject({
         precio_unitario: '10.00',
         comentario: 'Sin azúcar',
-        cantidad_impresa: null,
+        cantidad_impresa: 1,
         cantidad_enviado: 0
     });
     expect(abierta.juegos[0].precio_unitario).toBe('15.00');
