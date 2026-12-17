@@ -37,9 +37,9 @@ Desde #26 las rutas protegidas distinguen dos errores, para que el frontend web 
 
 ---
 
-## Modo sin internet (#281, ADR-016)
+## Modo sin internet (#281, #288, ADR-016)
 
-Ambas respuestas llevan `Cache-Control: no-store` para que el navegador consulte al servidor en cada petición.
+Todas las respuestas llevan `Cache-Control: no-store` para que el navegador consulte al servidor en cada petición.
 
 ### GET `/api/v1/salud`
 
@@ -56,6 +56,77 @@ Requiere `sin_conexion.usar` (ADMIN, CAJERO y MESERO en la web). **401** sin ses
 - `configuracion` contiene `modo_cobro_juegos` y `precio_entrada`. `jornada` contiene `id`, `fecha` y `abierta_en`, o vale `null` si el día está cerrado.
 - `ordenes` contiene solo las abiertas, con `mesa_id`, `mesa_numero`, modo y precio de entrada, `productos`, `juegos`, `descuentos`, `total` y `pagado` (números en Bs). Las líneas conservan `cantidad`, `comentario` y `precio_unitario` (texto decimal en Bs). El total usa ese precio y los descuentos vigentes. El pago acumulado excluye cobros anulados. Se omiten clientes, reservas, credenciales, CI y teléfonos.
 - Cada línea de producto indica `cantidad_recibido`, `cantidad_preparando`, `cantidad_terminado` y `cantidad_enviado`. Esta última cuenta entregas. `cantidad_impresa` vale `null` (desconocida) mientras no exista el historial de impresión de RF-15.
+
+### POST `/api/v1/sin-conexion/lotes` (#288)
+
+La caja sube la cola de lo que hizo sin internet (ADR-016, decisiones 7 a 11). Requiere `sin_conexion.usar` (ADMIN, CAJERO y MESERO en la web): **401** sin sesión válida (la caja vuelve a iniciar sesión y sube; lo hecho sigue a nombre de quien estaba) y **403** sin permiso o con alcance `pedidos`.
+
+**Hechos, no órdenes.** La caja cuenta lo que ya pasó. Lo que no se puede aplicar no se descarta ni se cambia: queda guardado como **conflicto**, con su motivo, para la revisión (tanda 3); lo que se aplica pero no cuadra deja un **aviso**.
+
+**Cuerpo:**
+
+```json
+{
+  "clave": "6f1c…",
+  "jornada_id": 12,
+  "foto_en": "2026-12-17T22:58:30.000Z",
+  "sesion": "eyJhbGciOi…",
+  "dispositivo": "Caja",
+  "operaciones": [
+    { "clave": "a1…", "tipo": "ABRIR_ORDEN", "orden": "c9…", "ocurrio_en": "2026-12-17T23:05:10.000Z",
+      "datos": { "mesa_id": 3, "modo_juegos": "TAMANO" } },
+    { "clave": "a2…", "tipo": "PEDIR", "orden": "c9…", "ocurrio_en": "2026-12-17T23:06:00.000Z",
+      "datos": { "pedido": "d4…", "lineas": [{ "uuid": "e1…", "producto_id": 7, "cantidad": 2, "precio": 10, "comentario": "Sin azúcar" }] } },
+    { "clave": "a3…", "tipo": "COBRAR", "orden": "c9…", "ocurrio_en": "2026-12-17T23:50:00.000Z",
+      "datos": { "cobro": "f2…", "pagos": [{ "tipo": "EFECTIVO", "monto": 20 }], "cierra": true } }
+  ]
+}
+```
+
+* `clave` (UUID) del lote; `jornada_id` y `foto_en` (`hora_servidor`) de la foto que tenía la caja; `sesion`: el token de la sesión que estaba abierta en la caja durante el corte. Se verifica su firma **aunque haya vencido**, solo para saber a nombre de quién queda lo hecho (cobros, descuentos y pedidos, ⚠ P-51); nunca para autorizar. `dispositivo` opcional (hasta 100 caracteres). De 1 a 100 operaciones por lote (límite técnico).
+* Cada operación: `clave` (UUID), `tipo`, `orden` (el id del servidor si estaba en la foto, o el UUID de una orden abierta sin internet), `ocurrio_en` (ISO 8601, con el reloj de la caja corregido) y `datos`:
+
+| `tipo` | `datos` | Se aplica como |
+|--------|---------|----------------|
+| `ABRIR_ORDEN` | `mesa_id`, `modo_juegos` y `precio_entrada` (los de la foto). `orden` es el UUID de la orden nueva y tiene que ser su primera operación | `POST /ordenes`, sin pedir la mesa libre (ver abajo) |
+| `PEDIR` | `pedido` (UUID) y `lineas` (1 a 30): `uuid`, `producto_id`, `cantidad` (1 a 50), `precio` (el de la foto) y `comentario` | Pedido por lote (ADR-012): cada línea nueva, **entregada** (decisión 10) |
+| `PRESTAR_JUEGO` | `linea` (UUID), `juego_id`, `precio` (el de la foto), `cantidad` (1 por defecto) y `comentario` | `POST /ordenes-juegos` |
+| `ENTRADA` | `personas` (el total) | `PUT /ordenes/:id/entrada` |
+| `QUITAR` | `linea` (`{ "tipo": "producto" \| "juego", "id" }` o `{ "tipo", "uuid" }`) y `cantidad` (unidades a quitar; todas = quitar la línea) | Bajar o quitar un ítem (#43, #44, RF-76) |
+| `IMPRIMIR` | `zona` y `lineas` (`linea`, `cantidad`) | ⚠ Se guarda como hecho: el historial de impresiones (RF-15) todavía no existe |
+| `DESCONTAR` | `descuento` (UUID), `item` opcional (como `linea`, o `{ "tipo": "entrada" }`), `porcentaje` o `monto` y `motivo` | `POST /ordenes/:id/descuento` con "aplicar igual" ya confirmado |
+| `QUITAR_DESCUENTO` | `descuento` (id o UUID) | `DELETE /ordenes/:id/descuento/:id`; un canje de Dragomonedas no se quita sin internet |
+| `COBRAR` | `cobro` (UUID), `pagos` (como en `POST /ordenes/:id/cobros`, al menos uno) y `cierra` (si la caja cerró la orden con este cobro) | `POST /ordenes/:id/cobros` por monto (la cuenta por ítems sin internet queda para después) |
+| `CERRAR_SIN_PAGO` | — | `POST /ordenes/:id/cobros` con `"pagos": []` |
+| `LIBERAR_MESA` | — | Borrar una orden vacía (#44) |
+
+**Cómo se aplica:**
+
+* **Idempotente.** Cada operación ya guardada (aplicada o en conflicto) no se vuelve a aplicar: responde con lo que se guardó y `"repetida": true`. El mismo lote otra vez responde `"repetido": true`. Se puede reintentar cuantas veces haga falta, también partido en otros lotes. Una `clave` de lote o de operación ya usada para otro contenido responde **409 `CLAVE_USADA`** (`operacion`: su posición) y **no aplica nada** del lote. Dos subidas a la vez del mismo lote aplican una sola vez.
+* **Orden por orden, todo o nada.** Las operaciones se agrupan por orden y cada orden se aplica en una transacción, en el orden de la cola, con los bloqueos de siempre (jornada → orden, o jornada → mesa si la orden es nueva). Si una operación no se puede aplicar, no se aplica ninguna de esa orden: la que falló queda en conflicto con su motivo y las demás con `ORDEN_EN_CONFLICTO`. Las otras órdenes del lote siguen. Las operaciones que lleguen después para una orden en conflicto también quedan en conflicto (`ORDEN_EN_CONFLICTO`) hasta que se resuelva.
+* **La hora** de cada cosa (abrir, pedir, prestar, descontar, cobrar, `cobrada_en`) es `ocurrio_en`, acotada entre la apertura del día y la hora del servidor; si se corrige más de 5 minutos (margen técnico), aviso `HORA_CORREGIDA`.
+* **El precio** de cada línea es el de la foto (el que se le dijo al cliente). Si no coincide con el catálogo de ahora, aviso `PRECIO_DISTINTO`; si el producto o juego se agotó o desactivó, aviso `PRODUCTO_NO_DISPONIBLE` o `JUEGO_NO_DISPONIBLE`.
+* **La mesa.** Una orden abierta y cobrada entera sin internet se crea ya cobrada, sin ocupar la mesa ni pedir que esté libre (decisión 9). Si quedó abierta, ocupa su mesa; si la mesa se ocupó en el servidor durante el corte, conflicto `MESA_OCUPADA`. ⚠ La llegada de una reserva no se marca sola desde el modo sin internet.
+* Lo creado sin internet guarda su UUID como `clave` de su fila: la respuesta trae, en `ids`, el id que le tocó a cada UUID, y una operación de un lote siguiente lo encuentra por su UUID.
+
+**Respuesta (200 OK)**, aunque haya conflictos:
+
+```json
+{
+  "lote": { "id": 4, "clave": "6f1c…", "repetido": false },
+  "operaciones": [
+    { "clave": "a1…", "tipo": "ABRIR_ORDEN", "orden": "c9…", "orden_id": 120, "estado": "APLICADA",
+      "motivo": null, "mensaje": null, "avisos": [], "ids": { "c9…": 120 }, "repetida": false }
+  ],
+  "resumen": { "aplicadas": 3, "conflictos": 0, "descartadas": 0 }
+}
+```
+
+**Conflictos** (`estado: "CONFLICTO"`, `motivo`): `DIA_CERRADO`, `DIA_DISTINTO` (el día de la foto ya no es el abierto), `ORDEN_NO_EXISTE`, `ORDEN_BORRADA`, `ORDEN_COBRADA`, `ORDEN_EN_CONFLICTO`, `MESA_NO_EXISTE`, `MESA_OCUPADA`, `PRODUCTO_NO_EXISTE`, `JUEGO_NO_EXISTE`, `ITEM_NO_EXISTE`, `CANTIDAD_MAYOR`, `DESCUENTO_NO_EXISTE`, `DESCUENTO_CON_CANJE`, `ORDEN_CON_ITEMS`, `ORDEN_CON_COBROS`, `ORDEN_CON_DESCUENTOS`, `CLAVE_USADA` (el UUID de lo que se crea ya existe) y los códigos de las reglas de siempre (`PAGO_SUPERA`, `ITEM_EN_PREPARACION`, `ITEM_PAGADO`, `ITEM_CON_DESCUENTO`, `PAGADO_SUPERA_TOTAL`, `ORDEN_EN_MODO_ENTRADA`...). Los datos del error quedan en `operacion_sin_conexion.resultado`.
+
+**Avisos** (se aplica igual): `PRECIO_DISTINTO`, `PRODUCTO_NO_DISPONIBLE`, `JUEGO_NO_DISPONIBLE`, `MESA_DESACTIVADA`, `HORA_CORREGIDA`, `CAMBIO_DURANTE_EL_CORTE` (otro dispositivo agregó, quitó, descontó o cobró algo en la orden después de la foto) y `QUEDO_SALDO` (la caja la cerró, con `cierra` o `CERRAR_SIN_PAGO`, y en el servidor quedó saldo: la orden sigue abierta con lo que falta).
+
+**Errores** (no se aplica nada): **400** `LOTE_INVALIDO` (con `operacion` si es de una operación) o `SESION_INVALIDA` (firma que no es del servidor, sesión de la PWA, empleado sin `sin_conexion.usar`); **409** `CLAVE_USADA`.
 
 ## 1. Módulo de Autenticación (`/api/v1/auth`)
 
@@ -1006,7 +1077,8 @@ Desde #36 hay **un solo flujo de cobro** (RF-18, RF-20, RN-07, RN-14). Reemplaza
 
 | Código | Cuándo | `codigo` |
 |--------|--------|----------|
-| 400 | `pagos` no es una lista; un tipo que no es `QR` ni `EFECTIVO`; un tipo repetido; un monto ≤ 0, no numérico o con más de 2 decimales; una línea que no es de esta orden; una cantidad que no es un entero > 0; ítems con `pagos` vacío; `pagos` vacío y falta > 0.50; una `clave` que no es un UUID, o una `clave` con `pagos` vacío (#282) | — |
+| 400 | `pagos` no es una lista; un tipo que no es `QR` ni `EFECTIVO`; un tipo repetido; un monto ≤ 0, no numérico o con más de 2 decimales; una línea que no es de esta orden; una cantidad que no es un entero > 0; ítems con `pagos` vacío; una `clave` que no es un UUID, o una `clave` con `pagos` vacío (#282) | — |
+| 400 | `pagos` vacío y falta más de 0.50. Trae `falta` (desde #288) | `FALTA_PAGAR` |
 | 409 | La `clave` ya registró otro cobro (otros pagos, otros ítems, otra orden u otra persona, #282) | `CLAVE_USADA` |
 | 404 | La orden no existe | — |
 | 409 | El día está cerrado | `DIA_CERRADO` |

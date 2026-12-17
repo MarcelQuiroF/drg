@@ -1,7 +1,7 @@
 # Modelo de datos de DRG – Mesa Dragón
 
-> **17/12/2026 · Versión 0.14** · Issues #11, #22, #28, #30, #32, #34, #39, #40, #230, #231, #248, #249, #250, #274, #275 y #282.
-> Describe la base **tal como la dejan las migraciones de `main`** (61 migraciones, de noviembre de 2025 a diciembre de 2026). No sale de los modelos de Sequelize porque en varios puntos no coinciden con la base real (ver la sección 5).
+> **17/12/2026 · Versión 0.15** · Issues #11, #22, #28, #30, #32, #34, #39, #40, #230, #231, #248, #249, #250, #274, #275, #282 y #288.
+> Describe la base **tal como la dejan las migraciones de `main`** (62 migraciones, de noviembre de 2025 a diciembre de 2026). No sale de los modelos de Sequelize porque en varios puntos no coinciden con la base real (ver la sección 5).
 
 ## Cómo se obtuvo
 
@@ -88,6 +88,12 @@ erDiagram
     cobro |o--o{ movimiento_puntos : "cobro_id"
     empleado |o--o{ operacion_puntos : "registrado_por"
     descuento |o--o{ operacion_puntos : "descuento_id"
+    jornada ||--o{ lote_sin_conexion : "jornada_id"
+    empleado ||--o{ lote_sin_conexion : "sesion_empleado_id"
+    empleado ||--o{ lote_sin_conexion : "subido_por"
+    lote_sin_conexion ||--o{ operacion_sin_conexion : "lote_id"
+    orden |o--o{ operacion_sin_conexion : "orden_id"
+    empleado |o--o{ operacion_sin_conexion : "resuelta_por"
     asistencia {
         int id PK
         int empleado_id FK
@@ -258,6 +264,37 @@ erDiagram
         timestamptz cierre_anterior_en
         jsonb resumen_anterior "NULL"
     }
+    lote_sin_conexion {
+        int id PK
+        uuid clave UK
+        char huella
+        varchar dispositivo "NULL"
+        int jornada_id FK
+        timestamptz foto_en
+        int sesion_empleado_id FK
+        int subido_por FK
+    }
+    operacion_sin_conexion {
+        int id PK
+        uuid clave UK
+        char huella
+        int lote_id FK
+        int posicion
+        varchar tipo
+        varchar orden_ref
+        int orden_id FK "NULL"
+        timestamptz ocurrio_en
+        timestamptz aplicada_con_hora "NULL"
+        jsonb datos
+        varchar estado
+        varchar motivo "NULL"
+        text mensaje "NULL"
+        jsonb avisos
+        jsonb resultado "NULL"
+        int resuelta_por FK "NULL"
+        timestamptz resuelta_en "NULL"
+        varchar nota_resolucion "NULL"
+    }
     juego {
         int id PK
         varchar nombre
@@ -407,6 +444,15 @@ El saldo está en `cliente.puntos`; la **verdad** es el historial. Los dos se es
 | `operacion_puntos` | Cada vez que alguien mueve puntos: `ASIGNACION` (después de un cobro), `AJUSTE` (el administrador), `CARGA_MASIVA` (I-4 del plan de puntos), `REVERSION` o `CANJE` (#249: monedas que se descuentan como un descuento de la orden) | `clave` UUID **única** (`operacion_puntos_clave_unica`): la genera el navegador y hace que un reintento no sume dos veces. `huella`: SHA-256 del contenido, para saber si un reintento trae lo mismo. `tipo` (`CHECK operacion_puntos_tipo`). `cobro_id` (FK a `cobro`): obligatorio en `ASIGNACION` (`CHECK operacion_puntos_asignacion_con_cobro`); en la `REVERSION` automática, el cobro anulado. `motivo` (hasta 200): obligatorio en `AJUSTE` y `CARGA_MASIVA` (`CHECK operacion_puntos_con_motivo`). Una `REVERSION` dice de dónde viene: un cobro, un motivo o un descuento (`CHECK operacion_puntos_reversion_con_origen`, desde #249). `descuento_id` (FK a `descuento`, `RESTRICT`, #249): obligatorio en un `CANJE` (`CHECK operacion_puntos_canje_con_descuento`) y, en la `REVERSION` que lo devuelve al quitar el descuento, el descuento quitado; ningún otro tipo lo lleva (`CHECK operacion_puntos_descuento_solo_en_canje`). Índice único parcial `operacion_puntos_un_canje_por_descuento` (`descuento_id` donde `tipo = 'CANJE'`): un descuento tiene a lo más un canje. Que un canje sea de **un** número lo cuida el servicio. `registrado_por` (FK a `empleado`), desde la sesión. Solo `createdAt`. Migración del canje: `20261216140000-agregar-canje-de-puntos` |
 | `movimiento_puntos` | Una línea por número de una operación | `puntos` (positivo suma, negativo resta; `CHECK movimiento_puntos_no_cero`: distinto de 0, salvo una reversión de 0 cuando el cliente ya no tenía nada que revertir) y `saldo_resultante` (`CHECK` ≥ 0). `cobro_id`: copia del cobro, **solo en las líneas de `ASIGNACION`**, para el índice único parcial `movimiento_puntos_un_numero_por_cobro` `(cobro_id, cliente_id)`: un número recibe puntos una sola vez por cobro (un índice no puede mirar otra tabla). `revierte_a` (FK a sí misma, **única**: un movimiento se revierte una vez). Un número aparece una vez por operación (`UNIQUE (operacion_id, cliente_id)`). Índice `(cliente_id, id DESC)` para el historial. Solo `createdAt` |
 
+### Modo sin internet (#288, ADR-016)
+
+Lo que la caja hizo sin internet y subió después por `POST /sin-conexion/lotes` (`endpoints.md`). Migración `20261217130000-crear-lotes-sin-conexion`. Su `down` borra las dos tablas: se pierde el registro de lo subido y los conflictos sin resolver; lo aplicado queda en sus tablas.
+
+| Tabla | Para qué | Notas |
+|-------|----------|-------|
+| `lote_sin_conexion` | Cada subida de la cola | `clave` UUID **única** (`lote_sin_conexion_clave_unica`): la genera la caja; el mismo lote otra vez responde "repetido". `huella`: SHA-256 del contenido (misma clave con otra huella = 409 `CLAVE_USADA`). `dispositivo` (texto libre de la caja), `jornada_id` (el día de la foto; FK `RESTRICT`), `foto_en` (hora del servidor en la foto, para el aviso `CAMBIO_DURANTE_EL_CORTE`), `sesion_empleado_id` (quién tenía la sesión en la caja durante el corte: a su nombre queda lo hecho, ⚠ P-51) y `subido_por` (quién subió; FK a `empleado`, `RESTRICT`). Solo `createdAt`: no se edita |
+| `operacion_sin_conexion` | Cada operación de la cola. Es a la vez la idempotencia, el registro de lo hecho sin internet y la lista de conflictos (ADR-016, decisión 18) | `clave` UUID **única** (`operacion_sin_conexion_clave_unica`) y `huella`. `lote_id` (el lote que la trajo primero) y `posicion` (su lugar en la cola de ese lote). `tipo`: `ABRIR_ORDEN`, `PEDIR`, `PRESTAR_JUEGO`, `ENTRADA`, `QUITAR`, `IMPRIMIR`, `DESCONTAR`, `QUITAR_DESCUENTO`, `COBRAR`, `CERRAR_SIN_PAGO` o `LIBERAR_MESA` (`CHECK operacion_sin_conexion_tipo_valido`). `orden_ref`: la orden como la nombró la caja (id del servidor o UUID de una orden abierta sin internet; índice); `orden_id`: la orden del servidor, cuando existe (FK `RESTRICT`, índice parcial). `ocurrio_en` (la hora que dice la caja) y `aplicada_con_hora` (la que se usó, acotada al día). `datos` (JSONB, tal como llegaron, ya validados). `estado`: `APLICADA`, `CONFLICTO` o `DESCARTADA` (`CHECK operacion_sin_conexion_estado_valido`); un conflicto lleva `motivo` (`CHECK operacion_sin_conexion_conflicto_con_motivo`) y `mensaje`. `avisos` (JSONB, lista: `PRECIO_DISTINTO`, `HORA_CORREGIDA`, `QUEDO_SALDO`...). `resultado` (JSONB): `{ ids: { uuid: id } }` con el id que le tocó a cada UUID creado, o los datos del conflicto. `resuelta_por`, `resuelta_en` y `nota_resolucion`: los completa la revisión de conflictos (tanda 3). Índice parcial `operacion_sin_conexion_conflictos` (`WHERE estado = 'CONFLICTO'`). Lo creado sin internet guarda su UUID como `clave` de su propia fila (`orden`, `contenedor_juego`, `descuento`, `cobro`, `pedido`): así una operación de un lote siguiente lo encuentra |
+
 ### Personal
 
 | Tabla | Para qué | Notas |
@@ -509,3 +555,4 @@ Siguen sin lista de valores en la base `asistencia.estado`, `contenedor_transacc
 | 0.12 | 17/12/2026 | #274: índices únicos parciales `categoria_nombre_unico` (tipo + nombre), `cliente_ci_unico` (CI normalizado) y `mesa_numero_por_piso`, y los CI de clientes normalizados (migración `20261217100000-agregar-restricciones-unicas`); se quita *Número de mesa único por piso* de *Próximos cambios* |
 | 0.13 | 17/12/2026 | #275: índice único parcial `horario_un_vigente_por_dia`; las versiones viejas de un día que seguían vigentes pasan a borrado lógico y el día de los vigentes se normaliza (migración `20261217110000-un-horario-vigente-por-dia`) |
 | 0.14 | 17/12/2026 | #282 (ADR-016): claves de idempotencia `clave` (única) y `huella` en `orden`, `contenedor_juego` y `cobro` (migración `20261217120000-agregar-claves-de-idempotencia`) |
+| 0.15 | 17/12/2026 | #288 (ADR-016): tablas `lote_sin_conexion` y `operacion_sin_conexion` para subir lo hecho sin internet (migración `20261217130000-crear-lotes-sin-conexion`) |
