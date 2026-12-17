@@ -171,7 +171,7 @@
 
 | Req. | Estado | Situación actual | Acción |
 |------|:------:|------------------|--------|
-| RNF-11 | ❌ | La caja necesita conexión. No hay sincronización de operaciones sin duplicados al recuperar internet | Definir la solución en un ADR pendiente. Mientras tanto, cobrar en papel o Excel y cargar después |
+| RNF-11 | ❌ | La caja necesita conexión. No hay sincronización de operaciones sin duplicados al recuperar internet. ADR-016 aceptado (modo sin internet en la caja); implementación por tandas (#281 a #285 y siguientes) | Mientras tanto, cobrar en papel y cargar después ([guía](../04_implementacion/guia-papel-sin-internet.md)) |
 | RNF-12 | ❌ | El inicio de sesión escribe CI y nombre en la consola. Falta un registro de accesos e intentos fallidos sin datos personales que se borre a la semana | Implementar el registro y la purga a los siete días (#192) |
 | RNF-13 | 🟡 | El límite de #174 (PR #176) cuenta los fallos por CI y por combinación de CI e IP, pero mantiene un tope compartido de 20 fallos por IP en 15 minutos. Al alcanzarlo se bloquea a todo el local que usa esa IP | Ajustar el límite compartido y evaluar cómo reconocer dispositivos conocidos |
 | RNF-14 | ✅ | La consulta pública de saldo admite por minuto 30 consultas por IP y 6 por combinación de IP y número (valores de prueba). Al superar cualquiera de los límites responde 429 con `Retry-After` (#170) | Ninguna |
