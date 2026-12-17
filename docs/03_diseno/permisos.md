@@ -159,12 +159,10 @@ La columna **Permiso** dice qué permiso pide la ruta (ver el catálogo): `🌐 
 |--------|------|---------|:-----:|:------:|:------:|:------:|:---------:|-------|
 | GET | `/pisos` | `espacio.ver` | ✅ | ✅ | ✅ | ❌ | ❌ | |
 | POST | `/pisos` | `espacio.gestionar` | ✅ | ❌ | ❌ | ❌ | ❌ | |
-| PUT | `/pisos/:id` | `espacio.gestionar` | ✅ | ❌ | ❌ | ❌ | ❌ | |
-| DELETE | `/pisos/:id` | `espacio.gestionar` | ✅ | ❌ | ❌ | ❌ | ❌ | Validaciones faltantes (#48) |
+| PUT | `/pisos/:id` | `espacio.gestionar` | ✅ | ❌ | ❌ | ❌ | ❌ | Se desactiva, no se borra: sin `DELETE` (RN-09, #48) |
 | GET | `/mesas` | `espacio.ver` | ✅ | ✅ | ✅ | ❌ | ❌ | |
 | POST | `/mesas` | `espacio.gestionar` | ✅ | ❌ | ❌ | ❌ | ❌ | |
-| PUT | `/mesas/:id` | `espacio.gestionar` | ✅ | ❌ | ❌ | ❌ | ❌ | |
-| DELETE | `/mesas/:id` | `espacio.gestionar` | ✅ | ❌ | ❌ | ❌ | ❌ | Validaciones faltantes (#48) |
+| PUT | `/mesas/:id` | `espacio.gestionar` | ✅ | ❌ | ❌ | ❌ | ❌ | Se desactiva, no se borra: sin `DELETE` (RN-09, #48) |
 
 ### Órdenes, ítems y descuentos
 
