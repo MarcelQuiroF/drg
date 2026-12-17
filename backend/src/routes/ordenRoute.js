@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const ordenController = require('../controllers/ordenController');
 const pedidoController = require('../controllers/pedidoController');
+const impresionController = require('../controllers/impresionController');
 const { authenticate } = require('../middlewares/authMiddleware');
 const { requierePermiso } = require('../middlewares/permisoMiddleware');
 
@@ -27,6 +28,11 @@ router.delete('/:id', requierePermiso('ordenes.eliminar'), ordenController.elimi
 
 // #202 (RF-65): pedido por lote de la PWA del personal, con clave para que un reintento no duplique
 router.post('/:id/pedidos', requierePermiso('ordenes.tomar'), pedidoController.registrar);
+
+// #293 (RF-15): historial de impresiones de la comanda, con clave por impresión (ADR-016)
+router.get('/:id/impresiones', requierePermiso('ordenes.ver'), impresionController.listar);
+router.post('/:id/impresiones', requierePermiso('ordenes.tomar'), impresionController.imprimir);
+router.post('/:id/impresiones/desmarcar', requierePermiso('ordenes.tomar'), impresionController.desmarcar);
 
 router.post('/:id/descuento', requierePermiso('ordenes.descontar'), ordenController.aplicarDescuento);
 // #249 (D6, D7): canje de Dragomonedas como descuento. Pide los dos permisos: es un descuento y resta monedas
