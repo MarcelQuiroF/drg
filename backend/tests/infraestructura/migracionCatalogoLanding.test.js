@@ -7,6 +7,10 @@
 const { Sequelize } = require('sequelize');
 const { sequelize } = require('../../src/models');
 const migracion = require('../../src/migrations/20261215100000-agregar-campos-catalogo-landing');
+// #274: el índice categoria_nombre_unico usa categoria.tipo, que esta migración quita al bajar (y con
+// la columna se va el índice). Se baja antes y se sube después, así el archivo deja la base como la
+// encontró (como migracionPuntos con la del canje).
+const restricciones = require('../../src/migrations/20261217100000-agregar-restricciones-unicas');
 
 const qi = sequelize.getQueryInterface();
 const filas = async (sql, replacements) => (await sequelize.query(sql, { replacements }))[0];
@@ -62,6 +66,7 @@ beforeAll(async () => {
 });
 
 test('down quita las columnas nuevas y sus CHECK, sin perder juegos, productos ni relaciones', async () => {
+    await restricciones.down(qi, Sequelize);
     await migracion.down(qi, Sequelize);
 
     for (const c of ['descripcion', 'dificultad', 'edad_minima', 'tiempo_partida_min']) {
@@ -88,6 +93,7 @@ test('up clasifica las categorías: de juegos, de productos, sin uso, borradas y
     const aviso = jest.spyOn(console, 'warn').mockImplementation(() => {});
 
     await migracion.up(qi, Sequelize);
+    await restricciones.up(qi, Sequelize);
 
     expect(await tipos()).toEqual([
         'Cafetería: PRODUCTO',
@@ -128,8 +134,10 @@ test('down y up otra vez no pierden filas ni relaciones, y no crean más copias'
     const relacionesAntes = await relaciones();
     const categoriasAntes = await cuenta('categoria');
 
+    await restricciones.down(qi, Sequelize);
     await migracion.down(qi, Sequelize);
     await migracion.up(qi, Sequelize);
+    await restricciones.up(qi, Sequelize);
 
     expect(await relaciones()).toEqual(relacionesAntes);
     expect(await cuenta('categoria')).toBe(categoriasAntes); // la copia de "Clásicos" ya no es mixta

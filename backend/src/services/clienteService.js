@@ -1,6 +1,7 @@
 const { Cliente, sequelize } = require('../models');
 const { Op, QueryTypes } = require('sequelize');
 const { normalizarTelefono, esTelefonoValido } = require('../utils/telefono');
+const { normalizarCi } = require('../utils/ci');
 const { errorConEstado } = require('../utils/orderUtils');
 
 // Lo único que se escribe por POST y PUT /clientes. `puntos` NO: el saldo lo cambia solo puntosService,
@@ -11,6 +12,8 @@ const CAMPOS_EDITABLES = ['nombre', 'ci', 'telefono'];
 // Teléfono normalizado (#164): solo dígitos, sin el 591. Un número = un cliente vigente (índice único
 // cliente_telefono_unico): el duplicado lo responde errorHandler como 409, también si dos pedidos
 // llegan a la vez (una comprobación antes de guardar no alcanzaría).
+// CI normalizado (#274): sin espacios y en mayúsculas (utils/ci.js). Un CI = un cliente vigente, con
+// la misma regla: índice único cliente_ci_unico y 409 desde errorHandler.
 function prepararDatos(datos = {}) {
     const limpios = {};
     for (const campo of CAMPOS_EDITABLES) {
@@ -30,28 +33,12 @@ function prepararDatos(datos = {}) {
         }
         limpios.telefono = telefono;
     }
+    if (Object.prototype.hasOwnProperty.call(limpios, 'ci')) limpios.ci = normalizarCi(limpios.ci);
     return limpios;
 }
 
-async function validarCiDisponible(ci, transaction, clienteId) {
-    if (!ci) return;
-    // Un CI libre aún no tiene fila que bloquear. Serializar las altas y ediciones del mismo CI.
-    await sequelize.query("SELECT pg_advisory_xact_lock(hashtext('cliente.ci'), hashtext($1))", {
-        bind: [ci],
-        transaction
-    });
-    const where = { ci };
-    if (clienteId !== undefined) where.id = { [Op.ne]: clienteId };
-    const existe = await Cliente.findOne({ where, transaction });
-    if (existe) throw errorConEstado(409, 'Ya existe un cliente con ese CI.');
-}
-
 async function crearCliente(datos) {
-    const limpios = prepararDatos(datos);
-    return sequelize.transaction(async (transaction) => {
-        await validarCiDisponible(limpios.ci, transaction);
-        return Cliente.create(limpios, { fields: CAMPOS_EDITABLES, transaction });
-    });
+    return await Cliente.create(prepararDatos(datos), { fields: CAMPOS_EDITABLES });
 }
 
 async function listarClientes(busqueda = '') {
@@ -73,12 +60,9 @@ async function obtenerCliente(id) {
 
 async function actualizarCliente(id, datos) {
     const limpios = prepararDatos(datos);
-    return sequelize.transaction(async (transaction) => {
-        const cliente = await Cliente.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
-        if (!cliente) return null;
-        await validarCiDisponible(limpios.ci, transaction, cliente.id);
-        return cliente.update(limpios, { fields: CAMPOS_EDITABLES, transaction });
-    });
+    const cliente = await Cliente.findByPk(id);
+    if (!cliente) return null;
+    return await cliente.update(limpios, { fields: CAMPOS_EDITABLES });
 }
 
 // ⚠ Un cliente con Dragomonedas no se borra (D10 del plan de puntos, valor de prueba): un borrado por

@@ -9,7 +9,11 @@ const REGLAS_UNICAS = {
     jornada_una_abierta: 'Ya hay un día abierto.',
     jornada_un_dia_por_fecha: 'El día de hoy ya se abrió. Para corregir un día cerrado, el administrador lo reabre.',
     // #164: un número de teléfono = un cliente vigente
-    cliente_telefono_unico: 'Ya existe un cliente con ese teléfono.'
+    cliente_telefono_unico: 'Ya existe un cliente con ese teléfono.',
+    // #274: las reglas de #56, #64 y #48, en la base
+    categoria_nombre_unico: 'Ya existe una categoría del mismo tipo con ese nombre.',
+    cliente_ci_unico: 'Ya existe un cliente con ese CI.',
+    mesa_numero_por_piso: 'Ya existe una mesa con ese número en ese piso.'
 };
 
 function notFoundHandler(req, res, next) {
