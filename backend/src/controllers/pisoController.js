@@ -36,14 +36,4 @@ async function actualizar(req, res, next) {
     }
 }
 
-async function eliminar(req, res, next) {
-    try {
-        const exito = await pisoService.eliminarPiso(req.params.id);
-        if (!exito) return res.status(httpCodes.NOT_FOUND.code).json({ message: 'Piso no encontrado.' });
-        res.status(httpCodes.OK.code).json({ message: 'Piso eliminado.' });
-    } catch (error) {
-        next(error);
-    }
-}
-
-module.exports = { crear, listar, actualizar, eliminar };
+module.exports = { crear, listar, actualizar };

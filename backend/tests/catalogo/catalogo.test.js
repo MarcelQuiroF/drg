@@ -330,7 +330,7 @@ describe('Juegos', () => {
 });
 
 describe('Pisos y mesas', () => {
-    test('el ADMIN crea un piso con una mesa, edita la mesa y elimina los dos', async () => {
+    test('el ADMIN crea un piso con una mesa, edita la mesa y desactiva los dos (RN-09, #48)', async () => {
         const piso = await admin.post('/pisos').send({ nombre: 'Terraza', numero: 5 });
         expect(piso.status).toBe(201);
         const mesa = await admin.post('/mesas').send({ nombre: 'Terraza 1', numero: 51, piso_id: piso.body.id });
@@ -338,8 +338,8 @@ describe('Pisos y mesas', () => {
         const editada = await admin.put(`/mesas/${mesa.body.id}`).send({ cantidadMaxima: 6 });
         expect(editada.status).toBe(200);
         expect(editada.body.cantidadMaxima).toBe(6);
-        expect((await admin.delete(`/mesas/${mesa.body.id}`)).status).toBe(200);
-        expect((await admin.delete(`/pisos/${piso.body.id}`)).status).toBe(200);
+        expect((await admin.put(`/mesas/${mesa.body.id}`).send({ activo: false })).status).toBe(200);
+        expect((await admin.put(`/pisos/${piso.body.id}`).send({ activo: false })).status).toBe(200);
     });
 
     test('una mesa sin número o sin piso responde 400', async () => {
@@ -389,14 +389,14 @@ describe('Pisos y mesas', () => {
             expect((await admin.put(`/mesas/${enOtroPiso.body.id}`).send({ piso_id: piso.id })).status).toBe(409);
         });
 
-        test('una mesa desactivada conserva su número; una borrada lo libera', async () => {
+        test('una mesa desactivada conserva su número; cambiándole el número, se libera', async () => {
             const desactivada = (await mesa(721)).body;
             expect((await admin.put(`/mesas/${desactivada.id}`).send({ activo: false })).status).toBe(200);
             expect((await mesa(721)).status).toBe(409);
 
-            const borrada = (await mesa(722)).body;
-            expect((await admin.delete(`/mesas/${borrada.id}`)).status).toBe(200);
-            expect((await mesa(722)).status).toBe(201);
+            // Las mesas ya no se borran (RN-09, #48): para reusar el número, se le cambia a la vieja
+            expect((await admin.put(`/mesas/${desactivada.id}`).send({ numero: 7210 })).status).toBe(200);
+            expect((await mesa(721)).status).toBe(201);
         });
 
         test('dos altas simultáneas con el mismo número dejan una sola mesa', async () => {

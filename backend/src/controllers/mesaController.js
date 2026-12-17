@@ -36,14 +36,4 @@ async function actualizar(req, res, next) {
     }
 }
 
-async function eliminar(req, res, next) {
-    try {
-        const exito = await mesaService.eliminarMesa(req.params.id);
-        if (!exito) return res.status(httpCodes.NOT_FOUND.code).json({ message: 'Mesa no encontrada.' });
-        res.status(httpCodes.OK.code).json({ message: 'Mesa eliminada.' });
-    } catch (error) {
-        next(error);
-    }
-}
-
-module.exports = { crear, listar, actualizar, eliminar };
+module.exports = { crear, listar, actualizar };

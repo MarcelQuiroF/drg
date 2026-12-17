@@ -1981,38 +1981,36 @@ Administración de la distribución física de los muebles del establecimiento. 
 
 * `nombre` (hasta 100 caracteres) y `numero` son obligatorios: sin ellos responde **400** (antes 500, T4, #28).
 * **409** *"Ya existe una mesa con ese número en ese piso."* si otra mesa no borrada del mismo piso tiene ese número, también si está desactivada (#48, #274: índice `mesa_numero_por_piso`). Lo mismo al editar `numero` o `piso_id`.
+* **409** `"codigo": "PISO_DESACTIVADO"` si el piso está desactivado y la mesa se crea activa; con `"activo": false` sí se crea (#48).
 
-### Actualizar Mesa / Modificar Estado de Actividad
+### Actualizar Mesa / Activar o Desactivar
 * **Ruta:** `PUT /api/v1/mesas/:id`
 * **Acceso:** Exclusivo de **`ADMIN`**
-* **Cuerpo de la Solicitud (JSON):**
+* **Cuerpo de la Solicitud (JSON):** los campos que cambian.
   ```json
   {
     "nombre": "Mesa VIP Central",
     "activo": false
   }
-
-
-* **Respuesta Exitosa (200 OK):**
-```json
-{
-  "id": 25,
-  "nombre": "Mesa VIP Central",
-  "activo": false
-}
-
-```
-
-### Eliminar Mesa (Borrado Lógico)
-* **Ruta:** `DELETE /api/v1/mesas/:id`
-* **Acceso:** Exclusivo de **`ADMIN`**
-* **Respuesta Exitosa (200 OK):**
+  ```
+* **Respuesta Exitosa (200 OK):** la mesa actualizada.
   ```json
-{
-  "message": "Mesa no encontrada."
-}
+  {
+    "id": 25,
+    "nombre": "Mesa VIP Central",
+    "activo": false
+  }
+  ```
+* **Las mesas no se borran, se desactivan (RN-09, #48).** Una mesa desactivada no aparece en el mapa (`?activo=true`), no se le abre ni se le mueve una orden, y conserva su número en el piso: para reusarlo, se le cambia el número a la vieja.
+* **Desactivar** (`activo` de `true` a `false`) responde **409** si la mesa tiene:
+  * una orden abierta, aunque esté pagada en parte (`"codigo": "MESA_CON_ORDEN_ABIERTA"`): hay que cobrarla, liberar la mesa o mover la orden;
+  * reservas `PENDIENTE` que todavía pueden llegar: las atrasadas dentro de `minutos_tolerancia` y **todas las futuras, aunque sean de otro día** (`"codigo": "MESA_CON_RESERVAS"`, `"reservas": [ids]`; el mensaje dice cuántas y la fecha y hora de la próxima). Hay que moverlas o cancelarlas. ⚠ Pendiente de definir con el dueño: si prefiere contar solo las reservas cercanas. Crear una reserva todavía no bloquea la mesa ni revisa si está activa: eso es #289.
+* **Una mesa activa está en un piso activo:** activarla, mudarla de piso estando activa o crearla activa (`POST /mesas`) en un piso desactivado responde **409** `"codigo": "PISO_DESACTIVADO"`. Una mesa desactivada sí se puede crear o editar en un piso desactivado.
+* `piso_id` de un piso que no existe: **400**. Número repetido en el piso: **409** (ver *Crear Nueva Mesa*).
+* **Concurrencia:** bloquea la mesa (`FOR UPDATE`) y después su piso (`FOR SHARE`). Abrir y mover una orden también bloquean la mesa, así que no se abre una orden en una mesa que se está desactivando; y desactivar el piso espera a quien activa una mesa en él (y al revés).
 
-
+### Eliminar Mesa (ya no existe)
+* `DELETE /api/v1/mesas/:id` se quitó en #48 (**BREAKING CHANGE**): responde **404**. Las mesas se desactivan con `PUT /api/v1/mesas/:id` y `{ "activo": false }`. Antes hacía un borrado lógico (`deletedAt`) y la mesa desaparecía también de las órdenes y comandas que la usaban.
 
 
 ## 15. Módulo de Pisos (`/api/v1/pisos`)
@@ -2076,34 +2074,27 @@ Control estructural de los diferentes niveles o plantas del local comercial. Req
 ### Actualizar Nombre, Número o Estado de Actividad del Piso
 * **Ruta:** `PUT /api/v1/pisos/:id`
 * **Acceso:** Exclusivo de **`ADMIN`**
-* **Cuerpo de la Solicitud (JSON):**
+* **Cuerpo de la Solicitud (JSON):** los campos que cambian.
   ```json
   {
     "nombre": "Zona VIP Terraza",
     "activo": true
   }
-
-
-* **Respuesta Exitosa (200 OK):**
-```json
-{
-  "id": 3,
-  "nombre": "Zona VIP Terraza",
-  "numero": 3,
-  "activo": true
-}
-
-```
-
-
-### Eliminar Piso (Borrado Lógico)
-* **Ruta:** `DELETE /api/v1/pisos/:id`
-* **Acceso:** Exclusivo de **`ADMIN`**
-* **Respuesta Exitosa (200 OK):**
+  ```
+* **Respuesta Exitosa (200 OK):** el piso actualizado.
   ```json
-{
-  "message": "Piso eliminado."
-}
+  {
+    "id": 3,
+    "nombre": "Zona VIP Terraza",
+    "numero": 3,
+    "activo": true
+  }
+  ```
+* **Los pisos no se borran, se desactivan (RN-09, #48).** Desactivar un piso con mesas activas responde **409** `"codigo": "PISO_CON_MESAS_ACTIVAS"` con `mesas_activas` (cuántas): primero se desactivan sus mesas, cada una con sus reglas. Las mesas ya desactivadas no cuentan.
+* Bloquea el piso (`FOR UPDATE`): si a la vez alguien activa o agrega una mesa en ese piso, uno de los dos espera al otro y responde 409.
+
+### Eliminar Piso (ya no existe)
+* `DELETE /api/v1/pisos/:id` se quitó en #48 (**BREAKING CHANGE**): responde **404**. Los pisos se desactivan con `PUT /api/v1/pisos/:id` y `{ "activo": false }`.
 
 
 ## 16. Módulo de Apertura y Cierre del Día (`/api/v1/jornadas`)
