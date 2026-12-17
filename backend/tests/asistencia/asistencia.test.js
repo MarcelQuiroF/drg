@@ -4,6 +4,8 @@
 // descuento por atraso. Casos A1–A6 y T11 del análisis.
 const { comoRol, USUARIOS } = require('../soporte/api');
 const { Asistencia, Empleado, Horario, DescuentoAtraso } = require('../../src/models');
+const { fechaLocal } = require('../../src/utils/fechas');
+const { repetirCarrera } = require('../soporte/carreras');
 
 const DIAS_SEMANA = ['DOMINGO', 'LUNES', 'MARTES', 'MIERCOLES', 'JUEVES', 'VIERNES', 'SABADO'];
 const CONTRASENIA = 'drg-desarrollo';
@@ -188,16 +190,78 @@ describe('Horarios del empleado', () => {
         expect(guardado.hora_salida).toBe('13:00:00');
     });
 
-    test('editar los horarios no deja asistencias anteriores apuntando a un horario borrado (#61)', async () => {
+    // Un horario vigente por día (#275): de un empleado, por día
+    const vigentesPorDia = async (e) =>
+        (
+            await Horario.findAll({
+                where: { empleado_id: e.id },
+                attributes: ['dia', [Horario.sequelize.fn('count', '*'), 'n']],
+                group: ['dia'],
+                raw: true
+            })
+        ).map(({ dia, n }) => [dia, Number(n)]);
+
+    test('cambiar la hora de un día con asistencias borra (lógico) el horario viejo y las asistencias conservan su hora (#61, #275)', async () => {
         const { empleado: e, horario } = await empleadoConHorarioHoy();
         expect((await registrarLlegada({ empleado_id: e.id, horario_id: horario.id })).status).toBe(201);
-        await guardarHorarios(e, [{ dia: horario.dia, hora_entrada: '08:00:00', hora_salida: '16:00:00' }]);
-        expect(await Horario.findByPk(horario.id)).not.toBeNull();
+        await guardarHorarios(e, [{ dia: horario.dia, hora_entrada: '00:00:00', hora_salida: '00:30:00' }]);
+
+        // Antes de #275 seguía vigente (la versión vieja solo se borraba si no tenía asistencias)
+        expect(await Horario.findByPk(horario.id)).toBeNull();
+        expect(await Horario.findByPk(horario.id, { paranoid: false })).not.toBeNull();
+        expect(await vigentesPorDia(e)).toEqual([[horario.dia, 1]]);
         const agenda = (await admin.get('/empleados')).body.find((emp) => emp.id === e.id).Horarios;
-        expect(agenda).toMatchObject([{ dia: horario.dia, hora_entrada: '08:00:00', hora_salida: '16:00:00' }]);
+        expect(agenda).toMatchObject([{ dia: horario.dia, hora_entrada: '00:00:00', hora_salida: '00:30:00' }]);
         expect((await registrarLlegada({ empleado_id: e.id, horario_id: horario.id })).status).toBe(400);
+
         await guardarHorarios(e, []);
+        expect(await vigentesPorDia(e)).toEqual([]);
         const hoy = (await cajero.get('/asistencias/hoy')).body;
         expect(hoy.find((a) => a.horario_id === horario.id).Horario.hora_entrada).toBe(horario.hora_entrada);
+        // El reporte mensual mide el atraso contra la entrada original (llegó puntual), no contra las 00:00
+        const { body } = await admin
+            .get('/reportes/asistencias')
+            .query({ mes: fechaLocal().slice(0, 7) })
+            .expect(200);
+        expect(body.empleados.find((emp) => emp.empleado_id === e.id).asistencias).toMatchObject([{ minutos: 0 }]);
+    });
+
+    test('un día que no cambia conserva su horario; el que se quita se borra de forma lógica (#275)', async () => {
+        const { empleado: e, horario } = await empleadoConHorarioHoy();
+        const hoy = { dia: horario.dia, hora_entrada: horario.hora_entrada, hora_salida: horario.hora_salida };
+        const otroDia = DIAS_SEMANA.find((d) => d !== horario.dia);
+        await guardarHorarios(e, [hoy, { dia: otroDia, hora_entrada: '09:00', hora_salida: '17:00' }]);
+        expect(await Horario.findByPk(horario.id)).not.toBeNull();
+        const delOtroDia = await Horario.findOne({ where: { empleado_id: e.id, dia: otroDia }, rejectOnEmpty: true });
+
+        await guardarHorarios(e, [hoy]);
+        expect(await Horario.findByPk(horario.id)).not.toBeNull();
+        expect(await Horario.findByPk(delOtroDia.id)).toBeNull();
+        expect(await Horario.findByPk(delOtroDia.id, { paranoid: false })).not.toBeNull();
+    });
+
+    test('dos ediciones a la vez de la misma agenda no dejan dos horarios vigentes para un día (#275)', async () => {
+        const { empleado: e, horario } = await empleadoConHorarioHoy();
+        // Con una asistencia, antes de #275 el horario de hoy nunca se borraba
+        expect((await registrarLlegada({ empleado_id: e.id, horario_id: horario.id })).status).toBe(201);
+        const otroDia = DIAS_SEMANA.find((d) => d !== horario.dia);
+        const estados = await repetirCarrera(8, (ronda) =>
+            ['08', '10'].map((hora) =>
+                admin.put(`/empleados/${e.id}`).send({
+                    horarios: [
+                        { dia: horario.dia, hora_entrada: `${hora}:0${ronda}`, hora_salida: '20:00' },
+                        { dia: otroDia, hora_entrada: `${hora}:00`, hora_salida: '20:00' }
+                    ]
+                })
+            )
+        );
+        // Las dos ediciones se guardan (una después de la otra) y no chocan con el índice
+        expect(estados).toEqual(Array(8).fill([200, 200]));
+        expect((await vigentesPorDia(e)).sort()).toEqual(
+            [
+                [horario.dia, 1],
+                [otroDia, 1]
+            ].sort()
+        );
     });
 });
