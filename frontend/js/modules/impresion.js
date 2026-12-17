@@ -1,85 +1,256 @@
 import { authFetch } from '../api.js';
-import { cargarHTML, escaparHTML } from '../utils.js';
+import { cargarHTML, mostrarNotificacion, ZONA_HORARIA } from '../utils.js';
+import { generarClave } from '../puntos.js';
+import { ZONAS, armarDesmarcado, armarImpresion, lineasDeZona, mensajeDeError, textoTipo } from '../comanda.js';
 import { cargarProductosPage } from './productos.js';
 
+// Imprimir la comanda por zona con historial (#293, RF-15). Se elige qué unidades imprimir de lo que
+// falta; el servidor guarda la impresión ANTES de abrir el diálogo de impresión, con una clave (UUID)
+// que se reusa si hay que reintentar (por ejemplo, si se cortó internet y la respuesta no llegó): así
+// el historial no queda con la impresión dos veces. Lo impreso no se repite: para reimprimir, se desmarca.
+
 let MESA_ID_ORIGEN = null;
+let ORDEN_ID = null;
+let LINEAS = [];
+// Por zona: lo elegido (id de línea → unidades) y la clave de la impresión en curso
+const seleccion = {};
+const claves = {};
+const clavesDesmarcar = new Map();
 
 export const cargarImpresionPage = (ordenId, mesaId) => {
     MESA_ID_ORIGEN = mesaId;
-    cargarHTML('../html/imprimir-comanda.html', () => initImpresion(ordenId));
+    ORDEN_ID = ordenId;
+    cargarHTML('../html/imprimir-comanda.html', () => initImpresion());
 };
 
-const initImpresion = async (ordenId) => {
+const formatoHora = (fecha) =>
+    new Date(fecha).toLocaleString('es-BO', { timeZone: ZONA_HORARIA, dateStyle: 'short', timeStyle: 'short' });
+
+const initImpresion = async () => {
+    document.getElementById('btn-volver-productos')?.addEventListener('click', () => {
+        cargarProductosPage(MESA_ID_ORIGEN);
+    });
+    for (const { zona, id } of ZONAS) {
+        document.getElementById(`btn-print-${id}`)?.addEventListener('click', () => imprimir([zona]));
+    }
+    document.getElementById('btn-print-todo')?.addEventListener('click', () => imprimir(ZONAS.map((z) => z.zona)));
+
     try {
-        const [resProds, resOrden] = await Promise.all([
-            authFetch(`/ordenes-productos?orden_id=${ordenId}`),
-            authFetch(`/ordenes/${ordenId}`)
-        ]);
-
-        if (resProds.ok && resOrden.ok) {
-            const items = await resProds.json();
+        const resOrden = await authFetch(`/ordenes/${ORDEN_ID}`);
+        if (resOrden.ok) {
             const orden = await resOrden.json();
-
-            llenarTickets(items, orden);
-        } else {
-            alert('Error cargando datos para impresión.');
+            document.querySelectorAll('.lbl-mesa').forEach((el) => (el.textContent = orden.Mesa?.nombre ?? '???'));
+            document.querySelectorAll('.lbl-orden').forEach((el) => (el.textContent = `#${orden.id}`));
         }
     } catch (error) {
         console.error(error);
     }
-
-    document.getElementById('btn-volver-productos')?.addEventListener('click', () => {
-        cargarProductosPage(MESA_ID_ORIGEN);
-    });
-
-    document.getElementById('btn-print-cocina')?.addEventListener('click', () => imprimir('cocina'));
-    document.getElementById('btn-print-cafeteria')?.addEventListener('click', () => imprimir('cafeteria'));
-    document.getElementById('btn-print-todo')?.addEventListener('click', () => imprimir('todo'));
+    await recargar();
 };
 
-const llenarTickets = (items, orden) => {
-    const listaCocina = document.getElementById('lista-cocina');
-    const listaCafeteria = document.getElementById('lista-cafeteria');
+// Vuelve a pedir lo impreso y lo pendiente. Lo elegido vuelve a ser "todo lo que falta".
+const recargar = async () => {
+    try {
+        const res = await authFetch(`/ordenes/${ORDEN_ID}/impresiones`);
+        if (!res.ok) {
+            mostrarNotificacion('Error', 'No se pudo cargar lo impreso de la orden.');
+            return;
+        }
+        const datos = await res.json();
+        LINEAS = datos.lineas;
+        for (const { zona } of ZONAS) {
+            seleccion[zona] = Object.fromEntries(lineasDeZona(LINEAS, zona).map((l) => [l.id, l.pendiente]));
+            claves[zona] = null;
+        }
+        clavesDesmarcar.clear(); // lo impreso cambió: un desmarcado nuevo es otro pedido
+        dibujar(datos.impresiones);
+    } catch (error) {
+        console.error(error);
+        mostrarNotificacion('Sin conexión', 'No se pudo cargar lo impreso de la orden.');
+    }
+};
 
-    const nombreMesa = orden.Mesa ? orden.Mesa.nombre : '???';
-    const fecha = new Date().toLocaleString();
+const dibujar = (impresiones) => {
+    document.querySelectorAll('.fecha-hora').forEach((el) => (el.textContent = formatoHora(new Date())));
+    for (const { zona, id } of ZONAS) {
+        dibujarSeleccion(zona, id);
+        dibujarTicket(zona, id, lineasElegidas(zona));
+    }
+    dibujarHistorial(impresiones);
+};
 
-    document.querySelectorAll('.lbl-mesa').forEach((el) => (el.textContent = nombreMesa));
-    document.querySelectorAll('.lbl-orden').forEach((el) => (el.textContent = `#${orden.id}`));
-    document.querySelectorAll('.fecha-hora').forEach((el) => (el.textContent = fecha));
+const lineasElegidas = (zona) =>
+    lineasDeZona(LINEAS, zona)
+        .map((l) => ({ ...l, cantidad: Number(seleccion[zona][l.id]) || 0 }))
+        .filter((l) => l.cantidad > 0);
 
-    items.forEach((item) => {
+const nombreConComentario = (l) => (l.comentario ? `${l.nombre} (${l.comentario})` : l.nombre);
+
+function dibujarSeleccion(zona, id) {
+    const lista = document.getElementById(`seleccion-${id}`);
+    if (!lista) return;
+    lista.replaceChildren();
+    const lineas = lineasDeZona(LINEAS, zona);
+    if (lineas.length === 0) {
+        const li = document.createElement('li');
+        li.textContent = 'Sin productos de esta zona.';
+        lista.appendChild(li);
+        return;
+    }
+    for (const linea of lineas) {
         const li = document.createElement('li');
 
-        // El comentario lo escribe el mesero (texto libre): es el dato más expuesto (#23)
-        const comentarioHTML = item.comentario ? `<br><small>(${escaparHTML(item.comentario)})</small>` : '';
+        const nombre = document.createElement('span');
+        nombre.textContent = `${linea.cantidad} x ${nombreConComentario(linea)}`;
 
-        li.innerHTML = `
-            <div>
-                <span class="ticket-cant">${Number(item.cantidad)} x</span>
-                <span>${escaparHTML(item.Producto.nombre)}</span>
-                ${comentarioHTML}
-            </div>
-        `;
+        const input = document.createElement('input');
+        input.type = 'number';
+        input.min = '0';
+        input.max = String(linea.pendiente);
+        input.value = String(seleccion[zona][linea.id] ?? 0);
+        input.disabled = linea.pendiente === 0;
+        input.setAttribute('aria-label', `Unidades de ${linea.nombre} a imprimir`);
+        input.addEventListener('input', () => {
+            seleccion[zona][linea.id] = input.value;
+            claves[zona] = null; // otra selección es otra impresión
+            dibujarTicket(zona, id, lineasElegidas(zona));
+        });
 
-        if (item.Producto.zona === 'COCINA') {
-            listaCocina.appendChild(li);
-        } else {
-            listaCafeteria.appendChild(li);
+        const estado = document.createElement('span');
+        estado.className = 'estado-impresion';
+        estado.textContent = `Impresas: ${linea.cantidad_impresa} · Faltan: ${linea.pendiente}`;
+
+        li.append(nombre, input, estado);
+        if (linea.cantidad_impresa > 0) {
+            const boton = document.createElement('button');
+            boton.type = 'button';
+            boton.className = 'btn-desmarcar';
+            boton.textContent = 'Desmarcar';
+            boton.title = 'Vuelve a dejar pendiente lo impreso de este producto, para reimprimirlo';
+            boton.addEventListener('click', () => desmarcar(linea));
+            li.appendChild(boton);
         }
-    });
+        lista.appendChild(li);
+    }
+}
 
-    if (listaCocina.children.length === 0) listaCocina.innerHTML = '<li><i>Sin pedidos</i></li>';
-    if (listaCafeteria.children.length === 0) listaCafeteria.innerHTML = '<li><i>Sin pedidos</i></li>';
-};
+function dibujarTicket(zona, id, lineas) {
+    const lista = document.getElementById(`lista-${id}`);
+    if (!lista) return;
+    lista.replaceChildren();
+    if (lineas.length === 0) {
+        const li = document.createElement('li');
+        const vacio = document.createElement('i');
+        vacio.textContent = 'Nada para imprimir';
+        li.appendChild(vacio);
+        lista.appendChild(li);
+        return;
+    }
+    for (const linea of lineas) {
+        const li = document.createElement('li');
+        const div = document.createElement('div');
+        const cantidad = document.createElement('span');
+        cantidad.className = 'ticket-cant';
+        cantidad.textContent = `${linea.cantidad} x`;
+        const nombre = document.createElement('span');
+        nombre.textContent = linea.nombre;
+        div.append(cantidad, nombre);
+        // El comentario lo escribe el mesero (texto libre): va como texto, nunca como HTML (#23)
+        if (linea.comentario) {
+            const comentario = document.createElement('small');
+            comentario.textContent = `(${linea.comentario})`;
+            div.append(document.createElement('br'), comentario);
+        }
+        li.appendChild(div);
+        lista.appendChild(li);
+    }
+}
 
-const imprimir = (tipo) => {
+function dibujarHistorial(impresiones) {
+    const lista = document.getElementById('historial-impresiones');
+    if (!lista) return;
+    lista.replaceChildren();
+    if (impresiones.length === 0) {
+        const li = document.createElement('li');
+        li.textContent = 'Todavía no se imprimió nada de esta orden.';
+        lista.appendChild(li);
+        return;
+    }
+    for (const imp of impresiones) {
+        const li = document.createElement('li');
+        const detalle = imp.lineas.map((l) => `${l.cantidad} x ${l.nombre}`).join(', ');
+        const zona = ZONAS.find((z) => z.zona === imp.zona)?.titulo ?? imp.zona;
+        li.textContent = `${formatoHora(imp.ocurrio_en)} · ${textoTipo(imp.tipo)} · ${zona} · ${imp.empleado?.nombre ?? ''}: ${detalle}`;
+        lista.appendChild(li);
+    }
+}
+
+// Manda un POST con su clave. Devuelve el cuerpo si salió bien, o null (ya avisó a la persona).
+async function enviar(ruta, cuerpo) {
+    let res;
+    try {
+        res = await authFetch(ruta, { method: 'POST', body: JSON.stringify(cuerpo) });
+    } catch (error) {
+        console.error(error);
+        // La clave se guarda: el reintento no duplica aunque el servidor sí la haya recibido
+        mostrarNotificacion('Sin conexión', 'No se pudo registrar. Vuelva a intentar: no se va a duplicar.');
+        return null;
+    }
+    const datos = await res.json().catch(() => ({}));
+    if (res.ok) return datos;
+    mostrarNotificacion('No se imprimió', mensajeDeError(datos));
+    if (res.status === 400 || res.status === 409) await recargar();
+    return null;
+}
+
+// Registra en el historial lo elegido de cada zona y, si todo salió bien, abre el diálogo de impresión
+async function imprimir(zonas) {
+    const cuerpos = [];
+    for (const zona of zonas) {
+        const elegidas = lineasElegidas(zona);
+        // "Imprimir ambos" salta la zona sin nada elegido; una zona sola avisa (RF-15)
+        if (zonas.length > 1 && elegidas.length === 0) continue;
+        try {
+            claves[zona] ??= generarClave();
+            cuerpos.push(armarImpresion({ clave: claves[zona], zona, lineas: LINEAS, seleccion: seleccion[zona] }));
+        } catch (error) {
+            mostrarNotificacion('Revise la comanda', error.message);
+            return;
+        }
+    }
+    if (cuerpos.length === 0) {
+        mostrarNotificacion('Revise la comanda', 'Elija al menos un producto para imprimir.');
+        return;
+    }
+
+    const impresas = [];
+    for (const cuerpo of cuerpos) {
+        const datos = await enviar(`/ordenes/${ORDEN_ID}/impresiones`, cuerpo);
+        if (!datos) return;
+        impresas.push(datos.impresion);
+    }
+
+    // El papel sale con lo que guardó el servidor
+    for (const { zona, id } of ZONAS) {
+        const impresion = impresas.find((i) => i.zona === zona);
+        dibujarTicket(zona, id, impresion ? impresion.lineas : []);
+    }
     document.body.classList.remove('print-cocina', 'print-cafeteria');
-
-    if (tipo === 'cocina') document.body.classList.add('print-cocina');
-    if (tipo === 'cafeteria') document.body.classList.add('print-cafeteria');
-
+    if (impresas.length === 1) {
+        document.body.classList.add(impresas[0].zona === 'COCINA' ? 'print-cocina' : 'print-cafeteria');
+    }
     window.print();
-
     document.body.classList.remove('print-cocina', 'print-cafeteria');
-};
+    await recargar();
+}
+
+async function desmarcar(linea) {
+    if (!clavesDesmarcar.has(linea.id)) clavesDesmarcar.set(linea.id, generarClave());
+    const datos = await enviar(
+        `/ordenes/${ORDEN_ID}/impresiones/desmarcar`,
+        armarDesmarcado({ clave: clavesDesmarcar.get(linea.id), linea })
+    );
+    if (!datos) return;
+    clavesDesmarcar.delete(linea.id);
+    await recargar();
+}
