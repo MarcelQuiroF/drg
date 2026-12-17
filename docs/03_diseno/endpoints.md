@@ -55,7 +55,7 @@ Requiere `sin_conexion.usar` (ADMIN, CAJERO y MESERO en la web). **401** sin ses
 - `productos` incluye precio, zona y disponibilidad. `juegos` incluye el precio de su tamaño y `tamano_id`. Las listas `productos`, `juegos`, `tamanos`, `pisos` y `mesas` contienen registros activos.
 - `configuracion` contiene `modo_cobro_juegos` y `precio_entrada`. `jornada` contiene `id`, `fecha` y `abierta_en`, o vale `null` si el día está cerrado.
 - `ordenes` contiene solo las abiertas, con `mesa_id`, `mesa_numero`, modo y precio de entrada, `productos`, `juegos`, `descuentos`, `total` y `pagado` (números en Bs). Las líneas conservan `cantidad`, `comentario` y `precio_unitario` (texto decimal en Bs). El total usa ese precio y los descuentos vigentes. El pago acumulado excluye cobros anulados. Se omiten clientes, reservas, credenciales, CI y teléfonos.
-- Cada línea de producto indica `cantidad_recibido`, `cantidad_preparando`, `cantidad_terminado` y `cantidad_enviado`. Esta última cuenta entregas. `cantidad_impresa` vale `null` (desconocida) mientras no exista el historial de impresión de RF-15.
+- Cada línea de producto indica `cantidad_recibido`, `cantidad_preparando`, `cantidad_terminado` y `cantidad_enviado`. Esta última cuenta entregas. `cantidad_impresa` es lo impreso según el historial de impresiones (#293): impresas menos desmarcadas, 0 si nunca se imprimió.
 
 ## 1. Módulo de Autenticación (`/api/v1/auth`)
 
@@ -1336,6 +1336,64 @@ Desde #282 ([ADR-016](adr/016-modo-sin-internet.md), decisión 14), **abrir una 
 * **Sin clave:** todo funciona como antes.
 * **Pedidos simultáneos con la misma clave:** el servidor busca la clave antes de bloquear nada y otra vez después de bloquear la mesa o la orden; si el primero estaba en curso, el segundo lo espera y responde `repetido`. Si aun así los dos llegan a insertar, la restricción única hace fallar al segundo, que también responde `repetido`.
 * La caja (POS) manda la clave al abrir la orden de una mesa y al cobrar; genera otra después de cada cobro registrado. Prestar un juego desde el POS todavía no la manda (cada toque es un préstamo nuevo): la usará la subida de lo hecho sin internet. Los productos no necesitan clave aquí: el pedido por lote (`POST /ordenes/:id/pedidos`) ya es idempotente.
+
+### Historial de impresiones de la comanda (#293)
+
+RF-15: el personal imprime la comanda de una orden **por zona** (`COCINA` o `CAFETERIA`), eligiendo qué productos y cuántas unidades. El servidor guarda cada impresión para que **lo impreso no se vuelva a imprimir**, y **desmarcar** deja unidades otra vez pendientes para reimprimirlas. Es un historial: desmarcar agrega un registro, no borra la impresión. El papel lo sigue sacando el navegador de la caja (`window.print()`); la caja registra la impresión **antes** de abrir el diálogo de impresión.
+
+* **Impreso** de una línea = unidades impresas − unidades desmarcadas. **Pendiente** = `cantidad` − impreso, nunca menos de 0 (si bajaron la cantidad después de imprimir, no queda nada pendiente).
+* **Clave obligatoria** ([ADR-016](adr/016-modo-sin-internet.md), decisión 6): cada impresión y cada desmarcado llevan su `clave` (UUID), para que un reintento o la subida de lo hecho sin internet no los duplique. Funciona como en [Claves de idempotencia](#claves-de-idempotencia-282): misma clave y lo mismo = `200` `"repetido": true` (aunque después se haya desmarcado); misma clave con otra cosa = `409 CLAVE_USADA`. "Lo mismo" es la orden, el tipo (imprimir o desmarcar), la zona, las líneas con sus unidades y quién imprime.
+* **Se puede imprimir una orden ya cobrada:** la cocina sigue preparando y el mesero entregando sus comandas (#204), e imprimir no cambia dinero. No pide el día abierto.
+* **Concurrencia:** bloquea la fila de la orden (`FOR UPDATE`), como toda operación que cambia sus líneas (#124). Dos impresiones a la vez de las mismas unidades: una imprime y la otra recibe `409 SUPERA_PENDIENTE`. Nadie baja la cantidad de una línea entre que se lee lo pendiente y se guarda.
+
+#### Ver lo impreso y el historial
+
+* **Ruta:** `GET /api/v1/ordenes/:id/impresiones` (permiso `ordenes.ver`)
+* **Respuesta exitosa (200 OK):** `lineas` son las líneas de producto vigentes de la orden con su zona, lo impreso y lo pendiente; `impresiones`, el historial, lo más nuevo primero.
+  ```json
+  {
+    "orden_id": 12,
+    "lineas": [
+      { "id": 31, "producto_id": 5, "nombre": "Cappuccino", "zona": "CAFETERIA", "comentario": "sin azúcar",
+        "cantidad": 3, "cantidad_impresa": 2, "pendiente": 1 }
+    ],
+    "impresiones": [
+      { "id": 7, "orden_id": 12, "tipo": "IMPRESION", "zona": "CAFETERIA", "clave": "5c0a7f3e-2b1d-4e8a-9c6f-0d3b7e1a4f22",
+        "ocurrio_en": "2026-12-17T23:05:00.000Z", "empleado": { "id": 3, "nombre": "Mesero" },
+        "lineas": [{ "linea": 31, "producto_id": 5, "nombre": "Cappuccino", "comentario": "sin azúcar", "cantidad": 2 }] }
+    ]
+  }
+  ```
+* **Errores:** `400` id inválido; `404` la orden no existe.
+
+#### Imprimir
+
+* **Ruta:** `POST /api/v1/ordenes/:id/impresiones` (permiso `ordenes.tomar`: ADMIN, CAJERO y MESERO, también en el alcance `pedidos`)
+* **Cuerpo:** `linea` es el `id` de la línea de la orden (`contenedor_producto`).
+  ```json
+  { "clave": "5c0a7f3e-2b1d-4e8a-9c6f-0d3b7e1a4f22", "zona": "CAFETERIA", "lineas": [{ "linea": 31, "cantidad": 2 }] }
+  ```
+* **Respuesta exitosa (201 Created):** `{ "message": "Impresión registrada.", "impresion": { … como en el historial … }, "avisos": [], "repetido": false }`. Quién imprime sale de la sesión; `ocurrio_en` es la hora del servidor.
+* **Reintento (200 OK):** `"repetido": true` y la impresión guardada. No imprime nada de nuevo.
+
+#### Desmarcar para reimprimir
+
+* **Ruta:** `POST /api/v1/ordenes/:id/impresiones/desmarcar` (permiso `ordenes.tomar`)
+* **Cuerpo y respuesta:** como imprimir, con `"tipo": "DESMARCADO"` en la impresión. La caja desmarca todo lo impreso de una línea; la API acepta menos.
+
+**Errores** de imprimir y desmarcar (en todos, no se guarda nada):
+
+| Código HTTP | Cuándo | `codigo` |
+|-------------|--------|----------|
+| 400 | Falta la `clave` o no es un UUID; la zona no es `COCINA` ni `CAFETERIA`; `lineas` falta, está vacía (no se puede imprimir sin seleccionar nada) o pasa de 100; una cantidad que no es un entero > 0; una línea repetida | `IMPRESION_INVALIDA` |
+| 400 | Una línea no es de esta orden o ya se quitó (con `lineas`) | `LINEA_DE_OTRA_ORDEN` |
+| 400 | Una línea es de otra zona (con `lineas`) | `LINEA_DE_OTRA_ZONA` |
+| 404 | La orden no existe | — |
+| 409 | Imprimir más de lo pendiente (con `linea` y `pendiente`): para reimprimir, primero se desmarca | `SUPERA_PENDIENTE` |
+| 409 | Desmarcar más de lo impreso (con `linea` e `impresa`) | `SUPERA_IMPRESO` |
+| 409 | La `clave` ya se usó en otra impresión | `CLAVE_USADA` |
+
+**Sin internet (para #288):** la operación `IMPRIMIR` de `POST /sin-conexion/lotes` se guardará en este historial con `impresionService.registrarEnOrden(..., { comoHecho: true, hora })`: el papel ya salió, así que imprimir de más, una línea de otra zona o una línea quitada durante el corte no se rechazan, se guardan con un aviso (`IMPRESO_DE_MAS`, `ZONA_DISTINTA`) y con la hora de la caja.
 
 ---
 

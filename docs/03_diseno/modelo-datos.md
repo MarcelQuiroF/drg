@@ -43,6 +43,10 @@ erDiagram
     pedido |o--o{ contenedor_producto : "pedido_id"
     orden ||--o{ pedido : "orden_id"
     empleado ||--o{ pedido : "empleado_id"
+    orden ||--o{ impresion : "orden_id"
+    empleado ||--o{ impresion : "empleado_id"
+    impresion ||--o{ impresion_linea : "impresion_id"
+    contenedor_producto ||--o{ impresion_linea : "contenedor_producto_id"
     cliente |o--o{ contenedor_transaccion : "cliente_id"
     orden |o--o{ contenedor_transaccion : "orden_id"
     cobro |o--o{ contenedor_transaccion : "cobro_id"
@@ -169,6 +173,22 @@ erDiagram
         numeric precio_unitario
         varchar comentario "NULL"
         int pedido_id FK "NULL"
+    }
+    impresion {
+        int id PK
+        int orden_id FK
+        varchar tipo
+        varchar zona
+        uuid clave UK
+        char huella
+        int empleado_id FK
+        timestamptz ocurrio_en
+    }
+    impresion_linea {
+        int id PK
+        int impresion_id FK
+        int contenedor_producto_id FK
+        int cantidad
     }
     pedido {
         int id PK
@@ -384,6 +404,8 @@ erDiagram
 | `orden` | Cuenta abierta de una mesa | `total` (se recalcula con precios actuales, #22), `finalizado`, `notas`. `mesa_id` admite nulos. No guarda qué empleado la abrió (#46). `cobrada_en` (desde #36): el momento en que quedó cobrada, con o sin pagos; `CHECK orden_cobrada_con_fecha`: va junto con `finalizado`. El dashboard y el cierre del día cuentan las órdenes por esta fecha, así una orden de total 0 también aparece. `modo_juegos` (desde #231, ADR-014): `TAMANO` o `ENTRADA` (`CHECK orden_modo_juegos_valido`), copiado de la configuración al abrir la orden; las órdenes de antes quedaron en `TAMANO`. `precio_entrada` (`numeric(10,2)`, `CHECK orden_precio_entrada_no_negativo`): el precio de la entrada al abrir la orden, `NULL` si empezó por tamaño; `CHECK orden_entrada_con_precio`: en modo `ENTRADA` no puede faltar. Que no sea `NULL` también dice que la orden empezó en entrada y puede volver a ese modo (D7). Migración `20261216110000-agregar-entrada-a-orden`. `reserva_id` (desde #250, D8 del plan de #244): la reserva que pasó a `LLEGO` al abrir la orden (FK a `reserva`, `RESTRICT`); `NULL` si no vino de una reserva. Las órdenes de antes quedaron en `NULL`: no se emparejan por mesa y hora. Índice único parcial `orden_una_por_reserva` (`WHERE reserva_id IS NOT NULL AND "deletedAt" IS NULL`): una reserva queda en una sola orden vigente. Migración `20261216130000-agregar-reserva-a-orden`. **Idempotencia** (#282, ADR-016): `clave` (UUID, única: `orden_clave_unica`) y `huella` (SHA-256 de la mesa), `CHECK orden_clave_con_huella`: las dos o ninguna; nulas si se abrió sin clave |
 | `contenedor_producto` | Productos de una orden | `cantidad`, `comentario` y los contadores de la comanda: `cantidad_recibido`, `cantidad_preparando`, `cantidad_terminado`, `cantidad_enviado`, que la API llama Pendiente, En preparación, Listo y Entregado (#204, `config/estadosComanda.js`; las columnas no se renombraron). `precio_unitario` (`numeric(10,2)`): precio cobrado por unidad, fijado al agregar el ítem (#22, ADR-007). `pedido_id` (#202): el pedido por lote de la PWA del que salió la línea (FK a `pedido`, `RESTRICT`, índice parcial `contenedor_producto_pedido`); `NULL` en las líneas de la web, que son las únicas que se suman a una línea igual (mismo producto, precio y comentario) |
 | `pedido` | Un pedido por lote de la PWA del personal (#202, RF-65): lo que el mesero envió de una vez a una orden | `orden_id` (FK, `CASCADE`, índice `pedido_orden`), `empleado_id` (quién lo envió, desde la sesión; FK a `empleado`, `RESTRICT`), `clave` UUID **única** (`pedido_clave_unica`): la genera el celular y hace que un reintento devuelva el pedido ya guardado en lugar de duplicarlo, y `huella` (SHA-256 de las líneas, para saber si un reintento trae lo mismo). Sus líneas son las de `contenedor_producto` con su `pedido_id`. Solo `createdAt`, sin borrado lógico: un pedido no se edita (sus líneas sí, con las reglas de #43 y #44). Mismo patrón que `operacion_puntos` (#164). Migración `20261211100000-crear-pedido` |
+| `impresion` | Historial de impresiones de la comanda (#293, RF-15): cada vez que alguien imprimió (`IMPRESION`) o desmarcó (`DESMARCADO`) unidades de una zona de la orden | `orden_id` (FK, `CASCADE`, índice `impresion_orden`), `tipo` (`CHECK impresion_tipo_valido`), `zona` (`COCINA` o `CAFETERIA`, `CHECK impresion_zona_valida`, la misma lista que `producto_zona_valida`), `clave` UUID **NOT NULL y única** (`impresion_clave_unica`): cada impresión tiene la suya para que un reintento o la subida sin internet no la duplique (ADR-016, decisión 6); `huella` (SHA-256 de lo pedido), `empleado_id` (quién, desde la sesión; FK `RESTRICT`), `ocurrio_en` (cuándo se imprimió: la hora del servidor, o la de la caja si fue sin internet) y `createdAt`. No se edita ni se borra: desmarcar agrega un registro. Lo impreso de una línea se calcula del historial (Σ impresas − Σ desmarcadas); no hay contador en `contenedor_producto` que se pueda desincronizar. Migración `20261217140000-crear-historial-de-impresiones`; su `down` borra las dos tablas (se pierde el historial, todo vuelve a figurar pendiente de imprimir; no cambia ninguna orden ni monto) |
+| `impresion_linea` | Cuántas unidades de cada línea de la orden entraron en una impresión o un desmarcado | `impresion_id` (FK, `CASCADE`), `contenedor_producto_id` (FK, `CASCADE`, índice `impresion_linea_contenedor_producto`), `cantidad` (`CHECK impresion_linea_cantidad_positiva`: > 0). Una línea aparece una vez por impresión (`UNIQUE impresion_linea_una_por_impresion`). Sin marcas de tiempo |
 | `contenedor_juego` | Juegos prestados en una orden | `cantidad`, `comentario`, `hora_inicio` y `hora_fin` (tipo `time`, sin fecha ni zona horaria; desde #27 las pone PostgreSQL con `LOCALTIME`, en hora de Bolivia). `precio_unitario` (`numeric(10,2)`): precio cobrado por unidad, fijado al agregar el juego (#22, ADR-007). `tipo` (desde #231, ADR-014): `PRESTAMO` (un juego prestado) o `ENTRADA` (la entrada por persona: `cantidad` = personas y `precio_unitario` = `orden.precio_entrada`), `CHECK contenedor_juego_tipo_valido`. `juego_id` admite nulos desde #231, con `CHECK contenedor_juego_juego_segun_tipo`: un préstamo tiene juego y una entrada no. Índice único parcial `contenedor_juego_una_entrada_por_orden`: una sola entrada viva por orden. Como la entrada es una línea más de juegos, el total, los descuentos, la cuenta por ítems, el cierre del día y el panel la suman sin cambiar sus cálculos (D1 del plan de #228). **Idempotencia** (#282, ADR-016): `clave` (UUID, única: `contenedor_juego_clave_unica`) y `huella` (SHA-256 de orden, juego, cantidad y comentario), `CHECK contenedor_juego_clave_con_huella`: las dos o ninguna |
 | `descuento` | Un descuento aplicado | `porcentaje` y `monto` (los dos obligatorios; el que no se usa va en 0) y `comentario` (el motivo: obligatorio para los nuevos desde #39, lo exige el servidor; en la base sigue admitiendo vacío por los descuentos viejos). `empleado_id` (desde #39): quién lo aplicó, FK a `empleado` con `RESTRICT`; nulo en los descuentos de antes. Se crea uno **nuevo** por cada vez que se aplica, aunque sea el mismo motivo: por eso el par (orden, descuento) de `orden_descuento` nunca se repite. **Descuento por ítem** (desde #248, D1 del plan de #244): `contenedor_producto_id` o `contenedor_juego_id` (FK `RESTRICT`, con índice parcial) es la línea que baja; las dos nulas = descuento de toda la cuenta. `CHECK descuento_un_item`: a lo más una. El descuento sigue colgado de la orden por `orden_descuento`. **Idempotencia** (#248, H2): `clave` (UUID, única: `descuento_clave_unica`) y `huella` (SHA-256 de lo pedido), `CHECK descuento_clave_con_huella`: las dos o ninguna. Cómo se calcula el total con descuentos por ítem: `backend/src/utils/totales.js` y `endpoints.md` (aplicar descuento) |
 | `orden_descuento` | Relación entre la orden y sus descuentos | Clave primaria compuesta y borrado lógico. Es la misma combinación que rompía `producto_categoria` (#78), pero aquí no falla: volver a aplicar un descuento quitado crea otro `descuento` (otro par). Lo vigila una prueba de #39 (DC5); si algún día se reutilizan descuentos (por ejemplo, un catálogo de descuentos fijos), hay que quitarle el borrado lógico como en #78 |
@@ -447,6 +469,9 @@ Desde la migración `20261125160000-alinear-base-con-modelos` (#28), lo que es *
 | `orden` | sus `pedido` | `CASCADE` (son parte de la orden, como sus líneas, #202) |
 | `pedido` | las líneas de `contenedor_producto` que salieron de él | `RESTRICT` (#202). Borrar físicamente la orden se lleva las dos cosas |
 | `empleado` | los `pedido` que envió | `RESTRICT` (#202) |
+| `orden` | sus `impresion`, y estas sus `impresion_linea` | `CASCADE` (son parte de la orden, #293) |
+| `contenedor_producto` | sus `impresion_linea` | `CASCADE` (#293). La API quita líneas con borrado lógico, así que su historial de impresión se conserva |
+| `empleado` | las `impresion` que registró | `RESTRICT` (#293) |
 | `cliente` | sus `reserva` | `RESTRICT` (antes `CASCADE`, #28) |
 | `cliente` | `contenedor_transaccion.cliente_id` | `SET NULL` |
 | `empleado` | sus `horario` | `CASCADE`; pero si el horario tiene asistencias, el borrado se rechaza |
