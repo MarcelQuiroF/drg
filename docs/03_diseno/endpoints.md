@@ -1020,6 +1020,7 @@ Con pagos parciales, las operaciones que bajan el total se comprueban en un solo
   * No se pone en una línea con unidades ya pagadas en la cuenta por ítems: `409 ITEM_PAGADO` (cambiaría lo que debía pagar alguien que ya pagó).
   * Con varias unidades, el descuento se reparte entre todas en la cuenta por ítems.
   * La línea ya no se quita, ni se baja su cantidad o sus personas por debajo de su descuento (`409 ITEM_CON_DESCUENTO`), y un producto igual pedido después va en una línea nueva (ver el módulo de productos en órdenes).
+  * La entrada por persona es una sola línea y no se parte: con un descuento propio, sus personas **no suben** (`409 ITEM_CON_DESCUENTO`, #263), porque las nuevas heredarían el descuento. Primero se quita el descuento.
 * **Clave (`clave`, opcional, H2 de #244):** un UUID que el POS genera al abrir el diálogo y reusa en cada reintento. Si la respuesta se pierde y el pedido vuelve con la misma clave y lo mismo (orden, valor, motivo e ítem, del mismo empleado), no se crea otro descuento: responde `200` con `"repetido": true` y el descuento ya guardado (aunque después se haya quitado). La misma clave con otra cosa responde `409 CLAVE_USADA`. Sin clave, cada pedido crea un descuento, como antes. La base no deja dos descuentos con la misma clave (índice único).
 * **Motivo obligatorio** (RN-06, #39): `comentario` sin espacios en los bordes, de 1 a 255 caracteres.
 * **Quién lo aplicó** se guarda en `descuento.empleado_id`, a partir de la sesión (lo que mande el navegador no cuenta).
@@ -1202,6 +1203,7 @@ Con pagos parciales, las operaciones que bajan el total se comprueban en un solo
 | 409 | La orden cobra los juegos por tamaño | `ORDEN_POR_TAMANO` |
 | 409 | Bajar por debajo de las entradas ya pagadas en la cuenta por ítems (#36) | `ITEM_PAGADO` |
 | 409 | Bajar las personas por debajo del descuento propio de la entrada, o quitarla (`0`) con un descuento propio (#248) | `ITEM_CON_DESCUENTO` |
+| 409 | **Subir** las personas de una entrada con un descuento propio, en % o en Bs (#263): las personas nuevas lo heredarían. Primero se quita el descuento; repetir el mismo número sigue respondiendo 200 | `ITEM_CON_DESCUENTO` |
 | 409 | `0` personas, la entrada es el último ítem y la orden tiene descuentos (#44: primero se quita el descuento) | `ORDEN_CON_DESCUENTOS` |
 | 409 | El total quedaría por debajo de lo ya cobrado | `PAGADO_SUPERA_TOTAL` |
 
