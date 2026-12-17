@@ -5,7 +5,7 @@
 //
 // "Hechos, no órdenes": la caja no pide permiso, cuenta lo que ya pasó. El servidor nunca lo descarta ni
 // lo cambia en silencio: lo que no puede aplicar queda en operacion_sin_conexion como CONFLICTO, con su
-// motivo, para que una persona lo resuelva (la pantalla de revisión es la tanda 3).
+// motivo, para que una persona lo resuelva (revisionSinConexionService.js, #298).
 //
 // 1. Idempotencia. El lote y cada operación traen su clave (UUID); el servidor calcula su huella
 //    (SHA-256). Una operación ya guardada (aplicada o en conflicto) no se vuelve a aplicar; la misma
@@ -18,6 +18,8 @@
 // 3. Dos subidas a la vez del mismo lote esperan en el mismo bloqueo; la segunda ve las operaciones de
 //    la primera y responde "repetido". Si aun así chocan en una restricción única (la clave de la
 //    operación, de la orden...), el grupo se reintenta y entonces se ve como repetido.
+// 4. Un conflicto se guarda con el día bloqueado, como cualquier escritura del día (#298). El cierre no
+//    puede pasar entre que el grupo se evalúa y su conflicto se guarda: si pasó, se vuelve a evaluar.
 
 const crypto = require('crypto');
 const { Op, UniqueConstraintError, DatabaseError } = require('sequelize');
@@ -264,8 +266,11 @@ async function bloquear(grupo, t) {
     return { jornada, orden, mesa };
 }
 
-async function aplicarGrupoEn(grupo, lote, sesion, t) {
+// `evaluado.jornadaId`: el día abierto con que se evaluó el grupo (null si no había). Lo usa
+// guardarConflictos para saber si el día cambió antes de guardar el conflicto.
+async function aplicarGrupoEn(grupo, lote, sesion, t, evaluado) {
     const { jornada, orden, mesa } = await bloquear(grupo, t);
+    evaluado.jornadaId = jornada?.id ?? null;
 
     // Con los bloqueos tomados: si otra subida ya aplicó estas operaciones, se ven ahora
     const guardadas = await operacionesGuardadas(grupo, t);
@@ -281,7 +286,7 @@ async function aplicarGrupoEn(grupo, lote, sesion, t) {
     if (previa) {
         throw deGrupo(
             'ORDEN_EN_CONFLICTO',
-            'Una operación anterior de esta orden está en conflicto: se aplica cuando se resuelva.'
+            'Una operación anterior de esta orden está en conflicto: espera la revisión del administrador.'
         );
     }
     if (!jornada) throw deGrupo('DIA_CERRADO', 'El día se cerró en el servidor durante el corte.');
@@ -374,8 +379,17 @@ const filaDe = (op, lote) => ({
 
 // El grupo no se aplicó: todas sus operaciones nuevas quedan en conflicto. La que falló, con su motivo;
 // las otras, con ORDEN_EN_CONFLICTO. Si otra subida ya las guardó, no se pisan (ON CONFLICT DO NOTHING).
-async function guardarConflictos(grupo, lote, { conflicto, op: fallida, ordenId }) {
+//
+// El candado del cierre (#298): el día no se cierra con conflictos sin resolver. El grupo se evaluó con
+// el día bloqueado (FOR SHARE), pero esa transacción se deshizo; entre ella y esta, el día se pudo cerrar
+// sin ver este conflicto. Por eso se vuelve a bloquear el día abierto (FOR SHARE: el cierre, que lo pide
+// FOR UPDATE, espera a que el conflicto quede guardado y entonces lo ve) y, si ya no es el mismo con que
+// se evaluó (se cerró, se reabrió o se abrió otro), se reintenta el grupo: con el día cerrado queda como
+// DIA_CERRADO, que es lo que pasó para el servidor (llegó después del cierre).
+async function guardarConflictos(grupo, lote, { conflicto, op: fallida, ordenId }, evaluado) {
     await sequelize.transaction(async (t) => {
+        const abierta = await Jornada.findOne({ where: { cerrada_en: null }, transaction: t, lock: t.LOCK.SHARE });
+        if ((abierta?.id ?? null) !== evaluado.jornadaId) throw new Reintentar();
         const guardadas = await operacionesGuardadas(grupo, t);
         const nuevas = grupo.filter((op) => !guardadas.has(op.clave));
         await OperacionSinConexion.bulkCreate(
@@ -399,12 +413,22 @@ async function guardarConflictos(grupo, lote, { conflicto, op: fallida, ordenId 
 
 async function aplicarGrupo(grupo, lote, sesion) {
     for (let intento = 1; intento <= INTENTOS_POR_GRUPO; intento++) {
+        const evaluado = { jornadaId: null };
         try {
-            await sequelize.transaction((t) => aplicarGrupoEn(grupo, lote, sesion, t));
+            await sequelize.transaction((t) => aplicarGrupoEn(grupo, lote, sesion, t, evaluado));
             return;
         } catch (error) {
-            if (error instanceof ConflictoDeGrupo) return guardarConflictos(grupo, lote, error);
-            if (!(error instanceof Reintentar || error instanceof UniqueConstraintError)) throw error;
+            if (error instanceof ConflictoDeGrupo) {
+                try {
+                    await guardarConflictos(grupo, lote, error, evaluado);
+                    return;
+                } catch (alGuardar) {
+                    // El día cambió entre la evaluación y el guardado: se vuelve a evaluar el grupo
+                    if (!(alGuardar instanceof Reintentar)) throw alGuardar;
+                }
+            } else if (!(error instanceof Reintentar || error instanceof UniqueConstraintError)) {
+                throw error;
+            }
         }
     }
     throw new Error('No se pudo aplicar una orden del lote: otra subida la está aplicando. Reintente.');

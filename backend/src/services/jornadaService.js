@@ -8,6 +8,7 @@ const { tienePermiso } = require('../config/permisos');
 const { errorConEstado } = require('../utils/orderUtils');
 const { fechaLocal } = require('../utils/fechas');
 const { resumenDeCobros } = require('./cobrosService');
+const { conflictosDeJornada } = require('./revisionSinConexionService');
 const reloj = require('../utils/reloj');
 
 const PERMISO = 'dia.abrir_cerrar';
@@ -100,6 +101,26 @@ async function cerrar(credenciales, ip) {
         // ya no encuentra la fila abierta.
         const abierta = await Jornada.findOne({ where: { cerrada_en: null }, transaction: t, lock: t.LOCK.UPDATE });
         if (!abierta) throw errorConEstado(409, 'No hay un día abierto para cerrar.');
+
+        // ADR-016, decisión 15 (#298): no se cierra con conflictos del modo sin internet sin resolver. El
+        // resumen del cierre no tendría el dinero que sí está en la caja. Es seguro contra una subida en
+        // curso: los conflictos se guardan con la jornada bloqueada FOR SHARE (loteSinConexionService), así
+        // que este FOR UPDATE espera a que queden guardados y esta consulta los ve.
+        const conflictos = await conflictosDeJornada(abierta.id, t);
+        if (conflictos.length > 0) {
+            const ordenes = [...new Map(conflictos.map((c) => [c.orden_ref, c])).values()];
+            const error = errorConEstado(
+                409,
+                `No se puede cerrar el día: hay ${conflictos.length} operación(es) del modo sin internet en conflicto ` +
+                    `(${ordenes.length} orden(es)). El administrador las resuelve en Administración → Sin internet.`
+            );
+            error.datos = {
+                codigo: 'CONFLICTOS_SIN_RESOLVER',
+                conflictos: conflictos.length,
+                ordenesEnConflicto: ordenes.map((c) => ({ orden: c.orden_ref, orden_id: c.orden_id }))
+            };
+            throw error;
+        }
 
         // Decisión de Marcelo (sesión 6.1, ⚠ confirmar con el dueño el 10/12): con órdenes abiertas
         // no se cierra. Hay que cobrarlas o borrarlas antes; así cada día cierra sin pendientes.
