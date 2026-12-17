@@ -2285,6 +2285,8 @@ Control y agendamiento de mesas para asegurar la disponibilidad del espacio a lo
 
 * **`cantidad_personas`** (RF-25, #40): opcional. Si viene, entero mayor a 0 (también como texto, `"6"`). Vacío (`""`) o `null` es "sin dato". Otro valor (0, negativo, decimal, texto) → `400`.
 * **Más personas que la capacidad de la mesa** (`cantidadMaxima`): **se guarda igual** y la respuesta trae `aviso`, porque se pueden juntar sillas (decisión de Marcelo, ⚠ confirmar con el dueño). Si no supera, `aviso` es `null`.
+* **Mesa desactivada (RF-03, RN-09, #289):** **409** `"codigo": "MESA_DESACTIVADA"` si la mesa está desactivada, o `"codigo": "PISO_DESACTIVADO"` si su piso lo está. La reserva no se crea.
+* **Concurrencia (#289):** bloquea la mesa (`FOR UPDATE`) y después lee su piso (`FOR SHARE`), igual que desactivar la mesa (#48). Si a la vez alguien desactiva la mesa, uno espera al otro: o la reserva responde 409, o la desactivación ya ve la reserva pendiente. Dos reservas que llegan juntas a la misma mesa y hora también van una detrás de la otra: la segunda responde 400 por el cruce de horario.
 * **Respuesta Exitosa (201 Created):** la reserva y `aviso`.
 ```json
 {
@@ -2312,6 +2314,7 @@ Control y agendamiento de mesas para asegurar la disponibilidad del espacio a lo
 
 * Se puede cambiar el estado de una reserva pasada y reenviar su misma hora. Al cambiar la hora, la nueva debe ser futura.
 * Un cambio de mesa u hora que se cruza con otra reserva devuelve **409** con el mensaje «La mesa ya tiene una reserva en ese horario.».
+* **Mover la reserva a otra mesa** desactivada, o de un piso desactivado, responde **409** con el mismo `codigo` que al crear (`MESA_DESACTIVADA` o `PISO_DESACTIVADO`) y la reserva queda en su mesa (#289). Cambiar la hora, el estado o los datos de una reserva que ya estaba en una mesa desactivada sí se puede, para corregirla. Un cambio de mesa u hora bloquea la mesa final, como al crear.
 * También cambia `cantidad_personas` (`""` la borra), con las mismas reglas y el mismo `aviso` que al crear, calculado con la mesa final (#40).
 * **Respuesta Exitosa (200 OK):** `{ "message": "Reserva actualizada.", "data": { …la reserva… }, "aviso": null }`
 ```json
