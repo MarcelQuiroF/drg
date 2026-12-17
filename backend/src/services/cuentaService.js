@@ -367,9 +367,11 @@ function errorPagoSupera(pagos, suma, aCobrar, falta) {
     return errorConCodigo(409, mensaje, 'PAGO_SUPERA', { a_cobrar: aBs(aCobrar), falta: aBs(Math.max(0, falta)) });
 }
 
-async function cerrarOrden(orden, fecha, t) {
+// liberarMesa = false (#288): una orden abierta y cobrada entera sin internet nunca ocupó su mesa
+// (ADR-016, decisión 9); al cerrarla no se libera la mesa, que puede tener ahora otra orden.
+async function cerrarOrden(orden, fecha, t, { liberarMesa = true } = {}) {
     await orden.update({ finalizado: true, cobrada_en: fecha }, { transaction: t });
-    await Mesa.update({ estado: 0 }, { where: { id: orden.mesa_id }, transaction: t });
+    if (liberarMesa) await Mesa.update({ estado: 0 }, { where: { id: orden.mesa_id }, transaction: t });
 }
 
 /**
@@ -464,9 +466,31 @@ async function cobrar(ordenId, { pagos, sel, porItems, empleadoId, clave, huella
         const repetido = await revisar(t);
         if (repetido) return repetido;
     }
+    return cobrarOrdenBloqueada(orden, { pagos, sel, porItems, empleadoId, clave, huella }, t);
+}
+
+/**
+ * El cobro en sí, con el día y la orden ya bloqueados por quien llama. Lo usan POST /ordenes/:id/cobros
+ * y la subida de la cola del modo sin internet (#288), que pasa la hora en que pasó el cobro (`fecha`,
+ * ADR-016 decisión 4) y si al cerrar se libera la mesa (`liberarMesa`, decisión 9).
+ */
+async function cobrarOrdenBloqueada(
+    orden,
+    {
+        pagos,
+        sel = normalizarSeleccion(),
+        porItems = false,
+        empleadoId,
+        clave = null,
+        huella = null,
+        fecha,
+        liberarMesa
+    },
+    t
+) {
     if (orden.finalizado) throw errorConEstado(409, 'La orden ya está cobrada y no se puede modificar.');
     const cuenta = await leerCuenta(orden, t);
-    const fecha = reloj.ahora();
+    fecha = fecha ?? reloj.ahora();
 
     // Cerrar sin pago: descuento del 100 %, o un descuento que dejó lo que falta dentro de la
     // tolerancia. Un descuento nunca cierra la orden solo (liberaría la mesa con el grupo jugando).
@@ -475,12 +499,14 @@ async function cobrar(ordenId, { pagos, sel, porItems, empleadoId, clave, huella
             throw errorConCodigo(409, 'La orden no tiene ítems: bórrela en lugar de cobrarla.', 'ORDEN_VACIA');
         }
         if (cuenta.falta > TOLERANCIA_CENTAVOS) {
-            throw errorConEstado(
+            throw errorConCodigo(
                 400,
-                `Falta cobrar ${textoBs(cuenta.falta)}: falta el detalle de los pagos (QR y/o EFECTIVO).`
+                `Falta cobrar ${textoBs(cuenta.falta)}: falta el detalle de los pagos (QR y/o EFECTIVO).`,
+                'FALTA_PAGAR',
+                { falta: aBs(cuenta.falta) }
             );
         }
-        await cerrarOrden(orden, fecha, t);
+        await cerrarOrden(orden, fecha, t, { liberarMesa });
         return { cobro: null, cuenta: cuentaComoJSON(await leerCuenta(orden, t)), repetido: false };
     }
 
@@ -525,7 +551,9 @@ async function cobrar(ordenId, { pagos, sel, porItems, empleadoId, clave, huella
     if (unidades.length > 0) await CobroItem.bulkCreate(unidades, { transaction: t });
 
     // Cierre automático: lo que falta quedó dentro de la tolerancia (RN-07)
-    if (cuenta.total - (cuenta.pagado + suma) <= TOLERANCIA_CENTAVOS) await cerrarOrden(orden, fecha, t);
+    if (cuenta.total - (cuenta.pagado + suma) <= TOLERANCIA_CENTAVOS) {
+        await cerrarOrden(orden, fecha, t, { liberarMesa });
+    }
 
     const nueva = await leerCuenta(orden, t);
     const registrado = nueva.cobros.find((c) => c.cobro.id === cobro.id);
@@ -598,4 +626,11 @@ async function anularCobro(ordenId, cobroId, empleadoId) {
     });
 }
 
-module.exports = { estadoDeCuenta, registrarCobro, anularCobro };
+module.exports = {
+    estadoDeCuenta,
+    registrarCobro,
+    anularCobro,
+    cobrarOrdenBloqueada,
+    normalizarPagos,
+    contenidoDelCobro
+};

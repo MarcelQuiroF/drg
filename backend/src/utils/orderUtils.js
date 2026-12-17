@@ -220,10 +220,13 @@ const unidadesEmpezadas = (linea) =>
 // 3. Que no tenga un descuento propio (#248): primero se quita el descuento.
 // 4. Que la orden no quede solo con descuentos: un descuento de monto seguiría restando a lo que
 //    se pida después, y la caja no puede cerrar una orden sin ítems. Primero se quita el descuento.
-async function comprobarQueSePuedeQuitar(linea, transaction) {
+// `ignorarEmpezadas` (#288): una línea pedida sin internet entra como entregada (ADR-016, decisión 10)
+// porque cocina la trabajó con papel; si la caja la quitó después, también sin internet, es porque no se
+// hizo. La caja aplicó ahí la regla de siempre con lo que imprimió; el servidor no la puede volver a mirar.
+async function comprobarQueSePuedeQuitar(linea, transaction, { ignorarEmpezadas = false } = {}) {
     await comprobarUnidadesPagadas(linea, 0, transaction);
 
-    if (linea instanceof ContenedorProducto && unidadesEmpezadas(linea) > 0) {
+    if (linea instanceof ContenedorProducto && !ignorarEmpezadas && unidadesEmpezadas(linea) > 0) {
         const empezadas = unidadesEmpezadas(linea);
         const error = errorConEstado(
             409,

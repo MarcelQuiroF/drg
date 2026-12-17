@@ -25,6 +25,7 @@ const {
     errorConEstado
 } = require('../utils/orderUtils');
 const { bloquearDiaAbierto } = require('../utils/jornada');
+const { horaLocalDe } = require('../utils/fechas');
 
 const MODOS = Object.freeze({ TAMANO: 'TAMANO', ENTRADA: 'ENTRADA' });
 const TIPOS_DE_LINEA = Object.freeze({ PRESTAMO: 'PRESTAMO', ENTRADA: 'ENTRADA' });
@@ -59,50 +60,58 @@ async function cargarPersonas(ordenId, personas) {
     return await sequelize.transaction(async (t) => {
         await bloquearDiaAbierto(t);
         const orden = await bloquearOrden(ordenId, t);
-        if (orden.modo_juegos !== MODOS.ENTRADA) {
-            throw errorConCodigo(
-                409,
-                'La orden cobra los juegos por tamaño: no lleva entrada por persona.',
-                'ORDEN_POR_TAMANO'
-            );
-        }
-
-        let linea = await ContenedorJuego.findOne({
-            where: { orden_id: orden.id, tipo: TIPOS_DE_LINEA.ENTRADA },
-            transaction: t
-        });
-
-        if (personas === 0) {
-            if (linea) {
-                await comprobarQueSePuedeQuitar(linea, t); // #36, #44
-                await linea.destroy({ transaction: t });
-                linea = null;
-            }
-        } else if (!linea) {
-            // El precio es el que la orden guardó al abrirse (D5), no el de la configuración de hoy
-            linea = await ContenedorJuego.create(
-                {
-                    orden_id: orden.id,
-                    tipo: TIPOS_DE_LINEA.ENTRADA,
-                    juego_id: null,
-                    precio_unitario: orden.precio_entrada,
-                    cantidad: personas,
-                    // Hora de la primera carga, en la zona de la conexión (Bolivia), como los préstamos (#27)
-                    hora_inicio: sequelize.literal('LOCALTIME(0)')
-                },
-                { transaction: t }
-            );
-        } else if (linea.cantidad !== personas) {
-            await comprobarQueNoSubeConDescuento(linea, personas, t); // #263
-            await comprobarUnidadesPagadas(linea, personas, t); // #36
-            await comprobarDescuentosDeLinea(linea, personas, t); // #248 (D3)
-            await linea.update({ cantidad: personas }, { transaction: t });
-        }
-
-        const total = await actualizarTotalOrden(orden.id, t);
-        const entrada = linea ? await ContenedorJuego.findByPk(linea.id, { transaction: t }) : null;
-        return { entrada, total: Math.round(total * 100) / 100 };
+        return cargarPersonasEnOrden(orden, personas, t);
     });
+}
+
+// Lo mismo, con el día y la orden ya bloqueados por quien llama. La subida de la cola sin internet
+// (#288) pasa `hora`: la hora en que se cargaron las personas (ADR-016, decisión 4).
+async function cargarPersonasEnOrden(orden, personas, t, { hora } = {}) {
+    validarPersonas(personas);
+    if (orden.modo_juegos !== MODOS.ENTRADA) {
+        throw errorConCodigo(
+            409,
+            'La orden cobra los juegos por tamaño: no lleva entrada por persona.',
+            'ORDEN_POR_TAMANO'
+        );
+    }
+
+    let linea = await ContenedorJuego.findOne({
+        where: { orden_id: orden.id, tipo: TIPOS_DE_LINEA.ENTRADA },
+        transaction: t
+    });
+
+    if (personas === 0) {
+        if (linea) {
+            await comprobarQueSePuedeQuitar(linea, t); // #36, #44
+            await linea.destroy({ transaction: t });
+            linea = null;
+        }
+    } else if (!linea) {
+        // El precio es el que la orden guardó al abrirse (D5), no el de la configuración de hoy
+        linea = await ContenedorJuego.create(
+            {
+                orden_id: orden.id,
+                tipo: TIPOS_DE_LINEA.ENTRADA,
+                juego_id: null,
+                precio_unitario: orden.precio_entrada,
+                cantidad: personas,
+                // Hora de la primera carga, en la zona de la conexión (Bolivia), como los préstamos (#27)
+                hora_inicio: hora ? horaLocalDe(hora) : sequelize.literal('LOCALTIME(0)'),
+                ...(hora ? { createdAt: hora } : {})
+            },
+            { transaction: t }
+        );
+    } else if (linea.cantidad !== personas) {
+        await comprobarQueNoSubeConDescuento(linea, personas, t); // #263
+        await comprobarUnidadesPagadas(linea, personas, t); // #36
+        await comprobarDescuentosDeLinea(linea, personas, t); // #248 (D3)
+        await linea.update({ cantidad: personas }, { transaction: t });
+    }
+
+    const total = await actualizarTotalOrden(orden.id, t);
+    const entrada = linea ? await ContenedorJuego.findByPk(linea.id, { transaction: t }) : null;
+    return { entrada, total: Math.round(total * 100) / 100 };
 }
 
 // PUT /ordenes/:id/modo-juegos { modo } (D7). Una orden cambia solo entre el modo con que empezó y
@@ -143,4 +152,4 @@ async function cambiarModo(ordenId, modo) {
     });
 }
 
-module.exports = { cargarPersonas, cambiarModo, MODOS, TIPOS_DE_LINEA, MAXIMO_PERSONAS };
+module.exports = { cargarPersonas, cargarPersonasEnOrden, cambiarModo, MODOS, TIPOS_DE_LINEA, MAXIMO_PERSONAS };
