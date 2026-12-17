@@ -1,7 +1,7 @@
 # Modelo de datos de DRG – Mesa Dragón
 
-> **16/12/2026 · Versión 0.11** · Issues #11, #22, #28, #30, #32, #34, #39, #40, #230, #231, #248, #249 y #250.
-> Describe la base **tal como la dejan las migraciones de `main`** (58 migraciones, de noviembre de 2025 a diciembre de 2026). No sale de los modelos de Sequelize porque en varios puntos no coinciden con la base real (ver la sección 5).
+> **17/12/2026 · Versión 0.12** · Issues #11, #22, #28, #30, #32, #34, #39, #40, #230, #231, #248, #249, #250 y #274.
+> Describe la base **tal como la dejan las migraciones de `main`** (59 migraciones, de noviembre de 2025 a diciembre de 2026). No sale de los modelos de Sequelize porque en varios puntos no coinciden con la base real (ver la sección 5).
 
 ## Cómo se obtuvo
 
@@ -359,13 +359,13 @@ erDiagram
 | Tabla | Para qué | Notas |
 |-------|----------|-------|
 | `piso` | Pisos del local | `numero`, `nombre`, `activo` |
-| `mesa` | Mesas de cada piso | `estado` entero: **0 libre, 1 ocupada, 3 reservada** (no hay 2; RF-05 "sucia" se descartó). Capacidad en `cantidadMinima` y `cantidadMaxima`. `piso_id` admite nulos y queda en `NULL` si se borra el piso. No hay ninguna regla que impida números repetidos en un piso (#48) |
+| `mesa` | Mesas de cada piso | `estado` entero: **0 libre, 1 ocupada, 3 reservada** (no hay 2; RF-05 "sucia" se descartó). Capacidad en `cantidadMinima` y `cantidadMaxima`. `piso_id` admite nulos y queda en `NULL` si se borra el piso. **Número único por piso** (#48, #274): índice único parcial `mesa_numero_por_piso` sobre `(piso_id, numero)` `WHERE "deletedAt" IS NULL`; el repetido responde 409. Una mesa desactivada (`activo = false`) conserva su número; una borrada lo libera |
 
 ### Catálogo
 
 | Tabla | Para qué | Notas |
 |-------|----------|-------|
-| `categoria` | Categorías de productos (el menú) y de juegos (los géneros) | Una sola tabla para los dos, separada por `tipo`: `JUEGO` o `PRODUCTO`, obligatorio (`CHECK categoria_tipo_valido`, #216, D5 de #213). Un juego solo lleva categorías `JUEGO` y un producto solo `PRODUCTO`: lo validan los servicios y la importación por Excel (400). La migración clasificó las que ya existían por su uso; una usada por juegos y productos a la vez quedó como `PRODUCTO` y sus juegos pasaron a una copia de tipo `JUEGO` con el mismo nombre |
+| `categoria` | Categorías de productos (el menú) y de juegos (los géneros) | Una sola tabla para los dos, separada por `tipo`: `JUEGO` o `PRODUCTO`, obligatorio (`CHECK categoria_tipo_valido`, #216, D5 de #213). Un juego solo lleva categorías `JUEGO` y un producto solo `PRODUCTO`: lo validan los servicios y la importación por Excel (400). La migración clasificó las que ya existían por su uso; una usada por juegos y productos a la vez quedó como `PRODUCTO` y sus juegos pasaron a una copia de tipo `JUEGO` con el mismo nombre. **Nombre único dentro de cada tipo** (#56, #274): índice único parcial `categoria_nombre_unico` sobre `(tipo, lower(btrim(nombre)))` `WHERE "deletedAt" IS NULL`, sin distinguir mayúsculas ni espacios de los bordes; el repetido responde 409. La misma palabra sí puede ser categoría de juegos y de productos (decisión de Marcelo, 17/12/2026) |
 | `producto` | Comida y bebida | `zona`: `COCINA` o `CAFETERIA` (lista cerrada desde #32: `CHECK producto_zona_valida` en la base e `isIn` en el modelo; antes texto libre, con `Barra`, `Cocina`…). Tiene **dos** booleanos, `activado` y `estado`, sin un propósito claro (#53). `descripcion` opcional, hasta 1000 caracteres (`CHECK producto_descripcion_largo`), para el menú de la landing (RF-68, #216) |
 | `juego` | Juegos de mesa | `tamano_id`: su tamaño, del que sale el precio del préstamo (#37, ADR-007); todavía admite nulos (pasa a obligatorio en el paso 4 del ADR). `precio`: el precio propio de antes de #37, ahora opcional y **sin uso** (el código no lo lee ni lo escribe; se borra en el paso 4). Jugadores mínimo y máximo, `tiempo_partida` en minutos (obligatorio, #28; desde #216 es el tiempo **máximo**), `enlace` a las reglas. Campos de la landing (RF-37, #216), todos opcionales: `descripcion` (hasta 1000 caracteres, `CHECK juego_descripcion_largo`), `dificultad` (`FACIL`, `MEDIO`, `MEDIO_DIFICIL` o `DIFICIL`, las de la landing; `NULL` = por confirmar; `CHECK juego_dificultad_valida`), `edad_minima` (0 a 99, `CHECK juego_edad_minima_valida`) y `tiempo_partida_min` (al menos 1 y no mayor que `tiempo_partida`, `CHECK juego_tiempo_min_valido`) |
 | `tamano_juego` | Tamaños de juego (RF-57, #37): el precio del préstamo y el color de la etiqueta del local | `nombre` `varchar(50)` único sin distinguir mayúsculas (índice `tamano_juego_nombre_unico` sobre `lower(nombre)`), `precio` `numeric(10,2)` (`CHECK tamano_juego_precio_no_negativo`), `color` `#RRGGBB` (`CHECK tamano_juego_color_hex`) y `activo`. Sin borrado lógico: se desactiva, y no se puede desactivar mientras tenga juegos (D1, 409). Cambiar su precio no toca las órdenes: cada préstamo guarda el suyo en `contenedor_juego.precio_unitario` |
@@ -389,7 +389,7 @@ erDiagram
 
 | Tabla | Para qué | Notas |
 |-------|----------|-------|
-| `cliente` | Clientes que reservan y que juntan Dragomonedas (desde #164 son la misma tabla) | `nombre`, `ci` y `telefono` opcionales (`nombre` admite nulos desde #164: la caja crea clientes solo con su número; `POST /clientes` lo sigue exigiendo). **El CI no es único en la base**: solo lo valida el servicio, y solo al crear (#64). `telefono` (#164): **normalizado** (solo dígitos, sin el prefijo 591; `utils/telefono.js`), `CHECK cliente_telefono_formato` (de 7 a 15 dígitos) y **único entre los clientes vigentes** (índice único parcial `cliente_telefono_unico`, `WHERE "deletedAt" IS NULL AND telefono IS NOT NULL`; el duplicado responde 409). `puntos` (#164): el saldo de Dragomonedas, entero, `CHECK cliente_puntos_no_negativos` (≥ 0); lo escribe solo el servicio de puntos, junto con su movimiento |
+| `cliente` | Clientes que reservan y que juntan Dragomonedas (desde #164 son la misma tabla) | `nombre`, `ci` y `telefono` opcionales (`nombre` admite nulos desde #164: la caja crea clientes solo con su número; `POST /clientes` lo sigue exigiendo). `ci` (#274): **normalizado** (sin espacios y en mayúsculas; `utils/ci.js`; vacío = `NULL`) y **único entre los clientes vigentes** (índice único parcial `cliente_ci_unico` sobre la expresión normalizada, `WHERE "deletedAt" IS NULL AND ci IS NOT NULL`: también choca un CI escrito sin normalizar fuera del servicio; el duplicado responde 409). `telefono` (#164): **normalizado** (solo dígitos, sin el prefijo 591; `utils/telefono.js`), `CHECK cliente_telefono_formato` (de 7 a 15 dígitos) y **único entre los clientes vigentes** (índice único parcial `cliente_telefono_unico`, `WHERE "deletedAt" IS NULL AND telefono IS NOT NULL`; el duplicado responde 409). `puntos` (#164): el saldo de Dragomonedas, entero, `CHECK cliente_puntos_no_negativos` (≥ 0); lo escribe solo el servicio de puntos, junto con su movimiento |
 | `reserva` | Reserva de una mesa | `hora` (`timestamptz`), `estado` ENUM `PENDIENTE`, `LLEGO`, `CANCELADA`, `EXPIRADA`. `cantidad_personas` (desde #40, RF-25): opcional, entero mayor a 0 (`CHECK reserva_personas_positiva`); puede superar la capacidad de la mesa (solo se avisa) |
 
 ### Dragomonedas (puntos de fidelidad, #164)
@@ -482,7 +482,6 @@ Siguen sin lista de valores en la base `asistencia.estado`, `contenedor_transacc
 |--------|-------------|
 | `juego.tamano_id` pasa a obligatorio y se elimina `juego.precio` (paso 4 del ADR-007, después de verificar la migración de #37 con los datos reales) | #158, ADR-007 |
 | Empleado que abre la orden y que registra cada pago o descuento | #46 |
-| Número de mesa único por piso | #48 |
 | Vencimiento de Dragomonedas (el canje se hizo en #249) | ⚠ pendiente de definir con el dueño |
 | Tabla de tickets de impresión | ADR-006, #67 |
 
@@ -501,3 +500,4 @@ Siguen sin lista de valores en la base `asistencia.estado`, `contenedor_transacc
 | 0.9 | 16/12/2026 | #248: descuento por ítem (`descuento.contenedor_producto_id` y `contenedor_juego_id`, `CHECK descuento_un_item`) e idempotencia (`descuento.clave` única y `huella`) (migración `20261216120000-agregar-descuento-por-item`) |
 | 0.10 | 16/12/2026 | #249 (ADR-015): canje de Dragomonedas. `operacion_puntos.descuento_id`, tipo `CANJE`, sus `CHECK`, el índice de un canje por descuento y la clave `puntos_canje_modo_entrada` (migración `20261216140000-agregar-canje-de-puntos`) |
 | 0.11 | 16/12/2026 | #250 (plan de #244, D8): `orden.reserva_id`, el índice único parcial `orden_una_por_reserva` y el `RESTRICT` desde `reserva` (migración `20261216130000-agregar-reserva-a-orden`). Solo se actualiza el encabezado y el historial: el cuerpo ya lo describía |
+| 0.12 | 17/12/2026 | #274: índices únicos parciales `categoria_nombre_unico` (tipo + nombre), `cliente_ci_unico` (CI normalizado) y `mesa_numero_por_piso`, y los CI de clientes normalizados (migración `20261217100000-agregar-restricciones-unicas`); se quita *Número de mesa único por piso* de *Próximos cambios* |

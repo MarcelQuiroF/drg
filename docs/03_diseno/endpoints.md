@@ -741,7 +741,7 @@ Registro de la clientela para control de reservas, consumos y cuentas recurrente
 ### Crear / Registrar Cliente (Registro Rápido)
 
 * **Ruta:** `POST /api/v1/clientes`
-* Si otro cliente vigente ya tiene el CI enviado, responde **409** con el mensaje «Ya existe un cliente con ese CI.».
+* Si otro cliente vigente ya tiene el CI enviado, responde **409** con el mensaje «Ya existe un cliente con ese CI.». Lo garantiza la base (índice `cliente_ci_unico`, #274), también con dos pedidos a la vez.
 * **Acceso:** Autenticado (`ADMIN`, `CAJERO`, `MESERO`)
 * **Cuerpo de la Solicitud (JSON):**
 ```json
@@ -769,6 +769,7 @@ Registro de la clientela para control de reservas, consumos y cuentas recurrente
 
 * Largos máximos (los de la base): `nombre` 100, `ci` 20 y `telefono` 20 caracteres. Uno más largo responde **400** al crear y al editar (antes 500, #28).
 * **Teléfono (#164):** se guarda **normalizado**: sin espacios, guiones, puntos ni paréntesis, y sin el prefijo `+591`, `591` o `00591` (`"+591 7509-8765"` se guarda `"75098765"`). Tiene que quedar un número de 7 a 15 dígitos (**400** si no). **Un número = un cliente vigente:** un teléfono que ya tiene otro cliente responde **409** *"Ya existe un cliente con ese teléfono."*, al crear y al editar (antes se guardaba repetido).
+* **CI (#274):** se guarda **normalizado**: sin espacios (ni en los bordes ni en medio) y en mayúsculas (`" 7700123 lp "` se guarda `"7700123LP"`); vacío o solo espacios se guarda `null`. El 409 compara el CI normalizado: `7700123lp` choca con `7700123LP`, al crear y al editar.
 * `puntos` no se escribe por aquí: se ignora al crear y al editar (las Dragomonedas se mueven solo con `/puntos`, sección 20).
 
 ### Actualizar Información del Cliente
@@ -1533,7 +1534,7 @@ Clasificación del catálogo de productos y juegos disponibles. Desde #216 cada 
   }
   ```
 
-* Al crear y editar, se recortan los espacios exteriores. Un nombre vacío o ausente devuelve **400**. Si otra categoría activa de cualquier tipo tiene el mismo nombre, sin distinguir mayúsculas, devuelve **409** (#56).
+* Al crear y editar, se recortan los espacios exteriores. Un nombre vacío o ausente devuelve **400**. Si otra categoría vigente **del mismo tipo** tiene el mismo nombre, sin distinguir mayúsculas, devuelve **409** *"Ya existe una categoría del mismo tipo con ese nombre."* (#56). Una de juegos y una de productos sí pueden llamarse igual (#274, decisión de Marcelo del 17/12/2026). Lo garantiza la base (índice `categoria_nombre_unico`), también con dos pedidos a la vez.
 
 * `tipo` (#216): `JUEGO` o `PRODUCTO`, sin importar mayúsculas; otro valor → **400**. **Si no viene, crea una de `PRODUCTO`**: el panel todavía no lo manda y así sigue funcionando hasta #220, que lo enviará siempre.
 
@@ -1556,7 +1557,7 @@ Clasificación del catálogo de productos y juegos disponibles. Desde #216 cada 
 * **Acceso:** solo ADMIN con JWT y permiso `catalogo.gestionar`.
 * **Cuerpo JSON:** `{"nombre": "Infusiones"}`.
 * **200:** devuelve la categoría actualizada. Conserva el id, el tipo y las asociaciones. Se puede enviar el mismo nombre. Se ignoran los demás campos.
-* **Errores:** **400** por nombre inválido, **404** si la categoría no existe y **409** por nombre repetido.
+* **Errores:** **400** por nombre inválido, **404** si la categoría no existe y **409** si otra categoría del mismo tipo ya tiene ese nombre (#274).
 
 ### Eliminar Categoría (Borrado Lógico)
 * **Ruta:** `DELETE /api/v1/categorias/:id`
@@ -1931,6 +1932,7 @@ Administración de la distribución física de los muebles del establecimiento. 
 ```
 
 * `nombre` (hasta 100 caracteres) y `numero` son obligatorios: sin ellos responde **400** (antes 500, T4, #28).
+* **409** *"Ya existe una mesa con ese número en ese piso."* si otra mesa no borrada del mismo piso tiene ese número, también si está desactivada (#48, #274: índice `mesa_numero_por_piso`). Lo mismo al editar `numero` o `piso_id`.
 
 ### Actualizar Mesa / Modificar Estado de Actividad
 * **Ruta:** `PUT /api/v1/mesas/:id`

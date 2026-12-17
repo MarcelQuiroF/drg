@@ -199,7 +199,7 @@ Desde #36 no existe el módulo `/pagos` (`GET`, `POST /pagos` y `DELETE /pagos/:
 |--------|------|---------|:-----:|:------:|:------:|:------:|:---------:|-------|
 | GET | `/clientes` | `clientes.gestionar` | ✅ | ✅ | ✅ | ❌ | ❌ | RN-03: las reservas siempre las registra el personal |
 | POST | `/clientes` | `clientes.gestionar` | ✅ | ✅ | ✅ | ❌ | ❌ | |
-| PUT | `/clientes/:id` | `clientes.gestionar` | ✅ | ✅ | ✅ | ❌ | ❌ | CI duplicado al editar (#64). No cambia las Dragomonedas del cliente (#164) |
+| PUT | `/clientes/:id` | `clientes.gestionar` | ✅ | ✅ | ✅ | ❌ | ❌ | CI normalizado y único (#64, #274). No cambia las Dragomonedas del cliente (#164) |
 | DELETE | `/clientes/:id` | `clientes.eliminar` | ✅ | ❌ | ❌ | ❌ | ❌ | ⚠ 409 si el cliente tiene Dragomonedas (#164, D10 del plan de puntos) |
 | GET | `/reservas` | `reservas.gestionar` | ✅ | ✅ | ✅ | ❌ | ❌ | |
 | GET | `/reservas/:id` | `reservas.gestionar` | ✅ | ✅ | ✅ | ❌ | ❌ | |
