@@ -278,6 +278,54 @@
         </div>
     </template>
 
+    <!-- Diálogo de descuento compartido por el POS y el modal de cobro (#251): toda la cuenta o un ítem, con
+         la opción de canjear Dragomonedas. Lo abre js/modules/descuento.js -->
+    <template id="plantilla-descuento">
+        <dialog class="dialogo-descuento" aria-labelledby="descuento-titulo">
+            <h2 id="descuento-titulo">Aplicar descuento</h2>
+            <form novalidate>
+                <fieldset class="descuento-campos">
+                    <div class="descuento-alcance" role="radiogroup" aria-label="A qué se aplica">
+                        <label><input type="radio" name="alcance" value="cuenta" checked> Toda la cuenta</label>
+                        <label><input type="radio" name="alcance" value="item"> Un ítem</label>
+                    </div>
+                    <label class="descuento-linea" hidden>Ítem
+                        <select name="linea"></select>
+                    </label>
+                    <div class="descuento-valor">
+                        <label>Tipo
+                            <select name="tipo">
+                                <option value="P">Porcentaje (%)</option>
+                                <option value="M">Monto fijo (Bs)</option>
+                            </select>
+                        </label>
+                        <label>Valor
+                            <input type="number" name="valor" placeholder="0.00" step="0.01" min="0" inputmode="decimal">
+                        </label>
+                    </div>
+                    <label>Motivo (obligatorio)
+                        <input type="text" name="motivo" maxlength="255" autocomplete="off" placeholder="Descuento especial">
+                    </label>
+                    <label class="descuento-canjear"><input type="checkbox" name="canjear"> Canjear Dragomonedas</label>
+                    <div class="descuento-canje" hidden>
+                        <label>Celular del cliente
+                            <input type="tel" name="telefono" autocomplete="off">
+                        </label>
+                        <label>Dragomonedas
+                            <input type="number" name="puntos" min="1" step="1" inputmode="numeric">
+                        </label>
+                        <small class="descuento-saldo" role="status"></small>
+                    </div>
+                </fieldset>
+                <p class="error-text-visible" role="alert" hidden></p>
+                <div class="descuento-acciones">
+                    <button type="button" class="btn-secondary descuento-cerrar">Cancelar</button>
+                    <button type="submit" class="btn-primary">Aplicar</button>
+                </div>
+            </form>
+        </dialog>
+    </template>
+
     <script type="module" src="../js/main.js"></script>
 </body>
 </html>

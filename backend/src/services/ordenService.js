@@ -508,11 +508,15 @@ async function canjear(ordenId, datos = {}, empleadoId = null) {
     }
 }
 
+// #251: cada descuento trae `canje` ({ telefono, puntos }) si es un canje de Dragomonedas, o null: el POS
+// lo muestra y no ofrece quitarlo a quien no puede devolver las monedas. Solo lee.
 async function obtenerDescuentosPorOrden(ordenId) {
     const orden = await Orden.findByPk(ordenId, {
         include: [{ model: Descuento }]
     });
-    return orden ? orden.Descuentos : [];
+    if (!orden) return [];
+    const canjes = await puntosService.canjesDeDescuentos(orden.Descuentos.map((d) => d.id));
+    return orden.Descuentos.map((d) => ({ ...d.toJSON(), canje: canjes.get(d.id) ?? null }));
 }
 
 // DELETE /ordenes/:ordenId/descuento/:descuentoId. H1 (#248): antes daba de baja el descuento aunque

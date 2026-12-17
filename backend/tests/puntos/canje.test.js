@@ -258,6 +258,35 @@ describe('Canjear', () => {
     });
 });
 
+describe('Se ve cuál descuento es un canje (#251)', () => {
+    test('GET /descuentos y GET /cuenta traen `canje` en el canje y null en un descuento común', async () => {
+        await darMonedas('72490003', 100);
+        const orden = await ordenNueva({ conJuego: true });
+        const canje = await canjear(cajero, orden.id, { telefono: '72490003', puntos: 30, monto: 5 });
+        const comun = await cajero.post(`/ordenes/${orden.id}/descuento`).send({ monto: 2, comentario: 'Cumpleaños' });
+        expect(canje.status).toBe(201);
+        expect(comun.status).toBe(200);
+
+        const lista = await cajero.get(`/ordenes/${orden.id}/descuentos`);
+        expect(lista.status).toBe(200);
+        const porId = Object.fromEntries(lista.body.map((d) => [d.id, d]));
+        expect(porId[canje.body.descuento.id].canje).toEqual({ telefono: '72490003', puntos: 30 });
+        expect(porId[comun.body.descuento.id].canje).toBeNull();
+        expect(porId[canje.body.descuento.id].comentario).toBe(MOTIVO);
+
+        const cuenta = await cajero.get(`/ordenes/${orden.id}/cuenta`);
+        expect(cuenta.status).toBe(200);
+        const enCuenta = Object.fromEntries(cuenta.body.lista_descuentos.map((d) => [d.id, d]));
+        expect(enCuenta[canje.body.descuento.id].canje).toEqual({ telefono: '72490003', puntos: 30 });
+        expect(enCuenta[comun.body.descuento.id].canje).toBeNull();
+
+        // Quitado el canje, deja de salir
+        expect((await quitar(cajero, orden.id, canje.body.descuento.id)).status).toBe(200);
+        const despues = await cajero.get(`/ordenes/${orden.id}/descuentos`);
+        expect(despues.body.map((d) => d.id)).toEqual([comun.body.descuento.id]);
+    });
+});
+
 describe('Idempotencia (D6)', () => {
     test('un reintento con la misma clave responde 200 repetido, aunque después se cierre el día', async () => {
         await darMonedas('72490011', 20);

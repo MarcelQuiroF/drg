@@ -654,6 +654,36 @@ async function descuentosConCanje(descuentoIds, transaction) {
 }
 
 /**
+ * El canje de cada uno de esos descuentos, para mostrarlo (#251): Map descuento_id → { telefono, puntos }
+ * (las monedas canjeadas, positivas). Solo lee: no bloquea nada. Los descuentos sin canje no aparecen.
+ * @returns {Promise<Map<number, {telefono: string|null, puntos: number}>>}
+ */
+async function canjesDeDescuentos(descuentoIds, transaction) {
+    const canjes = new Map();
+    if (descuentoIds.length === 0) return canjes;
+    const operaciones = await OperacionPuntos.findAll({
+        where: { tipo: TIPO.CANJE, descuento_id: descuentoIds },
+        include: [
+            {
+                model: MovimientoPuntos,
+                as: 'movimientos',
+                include: [{ model: Cliente, attributes: ['telefono'], paranoid: false }]
+            }
+        ],
+        transaction
+    });
+    for (const operacion of operaciones) {
+        const [movimiento] = operacion.movimientos;
+        if (!movimiento) continue;
+        canjes.set(operacion.descuento_id, {
+            telefono: movimiento.Cliente?.telefono ?? null,
+            puntos: -movimiento.puntos
+        });
+    }
+    return canjes;
+}
+
+/**
  * Devuelve las monedas de los canjes de esos descuentos, con una REVERSION por descuento (con su
  * descuento_id y `revierte_a` al movimiento del canje). La llaman removerDescuento y eliminarOrden
  * DENTRO de su transacción, con la orden ya bloqueada: el descuento se quita y las monedas vuelven, o
@@ -928,5 +958,6 @@ module.exports = {
     registrarCanje,
     canjeDeDescuento,
     descuentosConCanje,
+    canjesDeDescuentos,
     devolverCanjes
 };
