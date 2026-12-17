@@ -306,6 +306,7 @@ module.exports = {
     escribir,
     actualizarReservas,
     actualizarCobro,
+    valoresDelCobro,
     listarCambios,
     normalizar,
     centavosATexto

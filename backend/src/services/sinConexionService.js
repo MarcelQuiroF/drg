@@ -1,0 +1,151 @@
+'use strict';
+
+const { Transaction } = require('sequelize');
+const { sequelize, Producto, Juego, TamanoJuego, Piso, Mesa, Jornada, Orden } = require('../models');
+const { valoresDelCobro } = require('./configuracionService');
+const { errorConEstado, descuentosDeOrdenes, descuentoDeTotal, lineasDeTotal } = require('../utils/orderUtils');
+const { calcularTotales } = require('../utils/totales');
+const { aCentavos, aBs } = require('../utils/dinero');
+
+async function salud() {
+    try {
+        await sequelize.query('SELECT 1');
+    } catch {
+        throw errorConEstado(503, 'Base de datos no disponible.');
+    }
+    return { estado: 'ok', hora: new Date().toISOString() };
+}
+
+async function ordenesAbiertas(transaction) {
+    // separate carga cada colección para todas las órdenes sin multiplicar líneas por pagos.
+    const filas = await Orden.findAll({
+        transaction,
+        where: { finalizado: false },
+        attributes: ['id', 'mesa_id', 'modo_juegos', 'precio_entrada', 'createdAt'],
+        include: [
+            { association: 'Mesa', attributes: ['numero'], paranoid: false },
+            {
+                association: 'ContenedorProductos',
+                separate: true,
+                attributes: [
+                    'id',
+                    'producto_id',
+                    'cantidad',
+                    'precio_unitario',
+                    'comentario',
+                    'cantidad_recibido',
+                    'cantidad_preparando',
+                    'cantidad_terminado',
+                    'cantidad_enviado'
+                ],
+                include: [{ association: 'Producto', attributes: ['nombre', 'zona'], paranoid: false }]
+            },
+            {
+                association: 'ContenedorJuegos',
+                separate: true,
+                attributes: [
+                    'id',
+                    'juego_id',
+                    'tipo',
+                    'cantidad',
+                    'precio_unitario',
+                    'comentario',
+                    'hora_inicio',
+                    'hora_fin'
+                ],
+                include: [{ association: 'Juego', attributes: ['nombre'], paranoid: false }]
+            },
+            {
+                association: 'Cobros',
+                separate: true,
+                attributes: ['id'],
+                include: [{ association: 'pagos', attributes: ['cantidad'] }]
+            }
+        ]
+    });
+    const porOrden = Map.groupBy(
+        await descuentosDeOrdenes(
+            filas.map((o) => o.id),
+            transaction
+        ),
+        (d) => d.orden_id
+    );
+    return filas.map((fila) => {
+        const { Mesa, ContenedorProductos, ContenedorJuegos: juegos, Cobros, ...orden } = fila.get({ plain: true });
+        const descuentos = porOrden.get(orden.id) ?? [];
+        const { total } = calcularTotales({
+            lineas: lineasDeTotal(ContenedorProductos, juegos),
+            descuentos: descuentos.map(descuentoDeTotal)
+        });
+        const pagado = Cobros.flatMap((c) => c.pagos).reduce((suma, pago) => suma + aCentavos(pago.cantidad), 0);
+        // RF-15 aún no persiste las impresiones del navegador. Enviado no equivale a impreso.
+        const productos = ContenedorProductos.map((linea) => ({ ...linea, cantidad_impresa: null }));
+        return {
+            ...orden,
+            mesa_numero: Mesa?.numero ?? null,
+            productos,
+            juegos,
+            descuentos,
+            total: aBs(total),
+            pagado: aBs(pagado)
+        };
+    });
+}
+
+async function foto({ id, nombre }) {
+    return sequelize.transaction(
+        { isolationLevel: Transaction.ISOLATION_LEVELS.REPEATABLE_READ, readOnly: true },
+        async (transaction) => {
+            // Sequelize 6 usa readOnly para elegir conexión. PostgreSQL también debe impedir escrituras.
+            await sequelize.query('SET TRANSACTION READ ONLY', { transaction });
+            const hora_servidor = new Date().toISOString();
+            const productos = await Producto.findAll({
+                transaction,
+                where: { activado: true },
+                attributes: ['id', 'nombre', 'zona', 'precio', 'estado']
+            });
+            const juegos = await Juego.findAll({
+                transaction,
+                where: { activado: true },
+                attributes: ['id', 'nombre', 'tamano_id'],
+                include: [{ association: 'tamano', attributes: ['precio'] }]
+            });
+            const tamanos = await TamanoJuego.findAll({
+                transaction,
+                where: { activo: true },
+                attributes: ['id', 'nombre', 'precio', 'color']
+            });
+            const pisos = await Piso.findAll({
+                transaction,
+                where: { activo: true },
+                attributes: ['id', 'nombre', 'numero']
+            });
+            const mesas = await Mesa.findAll({
+                transaction,
+                where: { activo: true },
+                attributes: ['id', 'nombre', 'numero', 'piso_id', 'estado']
+            });
+            const configuracion = await valoresDelCobro(transaction);
+            const jornada = await Jornada.findOne({
+                transaction,
+                where: { cerrada_en: null },
+                attributes: ['id', 'fecha', 'abierta_en']
+            });
+            const ordenes = await ordenesAbiertas(transaction);
+            return {
+                productos,
+                juegos,
+                tamanos,
+                pisos,
+                mesas,
+                configuracion,
+                jornada,
+                ordenes,
+                empleado: { id, nombre },
+                hora_servidor
+            };
+        }
+    );
+}
+
+module.exports = { salud, foto };

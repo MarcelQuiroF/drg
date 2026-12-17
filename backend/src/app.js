@@ -27,6 +27,8 @@ const configuracionRoutes = require('./routes/configuracionRoutes');
 const importacionRoute = require('./routes/importacionRoute');
 const puntosRoute = require('./routes/puntosRoute');
 const publicoRoute = require('./routes/publicoRoute');
+const saludRoute = require('./routes/saludRoute');
+const sinConexionRoute = require('./routes/sinConexionRoute');
 
 const app = express();
 
@@ -41,7 +43,9 @@ app.set('trust proxy', 'loopback');
 app.use(cabecerasDeSeguridad);
 app.use(crearCors());
 
-// La única ruta sin sesión (#170). Va antes del express.json() global porque lee su propio cuerpo, de
+app.use(`${API_PREFIX}/salud`, saludRoute);
+
+// La consulta pública (#170) va antes del express.json() global porque lee su propio cuerpo, de
 // 128 bytes como máximo.
 app.use(`${API_PREFIX}/publico`, publicoRoute);
 
@@ -65,6 +69,7 @@ app.get('/', (req, res) => {
 });
 
 app.use(`${API_PREFIX}/auth`, authRoute);
+app.use(`${API_PREFIX}/sin-conexion`, sinConexionRoute);
 app.use(`${API_PREFIX}/empleados`, empleadoRoute);
 app.use(`${API_PREFIX}/categorias`, categoriaRoute);
 app.use(`${API_PREFIX}/productos`, productoRoute);

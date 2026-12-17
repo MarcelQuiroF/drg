@@ -15,6 +15,8 @@ const CATALOGO = Object.freeze({
     'catalogo.gestionar':
         'Crear, editar y borrar productos, juegos y categorías, y crear, editar y desactivar tamaños de juego',
     'espacio.ver': 'Ver pisos y mesas',
+    'sin_conexion.usar': 'Usar el modo sin internet',
+    'sin_conexion.resolver': 'Resolver conflictos del modo sin internet',
     'espacio.gestionar': 'Crear, editar y borrar pisos y mesas',
     'ordenes.ver': 'Ver órdenes, sus ítems y sus descuentos',
     'ordenes.tomar':
@@ -58,6 +60,7 @@ const ROL_ADMIN = 'ADMIN';
 const OPERACION = [
     'catalogo.ver',
     'espacio.ver',
+    'sin_conexion.usar',
     'ordenes.ver',
     'ordenes.tomar',
     'ordenes.eliminar',
