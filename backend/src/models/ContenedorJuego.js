@@ -24,7 +24,11 @@ module.exports = (sequelize, DataTypes) => {
                 defaultValue: 'PRESTAMO',
                 validate: { isIn: { args: [['PRESTAMO', 'ENTRADA']], msg: 'El tipo de línea de juego no es válido' } }
             },
-            juego_id: { type: DataTypes.INTEGER, allowNull: true }
+            juego_id: { type: DataTypes.INTEGER, allowNull: true },
+            // Idempotencia (#282, ADR-016): la clave (UUID) que manda la caja y la huella (SHA-256) de lo
+            // pedido. Las dos nulas si se prestó sin clave. UNIQUE contenedor_juego_clave_unica
+            clave: { type: DataTypes.UUID, allowNull: true },
+            huella: { type: DataTypes.CHAR(64), allowNull: true }
         },
         {
             tableName: 'contenedor_juego',

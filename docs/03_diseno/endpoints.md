@@ -879,11 +879,13 @@ Control operativo de consumos en mesa, procesamiento de cuentas y aplicación de
 * **Cuerpo de la Solicitud (JSON):**
 ```json
 {
-  "mesa_id": 3
+  "mesa_id": 3,
+  "clave": "9a4e2c7b-1d3f-4b6a-8c5e-2f7d0a9b3c41"
 }
 
 ```
 
+* `clave` (opcional, #282): un UUID para que un reintento no falle ni abra otra orden. Ver [Claves de idempotencia](#claves-de-idempotencia-282) al final de este módulo.
 * La mesa tiene que estar libre o reservada (si tiene una reserva dentro de la ventana de llegada, la reserva pasa a `LLEGO`). Las notas se cargan después con `PUT /ordenes/:id`.
 * **La orden guarda esa reserva (#250):** si una reserva pasó a `LLEGO` al abrirla, la orden nace con su `reserva_id` (en la misma transacción; si algo falla, ni la reserva queda en `LLEGO` ni la orden existe). La reserva se lee con bloqueo, después de la mesa: si alguien la cancela en ese mismo instante, la orden no la guarda ni la vuelve a `LLEGO`. Una reserva queda en una sola orden vigente (índice único `orden_una_por_reserva`).
 * Una mesa tiene como máximo **una orden abierta**: si llegan dos pedidos a la vez para la misma mesa, se abre una sola orden y el otro recibe 409 (#45).
@@ -900,13 +902,17 @@ Control operativo de consumos en mesa, procesamiento de cuentas y aplicación de
       "mesa_id": 3,
       "modo_juegos": "ENTRADA",
       "precio_entrada": "10.00",
+      "clave": "9a4e2c7b-1d3f-4b6a-8c5e-2f7d0a9b3c41",
       "createdAt": "2026-05-27T14:18:00.000Z"
-    }
+    },
+    "repetido": false
   }
   ```
+* **Reintento (200 OK, #282):** con una clave que ya abrió una orden **en la misma mesa**, responde esa orden con `"message": "La orden ya estaba abierta."` y `"repetido": true`, aunque después se haya cobrado o borrado.
 
 * **Errores:**
-  * `400`: falta `mesa_id`.
+  * `400`: falta `mesa_id`, o la `clave` no es un UUID.
+  * `409 CLAVE_USADA`: la `clave` ya abrió una orden en **otra** mesa (#282).
   * `404`: la mesa no existe.
   * `409`: la mesa ya tiene una orden abierta, la mesa está desactivada o su piso está desactivado (#45), o el día está cerrado (`"codigo": "DIA_CERRADO"`, #34).
 
@@ -962,7 +968,8 @@ Desde #36 hay **un solo flujo de cobro** (RF-18, RF-20, RN-07, RN-14). Reemplaza
   * `pagos`: lista con **un pago de cada tipo como máximo** (`QR`, `EFECTIVO`).
   * **Cerrar sin pago** (`"pagos": []`): solo si lo que falta es ≤ 0.50 (descuento del 100 %, o un descuento después de pagos parciales) y la orden tiene al menos un ítem. Un descuento nunca cierra la orden solo: la caja la cierra.
   * Quién registra el cobro sale de la sesión (`cobro.registrado_por`).
-* **Respuesta Exitosa (201 Created):** el cobro y la cuenta nueva. Al cerrar sin pago, `200 OK` con `"cobro": null`.
+  * `clave` (opcional, #282): un UUID que la caja genera para el cobro en curso y reusa si el pedido falla. Con pagos, nunca con `"pagos": []` (cerrar sin pago no registra dinero: `400`). Ver [Claves de idempotencia](#claves-de-idempotencia-282).
+* **Respuesta Exitosa (201 Created):** el cobro y la cuenta nueva, con `"repetido": false`. Al cerrar sin pago, `200 OK` con `"cobro": null`.
 ```json
 {
   "message": "Cobro registrado. Falta Bs 16.20.",
@@ -970,14 +977,17 @@ Desde #36 hay **un solo flujo de cobro** (RF-18, RF-20, RN-07, RN-14). Reemplaza
              "pagos": [{ "tipo": "QR", "monto": 20.00 }, { "tipo": "EFECTIVO", "monto": 18.70 }],
              "productos": [{ "id": 31, "cantidad": 1 }], "juegos": [{ "id": 7, "cantidad": 1 }],
              "registrado_por": { "id": 2, "nombre": "Cajero de Prueba" } },
-  "cuenta": { "estado": "PARCIAL", "total": 54.90, "pagado": 38.70, "falta": 16.20, "…": "…" }
+  "cuenta": { "estado": "PARCIAL", "total": 54.90, "pagado": 38.70, "falta": 16.20, "…": "…" },
+  "repetido": false
 }
 ```
+* **Reintento (200 OK, #282):** con una clave que ya registró un cobro (mismos pagos, mismos ítems, misma orden y la misma persona), responde ese cobro con `"message": "El cobro ya estaba registrado."`, `"repetido": true` y la cuenta como está ahora. No cobra de nuevo. Responde así aunque el cobro haya cerrado la orden, se haya anulado (el cobro trae `"anulado": true`) o se haya cerrado el día.
 * **Errores:** `400` es un pedido mal escrito; `409`, un pedido que choca con el estado actual de la orden (otra persona pudo pagar un segundo antes). En ningún caso se registra nada.
 
 | Código | Cuándo | `codigo` |
 |--------|--------|----------|
-| 400 | `pagos` no es una lista; un tipo que no es `QR` ni `EFECTIVO`; un tipo repetido; un monto ≤ 0, no numérico o con más de 2 decimales; una línea que no es de esta orden; una cantidad que no es un entero > 0; ítems con `pagos` vacío; `pagos` vacío y falta > 0.50 | — |
+| 400 | `pagos` no es una lista; un tipo que no es `QR` ni `EFECTIVO`; un tipo repetido; un monto ≤ 0, no numérico o con más de 2 decimales; una línea que no es de esta orden; una cantidad que no es un entero > 0; ítems con `pagos` vacío; `pagos` vacío y falta > 0.50; una `clave` que no es un UUID, o una `clave` con `pagos` vacío (#282) | — |
+| 409 | La `clave` ya registró otro cobro (otros pagos, otros ítems, otra orden u otra persona, #282) | `CLAVE_USADA` |
 | 404 | La orden no existe | — |
 | 409 | El día está cerrado | `DIA_CERRADO` |
 | 409 | La orden ya está cobrada | — |
@@ -1295,6 +1305,17 @@ Con pagos parciales, las operaciones que bajan el total se comprueban en un solo
   * `404`: la orden no existe. `404` `PRODUCTO_NO_EXISTE`, con `linea`: el producto no existe o se borró del catálogo.
   * `409` `CLAVE_EN_USO`: la clave ya se usó en **otra orden** o **con otro contenido** (no es un reintento). La pantalla tiene que revisar la orden y armar el pedido otra vez, con otra clave.
   * `409`: la orden ya está cobrada. `409` `DIA_CERRADO`: el día está cerrado (#34).
+
+### Claves de idempotencia (#282)
+
+Desde #282 ([ADR-016](adr/016-modo-sin-internet.md), decisión 14), **abrir una orden** (`POST /ordenes`), **prestar un juego** (`POST /ordenes-juegos`) y **cobrar** (`POST /ordenes/:id/cobros`) aceptan una `clave` opcional, como los descuentos (#248), los pedidos de la PWA (#202) y las Dragomonedas (#164). Sirve para que un reintento (la respuesta se perdió por mala señal, un doble clic) no duplique una orden, un préstamo ni un cobro, y es la base de la subida de lo hecho sin internet.
+
+* La `clave` es un UUID que genera el cliente al empezar la acción y que **reusa en cada reintento** de esa misma acción. El servidor la guarda en minúsculas, con su **huella** (SHA-256 de lo pedido), en la fila que crea (`orden.clave`, `contenedor_juego.clave`, `cobro.clave`). La base no deja dos filas con la misma clave (`<tabla>_clave_unica`).
+* **Misma clave y lo mismo:** es un reintento. Responde `200` con `"repetido": true` y lo que se guardó la primera vez. No crea nada, aunque después se haya cobrado la orden, quitado el préstamo, anulado el cobro o cerrado el día.
+* **Misma clave con otra cosa:** responde `409` `CLAVE_USADA` y no crea nada. "Lo mismo" es: la mesa (orden); la orden, el juego, la cantidad y el comentario (préstamo); la orden, los pagos (en cualquier orden), las unidades por ítem y quién cobra (cobro).
+* **Sin clave:** todo funciona como antes.
+* **Pedidos simultáneos con la misma clave:** el servidor busca la clave antes de bloquear nada y otra vez después de bloquear la mesa o la orden; si el primero estaba en curso, el segundo lo espera y responde `repetido`. Si aun así los dos llegan a insertar, la restricción única hace fallar al segundo, que también responde `repetido`.
+* La caja (POS) manda la clave al abrir la orden de una mesa y al cobrar; genera otra después de cada cobro registrado. Prestar un juego desde el POS todavía no la manda (cada toque es un préstamo nuevo): la usará la subida de lo hecho sin internet. Los productos no necesitan clave aquí: el pedido por lote (`POST /ordenes/:id/pedidos`) ya es idempotente.
 
 ---
 
@@ -1698,11 +1719,13 @@ Control detallado de los tiempos de juego prestados en las mesas y vinculados a 
     "juego_id": 1,
     "hora_inicio": "14:00:00",
     "cantidad": 1,
-    "comentario": "Falta el dado azul"
+    "comentario": "Falta el dado azul",
+    "clave": "1e8b3d5a-7c2f-4a9e-b6d0-3f5c8a2e7b14"
   }
 
+* `clave` (opcional, #282): un UUID para que un reintento no preste el juego dos veces. Ver [Claves de idempotencia](#claves-de-idempotencia-282) en el módulo 7.
 
-* **Respuesta Exitosa (201 Created):**
+* **Respuesta Exitosa (201 Created):** la línea, con `"repetido": false`.
 ```json
 {
   "id": 34,
@@ -1713,10 +1736,13 @@ Control detallado de los tiempos de juego prestados en las mesas y vinculados a 
   "cantidad": 1,
   "precio_unitario": "25.00",
   "comentario": "Falta el dado azul",
-  "createdAt": "2026-05-27T14:00:00.000Z"
+  "clave": "1e8b3d5a-7c2f-4a9e-b6d0-3f5c8a2e7b14",
+  "createdAt": "2026-05-27T14:00:00.000Z",
+  "repetido": false
 }
 
 ```
+* **Reintento (200 OK, #282):** con una clave que ya prestó un juego (misma orden, mismo juego, misma cantidad y mismo comentario), responde esa misma línea con `"repetido": true`, aunque después se haya quitado o la orden se haya cobrado. La misma clave con otra cosa responde `409 CLAVE_USADA`; una clave que no es UUID, `400`.
 
 * El servidor guarda en `precio_unitario` el precio **del tamaño del juego** en ese momento (#22, #37). Si después cambia el precio del tamaño, este préstamo sigue cobrando el guardado. Prestar el mismo juego otra vez crea **otra línea**, con el precio de ese momento (D4).
 * Errores: `404` si la orden no existe, `409` si ya está cobrada (#124, ver *Pedidos simultáneos* en el módulo 7), `409` `ORDEN_EN_MODO_ENTRADA` si la orden cobra la entrada por persona (#231: en ese modo los juegos no se prestan sueltos; la orden pasa primero a cobro por juego con `PUT /ordenes/:id/modo-juegos`) y `409` `JUEGO_SIN_TAMANO` si el juego no tiene tamaño (no debería pasar después de la migración de #37; así no se presta gratis por error).
