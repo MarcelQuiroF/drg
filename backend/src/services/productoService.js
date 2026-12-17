@@ -1,5 +1,38 @@
 const { Producto, Categoria, ProductoCategoria, sequelize } = require('../models');
 const { verificarCategorias } = require('./categoriaService');
+const { normalizarZona } = require('../config/zonasProducto');
+
+function nombreComparable(nombre) {
+    return String(nombre).replace(/\s+/gu, '').toLowerCase();
+}
+
+// RF-34: basta una categoría en común. Estar agotado no desactiva el producto.
+async function validarDuplicado(producto, idsCategorias, transaction, fila) {
+    if (producto.activado === false) return;
+    if (!idsCategorias) {
+        const actuales = await ProductoCategoria.findAll({
+            attributes: ['categoria_id'],
+            where: { producto_id: producto.id },
+            transaction
+        });
+        idsCategorias = actuales.map((relacion) => relacion.categoria_id);
+    }
+    if (!idsCategorias.length) return;
+
+    const candidatos = await Producto.findAll({
+        attributes: ['id', 'nombre'],
+        where: { activado: true, zona: normalizarZona(producto.zona) },
+        include: [{ ...conCategorias, attributes: [], where: { id: idsCategorias } }],
+        transaction
+    });
+    const nombre = nombreComparable(producto.nombre);
+    if (candidatos.some((otro) => otro.id !== producto.id && nombreComparable(otro.nombre) === nombre)) {
+        const ubicacion = fila ? ' en la fila ' + fila : '';
+        throw Object.assign(new Error('Producto duplicado' + ubicacion + ': ya existe en esa categoría y zona.'), {
+            status: 409
+        });
+    }
+}
 
 // Las categorías van con su tipo (#216): el panel y la landing las separan en géneros y menú
 const conCategorias = { model: Categoria, attributes: ['id', 'nombre', 'tipo'], through: { attributes: [] } };
@@ -19,6 +52,7 @@ async function guardarCategorias(productoId, idsCategorias, transaction) {
 async function crearProducto(datos, idsCategorias = []) {
     const nuevoProducto = await sequelize.transaction(async (t) => {
         const producto = await Producto.create(datos, { transaction: t });
+        await validarDuplicado(producto, idsCategorias || [], t);
         if (idsCategorias) await guardarCategorias(producto.id, idsCategorias, t);
         return producto;
     });
@@ -50,10 +84,11 @@ async function obtenerProductoPorId(id) {
 // la tabla no es paranoid) y se crean las nuevas, todo en la misma transacción (#78).
 async function actualizarProducto(id, datos, idsCategorias) {
     const actualizado = await sequelize.transaction(async (t) => {
-        const producto = await Producto.findByPk(id, { transaction: t });
+        const producto = await Producto.findByPk(id, { transaction: t, lock: t.LOCK.UPDATE });
         if (!producto) return null;
 
         await producto.update(datos, { transaction: t });
+        await validarDuplicado(producto, idsCategorias, t);
 
         if (idsCategorias) {
             await ProductoCategoria.destroy({ where: { producto_id: id }, transaction: t });
@@ -80,6 +115,7 @@ async function fijarDisponibilidad(id, disponible) {
 }
 
 module.exports = {
+    validarDuplicado,
     crearProducto,
     listarProductos,
     obtenerProductoPorId,
