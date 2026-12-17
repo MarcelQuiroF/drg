@@ -1,10 +1,42 @@
-const { Reserva, Cliente, Mesa } = require('../models');
+const { Reserva, Cliente, Mesa, Piso, sequelize } = require('../models');
 const configuracionService = require('./configuracionService');
 const { Op } = require('sequelize');
 const httpCodes = require('../utils/httpCodes');
+const { errorConEstado } = require('../utils/orderUtils');
 
-async function verificarDisponibilidad(mesaId, fechaHora, excluirReservaId) {
-    const { ventana_bloqueo: bufferMinutes } = await configuracionService.leer(['ventana_bloqueo']);
+// #289: crear una reserva, o moverla a otra mesa, bloquea la mesa (FOR UPDATE) dentro de la transacción,
+// igual que desactivarla (#48). Así las dos operaciones van una detrás de la otra: si la mesa se desactiva
+// primero, la reserva ve la mesa apagada y responde 409; si la reserva va primero, quien desactiva ya la
+// ve pendiente. Como cambiar el horario también bloquea la mesa, dos reservas a la misma hora en la misma
+// mesa tampoco se cuelan a la vez: la segunda espera y encuentra el cruce.
+// Orden de bloqueo: mesa y después su piso (FOR SHARE), como en mesaService.
+async function bloquearMesa(mesaId, t) {
+    const mesa = await Mesa.findByPk(mesaId, { transaction: t, lock: t.LOCK.UPDATE });
+    if (!mesa) throw new Error('Mesa no encontrada.');
+    return mesa;
+}
+
+// RF-03 y RN-09: una mesa desactivada, o de un piso desactivado, no se reserva (no aparece en el mapa
+// y no se le puede abrir la orden cuando llegue el cliente).
+async function revisarQueSePuedaReservar(mesa, t) {
+    if (!mesa.activo) {
+        throw conflicto(`La mesa ${mesa.nombre} está desactivada: elige otra mesa.`, 'MESA_DESACTIVADA');
+    }
+    const piso = await Piso.findByPk(mesa.piso_id, { transaction: t, lock: t.LOCK.SHARE });
+    if (!piso || !piso.activo) {
+        const cual = piso ? `El piso ${piso.nombre}` : 'El piso de la mesa';
+        throw conflicto(`${cual} está desactivado: elige una mesa de otro piso.`, 'PISO_DESACTIVADO');
+    }
+}
+
+function conflicto(mensaje, codigo) {
+    const error = errorConEstado(httpCodes.CONFLICT.code, mensaje);
+    error.datos = { codigo };
+    return error;
+}
+
+async function verificarDisponibilidad(mesaId, fechaHora, excluirReservaId, transaction) {
+    const { ventana_bloqueo: bufferMinutes } = await configuracionService.leer(['ventana_bloqueo'], { transaction });
     const bufferMs = bufferMinutes * 60 * 1000;
 
     const fechaInicio = new Date(fechaHora);
@@ -19,7 +51,8 @@ async function verificarDisponibilidad(mesaId, fechaHora, excluirReservaId) {
             hora: {
                 [Op.between]: [rangoInicio, rangoFin]
             }
-        }
+        },
+        transaction
     });
 
     return !conflicto;
@@ -43,23 +76,26 @@ async function procesarExpiraciones() {
 }
 
 async function crearReserva(datos) {
-    const cliente = await Cliente.findByPk(datos.cliente_id);
-    if (!cliente) throw new Error('Cliente no encontrado.');
+    return sequelize.transaction(async (t) => {
+        const cliente = await Cliente.findByPk(datos.cliente_id, { transaction: t });
+        if (!cliente) throw new Error('Cliente no encontrado.');
 
-    const mesa = await Mesa.findByPk(datos.mesa_id);
-    if (!mesa) throw new Error('Mesa no encontrada.');
+        const mesa = await bloquearMesa(datos.mesa_id, t);
 
-    if (new Date(datos.hora) <= new Date()) {
-        throw new Error('La reserva debe ser para una fecha futura.');
-    }
+        if (new Date(datos.hora) <= new Date()) {
+            throw new Error('La reserva debe ser para una fecha futura.');
+        }
 
-    const disponible = await verificarDisponibilidad(datos.mesa_id, datos.hora);
-    if (!disponible) {
-        throw new Error('La mesa ya está reservada en un horario cercano.');
-    }
+        await revisarQueSePuedaReservar(mesa, t);
 
-    const reserva = await Reserva.create(datos);
-    return { reserva, aviso: avisoDeCapacidad(reserva.cantidad_personas, mesa) };
+        const disponible = await verificarDisponibilidad(datos.mesa_id, datos.hora, null, t);
+        if (!disponible) {
+            throw new Error('La mesa ya está reservada en un horario cercano.');
+        }
+
+        const reserva = await Reserva.create(datos, { transaction: t });
+        return { reserva, aviso: avisoDeCapacidad(reserva.cantidad_personas, mesa) };
+    });
 }
 
 // RF-25 (#40): superar la capacidad de la mesa no se bloquea (se pueden juntar sillas; decisión de
@@ -96,22 +132,32 @@ async function listarReservas(filtros = {}) {
 }
 
 async function actualizarReserva(id, datos) {
-    const reserva = await Reserva.findByPk(id);
-    if (!reserva) throw new Error('Reserva no encontrada.');
+    return sequelize.transaction(async (t) => {
+        const reserva = await Reserva.findByPk(id, { transaction: t });
+        if (!reserva) throw new Error('Reserva no encontrada.');
 
-    const mesaId = Number(datos.mesa_id ?? reserva.mesa_id);
-    const horaNueva = new Date(datos.hora ?? reserva.hora);
-    const cambiaHorario = mesaId !== Number(reserva.mesa_id) || horaNueva.getTime() !== reserva.hora.getTime();
+        const mesaId = Number(datos.mesa_id ?? reserva.mesa_id);
+        const horaNueva = new Date(datos.hora ?? reserva.hora);
+        const cambiaMesa = mesaId !== Number(reserva.mesa_id);
+        const cambiaHorario = cambiaMesa || horaNueva.getTime() !== reserva.hora.getTime();
 
-    if (cambiaHorario && !(await verificarDisponibilidad(mesaId, horaNueva, reserva.id))) {
-        const error = new Error('La mesa ya tiene una reserva en ese horario.');
-        error.status = httpCodes.CONFLICT.code;
-        throw error;
-    }
+        if (cambiaHorario) {
+            const mesa = await bloquearMesa(mesaId, t);
+            // Solo al mover la reserva a otra mesa: cambiar la hora (o cancelar) una reserva que ya estaba
+            // en una mesa desactivada (datos de antes de #289) se puede, para poder corregirla.
+            if (cambiaMesa) await revisarQueSePuedaReservar(mesa, t);
 
-    const actualizada = await reserva.update(datos);
-    const mesa = await Mesa.findByPk(actualizada.mesa_id);
-    return { reserva: actualizada, aviso: avisoDeCapacidad(actualizada.cantidad_personas, mesa) };
+            if (!(await verificarDisponibilidad(mesaId, horaNueva, reserva.id, t))) {
+                const error = new Error('La mesa ya tiene una reserva en ese horario.');
+                error.status = httpCodes.CONFLICT.code;
+                throw error;
+            }
+        }
+
+        const actualizada = await reserva.update(datos, { transaction: t });
+        const mesa = await Mesa.findByPk(actualizada.mesa_id, { transaction: t });
+        return { reserva: actualizada, aviso: avisoDeCapacidad(actualizada.cantidad_personas, mesa) };
+    });
 }
 
 async function obtenerReservaPorId(id) {
