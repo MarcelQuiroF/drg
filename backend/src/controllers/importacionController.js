@@ -1,4 +1,5 @@
 const xlsx = require('xlsx');
+const { validarDuplicado } = require('../services/productoService');
 const { Producto, Juego, Categoria, sequelize } = require('../models');
 const httpCodes = require('../utils/httpCodes');
 const { ZONAS_PRODUCTO, normalizarZona } = require('../config/zonasProducto');
@@ -46,7 +47,7 @@ async function importarProductos(req, res, next) {
             }
             exigirTipo(categoria, 'PRODUCTO', filaReal);
 
-            // Crear producto (Duplicará si ya existe el nombre, según tu requerimiento)
+            await validarDuplicado({ nombre, zona }, [categoria.id], t, filaReal);
             const nuevoProducto = await Producto.create({ nombre, zona, precio, imagen }, { transaction: t });
 
             // Vincular en la tabla intermedia ProductoCategoria

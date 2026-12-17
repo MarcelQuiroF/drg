@@ -384,6 +384,7 @@ Gestión del catálogo de comidas, bebidas y consumibles del establecimiento. Re
 
 * **Ruta:** `POST /api/v1/productos`
 * **Precio (#52).** Es obligatorio al crear y se valida igual al editar y al importar por Excel. Se acepta un número o texto decimal de 0 a 99999999.99 (capacidad de `DECIMAL(10, 2)`). Un valor vacío, nulo o inválido devuelve **400**. Con precio 0 y los demás datos válidos se responde **201**. ⚠ Pendiente de confirmar con el dueño si se permiten productos y juegos a precio cero.
+* **409 Conflict (RF-34):** otro producto activo tiene el mismo nombre (sin distinguir mayúsculas ni espacios), la misma zona y al menos una categoría en común. Un producto agotado sigue contando. Los desactivados y los eliminados no cuentan.
 * **Acceso:** `ADMIN`
 * **Zona (#32):** obligatoria y de una lista cerrada: **`COCINA`** o **`CAFETERIA`** (RF-14; la lista está en `config/zonasProducto.js` y la base tiene el `CHECK producto_zona_valida`). Se guarda normalizada: `"cocina"` o `" Cafetería "` quedan como `COCINA` y `CAFETERIA`. Cualquier otro valor (`Barra`, `Postres`, vacío) o sin zona → `400` *"La zona tiene que ser COCINA o CAFETERIA."*. Lo mismo al editar (`PUT`). Antes se aceptaba cualquier texto y el producto no aparecía en ninguna pestaña del POS (P1).
 * **Cuerpo de la Solicitud (JSON):**
@@ -424,6 +425,7 @@ Gestión del catálogo de comidas, bebidas y consumibles del establecimiento. Re
 
 * **Ruta:** `PUT /api/v1/productos/:id`
 * Solo se editan `nombre`, `zona`, `precio`, `imagen`, `descripcion`, `activado` y `categorias`. Los demás campos se ignoran. Para cambiar `estado` se usa la ruta de disponibilidad.
+* **409 Conflict (RF-34):** se aplica la misma regla de duplicados que al crear, también al reactivar. Se excluye el propio producto y, si se omite `categorias`, se comparan sus categorías actuales.
 * **Acceso:** `ADMIN`
 * **Cuerpo de la Solicitud (JSON):**
 ```json
@@ -2293,6 +2295,7 @@ Cada importación corre dentro de una **transacción**: si una fila tiene un err
 ### Importar Productos
 
 * **Ruta:** `POST /api/v1/importacion/productos`
+* **Duplicados (RF-34):** se aplica la regla de creación tanto contra el catálogo como contra las filas anteriores del archivo. El primer duplicado responde **400** con la fila (por ejemplo, *"Producto duplicado en la fila 3: ya existe en esa categoría y zona."*) y se revierte toda la importación.
 * **Acceso:** `ADMIN`
 * **Cuerpo:** `multipart/form-data` con el archivo en el campo `archivoExcel`.
 * **Columnas del Excel:** `nombre`, `zona`, `precio`, `imagen`, `categoria_id`. Obligatorias: `nombre`, `precio` (acepta 0) y `categoria_id`, que tiene que existir y ser de tipo `PRODUCTO` (#216; una de juegos → `400` *"La categoría con ID 4 ("Estrategia") es de juegos; use una de productos (Fila 2)."*). `zona`: `COCINA` o `CAFETERIA`, sin importar mayúsculas, espacios ni tildes (#32); otra zona → `400` *"La zona "Barra" de la fila 3 no es válida: use COCINA o CAFETERIA."* y no se importa ninguna fila.
