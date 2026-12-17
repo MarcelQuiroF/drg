@@ -718,6 +718,7 @@ Registro de la clientela para control de reservas, consumos y cuentas recurrente
 ### Listar Todos los Clientes
 
 * **Ruta:** `GET /api/v1/clientes`
+* El parámetro opcional `busqueda` busca una parte del nombre o del CI sin distinguir mayúsculas. Los caracteres `%`, `_` y `\` se buscan literalmente.
 * **Acceso:** Autenticado (`ADMIN`, `CAJERO`, `MESERO`)
 * **Respuesta Exitosa (200 OK):**
 ```json
@@ -740,6 +741,7 @@ Registro de la clientela para control de reservas, consumos y cuentas recurrente
 ### Crear / Registrar Cliente (Registro Rápido)
 
 * **Ruta:** `POST /api/v1/clientes`
+* Si otro cliente vigente ya tiene el CI enviado, responde **409** con el mensaje «Ya existe un cliente con ese CI.».
 * **Acceso:** Autenticado (`ADMIN`, `CAJERO`, `MESERO`)
 * **Cuerpo de la Solicitud (JSON):**
 ```json
@@ -772,6 +774,7 @@ Registro de la clientela para control de reservas, consumos y cuentas recurrente
 ### Actualizar Información del Cliente
 
 * **Ruta:** `PUT /api/v1/clientes/:id`
+* Se puede conservar el CI propio. Si el CI enviado pertenece a otro cliente vigente, responde **409** con el mensaje «Ya existe un cliente con ese CI.».
 * **Acceso:** Autenticado (`ADMIN`, `CAJERO`, `MESERO`)
 * **Cuerpo de la Solicitud (JSON):**
 ```json

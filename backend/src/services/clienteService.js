@@ -33,20 +33,34 @@ function prepararDatos(datos = {}) {
     return limpios;
 }
 
+async function validarCiDisponible(ci, transaction, clienteId) {
+    if (!ci) return;
+    // Un CI libre aún no tiene fila que bloquear. Serializar las altas y ediciones del mismo CI.
+    await sequelize.query("SELECT pg_advisory_xact_lock(hashtext('cliente.ci'), hashtext($1))", {
+        bind: [ci],
+        transaction
+    });
+    const where = { ci };
+    if (clienteId !== undefined) where.id = { [Op.ne]: clienteId };
+    const existe = await Cliente.findOne({ where, transaction });
+    if (existe) throw errorConEstado(409, 'Ya existe un cliente con ese CI.');
+}
+
 async function crearCliente(datos) {
-    if (datos.ci) {
-        const existe = await Cliente.findOne({ where: { ci: datos.ci } });
-        if (existe) throw new Error('Ya existe un cliente con ese CI.');
-    }
-    return await Cliente.create(prepararDatos(datos), { fields: CAMPOS_EDITABLES });
+    const limpios = prepararDatos(datos);
+    return sequelize.transaction(async (transaction) => {
+        await validarCiDisponible(limpios.ci, transaction);
+        return Cliente.create(limpios, { fields: CAMPOS_EDITABLES, transaction });
+    });
 }
 
 async function listarClientes(busqueda = '') {
     const opciones = { order: [['nombre', 'ASC']] };
 
     if (busqueda) {
+        const patron = `%${String(busqueda).replace(/[\\%_]/g, '\\$&')}%`;
         opciones.where = {
-            [Op.or]: [{ nombre: { [Op.iLike]: `%${busqueda}%` } }, { ci: { [Op.iLike]: `%${busqueda}%` } }]
+            [Op.or]: [{ nombre: { [Op.iLike]: patron } }, { ci: { [Op.iLike]: patron } }]
         };
     }
 
@@ -59,9 +73,12 @@ async function obtenerCliente(id) {
 
 async function actualizarCliente(id, datos) {
     const limpios = prepararDatos(datos);
-    const cliente = await Cliente.findByPk(id);
-    if (!cliente) return null;
-    return await cliente.update(limpios, { fields: CAMPOS_EDITABLES });
+    return sequelize.transaction(async (transaction) => {
+        const cliente = await Cliente.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
+        if (!cliente) return null;
+        await validarCiDisponible(limpios.ci, transaction, cliente.id);
+        return cliente.update(limpios, { fields: CAMPOS_EDITABLES, transaction });
+    });
 }
 
 // ⚠ Un cliente con Dragomonedas no se borra (D10 del plan de puntos, valor de prueba): un borrado por
