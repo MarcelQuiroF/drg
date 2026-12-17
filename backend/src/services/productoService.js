@@ -87,7 +87,11 @@ async function actualizarProducto(id, datos, idsCategorias) {
         const producto = await Producto.findByPk(id, { transaction: t, lock: t.LOCK.UPDATE });
         if (!producto) return null;
 
-        await producto.update(datos, { transaction: t });
+        const cambios = {};
+        for (const campo of ['nombre', 'zona', 'precio', 'imagen', 'descripcion', 'activado']) {
+            if (datos[campo] !== undefined) cambios[campo] = datos[campo];
+        }
+        await producto.update(cambios, { transaction: t });
         await validarDuplicado(producto, idsCategorias, t);
 
         if (idsCategorias) {
