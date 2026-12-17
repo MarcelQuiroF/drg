@@ -1,7 +1,7 @@
 # Modelo de datos de DRG – Mesa Dragón
 
-> **17/12/2026 · Versión 0.12** · Issues #11, #22, #28, #30, #32, #34, #39, #40, #230, #231, #248, #249, #250 y #274.
-> Describe la base **tal como la dejan las migraciones de `main`** (59 migraciones, de noviembre de 2025 a diciembre de 2026). No sale de los modelos de Sequelize porque en varios puntos no coinciden con la base real (ver la sección 5).
+> **17/12/2026 · Versión 0.13** · Issues #11, #22, #28, #30, #32, #34, #39, #40, #230, #231, #248, #249, #250, #274 y #275.
+> Describe la base **tal como la dejan las migraciones de `main`** (60 migraciones, de noviembre de 2025 a diciembre de 2026). No sale de los modelos de Sequelize porque en varios puntos no coinciden con la base real (ver la sección 5).
 
 ## Cómo se obtuvo
 
@@ -406,7 +406,7 @@ El saldo está en `cliente.puntos`; la **verdad** es el historial. Los dos se es
 | Tabla | Para qué | Notas |
 |-------|----------|-------|
 | `empleado` | Usuarios del sistema | `ci` único (pero admite nulos), `contrasenia` con hash bcrypt, `rol` como texto (`ADMIN`, `CAJERO`, `MESERO`), `activo`, `direccion` y `correo` |
-| `horario` | Horario de cada empleado por día | `dia` como texto, `hora_entrada` obligatoria, `hora_salida` opcional (hoy se descarta: #61) |
+| `horario` | Horario de cada empleado por día | `dia` como texto, en mayúsculas y sin tildes (`LUNES` … `DOMINGO`), `hora_entrada` obligatoria y `hora_salida` (la app la exige desde #61; en la base admite nulos por los horarios viejos). **Un solo horario vigente por empleado y día** (#275): índice único parcial `horario_un_vigente_por_dia` sobre `(empleado_id, dia)` `WHERE "deletedAt" IS NULL`. Al cambiar la hora de un día o quitarlo, el horario anterior se borra de forma lógica y, si cambió, se crea otro: las asistencias que ya lo usan lo leen con `paranoid: false` y conservan la hora de entrada con que se calculó su atraso |
 | `asistencia` | Llegada de un empleado | `fecha_hora_llegada`, `estado` (`PRESENTE`, `FALTA`, `PERMISO`, validado solo en el modelo), `aprobado` (por defecto `false` desde #28), `horario_id` obligatorio (sin horario, 400) y `descuento_id` opcional. Desde #30: **una sola llegada por empleado y día** (índice único parcial `asistencia_una_llegada_por_dia` sobre `empleado_id` y el día de la llegada en hora de Bolivia, solo filas no anuladas) y **anular no borra**: borrado lógico (`deletedAt`) más `anulada_por` (quién anuló; FK a `empleado`, `RESTRICT`) |
 | `descuento_atraso` | Tabla de descuentos por atraso | `cantidad_tiempo` (tipo `time`), `descuento` y `descuento_porcentual`. El seed carga la tabla RN-01: desde `00:10:00` −10 %, desde `00:20:00` −20 % y desde `00:25:01` −100 % (`cantidad_tiempo` es el atraso mínimo, inclusive). El cálculo en el servidor llega con #29 |
 
@@ -501,3 +501,4 @@ Siguen sin lista de valores en la base `asistencia.estado`, `contenedor_transacc
 | 0.10 | 16/12/2026 | #249 (ADR-015): canje de Dragomonedas. `operacion_puntos.descuento_id`, tipo `CANJE`, sus `CHECK`, el índice de un canje por descuento y la clave `puntos_canje_modo_entrada` (migración `20261216140000-agregar-canje-de-puntos`) |
 | 0.11 | 16/12/2026 | #250 (plan de #244, D8): `orden.reserva_id`, el índice único parcial `orden_una_por_reserva` y el `RESTRICT` desde `reserva` (migración `20261216130000-agregar-reserva-a-orden`). Solo se actualiza el encabezado y el historial: el cuerpo ya lo describía |
 | 0.12 | 17/12/2026 | #274: índices únicos parciales `categoria_nombre_unico` (tipo + nombre), `cliente_ci_unico` (CI normalizado) y `mesa_numero_por_piso`, y los CI de clientes normalizados (migración `20261217100000-agregar-restricciones-unicas`); se quita *Número de mesa único por piso* de *Próximos cambios* |
+| 0.13 | 17/12/2026 | #275: índice único parcial `horario_un_vigente_por_dia`; las versiones viejas de un día que seguían vigentes pasan a borrado lógico y el día de los vigentes se normaliza (migración `20261217110000-un-horario-vigente-por-dia`) |
