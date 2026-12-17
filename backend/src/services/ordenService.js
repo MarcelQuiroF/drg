@@ -612,16 +612,18 @@ async function registrarLlegadaAutomatica(mesaId, transaction) {
     return reserva;
 }
 
+// Cambia las notas de una orden abierta (#41, RF-12: una orden cobrada no se modifica). Bloquea la
+// orden antes de mirar si está cobrada (bloquearOrden, como el resto de las rutas que cambian una
+// orden, #124): sin el bloqueo, un cobro en curso todavía no confirmado deja ver la orden abierta y
+// las notas se guardan igual en una orden que termina cobrada. Solo bloquea la orden (no la
+// jornada ni la mesa), así que respeta el orden jornada → orden → mesa del resto del código.
+// 404 si la orden no existe y 409 si ya está cobrada (los arma bloquearOrden).
 async function actualizarNotasDeOrden(ordenId, nuevasNotas) {
-    const { Orden } = require('../models');
-
-    const orden = await Orden.findByPk(ordenId);
-    if (!orden) return null;
-
-    orden.notas = nuevasNotas;
-    await orden.save();
-
-    return orden;
+    return sequelize.transaction(async (t) => {
+        const orden = await bloquearOrden(ordenId, t);
+        await orden.update({ notas: nuevasNotas }, { transaction: t });
+        return orden;
+    });
 }
 
 // Mueve una orden abierta a otra mesa (#38, RF-55, RN-15): todo lo que cuelga de la orden (ítems,

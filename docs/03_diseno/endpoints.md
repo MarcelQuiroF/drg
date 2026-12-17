@@ -810,7 +810,7 @@ Registro de la clientela para control de reservas, consumos y cuentas recurrente
 
 Control operativo de consumos en mesa, procesamiento de cuentas y aplicación de descuentos. Todas las rutas requieren token JWT en la cabecera (`Authorization: Bearer <token>`)
 
-**Pedidos simultáneos sobre una misma orden (#124).** Las rutas que cambian una orden o sus ítems (`POST` y `DELETE /ordenes/:id/cobros`, descuentos, `DELETE /ordenes/:id`, `POST /ordenes/:id/pedidos`, `PUT /ordenes/:id/entrada` y `/modo-juegos` (#231), `/ordenes-productos`, `/ordenes-juegos`, `POST /comandas/:id/preparar` y `POST /comandas/:id/entregar`) bloquean la fila de la orden mientras trabajan: si llegan varias a la vez para la misma orden (clics rápidos, dos meseros en la mesa), se atienden una detrás de otra. Así no se pierden unidades y `orden.total` siempre es la suma de las líneas menos los descuentos. En todas ellas:
+**Pedidos simultáneos sobre una misma orden (#124).** Las rutas que cambian una orden o sus ítems (`POST` y `DELETE /ordenes/:id/cobros`, descuentos, `PUT` y `DELETE /ordenes/:id` (las notas desde #41), `POST /ordenes/:id/pedidos`, `PUT /ordenes/:id/entrada` y `/modo-juegos` (#231), `/ordenes-productos`, `/ordenes-juegos`, `POST /comandas/:id/preparar` y `POST /comandas/:id/entregar`) bloquean la fila de la orden mientras trabajan: si llegan varias a la vez para la misma orden (clics rápidos, dos meseros en la mesa), se atienden una detrás de otra. Así no se pierden unidades y `orden.total` siempre es la suma de las líneas menos los descuentos. En todas ellas:
 
 * `404`: la orden no existe.
 * `409`: la orden ya está cobrada (*"La orden ya está cobrada y no se puede modificar."*). La cocina sí puede seguir preparando y el mesero entregando las comandas de una orden cobrada (#204).
@@ -1133,11 +1133,15 @@ Con pagos parciales, las operaciones que bajan el total se comprueban en un solo
 * **Respuesta Exitosa (200 OK):**
 ```json
 {
-  "id": 45,
-  "notas": "Notas actualizadas: El cliente pagará con QR."
+  "message": "Notas actualizadas exitosamente.",
+  "orden": {
+    "id": 45,
+    "notas": "Notas actualizadas: El cliente pagará con QR."
+  }
 }
 
 ```
+* **Errores:** `400` falta el campo `notas`; `404` la orden no existe; `409` la orden ya está cobrada (*"La orden ya está cobrada y no se puede modificar."*, RF-12, #41). Bloquea la orden mientras guarda, como las demás rutas que cambian una orden (ver *Pedidos simultáneos* al inicio del módulo): si un cobro está en curso, espera a que termine y responde `409`.
 
 
 ### Eliminar una Orden (Borrado Lógico)

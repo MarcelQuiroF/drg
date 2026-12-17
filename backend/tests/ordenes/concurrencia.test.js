@@ -342,3 +342,55 @@ describe('#36 · cobros a la vez', () => {
         expect((await Orden.findByPk(orden.id)).finalizado).toBe(true);
     });
 });
+
+// #41: cambiar las notas bloquea la orden antes de mirar si está cobrada. Sin ese bloqueo, un cobro
+// en curso (todavía sin confirmar) deja ver la orden abierta y las notas se guardan igual.
+describe('#41 · notas mientras se cobra la orden', () => {
+    test('con un cobro en curso, cambiar las notas espera y responde 409 cuando el cobro confirma', async () => {
+        const cappuccino = await producto('Cappuccino');
+        const orden = await abrirOrden();
+        await pedirProducto(api, orden.id, cappuccino.id);
+
+        // Un cobro "lento": la prueba bloquea la orden y la marca cobrada, sin confirmar todavía
+        const t = await sequelize.transaction();
+        await sequelize.query('SELECT id FROM orden WHERE id = :id FOR UPDATE', {
+            replacements: { id: orden.id },
+            transaction: t
+        });
+        await sequelize.query('UPDATE orden SET finalizado = true, cobrada_en = NOW() WHERE id = :id', {
+            replacements: { id: orden.id },
+            transaction: t
+        });
+        // .then: Supertest manda el pedido recién cuando alguien lo espera
+        const cambio = api
+            .put(`/ordenes/${orden.id}`)
+            .send({ notas: 'cambio durante el cobro' })
+            .then((r) => r);
+        await new Promise((r) => setTimeout(r, 500));
+        await t.commit();
+
+        const res = await cambio;
+        expect(res.status).toBe(409);
+        expect((await Orden.findByPk(orden.id)).notas).toBeNull();
+    });
+
+    test('notas y cobro a la vez: las notas o entran antes del cobro o se rechazan con 409', async () => {
+        const cappuccino = await producto('Cappuccino');
+        for (let vuelta = 0; vuelta < 3; vuelta++) {
+            const orden = await abrirOrden();
+            await pedirProducto(api, orden.id, cappuccino.id);
+
+            const [cobro, ...cambios] = await Promise.all([
+                cajero.post(`/ordenes/${orden.id}/cobros`).send({ pagos: [{ tipo: 'EFECTIVO', monto: 18 }] }),
+                ...clientes(PEDIDOS - 1).map((c, i) => c.put(`/ordenes/${orden.id}`).send({ notas: `nota ${i}` }))
+            ]);
+            expect(cobro.status).toBe(201);
+            for (const r of cambios) expect([200, 409]).toContain(r.status);
+            // Ningún cambio se pierde ni queda una nota que no respondió 200
+            const guardadas = cambios.filter((r) => r.status === 200).map((r) => r.body.orden.notas);
+            const notas = (await Orden.findByPk(orden.id)).notas;
+            if (guardadas.length === 0) expect(notas).toBeNull();
+            else expect(guardadas).toContain(notas);
+        }
+    });
+});
