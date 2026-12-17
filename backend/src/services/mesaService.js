@@ -101,7 +101,8 @@ async function revisarQueSePuedaDesactivar(mesa, t) {
     // ⚠ Pendiente de definir con el dueño: cuentan TODAS las reservas pendientes que todavía pueden
     // llegar (las atrasadas dentro de minutos_tolerancia y las futuras, aunque sean de otro día). Si
     // el dueño prefiere contar solo las cercanas, se cambia este filtro.
-    // Crear una reserva todavía no bloquea la mesa: una que llegue en este mismo instante se cuela (#289).
+    // Crear o mover una reserva también bloquea la mesa (#289): una que llegue en este mismo instante
+    // espera a que esta transacción termine, o esta la espera a ella y la cuenta.
     const { minutos_tolerancia: tolerancia } = await configuracionService.leer(['minutos_tolerancia'], {
         transaction: t
     });

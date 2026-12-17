@@ -169,3 +169,30 @@ describe('Concurrencia: dos reservas a la vez', () => {
         for (const mesa of mesas) expect(await Reserva.count({ where: { mesa_id: mesa.id } })).toBe(1);
     });
 });
+
+describe('Concurrencia: reservar y desactivar la mesa a la vez (#296)', () => {
+    // PUT /mesas/:id { activo: false } bloquea la mesa y cuenta sus reservas pendientes (#48); crear la
+    // reserva bloquea la misma mesa. Gana uno y el otro responde 409: o la reserva ve la mesa apagada, o
+    // la desactivación ve la reserva. Sin el bloqueo al reservar, las dos terminan bien ([200, 201]).
+    test('nunca terminan bien las dos', async () => {
+        const admin = await comoRol('ADMIN');
+        const rondas = 8;
+        const mesas = [];
+        for (let n = 0; n < rondas; n++) mesas.push(await mesaLibre());
+
+        const estados = await repetirCarrera(rondas, (n) => [
+            admin.put(`/mesas/${mesas[n - 1].id}`).send({ activo: false }),
+            reservar(mesas[n - 1])
+        ]);
+        for (const ronda of estados)
+            expect([
+                [201, 409],
+                [200, 409]
+            ]).toContainEqual(ronda);
+        for (const mesa of mesas) {
+            const desactivada = !(await Mesa.findByPk(mesa.id)).activo;
+            const reservas = await Reserva.count({ where: { mesa_id: mesa.id, estado: 'PENDIENTE' } });
+            expect(desactivada && reservas > 0).toBe(false);
+        }
+    });
+});
