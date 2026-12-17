@@ -22,6 +22,17 @@ export const categoriasDelTipo = (categorias, esJuego) => {
     return categorias.filter((c) => c.tipo === tipo);
 };
 
+// ¿Se ofrece "Crear categoría" para lo escrito? Sí si hay texto y ninguna categoría del MISMO tipo tiene ese
+// nombre (sin distinguir mayúsculas ni espacios de los bordes, como el índice único del backend, #274).
+// Un nombre que solo existe en el otro tipo sí se puede crear.
+export const puedeCrearCategoria = (categorias, esJuego, texto) => {
+    const nombre = String(texto ?? '')
+        .trim()
+        .toLowerCase();
+    if (!nombre) return false;
+    return !categoriasDelTipo(categorias, esJuego).some((c) => c.nombre.trim().toLowerCase() === nombre);
+};
+
 // Al pasar de producto a juego (o al revés) las etiquetas ya elegidas dejan de valer: se quitan las de otro tipo.
 export const etiquetasDelTipo = (seleccionadas, esJuego) => {
     const tipo = tipoDeCategoria(esJuego);

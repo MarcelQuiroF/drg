@@ -5,6 +5,7 @@ import {
     DIFICULTADES,
     tipoDeCategoria,
     categoriasDelTipo,
+    puedeCrearCategoria,
     etiquetasDelTipo,
     camposNuevosDeJuego,
     camposNuevosDeProducto,
@@ -94,11 +95,12 @@ const setupEventListeners = () => {
     document.getElementById('btn-tamano-guardar')?.addEventListener('click', guardarTamano);
     document.getElementById('btn-tamano-cancelar')?.addEventListener('click', () => limpiarFormularioTamano());
 
+    document.getElementById('category-tags')?.addEventListener('click', alClickEnEtiquetas);
+
     const categorySearchInput = document.getElementById('category-search-input');
     if (categorySearchInput) {
         categorySearchInput.oninput = (e) => {
-            const term = e.target.value.toLowerCase();
-            renderCategoryResults(term);
+            renderCategoryResults(e.target.value);
         };
     }
 
@@ -259,7 +261,9 @@ const renderInventory = () => {
     });
 };
 
-const renderCategoryResults = (term) => {
+// El texto llega tal cual lo escribió la persona: se compara en minúsculas, pero "Crear" usa su ortografía
+const renderCategoryResults = (texto) => {
+    const term = texto.toLowerCase();
     const resultsDiv = document.getElementById('category-results');
     if (!resultsDiv) return;
     if (!term) {
@@ -273,8 +277,9 @@ const renderCategoryResults = (term) => {
         (c) => c.nombre.toLowerCase().includes(term) && !selectedCategories.find((sel) => sel.id === c.id)
     );
     // Si lo escrito no existe todavía, se ofrece crearla con el tipo del formulario (#220)
-    const existe = allCategories.some((c) => c.nombre.trim().toLowerCase() === term.trim());
-    const nombreNuevo = term.trim();
+    // Una misma palabra puede ser género de juegos y categoría de productos: solo cuenta el tipo del formulario (#274)
+    const nombreNuevo = texto.trim();
+    const puedeCrear = puedeCrearCategoria(allCategories, esJuego, nombreNuevo);
 
     const opcionesHTML = filtered
         .map((c) => {
@@ -282,10 +287,9 @@ const renderCategoryResults = (term) => {
             return `<div class="category-option" data-id="${Number(c.id)}" data-nombre="${escaparHTML(c.nombre)}" data-tipo="${escaparHTML(c.tipo)}">${escaparHTML(c.nombre)} ${editarHTML}</div>`;
         })
         .join('');
-    const crearHTML =
-        nombreNuevo && !existe
-            ? `<div class="category-option" data-crear="${escaparHTML(nombreNuevo)}"><i class="fa-solid fa-plus"></i> Crear categoría "${escaparHTML(nombreNuevo)}"</div>`
-            : '';
+    const crearHTML = puedeCrear
+        ? `<div class="category-option" data-crear="${escaparHTML(nombreNuevo)}"><i class="fa-solid fa-plus"></i> Crear categoría "${escaparHTML(nombreNuevo)}"</div>`
+        : '';
     resultsDiv.innerHTML = opcionesHTML + crearHTML || '<div class="category-option">No hay resultados</div>';
 
     resultsDiv.querySelectorAll('.category-option').forEach((opt) => {
@@ -342,6 +346,9 @@ async function editarCategoria(id) {
         const datos = await res.json();
         if (!res.ok) throw new Error(datos.message || 'No se pudo editar la categoría.');
         categoria.nombre = datos.nombre;
+        // Los ítems de la pantalla traen su propia copia de las categorías: se vuelve a pedir el inventario
+        // para que no muestren el nombre viejo hasta recargar.
+        await loadInventory();
         selectedCategories = selectedCategories.map((c) => (c.id === id ? categoria : c));
         renderTags();
         document.getElementById('category-search-input').value = '';
@@ -380,13 +387,14 @@ const renderTags = () => {
     }
 };
 
-// Un solo oyente para todos los "x" de las etiquetas: la CSP no deja manejadores onclick="…" en el HTML (#179)
-document.getElementById('category-tags')?.addEventListener('click', (evento) => {
+// Un solo oyente para el lápiz y la "x" de las etiquetas: la CSP no deja manejadores onclick="…" en el HTML (#179).
+// Se pone al cargar la pantalla (no al importar el módulo), cuando el HTML de las etiquetas ya existe (#276).
+const alClickEnEtiquetas = (evento) => {
     const editar = evento.target.closest('[data-editar-categoria]');
     if (editar) return editarCategoria(Number(editar.dataset.editarCategoria));
     const quitar = evento.target.closest('[data-quitar-categoria]');
     if (quitar) removeCategoryTag(Number(quitar.dataset.quitarCategoria));
-});
+};
 
 const openModal = (item = null) => {
     EDIT_ID = item ? item.id : null;

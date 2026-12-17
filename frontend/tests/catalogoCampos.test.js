@@ -5,6 +5,7 @@ import {
     DIFICULTADES,
     tipoDeCategoria,
     categoriasDelTipo,
+    puedeCrearCategoria,
     etiquetasDelTipo,
     enteroOpcional,
     textoOpcional,
@@ -90,4 +91,16 @@ test('errorDeDescripcion avisa solo si pasa de 1000 caracteres', () => {
     assert.equal(errorDeDescripcion('a'.repeat(1000)), null);
     assert.match(errorDeDescripcion('a'.repeat(1001)), /1000/);
     assert.equal(errorDeDescripcion(''), null);
+});
+
+test('"crear" se ofrece si el nombre no existe en el tipo del formulario, aunque exista en el otro', () => {
+    const lista = [
+        { id: 1, nombre: 'Clásicos', tipo: 'PRODUCTO' },
+        { id: 2, nombre: 'Estrategia', tipo: 'JUEGO' }
+    ];
+    assert.equal(puedeCrearCategoria(lista, true, 'Clásicos'), true);
+    assert.equal(puedeCrearCategoria(lista, false, 'Clásicos'), false);
+    assert.equal(puedeCrearCategoria(lista, false, '  clásicos '), false);
+    assert.equal(puedeCrearCategoria(lista, true, 'Estrategia'), false);
+    assert.equal(puedeCrearCategoria(lista, true, '   '), false);
 });
