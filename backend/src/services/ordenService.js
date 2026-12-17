@@ -357,7 +357,7 @@ async function aplicarDescuento(ordenId, datos) {
 
 async function crearDescuento(
     ordenId,
-    { motivo, valor, item, empleadoId, confirmar, clave, huella, revisar, canje },
+    { motivo, valor, item, empleadoId, confirmar, clave, huella, revisar, canje, fecha },
     t
 ) {
     // El descuento por porcentaje se calcula sobre el subtotal: con la orden bloqueada, incluye
@@ -470,7 +470,9 @@ async function crearDescuento(
             contenedor_producto_id: item?.tipo === 'producto' ? item.id : null,
             contenedor_juego_id: item?.tipo === 'juego' ? item.id : null,
             clave: clave ?? null,
-            huella: huella ?? null
+            huella: huella ?? null,
+            // #288: un descuento hecho sin internet lleva la hora en que pasó (ADR-016, decisión 4)
+            ...(fecha ? { createdAt: fecha } : {})
         },
         { transaction: t }
     );
@@ -573,48 +575,52 @@ async function removerDescuento(ordenId, descuentoId, empleado = {}) {
 
     return await sequelize.transaction(async (t) => {
         const orden = await bloquearOrden(ordenId, t);
-
-        const vinculo = await OrdenDescuento.findOne({
-            where: { orden_id: orden.id, descuento_id: id },
-            transaction: t
-        });
-        const descuento = vinculo ? await Descuento.findByPk(id, { transaction: t }) : null;
-        if (!descuento) throw errorConEstado(404, 'El descuento no existe en esta orden o ya se quitó.');
-
-        // #248 (D3): quitar el descuento propio de una línea con unidades pagadas cambiaría lo que debía
-        // pagar alguien que ya pagó
-        const Modelo = descuento.contenedor_producto_id
-            ? ContenedorProducto
-            : descuento.contenedor_juego_id
-              ? ContenedorJuego
-              : null;
-        if (Modelo) {
-            const linea = await Modelo.findByPk(descuento.contenedor_producto_id ?? descuento.contenedor_juego_id, {
-                transaction: t
-            });
-            const pagadas = linea ? await unidadesPagadas(linea, t) : 0;
-            if (pagadas > 0) {
-                throw errorConCodigo(
-                    409,
-                    `Ya se cobraron ${pagadas} unidad(es) del ítem de este descuento: anule ese cobro antes de quitarlo.`,
-                    'ITEM_PAGADO',
-                    { pagadas }
-                );
-            }
-        }
-
-        if ((await puntosService.descuentosConCanje([descuento.id], t)).length > 0) {
-            exigirPermisoDeCanje(empleado, 'Ese descuento es un canje de Dragomonedas');
-            await puntosService.devolverCanjes([descuento.id], empleado.id ?? null, t);
-        }
-
-        await OrdenDescuento.destroy({ where: { orden_id: orden.id, descuento_id: id }, transaction: t });
-        await descuento.destroy({ transaction: t });
-
-        await actualizarTotalOrden(orden.id, t);
-
+        await quitarDescuentoDeOrden(orden, id, empleado, t);
         return true;
     });
+}
+
+// Quita el descuento `id` de una orden ya bloqueada por quien llama. La usan DELETE
+// /ordenes/:ordenId/descuento/:descuentoId y la subida de la cola sin internet (#288).
+async function quitarDescuentoDeOrden(orden, id, empleado, t) {
+    const vinculo = await OrdenDescuento.findOne({
+        where: { orden_id: orden.id, descuento_id: id },
+        transaction: t
+    });
+    const descuento = vinculo ? await Descuento.findByPk(id, { transaction: t }) : null;
+    if (!descuento) throw errorConEstado(404, 'El descuento no existe en esta orden o ya se quitó.');
+
+    // #248 (D3): quitar el descuento propio de una línea con unidades pagadas cambiaría lo que debía
+    // pagar alguien que ya pagó
+    const Modelo = descuento.contenedor_producto_id
+        ? ContenedorProducto
+        : descuento.contenedor_juego_id
+          ? ContenedorJuego
+          : null;
+    if (Modelo) {
+        const linea = await Modelo.findByPk(descuento.contenedor_producto_id ?? descuento.contenedor_juego_id, {
+            transaction: t
+        });
+        const pagadas = linea ? await unidadesPagadas(linea, t) : 0;
+        if (pagadas > 0) {
+            throw errorConCodigo(
+                409,
+                `Ya se cobraron ${pagadas} unidad(es) del ítem de este descuento: anule ese cobro antes de quitarlo.`,
+                'ITEM_PAGADO',
+                { pagadas }
+            );
+        }
+    }
+
+    if ((await puntosService.descuentosConCanje([descuento.id], t)).length > 0) {
+        exigirPermisoDeCanje(empleado, 'Ese descuento es un canje de Dragomonedas');
+        await puntosService.devolverCanjes([descuento.id], empleado.id ?? null, t);
+    }
+
+    await OrdenDescuento.destroy({ where: { orden_id: orden.id, descuento_id: id }, transaction: t });
+    await descuento.destroy({ transaction: t });
+
+    await actualizarTotalOrden(orden.id, t);
 }
 
 // Todas las consultas usan la transacción de crearOrden: si una pidiera otra conexión al pool
@@ -757,5 +763,10 @@ module.exports = {
     removerDescuento,
     registrarLlegadaAutomatica,
     actualizarNotasDeOrden,
-    moverOrden
+    moverOrden,
+    // Para la subida de la cola sin internet (#288): las mismas reglas, con la transacción de afuera
+    leerDescuento,
+    huellaDeDescuento: huellaDe,
+    crearDescuento,
+    quitarDescuentoDeOrden
 };

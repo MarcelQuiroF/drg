@@ -152,6 +152,7 @@ La columna **Permiso** dice qué permiso pide la ruta (ver el catálogo): `🌐 
 |--------|------|---------|:-----:|:------:|:------:|:------:|:---------:|-------|
 | GET | `/salud` | 🌐 público | 🌐 | 🌐 | 🌐 | 🌐 | 🌐 | Sonda del servidor y la base (#281) |
 | GET | `/sin-conexion/foto` | `sin_conexion.usar` | ✅ | ✅ | ✅ | ❌ | ❌ | Fuera del alcance `pedidos` (#281) |
+| POST | `/sin-conexion/lotes` | `sin_conexion.usar` | ✅ | ✅ | ✅ | ❌ | ❌ | Subir la cola de lo hecho sin internet; fuera del alcance `pedidos` (#288) |
 
 ### Espacio (pisos y mesas)
 

@@ -46,4 +46,11 @@ function diasDelRango(inicio, fin) {
     return Math.round((Date.parse(`${fin}T00:00:00Z`) - Date.parse(`${inicio}T00:00:00Z`)) / UN_DIA) + 1;
 }
 
-module.exports = { ZONA_HORARIA, fechaLocal, inicioDelDia, finDelDia, diasDelRango };
+// 'HH:MM:SS' de la hora local de esa fecha: para las columnas TIME (hora_inicio de un préstamo) cuando
+// la hora viene de afuera, como la de una operación hecha sin internet (#288)
+function horaLocalDe(fecha) {
+    const d = new Date(fecha);
+    return `${dosDigitos(d.getHours())}:${dosDigitos(d.getMinutes())}:${dosDigitos(d.getSeconds())}`;
+}
+
+module.exports = { ZONA_HORARIA, fechaLocal, horaLocalDe, inicioDelDia, finDelDia, diasDelRango };

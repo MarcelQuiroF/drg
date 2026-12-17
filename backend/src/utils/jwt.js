@@ -18,7 +18,21 @@ function verifyToken(token) {
     }
 }
 
+// #288 (ADR-016, decisión 9): el lote de la cola sin internet trae la sesión que estaba abierta en la caja
+// durante el corte, solo para saber a nombre de quién queda lo hecho. Se verifica la firma (que la emitió
+// este servidor y nadie la cambió), aunque haya vencido: el corte puede durar más que la sesión. NUNCA se
+// usa para autorizar: quien sube el lote necesita su propia sesión vigente.
+function firmanteDeSesion(token) {
+    if (typeof token !== 'string' || token.length === 0) return null;
+    try {
+        return jwt.verify(token, JWT_SECRET, { ignoreExpiration: true });
+    } catch {
+        return null;
+    }
+}
+
 module.exports = {
     generateToken,
-    verifyToken
+    verifyToken,
+    firmanteDeSesion
 };
