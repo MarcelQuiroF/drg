@@ -281,6 +281,7 @@ const openStatusModal = (item, type) => {
     msg.innerHTML = `¿Deseas <strong>${escaparHTML(nextStatus ? 'activar' : 'desactivar')}</strong> el ${escaparHTML(type)} <br> "<strong>${escaparHTML(item.nombre)}</strong>"?`;
 
     btnConfirm.className = 'btn-primary ' + (nextStatus ? 'confirm-activar' : 'confirm-desactivar');
+    document.getElementById('status-modal-error').className = 'error-text-hidden';
     btnConfirm.textContent = nextStatus ? `Activar ${type}` : `Desactivar ${type}`;
 
     document.getElementById('status-modal').className = 'custom-modal-visible';
@@ -293,6 +294,8 @@ const handleConfirmToggle = async () => {
     const endpoint =
         ITEM_PARA_TOGGLE.type === 'piso' ? `/pisos/${ITEM_PARA_TOGGLE.id}` : `/mesas/${ITEM_PARA_TOGGLE.id}`;
 
+    const errorEl = document.getElementById('status-modal-error');
+    errorEl.className = 'error-text-hidden';
     try {
         const res = await authFetch(endpoint, {
             method: 'PUT',
@@ -301,9 +304,16 @@ const handleConfirmToggle = async () => {
         if (res.ok) {
             closeAllModals();
             await loadData();
+        } else {
+            // #48: el servidor explica por qué no (orden abierta, reservas, mesas activas, piso apagado)
+            const err = await res.json().catch(() => ({}));
+            errorEl.textContent = err.message || 'No se pudo cambiar el estado.';
+            errorEl.className = 'error-text-visible';
         }
     } catch (e) {
         console.error(e);
+        errorEl.textContent = 'Error de conexión.';
+        errorEl.className = 'error-text-visible';
     }
 };
 
