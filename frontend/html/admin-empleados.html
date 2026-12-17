@@ -62,7 +62,7 @@
                         <i class='fa-solid fa-calendar-days'></i> Asignar Horario
                     </button>
                     
-                    <div class="schedule-summary-title">Horarios de Entrada:</div>
+                    <div class="schedule-summary-title">Horarios:</div>
                     <div id="employee-schedule-tags" class="tags-container">
                         </div>
                 </div>
@@ -136,7 +136,7 @@
         
         <div class="sub-modal-body-scroll">
             <p class="ayuda-modal">
-                Selecciona los días laborables e ingresa su respectiva hora de entrada:
+                Selecciona los días laborables e ingresa las horas de entrada y salida:
             </p>
             
             <div class="schedule-builder-list">
@@ -144,43 +144,50 @@
                     <label class="checkbox-container">
                         <input type="checkbox" class="chk-day"> Lunes
                     </label>
-                    <input type="time" class="time-input" disabled value="16:00">
+                    <label>Entrada <input type="time" step="1" class="time-input entrada" required disabled value="16:00"></label>
+                    <label>Salida <input type="time" step="1" class="time-input salida" required disabled></label>
                 </div>
                 <div class="schedule-row" data-day="MARTES">
                     <label class="checkbox-container">
                         <input type="checkbox" class="chk-day"> Martes
                     </label>
-                    <input type="time" class="time-input" disabled value="16:00">
+                    <label>Entrada <input type="time" step="1" class="time-input entrada" required disabled value="16:00"></label>
+                    <label>Salida <input type="time" step="1" class="time-input salida" required disabled></label>
                 </div>
                 <div class="schedule-row" data-day="MIERCOLES">
                     <label class="checkbox-container">
                         <input type="checkbox" class="chk-day"> Miércoles
                     </label>
-                    <input type="time" class="time-input" disabled value="16:00">
+                    <label>Entrada <input type="time" step="1" class="time-input entrada" required disabled value="16:00"></label>
+                    <label>Salida <input type="time" step="1" class="time-input salida" required disabled></label>
                 </div>
                 <div class="schedule-row" data-day="JUEVES">
                     <label class="checkbox-container">
                         <input type="checkbox" class="chk-day"> Jueves
                     </label>
-                    <input type="time" class="time-input" disabled value="16:00">
+                    <label>Entrada <input type="time" step="1" class="time-input entrada" required disabled value="16:00"></label>
+                    <label>Salida <input type="time" step="1" class="time-input salida" required disabled></label>
                 </div>
                 <div class="schedule-row" data-day="VIERNES">
                     <label class="checkbox-container">
                         <input type="checkbox" class="chk-day"> Viernes
                     </label>
-                    <input type="time" class="time-input" disabled value="16:00">
+                    <label>Entrada <input type="time" step="1" class="time-input entrada" required disabled value="16:00"></label>
+                    <label>Salida <input type="time" step="1" class="time-input salida" required disabled></label>
                 </div>
                 <div class="schedule-row" data-day="SABADO">
                     <label class="checkbox-container">
                         <input type="checkbox" class="chk-day"> Sábado
                     </label>
-                    <input type="time" class="time-input" disabled value="16:00">
+                    <label>Entrada <input type="time" step="1" class="time-input entrada" required disabled value="16:00"></label>
+                    <label>Salida <input type="time" step="1" class="time-input salida" required disabled></label>
                 </div>
                 <div class="schedule-row" data-day="DOMINGO">
                     <label class="checkbox-container">
                         <input type="checkbox" class="chk-day"> Domingo
                     </label>
-                    <input type="time" class="time-input" disabled value="16:00">
+                    <label>Entrada <input type="time" step="1" class="time-input entrada" required disabled value="16:00"></label>
+                    <label>Salida <input type="time" step="1" class="time-input salida" required disabled></label>
                 </div>
             </div>
         </div>

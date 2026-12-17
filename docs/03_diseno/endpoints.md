@@ -132,7 +132,7 @@ Gestión de perfiles de usuarios y personal del restaurante. Todas las rutas de 
     "ci": "1234567",
     "activo": true,
     "Horarios": [
-      { "id": 2, "dia": "LUNES", "hora_entrada": "08:00:00" }
+      { "id": 2, "dia": "LUNES", "hora_entrada": "08:00:00", "hora_salida": "16:00:00" }
     ]
   }
 ]
@@ -189,7 +189,8 @@ Gestión de perfiles de usuarios y personal del restaurante. Todas las rutas de 
 
 ```
 
-* Solo se cambian los campos que vienen en el cuerpo. Una `contrasenia` vacía no cambia la actual. Si viene `horarios`, reemplaza la agenda completa.
+* Solo se cambian los campos que vienen en el cuerpo. Una `contrasenia` vacía no cambia la actual. Si viene `horarios`, reemplaza la agenda completa. Una lista vacía quita todos los días. Las asistencias conservan la entrada original aunque se cambie o quite el día. Solo se puede registrar una llegada con el ID vigente que devuelve el listado.
+* Tanto al crear como al actualizar se puede enviar `"horarios": [{"dia":"LUNES","hora_entrada":"05:00","hora_salida":"13:00"}]`. Cada día de la semana aparece una sola vez. Ambas horas son obligatorias en formato de 24 horas (HH:MM o HH:MM:SS). Un día inválido o repetido, una hora inválida o una salida anterior o igual a la entrada devuelve **400** sin guardar cambios. Los horarios antiguos pueden tener `hora_salida: null`.
 * `rol` (si viene): `ADMIN`, `CAJERO` o `MESERO`; otro valor → **400** (#109). `activo` (si viene): `true` o `false`; otro valor → **400**.
 * `ci`, `telefono` y `correo`: los mismos formatos que al crear (#60). El `telefono` solo se revisa si cambia, para que un número guardado antes con otro formato no impida editar lo demás.
 * Desactivar a un empleado o cambiarle el rol se aplica a su sesión abierta desde su siguiente petición (#60).

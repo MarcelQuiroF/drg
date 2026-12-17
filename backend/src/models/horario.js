@@ -1,4 +1,5 @@
 'use strict';
+const { Op } = require('sequelize');
 module.exports = (sequelize, DataTypes) => {
     return sequelize.define(
         'Horario',
@@ -14,7 +15,21 @@ module.exports = (sequelize, DataTypes) => {
         },
         {
             tableName: 'horario',
-            paranoid: true
+            paranoid: true,
+            // La edición se serializa por empleado. El id mayor es la última versión de cada día.
+            scopes: {
+                vigentes: {
+                    where: {
+                        [Op.and]: {
+                            id: {
+                                [Op.in]: sequelize.literal(
+                                    '(SELECT MAX(id) FROM horario WHERE "deletedAt" IS NULL GROUP BY empleado_id, dia)'
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
     );
 };

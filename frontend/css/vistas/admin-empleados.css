@@ -65,6 +65,8 @@
 
 .schedule-row {
     display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
     justify-content: space-between;
     align-items: center;
     padding: 10px 15px;
@@ -78,6 +80,18 @@
     font-weight: 600;
     font-size: 0.95rem;
     cursor: pointer;
+}
+
+.schedule-row label:not(.checkbox-container) {
+    display: grid;
+    gap: 4px;
+    font-size: 0.85rem;
+}
+
+@media (max-width: 520px) {
+    .schedule-row .checkbox-container {
+        width: 100%;
+    }
 }
 
 .time-input {
