@@ -6,6 +6,7 @@ const { valoresDelCobro } = require('./configuracionService');
 const { errorConEstado, descuentosDeOrdenes, descuentoDeTotal, lineasDeTotal } = require('../utils/orderUtils');
 const { calcularTotales } = require('../utils/totales');
 const { aCentavos, aBs } = require('../utils/dinero');
+const { impresasPorLinea } = require('./impresionService');
 
 async function salud() {
     try {
@@ -70,6 +71,10 @@ async function ordenesAbiertas(transaction) {
         ),
         (d) => d.orden_id
     );
+    const impresas = await impresasPorLinea(
+        filas.flatMap((o) => o.ContenedorProductos.map((linea) => linea.id)),
+        transaction
+    );
     return filas.map((fila) => {
         const { Mesa, ContenedorProductos, ContenedorJuegos: juegos, Cobros, ...orden } = fila.get({ plain: true });
         const descuentos = porOrden.get(orden.id) ?? [];
@@ -78,8 +83,11 @@ async function ordenesAbiertas(transaction) {
             descuentos: descuentos.map(descuentoDeTotal)
         });
         const pagado = Cobros.flatMap((c) => c.pagos).reduce((suma, pago) => suma + aCentavos(pago.cantidad), 0);
-        // RF-15 aún no persiste las impresiones del navegador. Enviado no equivale a impreso.
-        const productos = ContenedorProductos.map((linea) => ({ ...linea, cantidad_impresa: null }));
+        // #293 (RF-15): lo impreso sale del historial de impresiones. Enviado no equivale a impreso.
+        const productos = ContenedorProductos.map((linea) => ({
+            ...linea,
+            cantidad_impresa: impresas.get(linea.id) ?? 0
+        }));
         return {
             ...orden,
             mesa_numero: Mesa?.numero ?? null,

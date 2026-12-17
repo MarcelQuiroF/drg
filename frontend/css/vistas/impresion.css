@@ -129,3 +129,54 @@
         display: none;
     }
 }
+
+/* #293 (RF-15): elegir qué imprimir, desmarcar y el historial */
+[data-vista='imprimir-comanda'] .seleccion-zona {
+    width: 300px;
+}
+[data-vista='imprimir-comanda'] .seleccion-zona h3 {
+    margin: 0 0 5px 0;
+}
+[data-vista='imprimir-comanda'] .ayuda-seleccion {
+    margin: 0 0 10px 0;
+    font-size: 0.85em;
+    color: var(--gris-texto);
+}
+[data-vista='imprimir-comanda'] .lista-seleccion,
+[data-vista='imprimir-comanda'] .lista-historial {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+[data-vista='imprimir-comanda'] .lista-seleccion li {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 4px 10px;
+    align-items: center;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--gris-19);
+}
+[data-vista='imprimir-comanda'] .lista-seleccion input {
+    width: 60px;
+}
+[data-vista='imprimir-comanda'] .estado-impresion {
+    font-size: 0.85em;
+    color: var(--gris-texto);
+}
+[data-vista='imprimir-comanda'] .btn-desmarcar {
+    padding: 2px 8px;
+    border: 1px solid var(--gris-17);
+    border-radius: 4px;
+    background: transparent;
+    cursor: pointer;
+}
+[data-vista='imprimir-comanda'] .historial-impresiones {
+    max-width: 640px;
+    margin: 0 auto 30px auto;
+    padding: 0 20px;
+}
+[data-vista='imprimir-comanda'] .lista-historial li {
+    padding: 6px 0;
+    border-bottom: 1px dashed var(--gris-17);
+    font-size: 0.9em;
+}
