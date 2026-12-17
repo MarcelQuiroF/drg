@@ -3,6 +3,7 @@
 // Catálogo (categorías, productos, juegos) y espacio (pisos, mesas), más el alta de empleados.
 // Casos F2, C1, C2, C3, T4, P1 y T16 del análisis, y el CRUD básico del ADMIN.
 const { comoRol, anonimo } = require('../soporte/api');
+const { repetirCarrera } = require('../soporte/carreras');
 const { sequelize, Producto, Juego, JuegoCategoria, TamanoJuego } = require('../../src/models');
 
 let admin;
@@ -73,18 +74,62 @@ describe('Categorías', () => {
         expect((await admin.get('/categorias')).body).toContainEqual(expect.objectContaining({ id, nombre, tipo }));
     });
 
-    test('#56 crear y editar rechazan nombres repetidos sin distinguir mayúsculas ni espacios externos', async () => {
+    test('#56 crear y editar rechazan nombres repetidos del mismo tipo sin distinguir mayúsculas ni espacios externos', async () => {
         await categoria('Especiales');
-        const otra = await categoria('Infantiles', 'JUEGO');
+        const otra = await categoria('Ofertas');
         const datos = { nombre: ' ESPECIALES ' };
-        expect((await admin.put(`/categorias/${otra.id}`).send(datos)).status).toBe(409);
+        const res = await admin.put(`/categorias/${otra.id}`).send(datos);
+        expect(res.status).toBe(409);
+        expect(res.body.message).toBe('Ya existe una categoría del mismo tipo con ese nombre.');
         expect((await admin.post('/categorias').send(datos)).status).toBe(409);
     });
 
-    test('#56 dos altas simultáneas del mismo nombre dejan una sola categoría', async () => {
-        const crear = () => admin.post('/categorias').send({ nombre: 'Simultáneas' });
-        const respuestas = await Promise.all([crear(), crear()]);
-        expect(respuestas.map((r) => r.status).sort()).toEqual([201, 409]);
+    test('#274 la misma palabra puede ser categoría de juegos y de productos', async () => {
+        const deProductos = await categoria('Clásicos');
+        const deJuegos = await categoria(' CLÁSICOS ', 'JUEGO');
+        expect(deJuegos).toMatchObject({ nombre: 'CLÁSICOS', tipo: 'JUEGO' });
+        const otraDeJuegos = await categoria('Familiares', 'JUEGO');
+        expect((await admin.put(`/categorias/${otraDeJuegos.id}`).send({ nombre: 'clásicos' })).status).toBe(409);
+        // Renombrar a un nombre que solo existe en el otro tipo sí se puede
+        const otraDeProductos = await categoria('Temporada');
+        expect((await admin.put(`/categorias/${otraDeProductos.id}`).send({ nombre: 'Familiares' })).status).toBe(200);
+        expect(deProductos.tipo).toBe('PRODUCTO');
+    });
+
+    test('#274 una categoría borrada no impide volver a usar su nombre', async () => {
+        const vieja = await categoria('Temporada de verano');
+        expect((await admin.delete(`/categorias/${vieja.id}`)).status).toBe(200);
+        await categoria('Temporada de verano');
+    });
+
+    test('#56 #274 dos altas simultáneas del mismo nombre y tipo dejan una sola categoría', async () => {
+        const rondas = 10;
+        const crear = (nombre) => admin.post('/categorias').send({ nombre, tipo: 'JUEGO' });
+        const estados = await repetirCarrera(rondas, (n) => [crear(`Simultánea ${n}`), crear(`simultánea ${n} `)]);
+        expect(estados).toEqual(Array(rondas).fill([201, 409]));
+        const [[{ filas }]] = await sequelize.query(
+            'SELECT count(*)::int AS filas FROM categoria WHERE nombre ILIKE \'simultánea %\' AND "deletedAt" IS NULL'
+        );
+        expect(filas).toBe(rondas);
+    });
+
+    test('#56 #274 renombrar y crear el mismo nombre a la vez deja una sola categoría con ese nombre', async () => {
+        const rondas = 10;
+        const existentes = [];
+        for (let n = 1; n <= rondas; n++) existentes.push(await categoria(`Por renombrar ${n}`));
+        const estados = await repetirCarrera(rondas, (n) => [
+            admin.put(`/categorias/${existentes[n - 1].id}`).send({ nombre: `Cruzada ${n}` }),
+            admin.post('/categorias').send({ nombre: `Cruzada ${n}` })
+        ]);
+        for (const par of estados)
+            expect([
+                [200, 409],
+                [201, 409]
+            ]).toContainEqual(par);
+        const [[{ filas }]] = await sequelize.query(
+            'SELECT count(*)::int AS filas FROM categoria WHERE nombre LIKE \'Cruzada %\' AND "deletedAt" IS NULL'
+        );
+        expect(filas).toBe(rondas);
     });
 
     test('#56 exige nombre y categoría existente', async () => {
@@ -314,6 +359,56 @@ describe('Pisos y mesas', () => {
         const piso = (await admin.get('/pisos')).body[0];
         const res = await admin.post('/mesas').send({ numero: 62, piso_id: piso.id });
         expect(res.status).toBe(400); // antes 500: la columna es NOT NULL y el modelo no lo validaba
+    });
+
+    describe('número de mesa único por piso (#48, #274)', () => {
+        let piso;
+        let otroPiso;
+        const mesa = (numero, pisoId = piso.id, nombre = `Mesa ${numero}`) =>
+            admin.post('/mesas').send({ nombre, numero, piso_id: pisoId });
+
+        beforeAll(async () => {
+            piso = (await admin.post('/pisos').send({ nombre: 'Mezanine', numero: 7 })).body;
+            otroPiso = (await admin.post('/pisos').send({ nombre: 'Sótano', numero: -1 })).body;
+        });
+
+        test('crear o editar con un número que ya existe en el piso responde 409', async () => {
+            expect((await mesa(701)).status).toBe(201);
+            const repetida = await mesa(701, piso.id, 'Otra 701');
+            expect(repetida.status).toBe(409);
+            expect(repetida.body.message).toBe('Ya existe una mesa con ese número en ese piso.');
+
+            const otra = (await mesa(702)).body;
+            expect((await admin.put(`/mesas/${otra.id}`).send({ numero: 701 })).status).toBe(409);
+        });
+
+        test('el mismo número en otro piso sí se puede, y mudar la mesa a un piso donde ya está, no', async () => {
+            expect((await mesa(711)).status).toBe(201);
+            const enOtroPiso = await mesa(711, otroPiso.id);
+            expect(enOtroPiso.status).toBe(201);
+            expect((await admin.put(`/mesas/${enOtroPiso.body.id}`).send({ piso_id: piso.id })).status).toBe(409);
+        });
+
+        test('una mesa desactivada conserva su número; una borrada lo libera', async () => {
+            const desactivada = (await mesa(721)).body;
+            expect((await admin.put(`/mesas/${desactivada.id}`).send({ activo: false })).status).toBe(200);
+            expect((await mesa(721)).status).toBe(409);
+
+            const borrada = (await mesa(722)).body;
+            expect((await admin.delete(`/mesas/${borrada.id}`)).status).toBe(200);
+            expect((await mesa(722)).status).toBe(201);
+        });
+
+        test('dos altas simultáneas con el mismo número dejan una sola mesa', async () => {
+            const rondas = 10;
+            const estados = await repetirCarrera(rondas, (n) => [mesa(800 + n), mesa(800 + n, piso.id, 'Gemela')]);
+            expect(estados).toEqual(Array(rondas).fill([201, 409]));
+            const [[{ filas }]] = await sequelize.query(
+                'SELECT count(*)::int AS filas FROM mesa WHERE piso_id = :piso AND numero BETWEEN 801 AND 810 AND "deletedAt" IS NULL',
+                { replacements: { piso: piso.id } }
+            );
+            expect(filas).toBe(rondas);
+        });
     });
 });
 

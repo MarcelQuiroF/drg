@@ -2,6 +2,8 @@ const { Mesa, Piso, Reserva } = require('../models');
 const configuracionService = require('./configuracionService');
 const { Op } = require('sequelize');
 
+// Un número repetido en el mismo piso lo rechaza el índice único mesa_numero_por_piso (#274): errorHandler
+// responde 409, al crear y al editar, también si dos pedidos llegan a la vez.
 async function crearMesa(datos) {
     const piso = await Piso.findByPk(datos.piso_id);
     if (!piso) throw new Error('El Piso especificado no existe.');

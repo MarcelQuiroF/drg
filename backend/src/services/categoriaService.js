@@ -1,5 +1,4 @@
-const { Op } = require('sequelize');
-const { Categoria, sequelize } = require('../models');
+const { Categoria } = require('../models');
 const { TIPOS_CATEGORIA, TIPO_CATEGORIA_POR_DEFECTO, normalizarConstante } = require('../config/catalogo');
 
 const errorDeDatos = (mensaje) => Object.assign(new Error(mensaje), { status: 400 });
@@ -11,32 +10,12 @@ function validarNombre(nombre) {
     return nombre.trim();
 }
 
-async function verificarNombre(nombre, transaction, id) {
-    const normalizado = sequelize.fn('lower', sequelize.fn('btrim', sequelize.col('nombre')));
-    const repetida = await Categoria.findOne({
-        where: {
-            [Op.and]: [sequelize.where(normalizado, nombre.toLowerCase())],
-            ...(id !== undefined && { id: { [Op.ne]: id } })
-        },
-        transaction
-    });
-    if (repetida) throw Object.assign(new Error('Ya existe una categoría con ese nombre.'), { status: 409 });
-}
-
-// Sin índice único, se serializan las escrituras antes de buscar duplicados, incluso si aún no hay filas.
-async function conBloqueoDeCategorias(operacion) {
-    return sequelize.transaction(async (transaction) => {
-        await sequelize.query('LOCK TABLE categoria IN SHARE ROW EXCLUSIVE MODE', { transaction });
-        return operacion(transaction);
-    });
-}
-
+// Un nombre repetido dentro del mismo tipo (sin distinguir mayúsculas ni espacios de los bordes) lo
+// rechaza el índice único categoria_nombre_unico, y errorHandler responde 409, también si dos pedidos
+// llegan a la vez (#56, #274). Una misma palabra sí puede ser categoría de juegos y de productos.
 async function crearCategoria({ nombre, tipo }) {
     nombre = validarNombre(nombre);
-    return conBloqueoDeCategorias(async (transaction) => {
-        await verificarNombre(nombre, transaction);
-        return Categoria.create({ nombre, tipo: tipo ?? TIPO_CATEGORIA_POR_DEFECTO }, { transaction });
-    });
+    return await Categoria.create({ nombre, tipo: tipo ?? TIPO_CATEGORIA_POR_DEFECTO });
 }
 
 // Con tipo filtra (?tipo=JUEGO para los géneros, ?tipo=PRODUCTO para el menú); sin tipo, todas
@@ -76,14 +55,12 @@ async function obtenerCategoriaPorId(id) {
     return await Categoria.findByPk(id);
 }
 
+// Solo cambia el nombre: el tipo no se edita. El nombre repetido lo rechaza el índice (409).
 async function actualizarCategoria(id, { nombre }) {
     nombre = validarNombre(nombre);
-    return conBloqueoDeCategorias(async (transaction) => {
-        const categoria = await Categoria.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
-        if (!categoria) return null;
-        await verificarNombre(nombre, transaction, categoria.id);
-        return categoria.update({ nombre }, { transaction });
-    });
+    const categoria = await Categoria.findByPk(id);
+    if (!categoria) return null;
+    return await categoria.update({ nombre });
 }
 
 async function eliminarCategoria(id) {
