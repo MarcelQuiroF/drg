@@ -1,23 +1,47 @@
+const { QueryTypes } = require('sequelize');
 const { Producto, Categoria, ProductoCategoria, sequelize } = require('../models');
 const { verificarCategorias } = require('./categoriaService');
 const { normalizarZona } = require('../config/zonasProducto');
 
+// Cómo se decide que dos productos se llaman igual (RF-34, #273): sin mayúsculas, sin tildes (también
+// la de la ñ) y sin espacios. 'Té frío', 'TE FRIO' y 'Tefrío' son el mismo nombre. Es la única
+// comparación de nombres de productos: la usan la validación y la clave del bloqueo.
 function nombreComparable(nombre) {
-    return String(nombre).replace(/\s+/gu, '').toLowerCase();
+    return String(nombre)
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/gu, '')
+        .replace(/\s+/gu, '')
+        .toLowerCase();
 }
 
-// RF-34: basta una categoría en común. Estar agotado no desactiva el producto.
-async function validarDuplicado(producto, idsCategorias, transaction, fila) {
-    if (producto.activado === false) return;
-    if (!idsCategorias) {
-        const actuales = await ProductoCategoria.findAll({
-            attributes: ['categoria_id'],
-            where: { producto_id: producto.id },
-            transaction
-        });
-        idsCategorias = actuales.map((relacion) => relacion.categoria_id);
+// Dos pedidos con la misma zona y el mismo nombre comparable dan la misma clave
+function claveBloqueo({ nombre, zona }) {
+    return `drg:producto:${normalizarZona(zona)}:${nombreComparable(nombre)}`;
+}
+
+// Bloqueo consultivo de PostgreSQL por zona + nombre (#273). Sin él, dos altas simultáneas del mismo
+// producto validan a la vez, ninguna ve a la otra (todavía no confirmó) y las dos guardan. Con él, la
+// segunda espera a que la primera termine y entonces sí la ve. No va un índice único porque la regla
+// depende de las categorías (tabla producto_categoria). El bloqueo no traba ninguna tabla, solo a quien
+// pida la misma clave, y se suelta solo al terminar la transacción. Se toman en orden de hash (lo que
+// PostgreSQL bloquea) para que dos importaciones con los mismos nombres en distinto orden no se esperen
+// una a la otra (deadlock).
+async function bloquearNombres(productos, transaction) {
+    const claves = [...new Set(productos.map(claveBloqueo))];
+    if (!claves.length) return;
+    const hashes = await sequelize.query(
+        'SELECT DISTINCT hashtext(clave) AS hash FROM unnest(ARRAY[:claves]::text[]) AS clave ORDER BY hash',
+        { replacements: { claves }, type: QueryTypes.SELECT, transaction }
+    );
+    for (const { hash } of hashes) {
+        await sequelize.query('SELECT pg_advisory_xact_lock(:hash)', { replacements: { hash }, transaction });
     }
-    if (!idsCategorias.length) return;
+}
+
+// RF-34: basta una categoría en común. Estar agotado no desactiva el producto. Quien llama ya tomó el
+// bloqueo de bloquearNombres para ese nombre y zona, en la misma transacción.
+async function validarDuplicado(producto, idsCategorias, transaction, fila) {
+    if (producto.activado === false || !idsCategorias.length) return;
 
     const candidatos = await Producto.findAll({
         attributes: ['id', 'nombre'],
@@ -34,13 +58,24 @@ async function validarDuplicado(producto, idsCategorias, transaction, fila) {
     }
 }
 
+// Al editar se valida solo si el cambio puede crear un duplicado nuevo (#273): sigue activo y se
+// reactivó, cambió el nombre comparable o la zona, o ganó una categoría. Así, cambiar solo el precio o
+// la imagen de un duplicado que ya estaba en la base no responde 409.
+function puedeDuplicar(antes, producto, categoriasAntes, idsCategorias) {
+    if (producto.activado === false) return false;
+    return (
+        antes.activado === false ||
+        nombreComparable(antes.nombre) !== nombreComparable(producto.nombre) ||
+        antes.zona !== producto.zona ||
+        idsCategorias.some((id) => !categoriasAntes.includes(id))
+    );
+}
+
 // Las categorías van con su tipo (#216): el panel y la landing las separan en géneros y menú
 const conCategorias = { model: Categoria, attributes: ['id', 'nombre', 'tipo'], through: { attributes: [] } };
 
-// Solo categorías de tipo PRODUCTO (#216): una de juegos responde 400
-async function guardarCategorias(productoId, idsCategorias, transaction) {
-    const ids = await verificarCategorias(idsCategorias, 'PRODUCTO', transaction);
-
+// Recibe ids ya revisados por verificarCategorias (existen y son de tipo PRODUCTO, #216)
+async function guardarCategorias(productoId, ids, transaction) {
     const relaciones = ids.map((categoriaId) => ({
         producto_id: productoId,
         categoria_id: categoriaId
@@ -51,9 +86,12 @@ async function guardarCategorias(productoId, idsCategorias, transaction) {
 // Producto y categorías se guardan juntos: si algo falla no queda un producto a medias (#78)
 async function crearProducto(datos, idsCategorias = []) {
     const nuevoProducto = await sequelize.transaction(async (t) => {
+        // Solo categorías de tipo PRODUCTO (#216): una de juegos responde 400
+        const ids = await verificarCategorias(idsCategorias || [], 'PRODUCTO', t);
+        await bloquearNombres([datos], t);
         const producto = await Producto.create(datos, { transaction: t });
-        await validarDuplicado(producto, idsCategorias || [], t);
-        if (idsCategorias) await guardarCategorias(producto.id, idsCategorias, t);
+        await validarDuplicado(producto, ids, t);
+        await guardarCategorias(producto.id, ids, t);
         return producto;
     });
 
@@ -87,16 +125,32 @@ async function actualizarProducto(id, datos, idsCategorias) {
         const producto = await Producto.findByPk(id, { transaction: t, lock: t.LOCK.UPDATE });
         if (!producto) return null;
 
+        const ids = idsCategorias ? await verificarCategorias(idsCategorias, 'PRODUCTO', t) : null;
+        const antes = { nombre: producto.nombre, zona: producto.zona, activado: producto.activado };
+        const categoriasAntes = (
+            await ProductoCategoria.findAll({
+                attributes: ['categoria_id'],
+                where: { producto_id: id },
+                transaction: t
+            })
+        ).map((relacion) => relacion.categoria_id);
+
         const cambios = {};
         for (const campo of ['nombre', 'zona', 'precio', 'imagen', 'descripcion', 'activado']) {
             if (datos[campo] !== undefined) cambios[campo] = datos[campo];
         }
         await producto.update(cambios, { transaction: t });
-        await validarDuplicado(producto, idsCategorias, t);
 
-        if (idsCategorias) {
+        // Sin categorías en el cuerpo, se comparan las actuales
+        const categoriasDespues = ids ?? categoriasAntes;
+        if (puedeDuplicar(antes, producto, categoriasAntes, categoriasDespues)) {
+            await bloquearNombres([producto], t);
+            await validarDuplicado(producto, categoriasDespues, t);
+        }
+
+        if (ids) {
             await ProductoCategoria.destroy({ where: { producto_id: id }, transaction: t });
-            await guardarCategorias(id, idsCategorias, t);
+            await guardarCategorias(id, ids, t);
         }
         return producto;
     });
@@ -119,6 +173,7 @@ async function fijarDisponibilidad(id, disponible) {
 }
 
 module.exports = {
+    bloquearNombres,
     validarDuplicado,
     crearProducto,
     listarProductos,
