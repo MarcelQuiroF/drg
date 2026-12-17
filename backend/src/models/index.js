@@ -166,6 +166,11 @@ db.Descuento.hasOne(db.OperacionPuntos, { as: 'canje', foreignKey: 'descuento_id
 // Modo sin internet (#288, ADR-016): cada subida de la cola y sus operaciones
 db.LoteSinConexion.hasMany(db.OperacionSinConexion, { as: 'operaciones', foreignKey: 'lote_id' });
 db.OperacionSinConexion.belongsTo(db.LoteSinConexion, { as: 'lote', foreignKey: 'lote_id' });
+// La revisión (#298): de qué día es el lote, quién tenía la sesión, quién lo subió y quién resolvió
+db.LoteSinConexion.belongsTo(db.Jornada, { foreignKey: 'jornada_id' });
+db.LoteSinConexion.belongsTo(db.Empleado, { as: 'sesion', foreignKey: 'sesion_empleado_id' });
+db.LoteSinConexion.belongsTo(db.Empleado, { as: 'subidor', foreignKey: 'subido_por' });
+db.OperacionSinConexion.belongsTo(db.Empleado, { as: 'resolvedor', foreignKey: 'resuelta_por' });
 
 db.Cliente.hasMany(db.ContenedorTransaccion, { foreignKey: 'cliente_id' });
 db.ContenedorTransaccion.belongsTo(db.Cliente, { foreignKey: 'cliente_id' });

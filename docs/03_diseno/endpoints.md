@@ -37,7 +37,7 @@ Desde #26 las rutas protegidas distinguen dos errores, para que el frontend web 
 
 ---
 
-## Modo sin internet (#281, #288, ADR-016)
+## Modo sin internet (#281, #288, #298, ADR-016)
 
 Todas las respuestas llevan `Cache-Control: no-store` para que el navegador consulte al servidor en cada petición.
 
@@ -61,7 +61,7 @@ Requiere `sin_conexion.usar` (ADMIN, CAJERO y MESERO en la web). **401** sin ses
 
 La caja sube la cola de lo que hizo sin internet (ADR-016, decisiones 7 a 11). Requiere `sin_conexion.usar` (ADMIN, CAJERO y MESERO en la web): **401** sin sesión válida (la caja vuelve a iniciar sesión y sube; lo hecho sigue a nombre de quien estaba) y **403** sin permiso o con alcance `pedidos`.
 
-**Hechos, no órdenes.** La caja cuenta lo que ya pasó. Lo que no se puede aplicar no se descarta ni se cambia: queda guardado como **conflicto**, con su motivo, para la revisión (tanda 3); lo que se aplica pero no cuadra deja un **aviso**.
+**Hechos, no órdenes.** La caja cuenta lo que ya pasó. Lo que no se puede aplicar no se descarta ni se cambia: queda guardado como **conflicto**, con su motivo, para la [revisión](#revisión-de-conflictos-y-avisos-298) (#298); lo que se aplica pero no cuadra deja un **aviso**.
 
 **Cuerpo:**
 
@@ -103,7 +103,7 @@ La caja sube la cola de lo que hizo sin internet (ADR-016, decisiones 7 a 11). R
 **Cómo se aplica:**
 
 * **Idempotente.** Cada operación ya guardada (aplicada o en conflicto) no se vuelve a aplicar: responde con lo que se guardó y `"repetida": true`. El mismo lote otra vez responde `"repetido": true`. Se puede reintentar cuantas veces haga falta, también partido en otros lotes. Una `clave` de lote o de operación ya usada para otro contenido responde **409 `CLAVE_USADA`** (`operacion`: su posición) y **no aplica nada** del lote. Dos subidas a la vez del mismo lote aplican una sola vez.
-* **Orden por orden, todo o nada.** Las operaciones se agrupan por orden y cada orden se aplica en una transacción, en el orden de la cola, con los bloqueos de siempre (jornada → orden, o jornada → mesa si la orden es nueva). Si una operación no se puede aplicar, no se aplica ninguna de esa orden: la que falló queda en conflicto con su motivo y las demás con `ORDEN_EN_CONFLICTO`. Las otras órdenes del lote siguen. Las operaciones que lleguen después para una orden en conflicto también quedan en conflicto (`ORDEN_EN_CONFLICTO`) hasta que se resuelva.
+* **Orden por orden, todo o nada.** Las operaciones se agrupan por orden y cada orden se aplica en una transacción, en el orden de la cola, con los bloqueos de siempre (jornada → orden, o jornada → mesa si la orden es nueva). Si una operación no se puede aplicar, no se aplica ninguna de esa orden: la que falló queda en conflicto con su motivo y las demás con `ORDEN_EN_CONFLICTO`. Las otras órdenes del lote siguen. Las operaciones que lleguen después para una orden en conflicto también quedan en conflicto (`ORDEN_EN_CONFLICTO`) hasta que el administrador resuelva los conflictos de esa orden en la revisión; lo que llegue después de eso se aplica. Un conflicto se guarda con el día bloqueado: si el día se cerró entre que se evaluó la orden y se guardó el conflicto, la orden se vuelve a evaluar y queda `DIA_CERRADO` (#298).
 * **La hora** de cada cosa (abrir, pedir, prestar, descontar, cobrar, `cobrada_en`) es `ocurrio_en`, acotada entre la apertura del día y la hora del servidor; si se corrige más de 5 minutos (margen técnico), aviso `HORA_CORREGIDA`.
 * **El precio** de cada línea es el de la foto (el que se le dijo al cliente). Si no coincide con el catálogo de ahora, aviso `PRECIO_DISTINTO`; si el producto o juego se agotó o desactivó, aviso `PRODUCTO_NO_DISPONIBLE` o `JUEGO_NO_DISPONIBLE`.
 * **La mesa.** Una orden abierta y cobrada entera sin internet se crea ya cobrada, sin ocupar la mesa ni pedir que esté libre (decisión 9). Si quedó abierta, ocupa su mesa; si la mesa se ocupó en el servidor durante el corte, conflicto `MESA_OCUPADA`. ⚠ La llegada de una reserva no se marca sola desde el modo sin internet.
@@ -127,6 +127,55 @@ La caja sube la cola de lo que hizo sin internet (ADR-016, decisiones 7 a 11). R
 **Avisos** (se aplica igual): `PRECIO_DISTINTO`, `PRODUCTO_NO_DISPONIBLE`, `JUEGO_NO_DISPONIBLE`, `MESA_DESACTIVADA`, `HORA_CORREGIDA`, `CAMBIO_DURANTE_EL_CORTE` (otro dispositivo agregó, quitó, descontó o cobró algo en la orden después de la foto) y `QUEDO_SALDO` (la caja la cerró, con `cierra` o `CERRAR_SIN_PAGO`, y en el servidor quedó saldo: la orden sigue abierta con lo que falta).
 
 **Errores** (no se aplica nada): **400** `LOTE_INVALIDO` (con `operacion` si es de una operación) o `SESION_INVALIDA` (firma que no es del servidor, sesión de la PWA, empleado sin `sin_conexion.usar`); **409** `CLAVE_USADA`.
+
+### Revisión de conflictos y avisos (#298)
+
+Lo que la caja subió y no se pudo aplicar (`CONFLICTO`) o se aplicó con avisos lo revisa el administrador (ADR-016, decisiones 11 y 16). Las dos rutas requieren `sin_conexion.resolver` (solo ADMIN, RN-17): **401** sin sesión válida y **403** sin permiso.
+
+**Resolver** es: corregir en la caja de siempre lo que haga falta (cobrar, quitar, descontar, abrir la orden en otra mesa) y dejar una nota con lo que se hizo. Un conflicto pasa a `DESCARTADA` (el sistema no lo aplica); una operación aplicada con avisos sigue `APLICADA` y queda revisada. Las dos guardan `resuelta_por`, `resuelta_en` y `nota_resolucion`. Nada se borra. Reintentar una orden desde la revisión y aplicarla en otra mesa quedan para otra issue.
+
+#### GET `/api/v1/sin-conexion/revision`
+
+* **Query:** `estado` = `pendientes` (por defecto: los conflictos y las operaciones aplicadas con avisos sin revisar) o `resueltas` (lo ya resuelto, lo más reciente primero). Otro valor: **400**. Hasta 500 operaciones (límite técnico; `hay_mas` avisa si hay más).
+* **Respuesta (200 OK):**
+
+```json
+{
+  "estado": "pendientes",
+  "jornada_abierta": { "id": 12, "fecha": "2026-12-17" },
+  "pendientes": { "conflictos": 2, "avisos": 1 },
+  "hay_mas": false,
+  "ordenes": [
+    {
+      "orden": "c9…", "orden_id": null, "mesa": { "id": 3, "nombre": "Mesa 3", "numero": 3 },
+      "conflictos": 2, "bloquea_cierre": true,
+      "operaciones": [
+        { "id": 41, "clave": "a1…", "tipo": "ABRIR_ORDEN", "estado": "CONFLICTO", "motivo": "MESA_OCUPADA",
+          "mensaje": "La mesa se ocupó en el servidor durante el corte.", "avisos": [],
+          "datos": { "mesa_id": 3, "modo_juegos": "TAMANO", "precio_entrada": null }, "resultado": null,
+          "ocurrio_en": "2026-12-17T23:05:10.000Z", "aplicada_con_hora": null, "bloquea_cierre": true,
+          "lote": { "id": 4, "dispositivo": "Caja", "subido_en": "…", "jornada": { "id": 12, "fecha": "2026-12-17" },
+                    "sesion": { "id": 3, "nombre": "…" }, "subido_por": { "id": 2, "nombre": "…" } },
+          "resuelta_por": null, "resuelta_en": null, "nota_resolucion": null }
+      ]
+    }
+  ],
+  "nombres": { "productos": { "7": "Café" }, "juegos": {} }
+}
+```
+
+* Las operaciones van **agrupadas por orden** (`orden` es la orden como la nombró la caja: el id del servidor o el UUID de una orden abierta sin internet), porque una orden se aplica entera o nada. En `pendientes`, primero las órdenes que no dejan cerrar el día, después los demás conflictos y al final las que solo tienen avisos.
+* `datos` es lo que mandó la caja, ya validado: los precios y montos van en **centavos**. `nombres` trae el nombre de los productos y juegos de esos datos.
+* `bloquea_cierre`: el conflicto es de un lote de la jornada abierta, así que no deja cerrar el día. Un conflicto de un lote de otro día (por ejemplo `DIA_DISTINTO`) se ve y se resuelve igual, pero no bloquea el cierre del día abierto.
+* `pendientes` cuenta todo lo pendiente, aunque la lista se corte.
+
+#### POST `/api/v1/sin-conexion/revision/resolver`
+
+* **Cuerpo:** `{ "operaciones": [41, 42], "nota": "La mesa 3 estaba ocupada: se cobró en la orden 120 desde la caja." }`. De 1 a 200 ids (límite técnico). La nota es obligatoria, de hasta 255 caracteres (se quitan los espacios de los lados). La pantalla manda las operaciones pendientes de una orden juntas.
+* **Todo o nada:** si una operación no se puede resolver, no se resuelve ninguna.
+* **Respuesta (200 OK):** `{ "resueltas": 2 }`.
+* **Errores:** **400** sin operaciones, con ids inválidos o sin nota; **404** `NO_EXISTE` (`operaciones`: los ids que no existen); **409** `YA_RESUELTA` (`operaciones`: las que ya se resolvieron; dos administradores a la vez: el segundo recibe 409 y no pisa la nota del primero) o `SIN_NADA_QUE_REVISAR` (una operación aplicada sin avisos).
+* Después de resolver los conflictos de una orden, una subida siguiente de esa orden ya no queda en `ORDEN_EN_CONFLICTO`: se aplica con las reglas de siempre.
 
 ## 1. Módulo de Autenticación (`/api/v1/auth`)
 
@@ -2317,6 +2366,15 @@ El día de trabajo (jornada) se abre, se cierra y se reabre en el servidor (#34,
 * **Volver a cerrar un día reabierto** (#35) es la misma ruta: el resumen se calcula otra vez desde la primera apertura, así que incluye lo de antes y lo de después de la reapertura. El resumen anterior queda en la reapertura (`resumen_anterior`).
 * **Errores:**
   * `400` y `403`: como al abrir.
+  * `409` `CONFLICTOS_SIN_RESOLVER` (#298, ADR-016 decisión 15): hay operaciones del modo sin internet en conflicto en lotes de este día. Se resuelven en la [revisión](#revisión-de-conflictos-y-avisos-298) antes de cerrar. Se comprueba antes que las órdenes abiertas:
+    ```json
+    {
+      "message": "No se puede cerrar el día: hay 2 operación(es) del modo sin internet en conflicto (1 orden(es)). El administrador las resuelve en Administración → Sin internet.",
+      "codigo": "CONFLICTOS_SIN_RESOLVER",
+      "conflictos": 2,
+      "ordenesEnConflicto": [{ "orden": "c9…", "orden_id": null }]
+    }
+    ```
   * `409`: no hay un día abierto, o hay órdenes abiertas. En ese caso la respuesta trae la lista:
     ```json
     {

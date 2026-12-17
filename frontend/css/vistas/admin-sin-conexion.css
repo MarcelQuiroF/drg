@@ -1,0 +1,127 @@
+/* Revisión del modo sin internet (#298) */
+.barra-sin-conexion {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.barra-sin-conexion label {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.barra-sin-conexion select {
+    padding: 8px 10px;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    font-size: 0.95rem;
+}
+
+.resumen-sin-conexion {
+    font-weight: 600;
+    margin: 0 0 6px;
+}
+
+.ayuda-sin-conexion {
+    color: var(--color-text-secondary);
+    font-size: 0.9rem;
+    margin: 0 0 14px;
+}
+
+.error-sin-conexion {
+    color: var(--color-error);
+    font-weight: 600;
+}
+
+.lista-sin-conexion {
+    display: grid;
+    gap: 16px;
+}
+
+.orden-sin-conexion {
+    padding: 16px;
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    background: var(--color-surface);
+}
+
+.orden-sin-conexion.bloquea {
+    border-color: var(--color-error);
+}
+
+.orden-sin-conexion h2 {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font-size: 1.05rem;
+    margin: 0 0 10px;
+}
+
+.etiqueta-sin-conexion {
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--blanco);
+    background: var(--ambar-oscuro);
+}
+
+.etiqueta-sin-conexion.bloquea {
+    background: var(--color-error);
+}
+
+.tabla-sin-conexion-contenedor {
+    overflow-x: auto;
+}
+
+.tabla-sin-conexion {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+}
+
+.tabla-sin-conexion th,
+.tabla-sin-conexion td {
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--color-border);
+    text-align: left;
+    vertical-align: top;
+}
+
+.motivo-sin-conexion {
+    font-weight: 700;
+}
+
+.aviso-sin-conexion {
+    color: var(--ambar-oscuro);
+    font-weight: 600;
+}
+
+.form-resolver {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 10px;
+    margin-top: 12px;
+}
+
+.form-resolver textarea {
+    flex: 1 1 320px;
+    min-height: 60px;
+    padding: 8px 10px;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    font-size: 0.95rem;
+    font-family: inherit;
+}
+
+.resolucion-sin-conexion {
+    margin-top: 10px;
+    color: var(--color-text-secondary);
+}

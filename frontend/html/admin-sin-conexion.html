@@ -1,0 +1,28 @@
+<!-- Revisión del modo sin internet (#298, ADR-016 decisiones 11, 15 y 16): lo que la caja subió al
+     volver internet y no se pudo aplicar (conflictos) o se aplicó con avisos. El administrador corrige en
+     la caja de siempre lo que haga falta y lo marca como resuelto con una nota. Con conflictos del día
+     abierto, el día no se cierra. -->
+<header class="main-header">
+    <h1>Sin internet: revisión</h1>
+</header>
+
+<div class="contenido contenido-sin-conexion">
+    <div class="barra-sin-conexion">
+        <label>Mostrar
+            <select id="sin-conexion-estado">
+                <option value="pendientes">Pendientes de revisar</option>
+                <option value="resueltas">Ya resueltas</option>
+            </select>
+        </label>
+        <button type="button" class="btn-limpiar" id="sin-conexion-recargar">Actualizar</button>
+    </div>
+
+    <p class="resumen-sin-conexion" id="sin-conexion-resumen"></p>
+    <p class="ayuda-sin-conexion" id="sin-conexion-ayuda">
+        Resolver no aplica nada en el sistema: primero corrija en la caja lo que haga falta (cobrar, quitar,
+        descontar, abrir la orden en otra mesa) y después escriba en la nota qué se hizo.
+    </p>
+    <p class="error-sin-conexion" id="sin-conexion-error" hidden></p>
+
+    <div id="sin-conexion-lista" class="lista-sin-conexion"></div>
+</div>
