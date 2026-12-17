@@ -37,6 +37,26 @@ Desde #26 las rutas protegidas distinguen dos errores, para que el frontend web 
 
 ---
 
+## Modo sin internet (#281, ADR-016)
+
+Ambas respuestas llevan `Cache-Control: no-store` para que el navegador consulte al servidor en cada petición.
+
+### GET `/api/v1/salud`
+
+Sin sesión. Si PostgreSQL responde a `SELECT 1`, devuelve **200** con `{ "estado": "ok", "hora": "2026-12-17T14:00:00.000Z" }`. Si falla la consulta, devuelve **503** sin detalles de la base.
+
+### GET `/api/v1/sin-conexion/foto`
+
+Requiere `sin_conexion.usar` (ADMIN, CAJERO y MESERO en la web). **401** sin sesión válida y **403** sin permiso o con alcance `pedidos`.
+
+**200** devuelve un objeto leído en una sola transacción de solo lectura, con aislamiento `REPEATABLE READ` y sin bloquear filas.
+
+- `empleado` contiene solo `id` y `nombre` de la sesión. `hora_servidor` es una fecha y hora ISO 8601.
+- `productos` incluye precio, zona y disponibilidad. `juegos` incluye el precio de su tamaño y `tamano_id`. Las listas `productos`, `juegos`, `tamanos`, `pisos` y `mesas` contienen registros activos.
+- `configuracion` contiene `modo_cobro_juegos` y `precio_entrada`. `jornada` contiene `id`, `fecha` y `abierta_en`, o vale `null` si el día está cerrado.
+- `ordenes` contiene solo las abiertas, con `mesa_id`, `mesa_numero`, modo y precio de entrada, `productos`, `juegos`, `descuentos`, `total` y `pagado` (números en Bs). Las líneas conservan `cantidad`, `comentario` y `precio_unitario` (texto decimal en Bs). El total usa ese precio y los descuentos vigentes. El pago acumulado excluye cobros anulados. Se omiten clientes, reservas, credenciales, CI y teléfonos.
+- Cada línea de producto indica `cantidad_recibido`, `cantidad_preparando`, `cantidad_terminado` y `cantidad_enviado`. Esta última cuenta entregas. `cantidad_impresa` vale `null` (desconocida) mientras no exista el historial de impresión de RF-15.
+
 ## 1. Módulo de Autenticación (`/api/v1/auth`)
 
 Maneja el control de acceso inicial al sistema para todo el personal.

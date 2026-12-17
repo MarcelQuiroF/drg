@@ -44,6 +44,8 @@ Las rutas no se protegen por **rol**, sino por **permiso** (ADR-008): cada ruta 
 | `productos.disponibilidad` | Marcar y desmarcar productos agotados | ❌ | ❌ | ❌ | ❌ | ❌ |
 | `catalogo.gestionar` | Crear, editar y borrar productos, juegos y categorías, y crear, editar y desactivar tamaños de juego | ❌ | ❌ | ❌ | ❌ | ❌ |
 | `espacio.ver` | Ver pisos y mesas | ✅ | ✅ | ❌ | ❌ | ✅ |
+| `sin_conexion.usar` | Usar el modo sin internet | ✅ | ✅ | ❌ | ❌ | ❌ |
+| `sin_conexion.resolver` | Resolver conflictos del modo sin internet (solo ADMIN, aún sin ruta) | ❌ | ❌ | ❌ | ❌ | ❌ |
 | `espacio.gestionar` | Crear, editar y borrar pisos y mesas | ❌ | ❌ | ❌ | ❌ | ❌ |
 | `ordenes.ver` | Ver órdenes, sus ítems y sus descuentos | ✅ | ✅ | ❌ | ❌ | ✅ |
 | `ordenes.tomar` | Abrir órdenes, agregar, cambiar y quitar productos y juegos, cargar las personas con entrada y cambiar cómo cobra los juegos la orden, editar notas | ✅ | ✅ | ❌ | ❌ | ✅ |
@@ -143,6 +145,13 @@ La columna **Permiso** dice qué permiso pide la ruta (ver el catálogo): `🌐 
 | GET | `/tamanos-juego` | `catalogo.ver` | ✅ | ✅ | ✅ | ❌ | ❌ | Tamaños de juego con su precio y color (#37, RF-57). `?activos=true`: solo los activos |
 | POST | `/tamanos-juego` | `catalogo.gestionar` | ✅ | ❌ | ❌ | ❌ | ❌ | Cambiar un precio es lo mismo que en un producto: no hace falta un permiso nuevo |
 | PUT | `/tamanos-juego/:id` | `catalogo.gestionar` | ✅ | ❌ | ❌ | ❌ | ❌ | También desactiva (`activo: false`); 409 si todavía tiene juegos (D1) |
+
+### Modo sin internet
+
+| Método | Ruta | Permiso | ADMIN | CAJERO | MESERO | COCINA | CAFETERIA | Notas |
+|--------|------|---------|:-----:|:------:|:------:|:------:|:---------:|-------|
+| GET | `/salud` | 🌐 público | 🌐 | 🌐 | 🌐 | 🌐 | 🌐 | Sonda del servidor y la base (#281) |
+| GET | `/sin-conexion/foto` | `sin_conexion.usar` | ✅ | ✅ | ✅ | ❌ | ❌ | Fuera del alcance `pedidos` (#281) |
 
 ### Espacio (pisos y mesas)
 
