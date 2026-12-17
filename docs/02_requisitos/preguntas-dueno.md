@@ -304,6 +304,42 @@ Mostrarle la lista de requisitos marcados como **I** (imprescindibles) y pedirle
 
 ---
 
+## J. Modo sin internet
+
+> Preguntas agregadas el 17/12/2026 (ADR-016, #267). El dueño prefiere que el sistema siga funcionando sin internet (RNF-11). El diseño propone un modo sin internet en la PC de caja y papel de respaldo; faltan estos datos. Todas son **⚠ pendiente de definir con el dueño**; mientras tanto rige la propuesta.
+
+**P-47 · Respaldo de internet para la caja** *(agregada el 17/12/2026)*
+- ¿La PC de caja puede tener una segunda conexión con datos móviles (un módem con chip o un celular que comparte su conexión) para cuando se corte el internet del local? ¿Quién la paga?
+*Por qué:* con datos móviles la caja sigue en línea y funciona todo, incluidos los puntos, el inicio de sesión y abrir el día. Es lo más barato y reduce cuántas veces hace falta el modo sin internet.
+*Propuesta:* sin respaldo por ahora; el modo sin internet y el papel (prueba).
+
+**P-48 · Cómo se corta hoy el internet** *(agregada el 17/12/2026)*
+- ¿Cada cuánto se corta el internet en el café y cuánto suele durar (minutos, horas, días)?
+*Por qué:* si los cortes son raros y cortos, alcanza con el papel mientras se construye el modo; si duran días, el diseño cambia.
+*Propuesta:* se diseña para cortes de minutos a horas, dentro del mismo día (supuesto).
+
+**P-49 · Cobrar por QR sin internet** *(agregada el 17/12/2026)*
+- Sin internet en el local, ¿se sigue aceptando el pago por QR? ¿Quién confirma que llegó la transferencia y con qué celular?
+*Por qué:* el sistema nunca verifica la transferencia; la confirma una persona. Sin internet en el local, eso depende de que alguien tenga datos móviles.
+*Propuesta:* se puede registrar QR como siempre, si quien cobra lo confirma en un celular con datos; si nadie puede confirmarlo, se pide efectivo (prueba).
+
+**P-50 · Abrir o cerrar el día sin internet** *(agregada el 17/12/2026)*
+- Si el internet se corta antes de abrir el día, o sigue cortado a la hora de cerrar, ¿qué se hace?
+*Por qué:* abrir y cerrar piden CI y contraseña, y solo el servidor puede verificarlas (RF-22).
+*Propuesta:* si el día no se abrió, se trabaja en papel y se carga al volver; si no se puede cerrar, se anota en papel el dinero contado y se cierra al volver (prueba).
+
+**P-51 · A nombre de quién queda lo hecho sin internet** *(agregada el 17/12/2026)*
+- Sin internet no se puede iniciar sesión. ¿Se acepta que todo lo que se haga en la caja durante el corte quede a nombre de quien tenía la sesión abierta?
+*Por qué:* si hay un cambio de turno durante el corte, lo que haga la persona nueva quedaría a nombre de la anterior.
+*Propuesta:* sí; un cambio de turno durante el corte se anota en papel (prueba).
+
+**P-52 · Dragomonedas de un cobro sin internet** *(agregada el 17/12/2026)*
+- Sin internet no se ven ni se dan puntos. ¿Quiere que la caja anote el número del cliente para darle sus Dragomonedas cuando vuelva el internet?
+*Por qué:* el dueño aceptó no ver los puntos sin internet, pero el cliente igual espera sus Dragomonedas.
+*Propuesta:* no por ahora: se anota el número en papel y se asignan al volver (prueba).
+
+---
+
 ## Respuestas
 
 **M** = respondió Marcelo (25/11/2026). **Dueño** = lo respondió el dueño en la entrevista de diciembre de 2026. **Prueba** = valor provisional para desarrollar, que se confirma con el dueño.
@@ -356,6 +392,12 @@ Mostrarle la lista de requisitos marcados como **I** (imprescindibles) y pedirle
 | P-44 Topes del canje | Pendiente. Mientras tanto, sin tope: solo el saldo | Prueba | RF-72 |
 | P-45 Canje en el modo entrada | Pendiente. Mientras tanto, no (interruptor del administrador, apagado) | Prueba | RF-72 |
 | P-46 Lo canjeado al anular un cobro | Pendiente. Mientras tanto, se queda canjeado | Prueba | RN-22 |
+| P-47 Respaldo de internet para la caja | Pendiente. Mientras tanto, sin respaldo: modo sin internet y papel | Prueba | RNF-11 |
+| P-48 Cómo se corta hoy el internet | Pendiente. Mientras tanto, se supone que los cortes duran de minutos a horas, dentro del día | Prueba | RNF-11 |
+| P-49 Cobrar por QR sin internet | Pendiente. Mientras tanto, se registra QR si quien cobra confirma la transferencia en un celular con datos | Prueba | RNF-11 |
+| P-50 Abrir o cerrar el día sin internet | Pendiente. Mientras tanto, abrir y cerrar piden internet; sin internet, papel | Prueba | RNF-11, RF-22 |
+| P-51 A nombre de quién queda lo hecho sin internet | Pendiente. Mientras tanto, de quien tenía la sesión abierta en la caja | Prueba | RNF-11 |
+| P-52 Dragomonedas de un cobro sin internet | Pendiente. Mientras tanto, el número se anota en papel y se asignan al volver | Prueba | RNF-11, RF-72 |
 
 **Otras respuestas del dueño (sin código de pregunta):**
 
