@@ -136,6 +136,7 @@ function calcularCantidadRecibida(item, cantidad) {
 
 async function actualizarItem(id, datos) {
     return await sequelize.transaction(async (t) => {
+        await bloquearDiaAbierto(t);
         const item = await buscarItemConOrdenBloqueada(id, t);
         if (!item) return null;
 
@@ -181,6 +182,7 @@ async function actualizarItem(id, datos) {
 
 async function eliminarItem(id) {
     return await sequelize.transaction(async (t) => {
+        await bloquearDiaAbierto(t);
         const item = await buscarItemConOrdenBloqueada(id, t);
         if (!item) return null;
 

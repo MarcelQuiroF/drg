@@ -212,6 +212,7 @@ async function terminarJuego(id) {
 
 async function eliminarJuego(id) {
     return await sequelize.transaction(async (t) => {
+        await bloquearDiaAbierto(t);
         const encontrado = await ContenedorJuego.findByPk(id, { transaction: t });
         if (!encontrado) return null;
 
