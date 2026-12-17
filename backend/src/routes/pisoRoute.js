@@ -9,7 +9,7 @@ router.use(authenticate);
 router.get('/', requierePermiso('espacio.ver'), pisoController.listar);
 
 router.post('/', requierePermiso('espacio.gestionar'), pisoController.crear);
+// Sin DELETE: las mesas y los pisos no se borran, se desactivan con PUT { activo: false } (RN-09, #48)
 router.put('/:id', requierePermiso('espacio.gestionar'), pisoController.actualizar);
-router.delete('/:id', requierePermiso('espacio.gestionar'), pisoController.eliminar);
 
 module.exports = router;
