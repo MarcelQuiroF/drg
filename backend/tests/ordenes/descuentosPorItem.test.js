@@ -6,7 +6,7 @@
 const crypto = require('crypto');
 const { comoRol, cobrarEnEfectivo } = require('../soporte/api');
 const { juegoConPrecio, mesaLibre, fecharOrden } = require('../soporte/datos');
-const { Descuento, Orden, Producto, ContenedorProducto } = require('../../src/models');
+const { Descuento, Orden, Producto, ContenedorProducto, ContenedorJuego } = require('../../src/models');
 
 let mesero;
 let cajero;
@@ -287,6 +287,82 @@ describe('DI6 · un producto igual pedido después va en una línea nueva (D3)',
         const tercera = await pedirCafes(orden, 1);
         expect(tercera.body.id).toBe(segunda.body.id);
         expect(tercera.body.cantidad).toBe(2);
+    });
+});
+
+// #263: la entrada es UNA línea (ADR-014) y no puede partirse como un producto (DI6). Si sus personas
+// subieran, las nuevas heredarían el descuento puesto para las que ya estaban: un porcentaje crece con
+// la línea, y un monto en Bs se repartiría entre más personas en la cuenta por ítems. Subir: 409. Bajar
+// sigue con las reglas de D3 (DI4): las personas que se van nunca se llevan un descuento ajeno.
+describe('DI6b · la entrada con descuento propio no sube sus personas (#263)', () => {
+    beforeAll(async () => {
+        expect((await admin.put('/configuracion/cobro').send({ modo_cobro_juegos: 'ENTRADA' })).status).toBe(200);
+    });
+    afterAll(async () => {
+        await admin.put('/configuracion/cobro').send({ modo_cobro_juegos: 'TAMANO' });
+    });
+
+    const cargar = (ordenId, personas) => mesero.put(`/ordenes/${ordenId}/entrada`).send({ personas });
+
+    // Una orden con 4 entradas; devuelve la orden, la línea y el precio guardado de cada entrada
+    async function ordenCon4Entradas() {
+        const orden = await abrirOrden();
+        const res = await cargar(orden.id, 4);
+        expect(res.status).toBe(200);
+        return { orden, entrada: res.body.entrada.id, precio: Number(res.body.entrada.precio_unitario) };
+    }
+
+    const descontarEntrada = (o, datos) =>
+        descontar(mesero, o.orden.id, { item: { tipo: 'juego', id: o.entrada }, ...datos });
+
+    async function esperarRechazo(o, personas, cantidad, total) {
+        const res = await cargar(o.orden.id, personas);
+        expect(res.status).toBe(409);
+        expect(res.body.codigo).toBe('ITEM_CON_DESCUENTO');
+        expect(res.body.message).toMatch(/quite primero el descuento/);
+        const [linea] = await ContenedorJuego.findAll({ where: { orden_id: o.orden.id, tipo: 'ENTRADA' } });
+        expect(linea.cantidad).toBe(cantidad);
+        expect(await totalDe(o.orden.id)).toBe(total);
+    }
+
+    test('con 50 % propio: subir de 4 a 5 → 409 y todo queda igual; bajar a 3 sí, y el % baja con la línea', async () => {
+        const o = await ordenCon4Entradas();
+        expect((await descontarEntrada(o, { porcentaje: 50 })).status).toBe(200);
+        expect(await totalDe(o.orden.id)).toBe(2 * o.precio); // 20.00 con 10 Bs
+
+        // En main: 200 y 5 × precio × 50 % (la quinta persona entraba a mitad de precio)
+        await esperarRechazo(o, 5, 4, 2 * o.precio);
+
+        // Repetir el mismo número sigue siendo idempotente (D6 de #228)
+        expect((await cargar(o.orden.id, 4)).status).toBe(200);
+        expect((await cargar(o.orden.id, 3)).status).toBe(200);
+        expect(await totalDe(o.orden.id)).toBe(1.5 * o.precio); // 15.00
+    });
+
+    test('con un monto propio en Bs: subir → 409; bajar mientras el descuento entra, sí', async () => {
+        const o = await ordenCon4Entradas();
+        expect((await descontarEntrada(o, { monto: o.precio })).status).toBe(200);
+        expect(await totalDe(o.orden.id)).toBe(3 * o.precio); // 30.00
+
+        await esperarRechazo(o, 5, 4, 3 * o.precio);
+        await esperarRechazo(o, 999, 4, 3 * o.precio);
+
+        expect((await cargar(o.orden.id, 2)).status).toBe(200);
+        expect(await totalDe(o.orden.id)).toBe(o.precio); // 2 entradas − 1 de descuento
+    });
+
+    test('un descuento general no frena subir, y quitado el propio, se puede subir', async () => {
+        const o = await ordenCon4Entradas();
+        expect((await descontar(mesero, o.orden.id, { porcentaje: 10 })).status).toBe(200);
+        expect((await cargar(o.orden.id, 5)).status).toBe(200);
+
+        const propio = await descontarEntrada(o, { porcentaje: 50 });
+        expect(propio.status).toBe(200);
+        await esperarRechazo(o, 6, 5, 2.25 * o.precio); // 5 × precio × 50 % × 90 %
+
+        expect((await quitar(mesero, o.orden.id, propio.body.descuento.id)).status).toBe(200);
+        expect((await cargar(o.orden.id, 6)).status).toBe(200);
+        expect(await totalDe(o.orden.id)).toBe(5.4 * o.precio); // 6 × precio × 90 %
     });
 });
 

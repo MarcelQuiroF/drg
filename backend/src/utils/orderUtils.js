@@ -189,6 +189,22 @@ async function comprobarDescuentosDeLinea(linea, nuevaCantidad, transaction) {
     throw error;
 }
 
+// #263: la entrada por persona es UNA línea (ADR-014) y no se parte en una nueva como un producto (D3).
+// Si sus personas subieran con un descuento propio, las nuevas lo heredarían: un porcentaje crece con la
+// línea y un monto en Bs se reparte entre más personas en la cuenta por ítems. Subir: 409
+// ITEM_CON_DESCUENTO. Bajar no pasa por aquí (lo cuida comprobarDescuentosDeLinea). Con la orden bloqueada.
+async function comprobarQueNoSubeConDescuento(linea, nuevaCantidad, transaction) {
+    if (nuevaCantidad <= linea.cantidad) return;
+    const propios = await descuentosDeLinea(linea, transaction);
+    if (propios.length === 0) return;
+    const error = errorConEstado(
+        409,
+        'La entrada tiene un descuento propio y las personas nuevas lo heredarían: para sumar personas, quite primero el descuento.'
+    );
+    error.datos = { codigo: 'ITEM_CON_DESCUENTO', descuentos: propios.map((d) => d.id) };
+    throw error;
+}
+
 // Cobros activos de la orden (#36)
 const contarCobros = (ordenId, transaction) => Cobro.count({ where: { orden_id: ordenId }, transaction });
 
@@ -245,6 +261,7 @@ module.exports = {
     unidadesPagadas,
     comprobarUnidadesPagadas,
     comprobarDescuentosDeLinea,
+    comprobarQueNoSubeConDescuento,
     descuentoDeTotal,
     lineasDeTotal,
     descuentosDeOrden,

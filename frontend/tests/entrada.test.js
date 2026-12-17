@@ -9,7 +9,9 @@ import {
     textoLineaEntrada,
     opcionCambioModo,
     ajustarPersonas,
-    mensajeDeError
+    mensajeDeError,
+    avisoAlSumarPersonas,
+    AVISO_ENTRADA_CON_DESCUENTO
 } from '../js/entrada.js';
 
 test('modoDelLocal lee el modo y el precio de GET /configuracion', () => {
@@ -82,4 +84,26 @@ test('mensajeDeError usa el mensaje de la API y, si no hay, el de respaldo', () 
     assert.equal(mensajeDeError({}, 'No se pudo guardar.'), 'No se pudo guardar.');
     assert.equal(mensajeDeError(null, 'No se pudo guardar.'), 'No se pudo guardar.');
     assert.equal(mensajeDeError({ message: '  ' }, 'No se pudo guardar.'), 'No se pudo guardar.');
+});
+
+test('avisoAlSumarPersonas: subir una entrada con descuento propio avisa; bajar, repetir o sin descuento propio, no (#263)', () => {
+    const lineas = [
+        { id: 7, tipo: 'ENTRADA', cantidad: 4 },
+        { id: 8, tipo: 'PRESTAMO', cantidad: 1 }
+    ];
+    const propio = [{ id: 1, item: { tipo: 'juego', id: 7 } }];
+    assert.equal(avisoAlSumarPersonas(lineas, propio, 5), AVISO_ENTRADA_CON_DESCUENTO);
+    assert.match(AVISO_ENTRADA_CON_DESCUENTO, /quite primero el descuento/);
+    assert.equal(avisoAlSumarPersonas(lineas, propio, 4), null);
+    assert.equal(avisoAlSumarPersonas(lineas, propio, 3), null);
+    // Un descuento general, el de otra línea o el de un producto con el mismo id no cuentan
+    const otros = [
+        { id: 2, item: null },
+        { id: 3, item: { tipo: 'juego', id: 8 } },
+        { id: 4, item: { tipo: 'producto', id: 7 } }
+    ];
+    assert.equal(avisoAlSumarPersonas(lineas, otros, 5), null);
+    // Sin entrada cargada (mesa nueva) no hay nada que heredar
+    assert.equal(avisoAlSumarPersonas([], propio, 1), null);
+    assert.equal(avisoAlSumarPersonas(undefined, undefined, 1), null);
 });
