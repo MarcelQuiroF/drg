@@ -180,11 +180,8 @@ async function actualizarNotas(req, res, next) {
             });
         }
 
+        // 404 (no existe) y 409 (ya cobrada, #41) llegan como error con estado
         const ordenActualizada = await ordenService.actualizarNotasDeOrden(id, notas);
-
-        if (!ordenActualizada) {
-            return res.status(httpCodes.NOT_FOUND.code).json({ message: 'Orden no encontrada.' });
-        }
 
         res.status(httpCodes.OK.code).json({
             message: 'Notas actualizadas exitosamente.',

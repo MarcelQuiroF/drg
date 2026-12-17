@@ -487,10 +487,33 @@ describe('Cobro', () => {
         expect((await Orden.findByPk(orden.id)).finalizado).toBe(true);
     });
 
-    test.failing('T13 · las notas de una orden cobrada no se pueden editar: 409 (#41)', async () => {
+    test('T13 · las notas de una orden cobrada no se pueden editar: 409 (#41)', async () => {
         const orden = await ordenDe61();
+        expect((await api.put(`/ordenes/${orden.id}`).send({ notas: 'antes de cobrar' })).status).toBe(200);
         expect((await cobrarEnEfectivo(api, orden.id)).status).toBe(201);
         const res = await api.put(`/ordenes/${orden.id}`).send({ notas: 'cambio después de cobrar' });
-        expect(res.status).toBe(409); // hoy 200
+        expect(res.status).toBe(409); // antes 200 (RF-12)
+        expect(res.body.message).toBe('La orden ya está cobrada y no se puede modificar.');
+        expect((await Orden.findByPk(orden.id)).notas).toBe('antes de cobrar');
+    });
+});
+
+describe('Notas de la orden (#41)', () => {
+    test('en una orden abierta se guardan y se devuelven', async () => {
+        const orden = await abrirOrden(await mesaLibre());
+        const res = await api.put(`/ordenes/${orden.id}`).send({ notas: 'vasos con hielo' });
+        expect(res.status).toBe(200);
+        expect(res.body.orden).toMatchObject({ id: orden.id, notas: 'vasos con hielo' });
+        expect((await Orden.findByPk(orden.id)).notas).toBe('vasos con hielo');
+    });
+
+    test('sin el campo notas responde 400', async () => {
+        const orden = await abrirOrden(await mesaLibre());
+        expect((await api.put(`/ordenes/${orden.id}`).send({})).status).toBe(400);
+    });
+
+    test('una orden que no existe responde 404', async () => {
+        const res = await api.put('/ordenes/999999').send({ notas: 'no hay orden' });
+        expect(res.status).toBe(404);
     });
 });
