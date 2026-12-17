@@ -1,14 +1,42 @@
-const { Categoria } = require('../models');
+const { Op } = require('sequelize');
+const { Categoria, sequelize } = require('../models');
 const { TIPOS_CATEGORIA, TIPO_CATEGORIA_POR_DEFECTO, normalizarConstante } = require('../config/catalogo');
 
 const errorDeDatos = (mensaje) => Object.assign(new Error(mensaje), { status: 400 });
 
 const DE_QUE_ES = { JUEGO: 'de juegos', PRODUCTO: 'de productos' };
 
-// Sin tipo crea una categoría de productos: así el panel, que todavía no lo manda, sigue
-// funcionando hasta #220 (#216)
+function validarNombre(nombre) {
+    if (typeof nombre !== 'string' || !nombre.trim()) throw errorDeDatos('El nombre es obligatorio.');
+    return nombre.trim();
+}
+
+async function verificarNombre(nombre, transaction, id) {
+    const normalizado = sequelize.fn('lower', sequelize.fn('btrim', sequelize.col('nombre')));
+    const repetida = await Categoria.findOne({
+        where: {
+            [Op.and]: [sequelize.where(normalizado, nombre.toLowerCase())],
+            ...(id !== undefined && { id: { [Op.ne]: id } })
+        },
+        transaction
+    });
+    if (repetida) throw Object.assign(new Error('Ya existe una categoría con ese nombre.'), { status: 409 });
+}
+
+// Sin índice único, se serializan las escrituras antes de buscar duplicados, incluso si aún no hay filas.
+async function conBloqueoDeCategorias(operacion) {
+    return sequelize.transaction(async (transaction) => {
+        await sequelize.query('LOCK TABLE categoria IN SHARE ROW EXCLUSIVE MODE', { transaction });
+        return operacion(transaction);
+    });
+}
+
 async function crearCategoria({ nombre, tipo }) {
-    return await Categoria.create({ nombre, tipo: tipo ?? TIPO_CATEGORIA_POR_DEFECTO });
+    nombre = validarNombre(nombre);
+    return conBloqueoDeCategorias(async (transaction) => {
+        await verificarNombre(nombre, transaction);
+        return Categoria.create({ nombre, tipo: tipo ?? TIPO_CATEGORIA_POR_DEFECTO }, { transaction });
+    });
 }
 
 // Con tipo filtra (?tipo=JUEGO para los géneros, ?tipo=PRODUCTO para el menú); sin tipo, todas
@@ -48,11 +76,14 @@ async function obtenerCategoriaPorId(id) {
     return await Categoria.findByPk(id);
 }
 
-async function actualizarCategoria(id, datos) {
-    const categoria = await Categoria.findByPk(id);
-    if (!categoria) return null;
-
-    return await categoria.update(datos);
+async function actualizarCategoria(id, { nombre }) {
+    nombre = validarNombre(nombre);
+    return conBloqueoDeCategorias(async (transaction) => {
+        const categoria = await Categoria.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
+        if (!categoria) return null;
+        await verificarNombre(nombre, transaction, categoria.id);
+        return categoria.update({ nombre }, { transaction });
+    });
 }
 
 async function eliminarCategoria(id) {

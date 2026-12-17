@@ -9,6 +9,7 @@ router.get('/', categoriaController.listar);
 router.use(authenticate);
 
 router.post('/', requierePermiso('catalogo.gestionar'), categoriaController.crear);
+router.put('/:id', requierePermiso('catalogo.gestionar'), categoriaController.actualizar);
 router.delete('/:id', requierePermiso('catalogo.gestionar'), categoriaController.eliminar);
 
 module.exports = router;

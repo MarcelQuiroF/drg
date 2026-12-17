@@ -273,14 +273,14 @@ const renderCategoryResults = (term) => {
         (c) => c.nombre.toLowerCase().includes(term) && !selectedCategories.find((sel) => sel.id === c.id)
     );
     // Si lo escrito no existe todavía, se ofrece crearla con el tipo del formulario (#220)
-    const existe = delTipo.some((c) => c.nombre.toLowerCase() === term.trim());
+    const existe = allCategories.some((c) => c.nombre.trim().toLowerCase() === term.trim());
     const nombreNuevo = term.trim();
 
     const opcionesHTML = filtered
-        .map(
-            (c) =>
-                `<div class="category-option" data-id="${Number(c.id)}" data-nombre="${escaparHTML(c.nombre)}" data-tipo="${escaparHTML(c.tipo)}">${escaparHTML(c.nombre)}</div>`
-        )
+        .map((c) => {
+            const editarHTML = botonEditarHTML(c);
+            return `<div class="category-option" data-id="${Number(c.id)}" data-nombre="${escaparHTML(c.nombre)}" data-tipo="${escaparHTML(c.tipo)}">${escaparHTML(c.nombre)} ${editarHTML}</div>`;
+        })
         .join('');
     const crearHTML =
         nombreNuevo && !existe
@@ -291,7 +291,10 @@ const renderCategoryResults = (term) => {
     resultsDiv.querySelectorAll('.category-option').forEach((opt) => {
         if (opt.dataset.crear !== undefined) opt.onclick = () => crearCategoria(opt.dataset.crear);
         else if (opt.dataset.id)
-            opt.onclick = () => addCategoryTag(opt.dataset.id, opt.dataset.nombre, opt.dataset.tipo);
+            opt.onclick = (evento) => {
+                if (evento.target.closest('[data-editar-categoria]')) return editarCategoria(Number(opt.dataset.id));
+                addCategoryTag(opt.dataset.id, opt.dataset.nombre, opt.dataset.tipo);
+            };
     });
     resultsDiv.classList.remove('hidden');
 };
@@ -321,6 +324,35 @@ const crearCategoria = async (nombre) => {
     }
 };
 
+function botonEditarHTML(categoria) {
+    return `<button type="button" data-editar-categoria="${Number(categoria.id)}" aria-label="Editar nombre de ${escaparHTML(categoria.nombre)}" title="Editar nombre de categoría"><i class="fa-solid fa-pen"></i></button>`;
+}
+
+async function editarCategoria(id) {
+    const categoria = allCategories.find((c) => c.id === id);
+    if (!categoria) return;
+    const nombre = window.prompt('Nuevo nombre de la categoría en todo el catálogo:', categoria.nombre)?.trim();
+    if (nombre === undefined || nombre === categoria.nombre) return;
+    const errorEl = document.getElementById('form-error-msg');
+    errorEl.className = 'error-text-hidden';
+    try {
+        if (!nombre) throw new Error('El nombre es obligatorio.');
+        const res = await authFetch(`/categorias/${id}`, { method: 'PUT', body: JSON.stringify({ nombre }) });
+        if (!res) return;
+        const datos = await res.json();
+        if (!res.ok) throw new Error(datos.message || 'No se pudo editar la categoría.');
+        categoria.nombre = datos.nombre;
+        selectedCategories = selectedCategories.map((c) => (c.id === id ? categoria : c));
+        renderTags();
+        document.getElementById('category-search-input').value = '';
+        document.getElementById('category-results').classList.add('hidden');
+        mostrarNotificacion('Categorías', 'Categoría actualizada.', false);
+    } catch (error) {
+        errorEl.textContent = error.message;
+        errorEl.className = 'error-text-visible';
+    }
+}
+
 const addCategoryTag = (id, nombre, tipo) => {
     selectedCategories.push({ id: parseInt(id), nombre, tipo });
     const input = document.getElementById('category-search-input');
@@ -338,24 +370,29 @@ const renderTags = () => {
     const container = document.getElementById('category-tags');
     if (container) {
         container.innerHTML = selectedCategories
-            .map(
-                (c) => `
-            <span class="tag">${escaparHTML(c.nombre)}<i class='fa-solid fa-xmark' data-quitar-categoria="${Number(c.id)}"></i></span>
-        `
-            )
+            .map((c) => {
+                const editarHTML = botonEditarHTML(c);
+                return `
+            <span class="tag">${escaparHTML(c.nombre)}${editarHTML}<i class='fa-solid fa-xmark' data-quitar-categoria="${Number(c.id)}"></i></span>
+        `;
+            })
             .join('');
     }
 };
 
 // Un solo oyente para todos los "x" de las etiquetas: la CSP no deja manejadores onclick="…" en el HTML (#179)
 document.getElementById('category-tags')?.addEventListener('click', (evento) => {
+    const editar = evento.target.closest('[data-editar-categoria]');
+    if (editar) return editarCategoria(Number(editar.dataset.editarCategoria));
     const quitar = evento.target.closest('[data-quitar-categoria]');
     if (quitar) removeCategoryTag(Number(quitar.dataset.quitarCategoria));
 });
 
 const openModal = (item = null) => {
     EDIT_ID = item ? item.id : null;
-    selectedCategories = item ? item.Categorias || [] : [];
+    selectedCategories = (item?.Categoria ?? item?.Categorias ?? []).map(
+        (c) => allCategories.find((categoria) => categoria.id === c.id) ?? c
+    );
 
     const setVal = (id, val) => {
         const el = document.getElementById(id);

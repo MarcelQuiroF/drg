@@ -127,6 +127,7 @@ La columna **Permiso** dice qué permiso pide la ruta (ver el catálogo): `🌐 
 |--------|------|---------|:-----:|:------:|:------:|:------:|:---------:|-------|
 | GET | `/categorias` | 🌐 público | 🌐 | 🌐 | 🌐 | 🌐 | 🌐 | La usa el catálogo de clientes |
 | POST | `/categorias` | `catalogo.gestionar` | ✅ | ❌ | ❌ | ❌ | ❌ | |
+| PUT | `/categorias/:id` | `catalogo.gestionar` | ✅ | ❌ | ❌ | ❌ | ❌ | Solo el nombre (#56) |
 | DELETE | `/categorias/:id` | `catalogo.gestionar` | ✅ | ❌ | ❌ | ❌ | ❌ | |
 | GET | `/productos` | `catalogo.ver` | ✅ | ✅ | ✅ | ❌ | ❌ | |
 | GET | `/productos/:id` | `catalogo.ver` | ✅ | ✅ | ✅ | ❌ | ❌ | |
@@ -308,7 +309,6 @@ Antes de #25 las rutas se protegían por rol con `authorize([...])` y algunas no
 
 | Endpoint (nombre tentativo) | Permiso | ADMIN | CAJERO | MESERO | Fuente |
 |-----------------------------|---------|:-----:|:------:|:------:|--------|
-| `PUT /categorias/:id` (#56) | `catalogo.gestionar` | ✅ | ❌ | ❌ | RF-35 |
 | `PUT /ordenes-juegos/:id` (#42) | `ordenes.tomar` | ✅ | ✅ | ✅ | Igual que el resto de los ítems |
 | Marcar un producto agotado (#53) | `productos.disponibilidad` | ✅ | ❌ | ❌ | RF-33 |
 | Operaciones por empleado (#47) | `reportes.ver` | ✅ | ❌ | ❌ | RF-50 |
