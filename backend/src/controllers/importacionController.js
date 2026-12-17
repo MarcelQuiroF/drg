@@ -1,5 +1,5 @@
 const xlsx = require('xlsx');
-const { validarDuplicado } = require('../services/productoService');
+const { bloquearNombres, validarDuplicado } = require('../services/productoService');
 const { Producto, Juego, Categoria, sequelize } = require('../models');
 const httpCodes = require('../utils/httpCodes');
 const { ZONAS_PRODUCTO, normalizarZona } = require('../config/zonasProducto');
@@ -23,6 +23,13 @@ async function importarProductos(req, res, next) {
         const workbook = xlsx.read(req.file.buffer, { type: 'buffer' });
         const sheetName = workbook.SheetNames[0];
         const rows = xlsx.utils.sheet_to_json(workbook.Sheets[sheetName]);
+
+        // Todos los nombres de la planilla se bloquean al empezar (#273): un alta o una importación
+        // simultánea con el mismo nombre y zona espera a que esta termine
+        await bloquearNombres(
+            rows.filter((row) => row.nombre),
+            t
+        );
 
         for (const [index, row] of rows.entries()) {
             const filaReal = index + 2; // +1 del encabezado, +1 porque el array empieza en 0
