@@ -33,7 +33,7 @@ describe('Precio de productos (#52)', () => {
         const creado = await crear('COCINA', 'Para editar');
         const alta = await admin.post('/productos').send(datos);
         const edicion = await admin.put(`/productos/${creado.body.id}`).send({ precio });
-        const carga = await importar([{ ...datos, nombre: 'Importado', categoria_id: categoriaId }]);
+        const carga = await importar([{ ...datos, nombre: `Importado ${precio}`, categoria_id: categoriaId }]);
         expect([alta.status, edicion.status, carga.status]).toEqual(valido ? [201, 200, 200] : [400, 400, 400]);
         expect(Number((await Producto.findByPk(creado.body.id)).precio)).toBe(valido ? 0 : 10);
     });
