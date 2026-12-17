@@ -29,7 +29,15 @@ module.exports = (sequelize, DataTypes) => {
                 type: DataTypes.DECIMAL(10, 2),
                 allowNull: false,
                 validate: {
-                    min: { args: [0], msg: 'El precio no puede ser negativo' }
+                    // El alta, la edición y Excel pasan por este modelo (#52).
+                    notNull: { msg: 'El precio es obligatorio.' },
+                    precioValido(valor) {
+                        const decimal = typeof valor === 'string' && /^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(valor.trim());
+                        const numero = decimal ? Number(valor) : valor;
+                        if (!Number.isFinite(numero) || numero < 0 || numero > 99999999.99) {
+                            throw new Error('El precio debe ser un número entre 0 y 99999999.99.');
+                        }
+                    }
                 }
             },
             estado: { type: DataTypes.BOOLEAN, defaultValue: true },

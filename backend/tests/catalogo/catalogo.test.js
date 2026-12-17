@@ -32,6 +32,35 @@ const juegoValido = (datos = {}) => ({
     ...datos
 });
 
+describe('Precio cero y campos editables (#52)', () => {
+    test('crea un producto con precio cero', async () => {
+        const res = await admin.post('/productos').send({ nombre: 'Agua', zona: 'CAFETERIA', precio: 0 });
+        expect(res.status).toBe(201);
+        expect(res.body.precio).toBe('0.00');
+    });
+
+    test('crea un juego con el precio cero de su tamaño', async () => {
+        const tamano = await TamanoJuego.create({ nombre: 'Gratis', precio: 0, color: '#112233' });
+        const res = await admin.post('/juegos').send(juegoValido({ tamano_id: tamano.id }));
+        expect(res.status).toBe(201);
+        expect(res.body.precio).toBe('0.00');
+    });
+
+    test.each([
+        ['productos', () => ({ nombre: 'Té', zona: 'CAFETERIA', precio: 5 })],
+        ['juegos', () => juegoValido()]
+    ])('editar %s ignora el borrado lógico y la disponibilidad', async (ruta, datos) => {
+        const creado = await admin.post('/' + ruta).send(datos());
+        expect(creado.status).toBe(201);
+        const url = `/${ruta}/${creado.body.id}`;
+        const res = await admin.put(url).send({ activado: false, estado: false, deletedAt: '2026-01-01' });
+        expect(res.status).toBe(200);
+        const guardado = await admin.get(url);
+        expect(guardado.body.activado).toBe(false);
+        if (ruta === 'productos') expect(guardado.body.estado).toBe(true);
+    });
+});
+
 describe('Categorías', () => {
     test('el ADMIN crea, lista y elimina una categoría', async () => {
         const nueva = await categoria('Bebidas calientes');

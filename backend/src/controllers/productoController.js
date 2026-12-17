@@ -5,8 +5,10 @@ async function crear(req, res, next) {
     try {
         const { categorias, ...datosProducto } = req.body;
 
-        if (!datosProducto.nombre || !datosProducto.precio) {
-            return res.status(httpCodes.BAD_REQUEST.code).json({ message: 'Nombre y precio son obligatorios.' });
+        if (!datosProducto.nombre) {
+            const error = new Error('El nombre es obligatorio.');
+            error.status = httpCodes.BAD_REQUEST.code;
+            throw error;
         }
 
         const nuevo = await productoService.crearProducto(datosProducto, categorias);
