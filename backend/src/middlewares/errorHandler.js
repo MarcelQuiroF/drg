@@ -13,7 +13,10 @@ const REGLAS_UNICAS = {
     // #274: las reglas de #56, #64 y #48, en la base
     categoria_nombre_unico: 'Ya existe una categoría del mismo tipo con ese nombre.',
     cliente_ci_unico: 'Ya existe un cliente con ese CI.',
-    mesa_numero_por_piso: 'Ya existe una mesa con ese número en ese piso.'
+    mesa_numero_por_piso: 'Ya existe una mesa con ese número en ese piso.',
+    // #275: un solo horario vigente por empleado y día. guardarAgenda no llega a chocar (bloquea al
+    // empleado); esto es para lo que escriba horarios por otro lado.
+    horario_un_vigente_por_dia: 'El empleado ya tiene un horario para ese día. Vuelve a cargar la agenda.'
 };
 
 function notFoundHandler(req, res, next) {

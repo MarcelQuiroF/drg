@@ -1,4 +1,4 @@
-const { Empleado, Horario, Asistencia, sequelize } = require('../models');
+const { Empleado, Horario, sequelize } = require('../models');
 const { DIAS_SEMANA, normalizarDia, segundosDelDia } = require('../utils/atraso');
 const { normalizarTelefono, esTelefonoValido } = require('../utils/telefono');
 
@@ -63,14 +63,16 @@ function sinContrasenia(empleado) {
     return datos;
 }
 
+// Solo un horario vigente: el de un día que se cambió o se quitó está borrado (lógico) y ya no sirve
+// para registrar una llegada (#275).
 async function buscarHorarioVigente(empleado_id, id) {
-    return Horario.scope('vigentes').findOne({ where: { id, empleado_id } });
+    return Horario.findOne({ where: { id, empleado_id } });
 }
 
 async function listar() {
     return await Empleado.findAll({
         attributes: { exclude: ['contrasenia'] },
-        include: [{ model: Horario.scope('vigentes'), required: false }],
+        include: [{ model: Horario, required: false }],
         order: [['nombre', 'ASC']]
     });
 }
@@ -94,39 +96,34 @@ function validarHorarios(horarios) {
     });
 }
 
+function mismasHoras(horario, h) {
+    return (
+        horario.hora_salida !== null &&
+        segundosDelDia(horario.hora_entrada) === segundosDelDia(h.hora_entrada) &&
+        segundosDelDia(horario.hora_salida) === segundosDelDia(h.hora_salida)
+    );
+}
+
+// Reemplaza la agenda del empleado por la que llega. Cada día tiene un solo horario vigente (índice
+// horario_un_vigente_por_dia, #275): si un día se quita o cambia de hora, su horario se borra de forma
+// lógica y, si cambió, se crea otro. El borrado lógico conserva la fila: las asistencias que ya la
+// usan siguen mostrando la hora de entrada con que se calculó su atraso (#61). Un día que no cambia
+// conserva su horario (y su id).
+//
+// Quien llama tiene bloqueada la fila del empleado en `t` (o lo acaba de crear en `t`). Ese bloqueo
+// es el que pone en fila dos ediciones a la vez de la misma agenda: la segunda espera y, al seguir,
+// lee los horarios que dejó la primera. El índice no reemplaza al bloqueo: sin él, la segunda no vería
+// los horarios recién creados por la primera e intentaría crear otro para el mismo día; el índice lo
+// rechaza (409), pero el cambio se perdería. El índice es la red para lo que no pase por aquí.
 async function guardarAgenda(empleado_id, horarios, t) {
-    const agenda = validarHorarios(horarios);
-    const anteriores = await Horario.findAll({
-        where: { empleado_id },
-        order: [['id', 'ASC']],
-        lock: t.LOCK.UPDATE,
-        transaction: t
-    });
-    const vigentes = new Map();
-    for (const horario of anteriores) {
-        if (agenda.some((h) => h.dia === horario.dia)) vigentes.set(horario.dia, horario);
+    const agenda = new Map(validarHorarios(horarios).map((h) => [h.dia, h]));
+    const vigentes = await Horario.findAll({ where: { empleado_id }, order: [['id', 'ASC']], transaction: t });
+    for (const horario of vigentes) {
+        const nuevo = agenda.get(horario.dia);
+        if (nuevo && mismasHoras(horario, nuevo)) agenda.delete(horario.dia);
         else await horario.destroy({ transaction: t });
     }
-    for (const h of agenda) {
-        const actual = vigentes.get(h.dia);
-        if (actual) {
-            if (
-                actual.hora_salida &&
-                segundosDelDia(actual.hora_entrada) === segundosDelDia(h.hora_entrada) &&
-                segundosDelDia(actual.hora_salida) === segundosDelDia(h.hora_salida)
-            )
-                continue;
-            // Los reportes calculan el atraso con la entrada original, incluso tras editar la agenda.
-            const usada = await Asistencia.findOne({
-                where: { horario_id: actual.id },
-                attributes: ['id'],
-                paranoid: false,
-                transaction: t
-            });
-            if (!usada) await actual.destroy({ transaction: t });
-        }
-        await Horario.create({ ...h, empleado_id }, { transaction: t });
-    }
+    for (const h of agenda.values()) await Horario.create({ ...h, empleado_id }, { transaction: t });
 }
 
 async function crearEmpleado(datos) {
@@ -196,6 +193,7 @@ async function actualizarEmpleado(id, datos) {
 
         await verificarQueQuedaUnAdmin(empleado, { rol, activo }, t);
 
+        // Pone en fila dos ediciones a la vez de la misma agenda (ver guardarAgenda, #275)
         if (horarios !== undefined) await empleado.reload({ lock: t.LOCK.UPDATE, transaction: t });
 
         // Solo se cambia lo que viene en el cuerpo
