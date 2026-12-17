@@ -33,8 +33,8 @@ beforeAll(async () => {
 afterEach(comprobarSaldos);
 
 // Una orden abierta con un Cappuccino (18 Bs) y, si se pide, un préstamo de 15 Bs
-async function ordenNueva({ conJuego = false } = {}) {
-    const mesa = await mesaLibre();
+async function ordenNueva({ conJuego = false, mesa = null } = {}) {
+    mesa ??= await mesaLibre();
     const orden = (await mesero.post('/ordenes').send({ mesa_id: mesa.id })).body.orden;
     const cappuccino = await producto('Cappuccino');
     const p = await mesero
@@ -78,6 +78,55 @@ async function reabrirElDia() {
          WHERE id = (SELECT id FROM jornada ORDER BY abierta_en DESC LIMIT 1)`
     );
 }
+
+describe('Control de descuentos (#252)', () => {
+    test('conserva los Bs de cada descuento al mostrar la reserva, el juego y el canje', async () => {
+        const telefono = '72520001';
+        await darMonedas(telefono, 50);
+        await Cliente.update({ nombre: 'Cliente del canje' }, { where: { telefono } });
+        const titular = await Cliente.create({ nombre: 'Titular', telefono: '72520002' });
+        const mesa = await mesaLibre();
+        const hora = new Date(Date.now() + 15 * 60000).toISOString();
+        const reserva = await mesero.post('/reservas').send({ mesa_id: mesa.id, cliente_id: titular.id, hora });
+        expect(reserva.status).toBe(201);
+        const orden = await ordenNueva({ conJuego: true, mesa });
+        const item = { tipo: 'juego', id: orden.juego };
+        const canje = await canjear(cajero, orden.id, { telefono, puntos: 30, monto: 5, item });
+        expect(canje.status).toBe(201);
+        const general = await cajero
+            .post(`/ordenes/${orden.id}/descuento`)
+            .send({ comentario: 'Prueba', porcentaje: 10 });
+        expect(general.status).toBe(200);
+        const { descuentos } = (await admin.get('/descuentos')).body;
+        const juego = descuentos.find((d) => d.id === canje.body.descuento.id);
+        const cuenta = descuentos.find((d) => d.id === general.body.descuento.id);
+        // Regresión de #248: 18 + 15 - 5 deja 28 Bs para el 10 % general.
+        expect([juego.descontado, cuenta.descontado]).toEqual([5, 2.8]);
+        expect(juego.item).toEqual({ ...item, nombre: juego15.nombre });
+        expect(juego.canje).toEqual({ telefono, nombre: 'Cliente del canje', monedas: 30 });
+        expect(juego.orden.mesa).toEqual(juego.mesa);
+        expect(juego.orden.reserva).toEqual({ id: reserva.body.id, hora, cliente: 'Titular' });
+        expect(juego.hora).toMatch(/^\d{2}:\d{2}$/);
+        expect(cuenta).toMatchObject({ item: null, canje: null });
+    });
+
+    test('solo con canje excluye el descuento del producto pero conserva su efecto sobre el porcentaje', async () => {
+        const telefono = '72520003';
+        await darMonedas(telefono, 50);
+        const orden = await ordenNueva();
+        const item = { tipo: 'producto', id: orden.cafes };
+        await mesero.post(`/ordenes/${orden.id}/descuento`).send({ comentario: 'Prueba', monto: 3, item }).expect(200);
+        await canjear(cajero, orden.id, { telefono, puntos: 10, porcentaje: 10 }).expect(201);
+        const lista = (await admin.get('/descuentos?con_canje=1')).body;
+        expect(lista.descuentos.filter((d) => d.orden.id === orden.id)).toMatchObject([
+            { descontado: 1.5, orden: { reserva: null }, canje: { telefono } }
+        ]);
+        expect(lista.descuentos.every((d) => d.canje)).toBe(true);
+        expect(lista.totales.cantidad).toBe(lista.descuentos.length);
+        const todos = (await admin.get('/descuentos')).body.descuentos;
+        expect(todos.find((d) => d.orden.id === orden.id && !d.canje).item).toEqual({ ...item, nombre: 'Cappuccino' });
+    });
+});
 
 describe('Canjear', () => {
     test('100 Dragomonedas, canje de 30 por 15 Bs: 201, saldo 70, motivo y CANJE con su descuento en el historial', async () => {

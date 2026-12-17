@@ -26,6 +26,24 @@ async function cargarEmpleados() {
     $('descuentos-empleado').insertAdjacentHTML('beforeend', opcionesHTML);
 }
 
+function detalleHTML({ orden, hora, item, canje }) {
+    const { reserva, mesa } = orden;
+    const origen = reserva
+        ? `Reserva #${reserva.id} · ${fechaHora(reserva.hora)} · ${reserva.cliente || 'Sin nombre'}`
+        : 'Sin reserva';
+    const linea = item ? `${item.nombre} (${item.tipo} #${item.id})` : 'Toda la cuenta';
+    const monedas = canje
+        ? `${canje.telefono || 'Sin número'} · ${canje.nombre || 'Sin nombre'} · ${canje.monedas} Dragomonedas`
+        : 'Sin canje';
+    return `<details>
+        <summary>Orden #${escaparHTML(orden.id)} (${escaparHTML(orden.cobrada ? 'cobrada' : 'abierta')})</summary>
+        <div>${escaparHTML(mesa?.nombre || 'Sin mesa')} · Apertura ${escaparHTML(orden.hora)} · Descuento ${escaparHTML(hora)}</div>
+        <div>${escaparHTML(origen)}</div>
+        <div>${escaparHTML(linea)}</div>
+        <div>${escaparHTML(monedas)}</div>
+    </details>`;
+}
+
 function pintar({ descuentos, totales }) {
     $('resumen-descuentos').textContent = `${totales.cantidad} descuento(s) · ${bs(totales.descontado)} descontados`;
     if (descuentos.length === 0) {
@@ -35,14 +53,14 @@ function pintar({ descuentos, totales }) {
     const filasHTML = descuentos
         .map((d) => {
             const valor = d.tipo === 'MONTO' ? bs(d.valor) : `${Number(d.valor)} %`;
-            const estado = d.orden.cobrada ? 'cobrada' : 'abierta';
+            const ordenHTML = detalleHTML(d);
             const empleadoHTML = d.empleado
                 ? escaparHTML(d.empleado.nombre)
                 : '<span class="sin-registro">sin registro</span>';
             const motivoHTML = d.motivo ? escaparHTML(d.motivo) : '<span class="sin-registro">sin motivo</span>';
             return `<tr>
                 <td>${escaparHTML(fechaHora(d.fecha))}</td>
-                <td>#${escaparHTML(d.orden.id)} (${escaparHTML(estado)})</td>
+                <td>${ordenHTML}</td>
                 <td>${escaparHTML(d.mesa ? d.mesa.nombre : '—')}</td>
                 <td class="monto">${escaparHTML(valor)}</td>
                 <td class="monto">${escaparHTML(bs(d.descontado))}</td>
@@ -64,6 +82,7 @@ async function cargarDescuentos() {
         filtros.set('hasta', hasta || desde);
     }
     if (empleado) filtros.set('empleado_id', empleado);
+    if ($('descuentos-con-canje').checked) filtros.set('con_canje', '1');
 
     const res = await authFetch(`/descuentos?${filtros}`);
     const cuerpo = await res.json().catch(() => ({}));

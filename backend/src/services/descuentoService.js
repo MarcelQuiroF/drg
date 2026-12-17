@@ -2,9 +2,22 @@
 
 // Sección de control de descuentos del administrador (#39, RF-49). Los descuentos no tienen tope ni
 // autorización (RN-06): el control es este listado, con quién aplicó cada uno y su motivo.
-const { Descuento, Orden, Mesa, Empleado, ContenedorProducto, ContenedorJuego } = require('../models');
+const {
+    Descuento,
+    Orden,
+    Mesa,
+    Empleado,
+    ContenedorProducto,
+    ContenedorJuego,
+    Producto,
+    Juego,
+    Reserva,
+    Cliente,
+    OperacionPuntos,
+    MovimientoPuntos
+} = require('../models');
 const { Op } = require('sequelize');
-const { inicioDelDia, finDelDia } = require('../utils/fechas');
+const { inicioDelDia, finDelDia, ZONA_HORARIA } = require('../utils/fechas');
 const { errorConEstado, descuentosDeOrdenes, descuentoDeTotal, lineasDeTotal } = require('../utils/orderUtils');
 const { calcularTotales, claveDeLinea } = require('../utils/totales');
 const { aBs } = require('../utils/dinero');
@@ -75,6 +88,30 @@ function filtrosDelPedido({ desde, hasta, empleado_id: empleadoId }) {
     return where;
 }
 
+const horaLocal = new Intl.DateTimeFormat('es-BO', {
+    timeZone: ZONA_HORARIA,
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23'
+});
+
+function detalleItem(d) {
+    if (d.ContenedorProducto) {
+        return {
+            tipo: 'producto',
+            id: d.ContenedorProducto.id,
+            nombre: d.ContenedorProducto.Producto?.nombre || 'Producto'
+        };
+    }
+    const juego = d.ContenedorJuego;
+    if (!juego) return null;
+    return {
+        tipo: 'juego',
+        id: juego.id,
+        nombre: juego.tipo === 'ENTRADA' ? 'Entrada' : juego.Juego?.nombre || 'Juego'
+    };
+}
+
 // Descuentos vigentes (los quitados de la orden no cuentan) de órdenes que no se borraron, del más
 // nuevo al más viejo, filtrables por rango de fechas y por empleado.
 async function listar(filtros = {}) {
@@ -84,9 +121,41 @@ async function listar(filtros = {}) {
             {
                 model: Orden,
                 required: true,
-                attributes: ['id', 'total', 'finalizado'],
+                attributes: ['id', 'total', 'finalizado', 'createdAt'],
                 through: { attributes: [] },
-                include: [{ model: Mesa, attributes: ['id', 'nombre', 'numero'], paranoid: false }]
+                include: [
+                    { model: Mesa, attributes: ['id', 'nombre', 'numero'], paranoid: false },
+                    {
+                        model: Reserva,
+                        attributes: ['id', 'hora'],
+                        paranoid: false,
+                        include: [{ model: Cliente, attributes: ['nombre'], paranoid: false }]
+                    }
+                ]
+            },
+            {
+                model: ContenedorProducto,
+                attributes: ['id'],
+                include: [{ model: Producto, attributes: ['nombre'], paranoid: false }]
+            },
+            {
+                model: ContenedorJuego,
+                attributes: ['id', 'tipo'],
+                include: [{ model: Juego, attributes: ['nombre'], paranoid: false }]
+            },
+            {
+                model: OperacionPuntos,
+                as: 'canje',
+                attributes: ['id'],
+                required: filtros.con_canje === '1',
+                include: [
+                    {
+                        model: MovimientoPuntos,
+                        as: 'movimientos',
+                        attributes: ['puntos'],
+                        include: [{ model: Cliente, attributes: ['telefono', 'nombre'], paranoid: false }]
+                    }
+                ]
             },
             { model: Empleado, as: 'aplicador', attributes: ['id', 'nombre'], paranoid: false }
         ],
@@ -99,12 +168,33 @@ async function listar(filtros = {}) {
     const real = await descontadoPorDescuento([...new Set(descuentos.map((d) => d.Ordens[0].id))]);
     const lista = descuentos.map((d) => {
         const orden = d.Ordens[0];
+        const mesa = orden.Mesa ? { id: orden.Mesa.id, nombre: orden.Mesa.nombre, numero: orden.Mesa.numero } : null;
+        const reserva = orden.Reserva;
+        const movimiento = d.canje?.movimientos[0];
         const esMonto = parseFloat(d.monto) > 0;
         return {
             id: d.id,
             fecha: d.createdAt,
-            orden: { id: orden.id, cobrada: orden.finalizado, total: parseFloat(orden.total) },
-            mesa: orden.Mesa ? { id: orden.Mesa.id, nombre: orden.Mesa.nombre, numero: orden.Mesa.numero } : null,
+            hora: horaLocal.format(d.createdAt),
+            orden: {
+                id: orden.id,
+                cobrada: orden.finalizado,
+                total: parseFloat(orden.total),
+                hora: horaLocal.format(orden.createdAt),
+                mesa,
+                reserva: reserva
+                    ? { id: reserva.id, hora: reserva.hora, cliente: reserva.Cliente?.nombre ?? null }
+                    : null
+            },
+            mesa,
+            item: detalleItem(d),
+            canje: movimiento
+                ? {
+                      telefono: movimiento.Cliente?.telefono ?? null,
+                      nombre: movimiento.Cliente?.nombre ?? null,
+                      monedas: -movimiento.puntos
+                  }
+                : null,
             tipo: esMonto ? 'MONTO' : 'PORCENTAJE',
             valor: esMonto ? parseFloat(d.monto) : Number(d.porcentaje),
             descontado: real[d.id] ?? 0,
