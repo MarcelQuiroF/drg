@@ -26,6 +26,19 @@ function excel(filas) {
 
 const importar = (filas) => admin.post('/importacion/productos').attach('archivoExcel', excel(filas), 'productos.xlsx');
 
+describe('Precio de productos (#52)', () => {
+    test.each([0, '0.00', '', ' ', 'abc', -1, false])('precio %p en alta, edición y Excel', async (precio) => {
+        const valido = precio === 0 || precio === '0.00';
+        const datos = { nombre: 'Agua', zona: 'CAFETERIA', precio };
+        const creado = await crear('COCINA', 'Para editar');
+        const alta = await admin.post('/productos').send(datos);
+        const edicion = await admin.put(`/productos/${creado.body.id}`).send({ precio });
+        const carga = await importar([{ ...datos, nombre: 'Importado', categoria_id: categoriaId }]);
+        expect([alta.status, edicion.status, carga.status]).toEqual(valido ? [201, 200, 200] : [400, 400, 400]);
+        expect(Number((await Producto.findByPk(creado.body.id)).precio)).toBe(valido ? 0 : 10);
+    });
+});
+
 describe('CRUD de productos', () => {
     test.each([
         ['COCINA', 'COCINA'],

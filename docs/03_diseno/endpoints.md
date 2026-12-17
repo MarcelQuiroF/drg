@@ -383,6 +383,7 @@ Gestión del catálogo de comidas, bebidas y consumibles del establecimiento. Re
 ### Crear Nuevo Producto
 
 * **Ruta:** `POST /api/v1/productos`
+* **Precio (#52).** Es obligatorio al crear y se valida igual al editar y al importar por Excel. Se acepta un número o texto decimal de 0 a 99999999.99 (capacidad de `DECIMAL(10, 2)`). Un valor vacío, nulo o inválido devuelve **400**. Con precio 0 y los demás datos válidos se responde **201**. ⚠ Pendiente de confirmar con el dueño si se permiten productos y juegos a precio cero.
 * **Acceso:** `ADMIN`
 * **Zona (#32):** obligatoria y de una lista cerrada: **`COCINA`** o **`CAFETERIA`** (RF-14; la lista está en `config/zonasProducto.js` y la base tiene el `CHECK producto_zona_valida`). Se guarda normalizada: `"cocina"` o `" Cafetería "` quedan como `COCINA` y `CAFETERIA`. Cualquier otro valor (`Barra`, `Postres`, vacío) o sin zona → `400` *"La zona tiene que ser COCINA o CAFETERIA."*. Lo mismo al editar (`PUT`). Antes se aceptaba cualquier texto y el producto no aparecía en ninguna pestaña del POS (P1).
 * **Cuerpo de la Solicitud (JSON):**
@@ -422,6 +423,7 @@ Gestión del catálogo de comidas, bebidas y consumibles del establecimiento. Re
 ### Actualizar Producto
 
 * **Ruta:** `PUT /api/v1/productos/:id`
+* Solo se editan `nombre`, `zona`, `precio`, `imagen`, `descripcion`, `activado` y `categorias`. Los demás campos se ignoran. Para cambiar `estado` se usa la ruta de disponibilidad.
 * **Acceso:** `ADMIN`
 * **Cuerpo de la Solicitud (JSON):**
 ```json
@@ -549,6 +551,7 @@ Un texto vacío en cualquiera de ellos se guarda como `null`. Las categorías de
 ### Crear Nuevo Juego
 
 * **Ruta:** `POST /api/v1/juegos`
+* Un tamaño activo con precio 0 permite crear el juego (**201**) y la respuesta incluye `"precio": "0.00"` (#52). En Excel también se indica el tamaño.
 * **Acceso:** `ADMIN` (Requiere Token)
 * **Cuerpo de la Solicitud (JSON):**
 ```json
@@ -602,6 +605,7 @@ Un texto vacío en cualquiera de ellos se guarda como `null`. Las categorías de
 ### Actualizar Juego
 
 * **Ruta:** `PUT /api/v1/juegos/:id`
+* Solo se editan `nombre`, `tamano_id`, `jugadores_min`, `jugadores_max`, `imagen`, `tiempo_partida`, `tiempo_partida_min`, `activado`, `enlace`, `descripcion`, `dificultad`, `edad_minima` y `categorias`. Los demás campos se ignoran, salvo `precio`, que devuelve **400**.
 * **Acceso:** `ADMIN` (Requiere Token)
 * **Cuerpo de la Solicitud (JSON):**
 ```json

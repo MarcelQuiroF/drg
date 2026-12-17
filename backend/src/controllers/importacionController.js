@@ -27,8 +27,8 @@ async function importarProductos(req, res, next) {
             const filaReal = index + 2; // +1 del encabezado, +1 porque el array empieza en 0
             const { nombre, zona, precio, imagen, categoria_id } = row;
 
-            if (!nombre || precio === undefined || !categoria_id) {
-                throw new Error(`Faltan datos obligatorios (nombre, precio, o categoria_id) en la fila ${filaReal}.`);
+            if (!nombre || !categoria_id) {
+                throw new Error(`Faltan datos obligatorios (nombre o categoria_id) en la fila ${filaReal}.`);
             }
 
             // La zona es una lista cerrada (#32): antes se importaba cualquier texto y el producto
@@ -57,7 +57,8 @@ async function importarProductos(req, res, next) {
         res.status(httpCodes.OK.code).json({ message: 'Productos importados con éxito.' });
     } catch (error) {
         await t.rollback();
-        res.status(httpCodes.BAD_REQUEST.code).json({ message: error.message });
+        error.status = httpCodes.BAD_REQUEST.code;
+        next(error);
     }
 }
 

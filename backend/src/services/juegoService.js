@@ -58,12 +58,28 @@ async function actualizarJuego(id, datos, idsCategorias) {
         const juego = await Juego.findByPk(id, { transaction: t });
         if (!juego) return null;
 
+        const cambios = {};
+        for (const campo of [
+            'nombre',
+            'jugadores_min',
+            'jugadores_max',
+            'imagen',
+            'tiempo_partida',
+            'activado',
+            'enlace',
+            'descripcion',
+            'dificultad',
+            'edad_minima',
+            'tiempo_partida_min'
+        ]) {
+            if (datos[campo] !== undefined) cambios[campo] = datos[campo];
+        }
         if (datos.tamano_id !== undefined) {
             const tamano = await obtenerTamanoAsignable(datos.tamano_id, t);
-            datos = { ...datos, tamano_id: tamano.id };
+            cambios.tamano_id = tamano.id;
         }
 
-        await juego.update(datos, { transaction: t });
+        await juego.update(cambios, { transaction: t });
         if (idsCategorias) await guardarCategorias(juego, idsCategorias, t);
         return juego;
     });
