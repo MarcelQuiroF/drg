@@ -4,10 +4,7 @@
 // defecto está en la CSP y se justifica abajo.
 const helmet = require('helmet');
 
-// Lo que el frontend carga de afuera (ver frontend/html y frontend/css): íconos Font Awesome (cdnjs),
-// fuentes de Google y Chart.js (jsDelivr). Si se agrega otro CDN, va aquí y no en un HTML.
-const CDN_ESTILOS = ['https://cdnjs.cloudflare.com', 'https://fonts.googleapis.com'];
-const CDN_FUENTES = ['https://cdnjs.cloudflare.com', 'https://fonts.gstatic.com'];
+// Chart.js sigue en jsDelivr (#194).
 const CDN_SCRIPTS = ['https://cdn.jsdelivr.net'];
 
 const directivas = {
@@ -16,16 +13,18 @@ const directivas = {
     // onclick="…" tampoco corren (script-src-attr 'none'); el frontend usa addEventListener.
     scriptSrc: ["'self'", ...CDN_SCRIPTS],
     scriptSrcAttr: ["'none'"],
-    // Las hojas <link>/@import solo vienen de la propia app y de los CDN. Los atributos style="…" de los
+    // Las hojas <link>/@import solo vienen de la propia app. Los atributos style="…" de los
     // HTML sí se permiten (display: none en varios), pero un <style> inyectado no.
-    styleSrc: ["'self'", ...CDN_ESTILOS],
+    styleSrc: ["'self'"],
     styleSrcAttr: ["'unsafe-inline'"],
-    fontSrc: ["'self'", ...CDN_FUENTES],
+    fontSrc: ["'self'"],
     // Los productos y juegos guardan la URL de su foto (cualquier http/https, ver urlSegura()); data: y
     // blob: son la vista previa de la imagen que se está subiendo.
     imgSrc: ["'self'", 'data:', 'blob:', 'http:', 'https:'],
     // El frontend y la PWA llaman solo a su propia API
     connectSrc: ["'self'"],
+    workerSrc: ["'self'"],
+    manifestSrc: ["'self'"],
     objectSrc: ["'none'"],
     baseUri: ["'self'"],
     formAction: ["'self'"],

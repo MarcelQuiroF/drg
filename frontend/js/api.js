@@ -71,10 +71,15 @@ export async function authFetch(endpoint, { avisarSinPermiso = true, ...options 
         ...options.headers
     };
 
-    const response = await fetch(`${API_URL}${endpoint}`, {
-        ...options,
-        headers
-    });
-
+    let response;
+    try {
+        response = await fetch(`${API_URL}${endpoint}`, { ...options, headers });
+    } catch (error) {
+        if (!options.signal?.aborted) window.dispatchEvent(new Event('fallo-api'));
+        throw error;
+    }
+    if (response.ok && !['GET', 'HEAD'].includes((options.method || 'GET').toUpperCase())) {
+        window.dispatchEvent(new Event('accion-api'));
+    }
     return manejarSesion(response, avisarSinPermiso);
 }

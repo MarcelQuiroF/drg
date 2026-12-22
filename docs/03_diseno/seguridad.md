@@ -100,7 +100,7 @@ Código: `backend/src/middlewares/catalogoPublico.js`. **`LANDING_ORIGINS` es un
 ## 4. CORS y cabeceras de seguridad (#179, S-2)
 
 - **CORS:** solo los orígenes de `CORS_ORIGINS`; por defecto, `localhost` y `127.0.0.1` en el `PORT`. La web propia no lo necesita (se sirve desde la misma API). Un valor inválido detiene el arranque. La ruta del catálogo público tiene su propio CORS con `LANDING_ORIGINS` (sección 3.1). Código: `config/cors.js`.
-- **helmet con CSP** (`config/seguridad.js`): scripts solo propios y de jsDelivr, sin `inline` ni `onclick="…"`; hojas y fuentes propias, cdnjs y Google Fonts; `connect-src 'self'`; `frame-ancestors 'none'`; `object-src 'none'`. Un CDN nuevo se agrega en ese archivo.
+- **helmet con CSP** (`config/seguridad.js`): scripts solo propios y de jsDelivr, sin `inline` ni `onclick="…"`; hojas, fuentes, manifiestos y service workers solo del propio origen; `connect-src 'self'`; `frame-ancestors 'none'`; `object-src 'none'`. Un CDN nuevo se agrega en ese archivo.
 - **HSTS y redirección a HTTPS:** los pone Nginx, no la app (si no, saldrían dos cabeceras). `trust proxy` está limitado a `loopback` para que `req.ip` sea la IP real que pasa Nginx.
 
 ## 5. Nginx (guía de despliegue, sección 6)
@@ -126,6 +126,7 @@ Cuerpo máximo: 1 MB en el sistema (10 MB en la importación), 1 KB en el subdom
 ## 7. Límites conocidos
 
 - Los contadores de intentos viven **en memoria**: un reinicio los borra, y no sirven si algún día hay más de un proceso.
+- **Caja sin internet (#285)**. El administrador marca un perfil de navegador por HTTPS. La marca es local y no concede permisos de API. La foto requiere `sin_conexion.usar` y queda en IndexedDB del mismo origen, incluso al cerrar el navegador. Restringe el acceso físico a ese perfil. El worker de `/html/` solo guarda recursos estáticos de una lista generada por el servidor al arrancar. Para marcar el navegador se exige un contexto seguro (HTTPS o localhost en desarrollo). La foto, la salud y las demás rutas de API quedan fuera.
 - El token vive en `localStorage`; hoy lo protegen la CSP, `escaparHTML()` y su regla de ESLint.
 - La guía de despliegue **no se ha probado de punta a punta en un servidor real** (su sección 15 lista lo que falta).
 - ⚠ Pendiente con el dueño: qué hace el café si se corta internet, quién es dueño del servidor y del dominio, y dónde se guarda la copia de los respaldos (P-14).

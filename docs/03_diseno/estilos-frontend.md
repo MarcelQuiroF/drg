@@ -20,7 +20,7 @@ Orden de enlace en cada HTML: `base/` → Font Awesome → `componentes/` → `v
 3. **Lo compartido va en `componentes/`**; lo que es de una pantalla, en `vistas/`. Un mismo selector no se define en dos hojas que se cargan juntas (la excepción es `admin.css`, que es la base del panel y las vistas admin la redefinen).
 4. **Las vistas se aíslan con `[data-vista="nombre"]`**. `cargarHTML` (y `cargarProductosPage`) pone `document.body.dataset.vista` con el nombre del fragmento, así una vista puede cambiar una clase compartida solo mientras está activa. Antes esto dependía del orden en que se navegaba.
 5. **Sin `style="…"`** en HTML ni JS, salvo `display: none` que alterna el JS y los valores realmente dinámicos (color elegido de un tamaño, alturas de submenú). Para lo demás se usa una clase.
-6. **Un solo juego de íconos: Font Awesome 6.5**. Boxicons ya no se usa.
+6. **Un solo juego de íconos: Font Awesome 6.7**. Boxicons ya no se usa.
 
 ## Cómo agregar estilos
 

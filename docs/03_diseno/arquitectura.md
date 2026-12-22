@@ -21,7 +21,7 @@ flowchart LR
         ORM[Sequelize 6]
     end
     DB[(PostgreSQL)]
-    CDN["CDN externos<br/>Chart.js, Font Awesome,<br/>Boxicons, Google Fonts"]
+    CDN["CDN externo<br/>Chart.js"]
 
     L & I & A & C -- "HTML, CSS, JS" --> S
     L & I & A & C -- "fetch + JWT" --> API
@@ -43,7 +43,7 @@ flowchart LR
 
 1. `server.js` comprueba la conexión a la base (`sequelize.authenticate()`) y levanta Express en `PORT` (3000 por defecto) con `escuchar()` (`utils/escuchar.js`). En Windows, para un puerto fijo, comprueba primero el enlace IPv4 comodín y las direcciones IPv4 locales (#150). Express usa la escucha predeterminada de Node, que admite doble pila cuando hay IPv6 y usa IPv4 cuando falta. Si la base no responde o el puerto está ocupado (o sin permiso), muestra un mensaje claro y el proceso termina con código 1 (#110).
 2. `app.js` arma la aplicación, en este orden:
-   1. Cabeceras de seguridad (`config/seguridad.js`, helmet) y CORS (`config/cors.js`) (#179): CORS acepta solo los orígenes de `CORS_ORIGINS` (por defecto, `localhost` y `127.0.0.1` en el `PORT`); la ruta pública del catálogo (#218) tiene su propio CORS con `LANDING_ORIGINS`. La CSP solo deja cargar scripts propios y de jsDelivr (Chart.js), hojas y fuentes propias y de cdnjs y Google Fonts, y nada inline: un HTML nuevo no puede traer `<script>` ni `onclick="…"`, y un CDN nuevo se agrega en `config/seguridad.js`. HSTS y la redirección a HTTPS los pone Nginx (S-3 del ADR-010), no la app. Después, `express.json()` y `express.urlencoded()`.
+   1. Cabeceras de seguridad (`config/seguridad.js`, helmet) y CORS (`config/cors.js`) (#179): CORS acepta solo los orígenes de `CORS_ORIGINS` (por defecto, `localhost` y `127.0.0.1` en el `PORT`); la ruta pública del catálogo (#218) tiene su propio CORS con `LANDING_ORIGINS`. La CSP solo deja cargar scripts propios y de jsDelivr (Chart.js), hojas y fuentes propias, y nada inline: un HTML nuevo no puede traer `<script>` ni `onclick="…"`, y un CDN nuevo se agrega en `config/seguridad.js`. HSTS y la redirección a HTTPS los pone Nginx (S-3 del ADR-010), no la app. Después, `express.json()` y `express.urlencoded()`.
    2. `express.static(frontend/)` y `GET /`, que devuelve `html/login.html`.
    3. Las 18 rutas de la API bajo `/api/v1` (`auth`, `empleados`, `categorias`, `productos`, `juegos`, `pisos`, `mesas`, `ordenes`, `ordenes-productos`, `ordenes-juegos`, `pagos`, `clientes`, `reservas`, `comandas`, `asistencias`, `reportes`, `configuracion` e `importacion`).
    4. `notFoundHandler` y `errorHandler`.
@@ -148,7 +148,7 @@ sequenceDiagram
 ### 3.3 Estilos y dependencias
 
 - 16 hojas de estilo; cada vista parcial trae la suya con un `<link>`, y las hojas se van acumulando. Hay cuatro `:root` con variables distintas que se pisan entre sí (#71, #72).
-- Chart.js, Font Awesome, Boxicons y Google Fonts se cargan **desde internet** (ADR-002).
+- Chart.js se carga **desde internet** (#194). Font Awesome y Poppins los sirve la propia app desde `/vendor/` (#285).
 - **Imágenes:** las fotos de productos y juegos están en `frontend/assets/imagenes/` y `assets/productos/` tiene solo las imágenes por defecto (`default-*.png`). `producto.imagen` y `juego.imagen` guardan el nombre del archivo (o una URL, o la imagen subida como `data:`). Las tres pantallas que las muestran (POS, panel del admin y catálogo de clientes) arman la ruta con `rutaImagen()` de `utils.js` (#96).
 
 ## 4. Configuración y entorno

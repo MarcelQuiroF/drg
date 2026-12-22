@@ -1,0 +1,41 @@
+'use strict';
+
+const { createHash } = require('node:crypto');
+const { readdirSync, readFileSync } = require('node:fs');
+const path = require('node:path');
+const { dependencies } = require('../../package.json');
+
+const excluir = new Set(['sw.js', 'archivos-caja.js', 'login.html', 'login.js', 'catalogo.html', 'catalogoCliente.js']);
+
+function recursosCaja(raiz) {
+    const archivos = [];
+    for (const carpeta of ['html', 'js', 'css', 'assets/iconos', 'assets/productos', 'assets/imagenes']) {
+        for (const archivo of readdirSync(path.join(raiz, carpeta), { recursive: true })) {
+            if (carpeta === 'assets/imagenes' && !archivo.startsWith('imagenMesa')) continue;
+            if (!/\.(html|js|css|webmanifest|png|svg|webp)$/i.test(archivo) || excluir.has(path.basename(archivo)))
+                continue;
+            archivos.push('/' + carpeta + '/' + archivo.split(path.sep).join('/'));
+        }
+    }
+
+    const hash = createHash('sha256');
+    for (const ruta of archivos.sort()) {
+        hash.update(readFileSync(path.join(raiz, ruta)));
+    }
+    // Los recursos de npm se distribuyen con versiones exactas. Otras dependencias no afectan a la caja.
+    hash.update(dependencies['@fortawesome/fontawesome-free']).update(dependencies['@fontsource/poppins']);
+    archivos.push('/vendor/fontawesome/css/all.min.css');
+    for (const fuente of ['brands-400', 'regular-400', 'solid-900', 'v4compatibility']) {
+        archivos.push('/vendor/fontawesome/webfonts/fa-' + fuente + '.woff2');
+    }
+    for (let peso = 100; peso <= 900; peso += 100) {
+        archivos.push(
+            '/vendor/poppins/latin-' + peso + '.css',
+            '/vendor/poppins/files/poppins-latin-' + peso + '-normal.woff2'
+        );
+    }
+    const version = hash.update(JSON.stringify(archivos)).digest('hex').slice(0, 16);
+    return { archivos, version };
+}
+
+module.exports = { recursosCaja };

@@ -92,7 +92,7 @@ module.exports = [
         rules: { ...reglasComunes, ...reglasFrontend }
     },
     {
-        files: ['frontend/puntos/sw.js', 'frontend/pedidos/sw.js'],
+        files: ['frontend/html/sw.js', 'frontend/puntos/sw.js', 'frontend/pedidos/sw.js'],
         languageOptions: {
             sourceType: 'script',
             globals: { ...globals.browser, ...globals.serviceworker }

@@ -53,9 +53,17 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 const pathFrontend = path.join(__dirname, '..', '..', 'frontend');
+const { recursosCaja } = require('./config/archivosCaja');
+const listaCaja = 'self.recursosCaja = ' + JSON.stringify(recursosCaja(pathFrontend)) + ';';
+app.get('/html/archivos-caja.js', (_req, res) => {
+    res.type('js').set('Cache-Control', 'no-cache').send(listaCaja);
+});
 
 console.log('Sirviendo archivos estáticos desde:', pathFrontend);
 
+// Paquetes de fuentes con sus licencias, sin exponer el resto de node_modules.
+app.use('/vendor/fontawesome', express.static(path.join(__dirname, '../node_modules/@fortawesome/fontawesome-free')));
+app.use('/vendor/poppins', express.static(path.join(__dirname, '../node_modules/@fontsource/poppins')));
 app.use(express.static(pathFrontend));
 
 // Fotos de los juegos del catálogo inicial (#217): la única copia está en la landing (ADR-013), que las
