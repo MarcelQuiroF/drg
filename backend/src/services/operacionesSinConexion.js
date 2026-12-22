@@ -26,6 +26,7 @@ const {
     Producto,
     Juego,
     Pedido,
+    Impresion,
     ContenedorProducto,
     ContenedorJuego,
     Descuento,
@@ -46,6 +47,8 @@ const { leerComentario } = require('../utils/comentario');
 const { horaLocalDe } = require('../utils/fechas');
 const { huellaDe } = require('../utils/idempotencia');
 const ordenService = require('./ordenService');
+const impresionService = require('./impresionService');
+const { normalizarZona, ZONAS_PRODUCTO } = require('../config/zonasProducto');
 const cuentaService = require('./cuentaService');
 const entradaService = require('./entradaService');
 const puntosService = require('./puntosService');
@@ -200,7 +203,6 @@ const LECTORES = {
             cantidad: entero(d.cantidad, 'cantidad', 1, 2_147_483_647, p)
         };
     },
-    // Se guarda como hecho: el historial de impresiones (RF-15) todavía no existe
     IMPRIMIR(d, p) {
         if (typeof d.zona !== 'string' || d.zona.trim() === '' || d.zona.length > 20) {
             throw errorDeLote('"zona" tiene que ser un texto de hasta 20 caracteres.', p);
@@ -296,14 +298,15 @@ function claveUsada(existe, que) {
     if (existe) throw new Conflicto('CLAVE_USADA', `El UUID ${que} ya se usó para otra cosa en el servidor.`);
 }
 
-async function lineaDeLaOrden(ref, ctx) {
+async function lineaDeLaOrden(ref, ctx, { incluirBorradas = false } = {}) {
     const orden_id = ctx.orden.id;
     const t = ctx.t;
     if (ref.tipo === 'entrada') {
         return ContenedorJuego.findOne({ where: { orden_id, tipo: 'ENTRADA' }, transaction: t });
     }
     const Modelo = ref.tipo === 'producto' ? ContenedorProducto : ContenedorJuego;
-    if (ref.id !== undefined) return Modelo.findOne({ where: { id: ref.id, orden_id }, transaction: t });
+    const opciones = { transaction: t, paranoid: !incluirBorradas };
+    if (ref.id !== undefined) return Modelo.findOne({ where: { id: ref.id, orden_id }, ...opciones });
     if (ref.tipo === 'juego') return ContenedorJuego.findOne({ where: { clave: ref.uuid, orden_id }, transaction: t });
     // Una línea de producto pedida sin internet: su id quedó en el resultado del PEDIR (de este grupo o de
     // un lote anterior)
@@ -317,7 +320,7 @@ async function lineaDeLaOrden(ref, ctx) {
         );
         lineaId = fila?.id;
     }
-    return lineaId ? ContenedorProducto.findOne({ where: { id: lineaId, orden_id }, transaction: t }) : null;
+    return lineaId ? ContenedorProducto.findOne({ where: { id: lineaId, orden_id }, ...opciones }) : null;
 }
 
 function avisoDePrecio(avisos, datos, enCatalogo) {
@@ -518,10 +521,47 @@ const APLICAR = {
         return {};
     },
 
-    // ⚠ El historial de impresiones (RF-15) todavía no existe: la impresión queda guardada como hecho en
-    // operacion_sin_conexion y la issue de RF-15 decide cómo pasarla a su tabla.
-    async IMPRIMIR(op, ctx) {
+    // El papel ya salió, incluso si después se quitó la línea o se cobró la orden.
+    async IMPRIMIR(op, ctx, hora, avisos) {
         if (ctx.borrada) throw new Conflicto('ORDEN_BORRADA', 'La orden se liberó antes (LIBERAR_MESA).');
+        const zona = normalizarZona(op.datos.zona);
+        if (!ZONAS_PRODUCTO.includes(zona)) throw new Conflicto('ZONA_INVALIDA', 'La zona de impresión no existe.');
+        if (!op.datos.lineas.length) return {};
+
+        const cantidades = new Map();
+        for (const { linea: ref, cantidad } of op.datos.lineas) {
+            if (ref.tipo !== 'producto')
+                throw new Conflicto('LINEA_NO_IMPRIMIBLE', 'Los juegos no salen en la comanda.');
+            const linea = await lineaDeLaOrden(ref, ctx, { incluirBorradas: true });
+            if (!linea) throw new Conflicto('ITEM_NO_EXISTE', 'La línea no está en la orden.');
+            cantidades.set(linea.id, (cantidades.get(linea.id) ?? 0) + cantidad);
+        }
+
+        const { orden, t } = ctx;
+        const tipo = impresionService.TIPOS.IMPRESION;
+        const clave = op.clave;
+        const previa = await Impresion.findOne({ where: { clave }, include: ['lineas'], transaction: t });
+        if (previa) {
+            // La caja pudo perder la respuesta en línea. Comparamos el papel, sin exigir la misma sesión.
+            const misma =
+                previa.orden_id === orden.id &&
+                previa.tipo === tipo &&
+                previa.zona === zona &&
+                previa.lineas.length === cantidades.size &&
+                previa.lineas.every((l) => cantidades.get(l.contenedor_producto_id) === l.cantidad);
+            claveUsada(!misma, 'de la impresión');
+            return {};
+        }
+
+        const lineas = Array.from(cantidades, ([linea, cantidad]) => ({ linea, cantidad }));
+        lineas.sort((a, b) => a.linea - b.linea);
+        const resultado = await impresionService.registrarEnOrden(
+            orden,
+            { tipo, clave, zona, lineas },
+            { empleadoId: ctx.sesion.id, comoHecho: true, hora },
+            t
+        );
+        avisos.push(...resultado.avisos);
         return {};
     },
 

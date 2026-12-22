@@ -215,6 +215,14 @@ describe('una orden hecha entera sin internet', () => {
         // El cierre del día lo cuenta: la cuenta muestra lo pagado
         const { body: cuenta } = await caja.get(`/ordenes/${creada.id}/cuenta`).expect(200);
         expect(cuenta).toMatchObject({ estado: 'COBRADA', total: 46, pagado: 46 });
+
+        const imprimir = op('IMPRIMIR', creada.id, {
+            zona: 'COCINA',
+            lineas: [{ linea: { tipo: 'producto', uuid: lineaTorta }, cantidad: 1 }]
+        });
+        await subir(lote([imprimir])).expect(200);
+        const historial = await caja.get('/ordenes/' + creada.id + '/impresiones').expect(200);
+        expect(historial.body.impresiones).toMatchObject([{ clave: imprimir.clave }, { clave: operaciones[3].clave }]);
     });
 
     test('abierta, con entrada por persona y cerrada sin pago con un descuento del 100 %', async () => {
@@ -556,5 +564,98 @@ describe('conflictos: hechos, no órdenes', () => {
             await jornada.update({ cerrada_en: null, cerrada_por: null });
         }
         expect((await Mesa.findByPk(mesa.id)).estado).toBe(0);
+    });
+});
+
+describe('IMPRIMIR sin internet (#311)', () => {
+    test('suma id y UUID de un lote anterior, acota la hora y no duplica al reintentar', async () => {
+        const { id } = await ordenEnLinea(await mesaLibre());
+        const uuid = randomUUID();
+        const pedir = op('PEDIR', id, {
+            pedido: randomUUID(),
+            lineas: [{ uuid, producto_id: cafe.id, cantidad: 3, precio: 10 }]
+        });
+        const primera = await subir(lote([pedir])).expect(200);
+        const linea = primera.body.operaciones[0].ids[uuid];
+        const imprimir = op(
+            'IMPRIMIR',
+            id,
+            {
+                zona: ' Cafetería ',
+                lineas: [
+                    { linea: { tipo: 'producto', uuid }, cantidad: 1 },
+                    { linea: { tipo: 'producto', id: linea }, cantidad: 1 }
+                ]
+            },
+            hace(240)
+        );
+        const cuerpo = lote([imprimir]);
+        await subir(cuerpo).expect(200);
+        await subir(cuerpo).expect(200);
+        await subir(lote([imprimir])).expect(200);
+        const { body } = await caja.get(`/ordenes/${id}/impresiones`).expect(200);
+        expect(body.lineas).toMatchObject([{ id: linea, cantidad_impresa: 2, pendiente: 1 }]);
+        expect(body.impresiones).toMatchObject([
+            {
+                clave: imprimir.clave,
+                tipo: 'IMPRESION',
+                zona: 'CAFETERIA',
+                empleado: { id: mesero.id },
+                ocurrio_en: jornada.abierta_en.toISOString(),
+                lineas: [{ linea, cantidad: 2 }]
+            }
+        ]);
+    });
+
+    test('conserva el papel de una línea quitada en el grupo y avisa de ambos problemas', async () => {
+        const { id } = await ordenEnLinea(await mesaLibre());
+        const linea = { tipo: 'producto', uuid: randomUUID() };
+        const { body } = await subir(
+            lote([
+                op('PEDIR', id, {
+                    pedido: randomUUID(),
+                    lineas: [{ uuid: linea.uuid, producto_id: cafe.id, cantidad: 1, precio: 10 }]
+                }),
+                op('QUITAR', id, { linea, cantidad: 1 }),
+                op('IMPRIMIR', id, { zona: 'COCINA', lineas: [{ linea, cantidad: 1 }] })
+            ])
+        ).expect(200);
+        const producto = body.operaciones[0].ids[linea.uuid];
+        expect(body.operaciones[2].avisos).toEqual([
+            { codigo: 'ZONA_DISTINTA', lineas: [producto] },
+            { codigo: 'IMPRESO_DE_MAS', linea: producto, pendiente: 0, impresa: 1 }
+        ]);
+        const historial = await caja.get(`/ordenes/${id}/impresiones`).expect(200);
+        expect(historial.body.impresiones).toMatchObject([{ lineas: [{ linea: producto, cantidad: 1 }] }]);
+    });
+
+    test.each([1, 2])('compara la clave con el papel registrado en línea al subir %i unidades', async (cantidad) => {
+        const { id } = await ordenEnLinea(await mesaLibre(), { productos: [[cafe, 2]] });
+        const linea = await ContenedorProducto.findOne({ where: { orden_id: id } });
+        const imprimir = op('IMPRIMIR', id, {
+            zona: 'CAFETERIA',
+            lineas: [{ linea: { tipo: 'producto', id: linea.id }, cantidad }]
+        });
+        const ruta = `/ordenes/${id}/impresiones`;
+        await caja
+            .post(ruta)
+            .send({ clave: imprimir.clave, zona: 'CAFETERIA', lineas: [{ linea: linea.id, cantidad: 1 }] })
+            .expect(201);
+        const { body } = await subir(lote([imprimir])).expect(200);
+        expect(body.operaciones[0]).toMatchObject(
+            cantidad === 1 ? { estado: 'APLICADA' } : { estado: 'CONFLICTO', motivo: 'CLAVE_USADA' }
+        );
+        expect((await caja.get(ruta)).body.impresiones).toHaveLength(1);
+    });
+
+    test.each([
+        ['Barra', 'producto', 'ZONA_INVALIDA'],
+        ['COCINA', 'producto', 'ITEM_NO_EXISTE'],
+        ['COCINA', 'juego', 'LINEA_NO_IMPRIMIBLE']
+    ])('marca el conflicto de %s y %s', async (zona, tipo, motivo) => {
+        const { id } = await ordenEnLinea(await mesaLibre());
+        const imprimir = op('IMPRIMIR', id, { zona, lineas: [{ linea: { tipo, id: 1 }, cantidad: 1 }] });
+        const { body } = await subir(lote([imprimir])).expect(200);
+        expect(body.operaciones[0]).toMatchObject({ estado: 'CONFLICTO', motivo });
     });
 });
