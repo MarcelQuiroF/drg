@@ -5,7 +5,15 @@
 // con las mismas reglas que quitar cada uno (nada cobrado, nada empezado en cocina).
 const { comoRol, cobrarEnEfectivo } = require('../soporte/api');
 const { producto, juego, mesaLibre } = require('../soporte/datos');
-const { ContenedorProducto, ContenedorJuego, Descuento, OrdenDescuento, Mesa, Orden } = require('../../src/models');
+const {
+    ContenedorProducto,
+    ContenedorJuego,
+    Descuento,
+    OrdenDescuento,
+    Mesa,
+    Orden,
+    sequelize
+} = require('../../src/models');
 
 let mesero;
 // Quien prepara cada zona (#200: el mesero ya no prepara, comandas.preparar)
@@ -60,6 +68,32 @@ async function todoDe(ordenId) {
 }
 
 const vivos = (filas) => filas.filter((f) => f.deletedAt === null);
+
+test.each([
+    ['PUT', 'productos', agregarProducto, ContenedorProducto],
+    ['DELETE', 'productos', agregarProducto, ContenedorProducto],
+    ['DELETE', 'juegos', agregarJuego, ContenedorJuego]
+])('%s /ordenes-%s/:id con el día cerrado devuelve 409 sin cambios (#299)', async (metodo, tipo, agregar, modelo) => {
+    const orden = await abrirOrden();
+    const item = await agregar(orden, tipo === 'productos' ? 'Cappuccino' : 'Catan', 2);
+    const antes = await modelo.findByPk(item.id, { raw: true });
+    const total = (await Orden.findByPk(orden.id)).total;
+    const ruta = `/ordenes-${tipo}/${item.id}`;
+    const [jornadas] = await sequelize.query(
+        'UPDATE jornada SET cerrada_en = now(), cerrada_por = abierta_por WHERE cerrada_en IS NULL RETURNING id'
+    );
+    try {
+        const res = metodo === 'PUT' ? await mesero.put(ruta).send({ cantidad: 1 }) : await mesero.delete(ruta);
+        expect(res.status).toBe(409);
+        expect(res.body.codigo).toBe('DIA_CERRADO');
+        expect(await modelo.findByPk(item.id, { raw: true })).toEqual(antes);
+        expect((await Orden.findByPk(orden.id)).total).toBe(total);
+    } finally {
+        await sequelize.query('UPDATE jornada SET cerrada_en = NULL, cerrada_por = NULL WHERE id = ?', {
+            replacements: [jornadas[0].id]
+        });
+    }
+});
 
 describe('P8 · quitar el último ítem (#44)', () => {
     test('quitar el último producto deja la orden abierta, vacía y con la mesa ocupada', async () => {

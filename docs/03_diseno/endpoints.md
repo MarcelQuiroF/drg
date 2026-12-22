@@ -1988,6 +1988,7 @@ Control detallado de los tiempos de juego prestados en las mesas y vinculados a 
 ### Remover Juego de la Orden (Cancelación)
 
 * **Ruta:** `DELETE /api/v1/ordenes-juegos/:id`
+* Con el día cerrado o sin abrir, responde `409 DIA_CERRADO` sin modificar la orden (#299).
 
 * **Acceso:** Autenticado (Cualquier rol operativo)
 
@@ -2076,6 +2077,7 @@ Control e inserción detallada de los platos, bebidas y snacks vinculados a una 
 
 ### Actualizar Cantidad o Comentario de un Producto en la Orden
 * **Ruta:** `PUT /api/v1/ordenes-productos/:id`
+* Con el día cerrado o sin abrir, responde `409 DIA_CERRADO` sin modificar la orden (#299).
 * **Acceso:** Autenticado (Cualquier rol operativo)
 * **Cuerpo de la Solicitud (JSON):**
   ```json
@@ -2106,6 +2108,7 @@ Control e inserción detallada de los platos, bebidas y snacks vinculados a una 
 
 ### Eliminar Producto de la Orden (Cancelación de Línea)
 * **Ruta:** `DELETE /api/v1/ordenes-productos/:id`
+* Con el día cerrado o sin abrir, responde `409 DIA_CERRADO` sin modificar la orden (#299).
 * **Acceso:** Autenticado (Cualquier rol operativo)
 * **Errores `409`** (no se quita nada):
   * `ITEM_PAGADO`: alguna unidad ya se pagó en la cuenta por ítems (#36).
@@ -2307,7 +2310,7 @@ El día de trabajo (jornada) se abre, se cierra y se reabre en el servidor (#34,
 * **Reglas:**
   * Un solo día abierto a la vez y una jornada por fecha (restricciones únicas en la base). La fecha es el día de Bolivia en que se abrió.
   * Abrir y cerrar piden el **CI y la contraseña de quien lo hace** (como la llegada, RF-43): quien tiene la sesión presta la pantalla. Tiene que ser un empleado activo con el permiso.
-  * **Con el día cerrado (o sin abrir), estas rutas responden `409`** con `"codigo": "DIA_CERRADO"`: `POST /ordenes`, `POST /ordenes/:id/cobros`, `DELETE /ordenes/:id/cobros/:cobroId` (#36), `POST /ordenes/:id/pedidos` (#202), `POST /ordenes-productos`, `POST /ordenes-juegos`, `PUT /ordenes-juegos/:id` (#42), `POST /comandas/:id/preparar` y `POST /comandas/:id/entregar` (#204). Lo demás (ver mesas, órdenes, reservas…) sigue funcionando.
+  * **Con el día cerrado (o sin abrir), estas rutas responden `409`** con `"codigo": "DIA_CERRADO"`: `POST /ordenes`, `POST /ordenes/:id/cobros`, `DELETE /ordenes/:id/cobros/:cobroId` (#36), `POST /ordenes/:id/pedidos` (#202), `POST /ordenes-productos`, `POST /ordenes-juegos`, `PUT /ordenes-juegos/:id` (#42), `PUT /ordenes-productos/:id`, `DELETE /ordenes-productos/:id` y `DELETE /ordenes-juegos/:id` (#299), `POST /comandas/:id/preparar` y `POST /comandas/:id/entregar` (#204). Lo demás (ver mesas, órdenes, reservas…) sigue funcionando.
   * No se puede cerrar con órdenes abiertas (⚠ decisión de Marcelo, confirmar con el dueño el 10/12): hay que cobrarlas o borrarlas antes.
   * **Reabrir** (#35) vuelve a poner abierta **la misma jornada**: el índice que garantiza un solo día abierto, el candado de `DIA_CERRADO` y el cierre no cambian. Solo se reabre el último día cerrado (⚠ valor de prueba, P-09). Cada reapertura queda en `jornada_reapertura`.
 
