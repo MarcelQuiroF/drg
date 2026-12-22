@@ -131,6 +131,51 @@
     border-bottom: 1px solid var(--gris-2);
     overflow-wrap: anywhere;
 }
+.sin-internet button.principal {
+    background: var(--color-primario);
+    color: var(--blanco);
+}
+.sin-internet-cuenta .fila span:first-child {
+    flex: 1;
+}
+.sin-internet-cuenta .fila span:nth-child(2) {
+    white-space: nowrap;
+}
+.sin-internet dialog {
+    margin: auto;
+    width: min(92vw, 28rem);
+    max-height: 90vh;
+    padding: 1.2rem;
+    border: 0;
+    border-radius: .6rem;
+}
+.sin-internet dialog label {
+    display: block;
+    margin: .6rem 0;
+}
+.sin-internet dialog label[hidden] {
+    display: none;
+}
+.sin-internet dialog input,
+.sin-internet dialog select {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    padding: .5rem;
+}
+.sin-internet dialog button {
+    margin: .8rem .5rem 0 0;
+}
+.sin-internet-hecho:not(:empty) {
+    padding: .6rem;
+    border: 2px solid var(--gris-1);
+    border-radius: .4rem;
+    font-weight: 600;
+}
+.sin-internet-falta {
+    font-size: 1.2rem;
+    font-weight: 600;
+}
 #papel-sin-internet {
     display: none;
 }

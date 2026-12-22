@@ -143,4 +143,4 @@ Cargar **antes de seguir con las mesas nuevas**, para que lo de papel no se mezc
 | P-51 A nombre de quién queda lo cargado | Cambio de turno | De quien tenía la sesión; el cambio de turno se anota |
 | P-52 Dragomonedas de un cobro sin internet | Puntos del cliente | Se anotan y se asignan al volver |
 
-Cuando el modo sin internet de la caja exista, esta guía se **reduce** a lo que el modo no cubre (día sin abrir, PC rota, datos del navegador borrados) y a lo que se hace si el modo falla.
+El modo sin internet de la caja ya toma órdenes, imprime la comanda, cobra y aplica descuentos (#312, #316). Falta la prueba de corte de punta a punta: hasta entonces esta guía sigue completa, como respaldo. Después se **reduce** a lo que el modo no cubre (día sin abrir, PC rota, datos del navegador borrados, Dragomonedas) y a lo que se hace si el modo falla.

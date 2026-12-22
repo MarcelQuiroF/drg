@@ -5,6 +5,9 @@ import {
     actualizarMapa,
     agregarProducto,
     armarLotes,
+    cobrar,
+    cuentaDe,
+    descontar,
     fijarPersonas,
     imprimirZona,
     liberarMesa,
@@ -14,6 +17,7 @@ import {
     prestarJuego,
     proyectar,
     quitar,
+    quitarDescuento,
     subirCola
 } from '../js/colaCaja.js';
 
@@ -121,12 +125,139 @@ test('de una línea del servidor solo se quita lo que cocina no empezó', () => 
     assert.throws(() => quitar(vista(foto, cola), { mesaId: 2, linea }), /empezó/);
 });
 
-test('con pagos o con descuento propio no se quita sin internet', () => {
-    const linea = { tipo: 'producto', id: 1 };
-    const pagada = fotoBase({ ordenes: [ordenDeFoto({ pagado: 10 })] });
-    assert.throws(() => quitar(vista(pagada), { mesaId: 2, linea }), /pagos/);
-    const descontada = fotoBase({ ordenes: [ordenDeFoto({ descuentos: [{ contenedor_producto_id: 1 }] })] });
-    assert.throws(() => quitar(vista(descontada), { mesaId: 2, linea }), /descuento/);
+// Una orden de la foto con 2 cafés de 12 Bs y lo que se pida
+const conOrden = (cambios) => fotoBase({ ordenes: [ordenDeFoto(cambios)] });
+const descuentoDeFoto = (datos) => ({
+    id: 1,
+    monto: '0.00',
+    porcentaje: 0,
+    comentario: 'Demora',
+    contenedor_producto_id: null,
+    contenedor_juego_id: null,
+    es_canje: false,
+    ...datos
+});
+const cuentaDeMesa = (foto, cola, mesaId = 2) => cuentaDe(ordenDeMesa(vista(foto, cola), mesaId));
+const linea = { tipo: 'producto', id: 1 };
+
+test('quitar con pagos: hasta lo pagado, y nunca unidades ya pagadas por ítems', () => {
+    // Total 24. Con 12 pagados se puede quitar uno; con 12.01, el total quedaría por debajo de lo pagado
+    assert.equal(quitar(vista(conOrden({ pagado: 12 })), { mesaId: 2, linea }).length, 1);
+    assert.throws(() => quitar(vista(conOrden({ pagado: 12.01 })), { mesaId: 2, linea }), /ya se cobraron Bs 12.01/);
+    const porItems = conOrden({ pagado: 12, productos: [lineaDeFoto({ cantidad_pagada: 1 })] });
+    assert.equal(quitar(vista(porItems), { mesaId: 2, linea }).length, 1);
+    assert.throws(() => quitar(vista(porItems), { mesaId: 2, linea, cantidad: 2 }), /cobraron 1 unidad/);
+});
+
+test('quitar con un descuento propio: solo si el descuento sigue entrando en el ítem', () => {
+    const con = (datos) => conOrden({ descuentos: [descuentoDeFoto({ contenedor_producto_id: 1, ...datos })] });
+    assert.equal(quitar(vista(con({ monto: '12.00' })), { mesaId: 2, linea }).length, 1);
+    assert.throws(() => quitar(vista(con({ monto: '12.01' })), { mesaId: 2, linea }), /descuento propio/);
+    assert.equal(quitar(vista(con({ porcentaje: 50 })), { mesaId: 2, linea }).length, 1);
+    assert.throws(() => quitar(vista(con({ porcentaje: 50 })), { mesaId: 2, linea, cantidad: 2 }), /descuento propio/);
+    // Con un descuento general no se quita el último ítem
+    const general = conOrden({ descuentos: [descuentoDeFoto({ porcentaje: 10 })] });
+    assert.throws(() => quitar(vista(general), { mesaId: 2, linea, cantidad: 2 }), /último ítem/);
+});
+
+test('las personas de la entrada siguen las reglas de los descuentos y los pagos', () => {
+    const entrada = { id: 9, tipo: 'ENTRADA', cantidad: 3, precio_unitario: '10.00', cantidad_pagada: 1 };
+    const con = (cambios) => conOrden({ modo_juegos: 'ENTRADA', productos: [], juegos: [entrada], ...cambios });
+    const fijar = (foto, personas) => fijarPersonas(foto, vista(foto), { mesaId: 2, personas }, nuevoId);
+    assert.equal(fijar(con({ pagado: 10 }), 1).length, 1);
+    assert.throws(() => fijar(con({ pagado: 10 }), 0), /cobraron 1 unidad/);
+    assert.throws(() => fijar(con({ pagado: 20.5 }), 2), /ya se cobraron/);
+    const descontada = con({ descuentos: [descuentoDeFoto({ contenedor_juego_id: 9, monto: '15.00' })] });
+    assert.equal(ordenDeMesa(vista(descontada), 2).descuentos[0].item.tipo, 'entrada');
+    assert.throws(() => fijar(descontada, 4), /heredarían/);
+    assert.equal(fijar(descontada, 2).length, 1);
+    assert.throws(() => fijar(descontada, 1), /descuento propio/);
+});
+
+test('el total es el del servidor: 15 % de 18.50 deja 15.73', () => {
+    const foto = conOrden({ productos: [lineaDeFoto({ cantidad: 1, precio_unitario: '18.50' })] });
+    const cola = descontar(vista(foto), { mesaId: 2, tipo: 'P', valor: '15', motivo: ' Demora ' }, nuevoId);
+    assert.deepEqual(cola[0].datos, { descuento: cola[0].datos.descuento, porcentaje: 15, motivo: 'Demora' });
+    const cuenta = cuentaDeMesa(foto, cola);
+    assert.equal(cuenta.total, 1573);
+    assert.equal(cuenta.descuentos[0].descontado, 277);
+    assert.equal(cuenta.descuentos[0].alcance, 'toda la cuenta');
+    // Se quita y vuelve a 18.50; quitarlo dos veces no se puede
+    cola.push(...quitarDescuento(vista(foto, cola), { mesaId: 2, descuento: cola[0].datos.descuento }));
+    assert.equal(cuentaDeMesa(foto, cola).total, 1850);
+    assert.throws(
+        () => quitarDescuento(vista(foto, cola), { mesaId: 2, descuento: cola[0].datos.descuento }),
+        /ya no está/
+    );
+});
+
+test('un descuento de un ítem va primero y el general se calcula sobre lo que queda (D2)', () => {
+    const foto = conOrden();
+    const cola = [];
+    cola.push(...descontar(vista(foto), { mesaId: 2, tipo: 'P', valor: 10, motivo: 'General' }, nuevoId));
+    cola.push(
+        ...descontar(vista(foto, cola), { mesaId: 2, tipo: 'M', valor: '4', motivo: 'Frío', item: linea }, nuevoId)
+    );
+    assert.deepEqual(cola[1].datos.item, linea);
+    assert.equal(cola[1].datos.monto, 4);
+    assert.equal(cuentaDeMesa(foto, cola).total, 1800); // (24 − 4) − 10 %
+    assert.equal(cuentaDeMesa(foto, cola).descuentos[1].alcance, 'Café');
+});
+
+test('un descuento que el servidor rechazaría no entra a la cola', () => {
+    const pedir = (foto, datos) =>
+        descontar(vista(foto), { mesaId: 2, tipo: 'M', valor: 5, motivo: 'Demora', ...datos }, nuevoId);
+    assert.throws(() => pedir(conOrden(), { motivo: ' ' }), /motivo/);
+    assert.throws(() => pedir(conOrden(), { tipo: 'P', valor: 101 }), /1 a 100/);
+    assert.throws(() => pedir(conOrden(), { valor: 1e9, confirmar: true }), /grande/);
+    assert.throws(() => pedir(conOrden(), { valor: '24.01', item: linea }), /supera lo que le queda al ítem/);
+    const pagadaPorItems = conOrden({ pagado: 12, productos: [lineaDeFoto({ cantidad_pagada: 1 })] });
+    assert.throws(() => pedir(pagadaPorItems, { item: linea }), /cobraron 1 unidad/);
+    assert.throws(() => pedir(conOrden({ productos: [], total: 0 })), /no tiene productos/);
+    // Supera el total: pide confirmar. Con pagos no se puede ni confirmando
+    assert.throws(() => pedir(conOrden(), { valor: 30 }), { porConfirmar: true });
+    assert.equal(pedir(conOrden(), { valor: 30, confirmar: true }).length, 1);
+    assert.throws(() => pedir(conOrden({ pagado: 20 }), { valor: 5, confirmar: true }), /ya se cobraron/);
+    assert.equal(pedir(conOrden({ pagado: 20 }), { valor: 4 }).length, 1);
+});
+
+test('un canje de Dragomonedas no se quita sin internet, tampoco con una foto que no lo dice', () => {
+    for (const es_canje of [true, undefined]) {
+        const foto = conOrden({ descuentos: [descuentoDeFoto({ id: 7, monto: '5.00', es_canje })] });
+        assert.throws(() => quitarDescuento(vista(foto), { mesaId: 2, descuento: 7 }), /Dragomonedas/);
+    }
+});
+
+test('cobrar todo cierra la orden y libera la mesa; un monto la deja abierta con lo que falta', () => {
+    const foto = conOrden();
+    const pagar = (cola, monto, falta) =>
+        cobrar(vista(foto, cola), { mesaId: 2, pagos: [{ tipo: 'EFECTIVO', monto }], falta }, nuevoId);
+    const cola = pagar([], '10.00', 2400);
+    assert.equal(cola[0].datos.cierra, false);
+    assert.equal(cuentaDeMesa(foto, cola).falta, 1400);
+    // Un doble clic llega con la cuenta de antes: no cobra otra vez
+    assert.throws(() => pagar(cola, '10.00', 2400), /cambió/);
+    assert.throws(() => pagar(cola, '14.01', 1400), /supera/);
+    assert.throws(() => pagar(cola, '0', 1400), /monto válido/);
+    // RN-07: con 0.50 menos queda cobrada; con 0.51 menos, no
+    assert.equal(pagar(cola, '13.49', 1400)[0].datos.cierra, false);
+    cola.push(...pagar(cola, '13.50', 1400));
+    assert.equal(cola[1].datos.cierra, true);
+    assert.equal(ordenDeMesa(vista(foto, cola), 2), null);
+    assert.equal(mesaOcupada(foto.mesas[1], foto, vista(foto, cola)), false);
+    // La mesa se puede volver a abrir en el mismo corte
+    const ordenes = hacer(foto, cola, agregarProducto, { mesaId: 2, productoId: 10, cantidad: 1 });
+    assert.notEqual(ordenDeMesa(ordenes, 2).ref, 40);
+});
+
+test('cerrar sin pago: solo con 0.50 Bs o menos por cobrar', () => {
+    const cerrar = (foto, falta) => cobrar(vista(foto), { mesaId: 2, pagos: [], falta }, nuevoId);
+    assert.throws(() => cerrar(conOrden(), 2400), /Falta cobrar Bs 24.00/);
+    assert.throws(() => cerrar(conOrden({ pagado: 23.49 }), 51), /Falta cobrar/);
+    const foto = conOrden({ pagado: 23.5 });
+    const cola = cerrar(foto, 50);
+    assert.equal(cola[0].tipo, 'CERRAR_SIN_PAGO');
+    assert.equal(ordenDeMesa(vista(foto, cola), 2), null);
 });
 
 test('imprime por zona lo que falta y no lo repite', () => {
@@ -145,8 +276,7 @@ test('solo se libera una orden vacía, y la mesa queda libre aunque la foto la t
     const foto = fotoBase({ ordenes: [ordenDeFoto({ productos: [], total: 0 })] });
     const cola = liberarMesa(vista(foto), { mesaId: 2 });
     assert.equal(mesaOcupada(foto.mesas[1], foto, vista(foto, cola)), false);
-    const conItems = fotoBase({ ordenes: [ordenDeFoto()] });
-    assert.throws(() => liberarMesa(vista(conItems), { mesaId: 2 }), /vacía/);
+    assert.throws(() => liberarMesa(vista(conOrden()), { mesaId: 2 }), /vacía/);
 });
 
 test('después de subir, la orden y la línea creadas sin internet se siguen nombrando por su UUID', () => {
@@ -170,6 +300,15 @@ test('después de subir, la orden y la línea creadas sin internet se siguen nom
     assert.equal(orden.ref, abrir.orden);
     assert.deepEqual(orden.lineas[0].ref, { tipo: 'producto', uuid: uuidLinea });
     assert.equal(orden.lineas[0].quitables, 2);
+    // Un descuento también: si quitarlo quedó en la cola, el servidor lo encuentra por su UUID
+    const conDescuento = structuredClone(foto);
+    conDescuento.ordenes[0].descuentos.push(descuentoDeFoto({ id: 5, monto: '2.00' }));
+    const subido = { estado: 'APLICADA', tipo: 'DESCONTAR', orden: abrir.orden, ids: { 'uuid-descuento': 5 } };
+    const mapaConDescuento = actualizarMapa(mapa, [subido], conDescuento);
+    assert.equal(ordenDeMesa(vista(conDescuento, [], mapaConDescuento), 1).descuentos[0].ref, 'uuid-descuento');
+    // Un mapa guardado antes de #316 no tiene descuentos
+    const { descuentos: _, ...mapaViejo } = mapa;
+    assert.equal(ordenDeMesa(vista(conDescuento, [], mapaViejo), 1).descuentos[0].ref, 5);
     // Cuando la orden ya no está en la foto, se olvida
     assert.deepEqual(actualizarMapa(mapa, [], fotoBase()), mapaVacio());
 });

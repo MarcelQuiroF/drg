@@ -3,9 +3,9 @@
   "version": "1.0.0",
   "main": "src/server.js",
   "scripts": {
-    "test": "jest",
-    "test:watch": "jest --watch",
-    "test:cobertura": "jest --coverage",
+    "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
+    "test:watch": "node --experimental-vm-modules node_modules/jest/bin/jest.js --watch",
+    "test:cobertura": "node --experimental-vm-modules node_modules/jest/bin/jest.js --coverage",
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
     "db:preparar": "node scripts/prepararBase.js",

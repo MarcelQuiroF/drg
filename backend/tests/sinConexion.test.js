@@ -37,6 +37,53 @@ test('la foto exige sesión de caja', async () => {
     await (await comoRolEnPedidos('MESERO')).get(ruta).expect(403);
 });
 
+// #316: lo que la caja necesita para no registrar sin internet algo que el servidor dejaría en conflicto
+test('la foto dice qué unidades ya se pagaron por ítems y qué descuento es un canje, sin el teléfono', async () => {
+    const api = await comoRol('CAJERO');
+    const mesa = await mesaLibre();
+    const te = await Producto.create({ nombre: 'Té foto', precio: 10, zona: 'CAFETERIA' });
+    const juego = await juegoConPrecio('Juego pagado', 15);
+    const orden_id = (await api.post('/ordenes').send({ mesa_id: mesa.id }).expect(201)).body.orden.id;
+    await api.post('/ordenes-productos').send({ orden_id, producto_id: te.id, cantidad: 3 }).expect(201);
+    await api.post('/ordenes-juegos').send({ orden_id, juego_id: juego.id, cantidad: 1 }).expect(201);
+    await Cliente.create({ nombre: 'Con monedas', telefono: '76543210', puntos: 100 });
+    await api.post(`/ordenes/${orden_id}/descuento`).send({ monto: 1, comentario: 'Demora' }).expect(200);
+    await api
+        .post(`/ordenes/${orden_id}/canjes`)
+        .send({ clave: crypto.randomUUID(), telefono: '76543210', puntos: 20, monto: 4, comentario: 'Canje' })
+        .expect(201);
+    const { body: cuenta } = await api.get(`/ordenes/${orden_id}/cuenta`).expect(200);
+    // Dos cobros por ítems, uno mixto: las unidades no se cuentan una vez por cada pago
+    const pagar = async (seleccion, pagos) =>
+        api
+            .post(`/ordenes/${orden_id}/cobros`)
+            .send({ ...seleccion, pagos })
+            .expect(201);
+    const porCobrar = async (query) =>
+        (await api.get(`/ordenes/${orden_id}/cuenta?${query}`).expect(200)).body.seleccion.a_cobrar;
+    const lineaTe = cuenta.productos[0].id;
+    const lineaJuego = cuenta.juegos[0].id;
+    const primero = await porCobrar(`productos=${lineaTe}:2`);
+    await pagar({ productos: [{ id: lineaTe, cantidad: 2 }] }, [
+        { tipo: 'QR', monto: 5 },
+        { tipo: 'EFECTIVO', monto: Number((primero - 5).toFixed(2)) }
+    ]);
+    const segundo = await porCobrar(`juegos=${lineaJuego}:1`);
+    await pagar({ juegos: [{ id: lineaJuego, cantidad: 1 }] }, [{ tipo: 'EFECTIVO', monto: segundo }]);
+
+    const { body, text } = await api.get(ruta).expect(200);
+    const orden = body.ordenes.find((o) => o.id === orden_id);
+    expect(orden.productos[0].cantidad_pagada).toBe(2);
+    expect(orden.juegos[0].cantidad_pagada).toBe(1);
+    expect(orden.pagado).toBeCloseTo(primero + segundo, 2);
+    expect(orden.total).toBe(40);
+    expect(orden.descuentos.map((d) => [d.comentario, d.es_canje])).toEqual([
+        ['Demora', false],
+        ['Canje', true]
+    ]);
+    expect(text).not.toContain('76543210');
+});
+
 test('foto de una orden con descuento y pago parcial, sin datos personales', async () => {
     const api = await comoRol('CAJERO');
     const mesa = await mesaLibre();
@@ -92,7 +139,8 @@ test('foto de una orden con descuento y pago parcial, sin datos personales', asy
         precio_unitario: '10.00',
         comentario: 'Sin azúcar',
         cantidad_impresa: 1,
-        cantidad_enviado: 0
+        cantidad_enviado: 0,
+        cantidad_pagada: 0
     });
     expect(abierta.juegos[0].precio_unitario).toBe('15.00');
     expect((await cobrarEnEfectivo(api, orden_id)).status).toBe(201);
