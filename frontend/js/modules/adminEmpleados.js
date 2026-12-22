@@ -1,6 +1,9 @@
 import { authFetch } from '../api.js';
 import { mostrarNotificacion, escaparHTML } from '../utils.js';
 
+// RF-73: el servidor exige lo mismo (utils/contrasenia.js); aquí solo se avisa antes de enviar
+const LARGO_MINIMO_CONTRASENIA = 8;
+
 let allEmployees = [];
 let localSchedules = [];
 let agendaEditada = false;
@@ -238,6 +241,12 @@ const handleSaveEmployee = async () => {
 
     if (!nombre || !ci || !telefono || (!EDIT_ID && !contrasenia)) {
         errorEl.textContent = 'Nombre, CI, Teléfono y Contraseña son obligatorios.';
+        errorEl.className = 'error-text-visible';
+        return;
+    }
+
+    if (contrasenia.trim() !== '' && [...contrasenia].length < LARGO_MINIMO_CONTRASENIA) {
+        errorEl.textContent = `La contraseña debe tener al menos ${LARGO_MINIMO_CONTRASENIA} caracteres.`;
         errorEl.className = 'error-text-visible';
         return;
     }

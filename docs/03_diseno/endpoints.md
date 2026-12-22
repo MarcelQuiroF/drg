@@ -290,13 +290,14 @@ Gestión de perfiles de usuarios y personal del restaurante. Todas las rutas de 
 {
   "nombre": "Carlos Mendoza",
   "ci": "7654321",
-  "contrasenia": "carlos2026",
+  "contrasenia": "una-clave-de-ejemplo",
   "rol": "CAJERO"
 }
 
 ```
 
 * `rol`: `ADMIN`, `CAJERO`, `MESERO`, `COCINA` o `CAFETERIA` (los dos últimos desde #200), escrito así (#109). Cualquier otro valor, incluido el texto vacío, responde **400** y no crea el empleado.
+* `contrasenia` (RF-73, #190), al crear y al editar: texto de al menos **8 caracteres** y hasta 72 bytes (bcrypt no usa más). No puede ser igual a la CI ni la pública del seed. Si no cumple, **400** con el motivo y no se guarda nada. Solo la cambia el `ADMIN`: no hay ruta para que el empleado cambie la suya.
 * `direccion` (opcional, hasta 255 caracteres) se guarda desde #28; antes se descartaba (C3). Largos máximos: `nombre` 100, `ci` 20, `telefono` 20 y `correo` 100 (si no, 400).
 * Formatos (#60), al crear y al editar: `ci` se guarda sin los espacios de los bordes y es único (repetido → **400**). `telefono` (opcional) se guarda normalizado con la misma regla que el de los clientes: solo dígitos, sin separadores ni el prefijo `591`, de 7 a 15 dígitos (si no, **400**). `correo` (opcional) tiene que ser un correo válido (si no, **400**). Un `telefono` o `correo` vacío se guarda como `null`.
 
@@ -329,7 +330,7 @@ Gestión de perfiles de usuarios y personal del restaurante. Todas las rutas de 
 
 ```
 
-* Solo se cambian los campos que vienen en el cuerpo. Una `contrasenia` vacía no cambia la actual. Si viene `horarios`, reemplaza la agenda completa. Una lista vacía quita todos los días. Las asistencias conservan la entrada original aunque se cambie o quite el día. Solo se puede registrar una llegada con el ID vigente que devuelve el listado.
+* Solo se cambian los campos que vienen en el cuerpo. Una `contrasenia` vacía no cambia la actual ni la revisa (una anterior a la regla de 8 caracteres sigue sirviendo hasta que el administrador la cambie). Si viene `horarios`, reemplaza la agenda completa. Una lista vacía quita todos los días. Las asistencias conservan la entrada original aunque se cambie o quite el día. Solo se puede registrar una llegada con el ID vigente que devuelve el listado.
 * Tanto al crear como al actualizar se puede enviar `"horarios": [{"dia":"LUNES","hora_entrada":"05:00","hora_salida":"13:00"}]`. Cada día de la semana aparece una sola vez. Ambas horas son obligatorias en formato de 24 horas (HH:MM o HH:MM:SS). Un día inválido o repetido, una hora inválida o una salida anterior o igual a la entrada devuelve **400** sin guardar cambios. Los horarios antiguos pueden tener `hora_salida: null`.
 * `rol` (si viene): `ADMIN`, `CAJERO` o `MESERO`; otro valor → **400** (#109). `activo` (si viene): `true` o `false`; otro valor → **400**.
 * `ci`, `telefono` y `correo`: los mismos formatos que al crear (#60). El `telefono` solo se revisa si cambia, para que un número guardado antes con otro formato no impida editar lo demás.
