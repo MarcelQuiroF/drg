@@ -13,6 +13,7 @@ try {
 const app = require('./app');
 const { sequelize } = require('./models');
 const { escuchar } = require('./utils/escuchar');
+const { programarLimpieza } = require('./utils/registroDeAccesos');
 
 const PORT = process.env.PORT || 3000;
 
@@ -24,6 +25,7 @@ async function startServer() {
         // Si el puerto está ocupado, escuchar() rechaza con un mensaje claro (#110)
         await escuchar(app, PORT);
         console.log(`Servidor Express escuchando en http://localhost:${PORT}/api/v1`);
+        programarLimpieza(); // el registro de accesos se guarda una semana (RNF-12)
     } catch (error) {
         console.error('Error al iniciar el servidor:', error.message);
         // Se cierra la conexión con la base para que el proceso termine ya, con código distinto de 0

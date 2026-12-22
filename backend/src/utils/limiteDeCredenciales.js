@@ -20,6 +20,7 @@
 // limiteDeIntentos.js): un reinicio del proceso los borra.
 const { crearLimitador } = require('./limiteDeIntentos');
 const { errorConEstado } = require('./orderUtils');
+const { registrarAcceso } = require('./registroDeAccesos');
 
 const MINUTO = 60 * 1000;
 const LIMITES = {
@@ -42,8 +43,11 @@ const normalizar = (ci) =>
         .slice(0, 64);
 const ipDe = (ip) => String(ip ?? 'sin-ip');
 
-/** Lanza 429 (con `Retry-After`) si esa IP o esa CI ya agotó sus intentos fallidos. No cuenta nada. */
-function exigirCupo(ip, ci) {
+/**
+ * Lanza 429 (con `Retry-After`) si esa IP o esa CI ya agotó sus intentos fallidos. No cuenta nada, pero queda
+ * en el registro de accesos (#192): `evento` es 'login' o 'firma'.
+ */
+function exigirCupo(ip, ci, evento) {
     const clave = normalizar(ci);
     const revisiones = [
         porIp.consultar(ipDe(ip)),
@@ -55,6 +59,7 @@ function exigirCupo(ip, ci) {
         .filter((r) => !r.permitido)
         .sort((a, b) => b.reintentarEnSegundos - a.reintentarEnSegundos)[0];
     if (!bloqueo) return;
+    registrarAcceso(evento, 'bloqueado', { ip, ci });
     const minutos = Math.ceil(bloqueo.reintentarEnSegundos / 60);
     const error = errorConEstado(429, `Demasiados intentos fallidos. Intenta de nuevo en ${minutos} minuto(s).`);
     error.headers = { 'Retry-After': String(bloqueo.reintentarEnSegundos) };

@@ -8,14 +8,17 @@
 const bcrypt = require('bcrypt');
 const { Empleado } = require('../models');
 const limite = require('./limiteDeCredenciales');
+const { registrarAcceso } = require('./registroDeAccesos');
 
 async function verificarCredenciales(ci, contrasenia, ip) {
     if (!ci || !contrasenia) return null;
-    limite.exigirCupo(ip, ci);
+    limite.exigirCupo(ip, ci, 'firma');
     const empleado = await Empleado.findOne({ where: { ci: String(ci).trim(), activo: true } });
     const correcta = empleado ? await bcrypt.compare(String(contrasenia), empleado.contrasenia) : false;
     if (!correcta) {
         limite.registrarFallo(ip, ci);
+        const motivo = empleado ? 'contrasenia' : 'ci_desconocida_o_inactivo';
+        registrarAcceso('firma', 'fallido', { ip, ci, motivo, empleadoId: empleado?.id });
         return null;
     }
     limite.registrarExito(ip, ci);
