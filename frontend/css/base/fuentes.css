@@ -1,2 +1,9 @@
-/* Fuente base del sistema: Poppins. Se carga aparte para que el catálogo, que pide menos pesos, no la arrastre. */
-@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@100;200;300;400;500;600;700;800;900&display=swap');
+@import url('/vendor/poppins/latin-100.css');
+@import url('/vendor/poppins/latin-200.css');
+@import url('/vendor/poppins/latin-300.css');
+@import url('/vendor/poppins/latin-400.css');
+@import url('/vendor/poppins/latin-500.css');
+@import url('/vendor/poppins/latin-600.css');
+@import url('/vendor/poppins/latin-700.css');
+@import url('/vendor/poppins/latin-800.css');
+@import url('/vendor/poppins/latin-900.css');

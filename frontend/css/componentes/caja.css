@@ -1,0 +1,46 @@
+.estado-caja {
+    position: fixed;
+    bottom: 0;
+    right: 0;
+    max-width: 100%;
+    z-index: 1500;
+    padding: .4rem .8rem;
+    font-size: .8rem;
+    background: var(--gris-1);
+    color: var(--blanco);
+    border-radius: .5rem 0 0;
+}
+.estado-caja span:not(:empty) {
+    margin-right: .6rem;
+}
+.estado-caja button, .foto-caja button {
+    background: var(--color-primario);
+    color: var(--blanco);
+    border: 0;
+    padding: .6rem;
+    cursor: pointer;
+}
+.foto-caja {
+    margin: auto;
+    width: min(90vw, 48rem);
+    max-height: 85vh;
+    padding: 1.5rem;
+    border: 0;
+    border-radius: .6rem;
+}
+.foto-caja summary {
+    cursor: pointer;
+    padding: .6rem 0;
+    border-bottom: 1px solid var(--gris-2);
+}
+.foto-caja li {
+    list-style: none;
+    padding: .45rem 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+@media print {
+    .estado-caja {
+        display: none;
+    }
+}

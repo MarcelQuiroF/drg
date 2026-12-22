@@ -160,7 +160,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         // "Cerrar día" lleva a cerrado.html, que cierra en el servidor con el CI y la contraseña (#34).
         // Con el día cerrado (aquí o desde otro navegador), la pantalla principal manda ahí.
-        verificarDiaAbierto();
+        verificarDiaAbierto().catch(() => {
+            // Si falla la red, la caja comprueba /salud. No asumir que la jornada está cerrada.
+        });
     }
 
     try {

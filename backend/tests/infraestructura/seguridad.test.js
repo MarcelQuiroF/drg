@@ -95,7 +95,25 @@ describe('CORS', () => {
 });
 
 describe('cabeceras de seguridad', () => {
+    test('la caja solo admite estilos, fuentes, manifiesto y workers propios', () => {
+        for (const clave of ['styleSrc', 'fontSrc', 'workerSrc', 'manifestSrc']) {
+            expect(directivas[clave]).toEqual(["'self'"]);
+        }
+    });
+
+    test.each([
+        '/vendor/fontawesome/css/all.min.css',
+        '/vendor/fontawesome/webfonts/fa-solid-900.woff2',
+        '/vendor/poppins/latin-400.css',
+        '/vendor/poppins/files/poppins-latin-400-normal.woff2'
+    ])('sirve el recurso de caja %s desde el propio origen', async (ruta) => {
+        await request(app).get(ruta).expect(200);
+    });
+
     const rutas = [
+        ['la caja', '/html/index.html'],
+        ['el worker de caja', '/html/sw.js'],
+        ['el manifiesto de caja', '/html/caja.webmanifest'],
         ['la página de inicio', '/'],
         ['un archivo estático', '/html/login.html'],
         ['la API sin sesión (401)', '/api/v1/ordenes'],

@@ -122,6 +122,17 @@ El seed carga datos **ficticios** (pisos, mesas, catálogo, tabla de descuentos 
 
 Estas contraseñas están publicadas en el repositorio: **sirven solo para desarrollo**. Por eso el seed **se niega a correr** si falta `PERMITIR_SEED=1` en `backend/.env` o si `NODE_ENV=production` (#188). Si tu `backend/.env` es anterior a ese cambio, agrega la línea `PERMITIR_SEED=1` (está en `.env.example`) antes de `npm run db:preparar` en una base nueva.
 
+### Instalar y probar la caja (#285)
+
+1. Instala las dependencias del backend. Express publica Font Awesome Free 6.7.2 y Poppins de Fontsource 5.2.7 bajo `/vendor/`. Sus licencias acompañan a los paquetes en `backend/node_modules/@fortawesome/fontawesome-free/LICENSE.txt` y `backend/node_modules/@fontsource/poppins/LICENSE`. Chart.js sigue en jsDelivr.
+2. En la PC del local, abre el sistema por HTTPS en el perfil del navegador que usará la caja. En desarrollo también se admite `localhost` como contexto seguro. Como administrador entra en **Sin internet** y pulsa **Marcar este navegador como caja**. Acepta el almacenamiento persistente si el navegador pregunta. Si lo deniega, comprueba que se vea la advertencia.
+3. Espera que se active `/html/sw.js` y aparezca la hora de la foto. Instala la aplicación desde el menú del navegador si lo permite. La dirección inicial es `/html/index.html`. Mantén la sesión iniciada. El inicio de sesión requiere red.
+4. En las herramientas del navegador comprueba que la foto de IndexedDB (`drg-caja`) cambie cada 30 segundos y tras una acción. Incluye el desfase estimado en milisegundos entre servidor y navegador. Comprueba que no haya solicitudes a Google Fonts ni cdnjs, errores de CSP ni respuestas de la API en Cache Storage.
+5. Corta la red, vuelve a abrir la caja y pulsa **Trabajar sin internet** cuando falle la comprobación de salud. Revisa la hora, las mesas, las órdenes abiertas, sus descuentos y pagos registrados y los precios del catálogo. Solo se permite consultar. Restablece la red y verifica que se actualice la hora. Repite con un corte breve sin pulsar el botón y verifica que la pantalla no cambie.
+6. Comprueba en otro perfil sin marcar que no aparece el aviso de corte ni se crea la base local. Verifica también que `/pedidos/` y `/puntos/` mantienen sus propios workers.
+
+Al arrancar, Express lee los archivos de la caja y sirve su lista y versión en `/html/archivos-caja.js`. Reinicia el servidor después de cambiar los recursos. El worker pide primero la versión de red y conserva una copia de respaldo para cortes o peticiones que superen tres segundos.
+
 ### Probar la app de pedidos (#206)
 
 Abre **http://localhost:3000/pedidos/** en el mismo servidor. En un celular, usa la URL HTTPS de una instancia de prueba para poder instalar la PWA. El código está en `frontend/pedidos/`.

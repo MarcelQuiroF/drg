@@ -56,7 +56,7 @@ Son los únicos colores fuera de la paleta de marca y se mantienen porque repres
 - **Botones:** `btn-primary` (rojo primario, esquinas redondeadas, texto blanco), con variantes `btn-verde` (éxito), `btn-azul-gris` (acción neutra) y los botones del pie de la pantalla de productos, en azul pizarra que se vuelve rojo al pasar el cursor. Un botón destructivo usa `--color-error`.
 - **Tarjetas:** fondo blanco o `--color-bg`, borde de 1 px, radio 10–16 px y sombra suave (`--negro-a10`). No se separan por color de fondo sino por borde y sombra.
 - **Formularios:** campos blancos con borde gris; la etiqueta va arriba; el error de un campo, en `--color-error`.
-- **Íconos:** solo Font Awesome 6.5 (ver `estilos-frontend.md`).
+- **Íconos:** solo Font Awesome 6.7 (ver `estilos-frontend.md`).
 - **Modales y avisos:** cabecera blanca con título en negro o, para avisos de error, `--color-error`; botón principal en rojo primario.
 
 ## Pantallas de entrada (login, "Día cerrado", catálogo de juegos)
