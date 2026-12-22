@@ -51,16 +51,18 @@ El job **Dependencias** (`.github/workflows/ci.yml`) corre `npm audit --omit=dev
 
 `npm audit fix --force` y los arreglos que dicen *"Will install X@N, which is a breaking change"* **no se aplican sin leer**. A veces el "arreglo" es una versión **más vieja**: npm propone `sequelize@3` para la alerta de `uuid` de `sequelize@6`, y `jest@29` para la de `glob` de `jest@30`. Una versión mayor va en su propia issue, después de leer las notas de cambio (*changelog* o *release notes* del repo del paquete) y con las pruebas en verde.
 
-## Lo que queda sin arreglar (25/11/2026)
+## Lo que queda sin arreglar (22/12/2026)
 
-`npm audit --omit=dev` en `backend/`: **3** (1 alta, 2 moderadas). Antes de #111 eran 11 (1 crítica, 7 altas, 3 moderadas).
+`npm audit --omit=dev` en `backend/`: **3** (1 alta, 2 moderadas). Ninguna crítica.
 
 | Paquete | Nivel | Por qué queda | Qué hacer |
 |---------|-------|---------------|-----------|
-| `xlsx` 0.18.5 | alta | La versión de npm de SheetJS no tiene arreglo (*prototype pollution* y ReDoS al leer un archivo). Solo la usa la importación de Excel, que es del ADMIN | Reemplazarla en **#57** |
-| `uuid` 8 (dentro de `sequelize` 6) | moderada | La falla está en `v3`, `v5` y `v6` cuando se les pasa un `buf`. `sequelize` solo llama a `v1()` y `v4()` sin `buf`, y ningún modelo usa UUID. `sequelize` 6 exige `uuid ^8`, y el único "arreglo" que ofrece npm es bajar a `sequelize@3` | Nada por ahora. Se resuelve cuando `sequelize` actualice `uuid` (o con Sequelize 7, en un ADR) |
+| `xlsx` 0.18.5 | alta | La versión de npm de SheetJS no tiene arreglo (*prototype pollution* y ReDoS al leer un archivo). La usan la importación de Excel, que es del ADMIN, y el script `convertirCatalogoLanding.js` | Reemplazarla en **#57** |
+| `uuid` 8 (dentro de `sequelize` 6) | moderada | La falla está en `v3`, `v5` y `v6` cuando se les pasa un `buf`. `sequelize` solo llama a `v1()` y `v4()` sin `buf`. `sequelize` 6 exige `uuid ^8`, y el único "arreglo" que ofrece npm es bajar a `sequelize@3` | Nada por ahora. Se resuelve cuando `sequelize` actualice `uuid` (o con Sequelize 7, en un ADR) |
 | `sequelize` | moderada | Es la misma alerta de `uuid` vista desde el paquete que la trae | — |
 
-En `backend/` con las herramientas de pruebas: **25** (1 alta, que es `xlsx`, y 24 moderadas). Las moderadas vienen de `glob`, `minimatch` y `js-beautify` dentro de Jest, nodemon y sequelize-cli. Para todas, npm propone bajar de versión mayor. No van a la PC del local.
+En `backend/` con las herramientas de pruebas: **25** (1 alta, que es `xlsx`, y 24 moderadas). Las moderadas vienen de `glob`, `minimatch` y `js-beautify` dentro de Jest, nodemon y sequelize-cli. Para todas, npm propone bajar de versión. No van a la PC del local.
 
-En la raíz (ESLint y Prettier): **0**.
+En la raíz (ESLint y Prettier) y en `landing/`: **0**.
+
+El 22/12/2026 se actualizaron, sin versiones mayores, `cross-spawn` 7.0.6 → 7.1.2 (crítica, solo desarrollo, #146) y `semver` 7.7.3 → 7.8.6 (moderada, producción).
