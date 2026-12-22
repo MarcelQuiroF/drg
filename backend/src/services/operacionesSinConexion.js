@@ -525,17 +525,25 @@ const APLICAR = {
     async IMPRIMIR(op, ctx, hora, avisos) {
         if (ctx.borrada) throw new Conflicto('ORDEN_BORRADA', 'La orden se liberó antes (LIBERAR_MESA).');
         const zona = normalizarZona(op.datos.zona);
-        if (!ZONAS_PRODUCTO.includes(zona)) throw new Conflicto('ZONA_INVALIDA', 'La zona de impresión no existe.');
-        if (!op.datos.lineas.length) return {};
+        if (!ZONAS_PRODUCTO.includes(zona)) {
+            avisos.push({ codigo: 'IMPRESION_ZONA_INVALIDA', zona });
+            return {};
+        }
 
         const cantidades = new Map();
         for (const { linea: ref, cantidad } of op.datos.lineas) {
-            if (ref.tipo !== 'producto')
-                throw new Conflicto('LINEA_NO_IMPRIMIBLE', 'Los juegos no salen en la comanda.');
+            if (ref.tipo === 'juego') {
+                avisos.push({ codigo: 'IMPRESION_JUEGO' });
+                continue;
+            }
             const linea = await lineaDeLaOrden(ref, ctx, { incluirBorradas: true });
-            if (!linea) throw new Conflicto('ITEM_NO_EXISTE', 'La línea no está en la orden.');
+            if (!linea) {
+                avisos.push({ codigo: 'IMPRESION_LINEA_NO_EXISTE', linea: ref });
+                continue;
+            }
             cantidades.set(linea.id, (cantidades.get(linea.id) ?? 0) + cantidad);
         }
+        if (!cantidades.size) return {};
 
         const { orden, t } = ctx;
         const tipo = impresionService.TIPOS.IMPRESION;
@@ -549,7 +557,7 @@ const APLICAR = {
                 previa.zona === zona &&
                 previa.lineas.length === cantidades.size &&
                 previa.lineas.every((l) => cantidades.get(l.contenedor_producto_id) === l.cantidad);
-            claveUsada(!misma, 'de la impresión');
+            if (!misma) avisos.push({ codigo: 'IMPRESION_CLAVE_USADA' });
             return {};
         }
 
