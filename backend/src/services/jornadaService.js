@@ -39,14 +39,14 @@ const conDetalle = [
 // Como en la llegada (RF-43): quien tiene la sesión presta la pantalla y el que abre, cierra o
 // reabre escribe su CI y su contraseña. Tiene que ser un empleado activo con el permiso.
 // 403 y no 401: la sesión de quien presta la pantalla sigue siendo válida (#26).
-async function identificar({ ci, contrasenia } = {}, accion, permiso = PERMISO, ip) {
+async function identificar({ ci, contrasenia } = {}, accion, permiso = PERMISO, origen) {
     if (!ci || !contrasenia) {
         throw errorConEstado(400, `Para ${accion} el día hay que escribir el CI y la contraseña.`);
     }
-    const empleado = await verificarCredenciales(ci, contrasenia, ip);
+    const empleado = await verificarCredenciales(ci, contrasenia, origen);
     if (!empleado) throw errorConEstado(403, 'CI o contraseña incorrectos, o el empleado está inactivo.');
     if (!tienePermiso(empleado.rol, permiso)) {
-        registrarAcceso('firma', 'denegado', { ip, empleadoId: empleado.id, permiso, motivo: 'rol' });
+        registrarAcceso('firma', 'denegado', { ...origen, empleadoId: empleado.id, permiso, motivo: 'rol' });
         throw errorConEstado(403, `${empleado.nombre} no tiene permiso para ${accion} el día (${permiso}).`);
     }
     return empleado;
@@ -70,8 +70,8 @@ async function estado() {
     return { abierto: abiertas > 0 };
 }
 
-async function abrir(credenciales, ip) {
-    const empleado = await identificar(credenciales, 'abrir', PERMISO, ip);
+async function abrir(credenciales, origen) {
+    const empleado = await identificar(credenciales, 'abrir', PERMISO, origen);
     const ahora = reloj.ahora();
     const fecha = fechaLocal(ahora); // día de Bolivia (#27)
 
@@ -94,8 +94,8 @@ async function abrir(credenciales, ip) {
     return Jornada.findByPk(jornada.id, { include: conDetalle });
 }
 
-async function cerrar(credenciales, ip) {
-    const empleado = await identificar(credenciales, 'cerrar', PERMISO, ip);
+async function cerrar(credenciales, origen) {
+    const empleado = await identificar(credenciales, 'cerrar', PERMISO, origen);
 
     const jornada = await sequelize.transaction(async (t) => {
         // FOR UPDATE: espera a las operaciones que tienen el día "en uso" (FOR SHARE, utils/jornada.js)
@@ -162,7 +162,7 @@ async function cerrar(credenciales, ip) {
 // Reabrir un día cerrado (#35, RF-56): la misma fila vuelve a abierta y el cierre que se deshace
 // queda en jornada_reapertura, con quién reabrió, cuándo y por qué. Así el candado del día, el
 // índice jornada_una_abierta y el cierre de #34 siguen igual.
-async function reabrir(id, { ci, contrasenia, motivo } = {}, ip) {
+async function reabrir(id, { ci, contrasenia, motivo } = {}, origen) {
     const jornadaId = Number(id);
     if (!Number.isSafeInteger(jornadaId) || jornadaId <= 0) throw errorConEstado(400, 'El id del día no es válido.');
     const texto = String(motivo ?? '').trim();
@@ -171,7 +171,7 @@ async function reabrir(id, { ci, contrasenia, motivo } = {}, ip) {
         throw errorConEstado(400, `El motivo no puede tener más de ${LARGO_MOTIVO} caracteres.`);
     }
     // Fuera de la transacción: bcrypt tarda y no conviene tener la fila bloqueada mientras tanto
-    const empleado = await identificar({ ci, contrasenia }, 'reabrir', PERMISO_REABRIR, ip);
+    const empleado = await identificar({ ci, contrasenia }, 'reabrir', PERMISO_REABRIR, origen);
 
     await sequelize.transaction(async (t) => {
         // FOR UPDATE: dos reaperturas del mismo día a la vez se esperan, y la segunda encuentra el día

@@ -18,7 +18,7 @@ const fallar = async (ci, veces, ip = IP_A) => {
 };
 
 describe('Límite de intentos del login', () => {
-    const { maximo } = LIMITES.POR_CI_E_IP;
+    const { maximo } = LIMITES.POR_CI_Y_ORIGEN;
 
     test(`tras ${maximo} fallos de la misma CI desde la misma IP, el siguiente intento responde 429 con Retry-After`, async () => {
         await fallar(USUARIOS.CAJERO.ci, maximo);
@@ -54,7 +54,7 @@ describe('Límite de intentos del login', () => {
     });
 
     test('una IP que falla con muchas CI distintas se frena sola', async () => {
-        for (let i = 0; i < LIMITES.POR_IP.maximo; i += 1) {
+        for (let i = 0; i < LIMITES.POR_ORIGEN.maximo; i += 1) {
             expect((await login({ ci: `${1000 + i}XX`, contrasenia: MALA })).status).toBe(401);
         }
         const res = await login({ ci: '9999999ZZ', contrasenia: MALA });
@@ -78,7 +78,7 @@ describe('Límite de intentos del login', () => {
 });
 
 describe('Límite de intentos en las firmas con CI y contraseña', () => {
-    const { maximo } = LIMITES.POR_CI_E_IP;
+    const { maximo } = LIMITES.POR_CI_Y_ORIGEN;
     const abrir = (api, cuerpo) => api.post('/jornadas').set('X-Forwarded-For', IP_A).send(cuerpo);
 
     test('las firmas fallidas al abrir el día cuentan y, agotadas, responden 429', async () => {

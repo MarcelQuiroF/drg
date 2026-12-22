@@ -6,6 +6,7 @@
 // Va como middleware de POST /asistencias: deja en req.body.empleado_id el empleado de esas
 // credenciales (el que mande el navegador no vale) y quita la contraseña del body.
 const httpCodes = require('../utils/httpCodes');
+const { origenDe } = require('../utils/dispositivo');
 const { verificarCredenciales } = require('../utils/credenciales');
 
 async function identificarEmpleado(req, res, next) {
@@ -19,7 +20,7 @@ async function identificarEmpleado(req, res, next) {
             });
         }
 
-        const empleado = await verificarCredenciales(ci, contrasenia, req.ip);
+        const empleado = await verificarCredenciales(ci, contrasenia, origenDe(req));
         // 403 y no 401: la sesión de quien presta la pantalla sigue siendo válida (#26)
         if (!empleado) {
             return res

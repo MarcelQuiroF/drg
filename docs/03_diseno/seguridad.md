@@ -18,18 +18,33 @@ Con el sistema en internet (RNF-01), el login, el cobro, el admin y la importaci
 
 *Por qué dos límites de ritmo (Nginx y app):* Nginx corta el tráfico bruto antes de que llegue a Node; la app conoce las reglas finas (por CI, por número de celular).
 
-## 2. Límite de intentos de login y firmas (#174, S-1)
+## 2. Límite de intentos de login y firmas (#174, RNF-13, #303)
 
 Solo cuentan los **intentos fallidos**. Aplica al login y a toda firma con CI y contraseña (abrir, cerrar y reabrir el día, aprobar y anular asistencias, llegada). Cuando algo está bloqueado responde **429** con `Retry-After` **sin comprobar la contraseña**, aunque sea la correcta.
 
 | Contador | Máximo de fallos | Ventana |
 |----------|------------------|---------|
-| Por IP (cualquier CI) | 20 | 15 min |
-| Por CI e IP | 5 | 15 min |
-| Por CI e IP (espera creciente) | 15 | 24 h |
-| Por CI (todas las IP) | 30 | 1 h |
+| Por origen (cualquier CI) | 20 | 15 min |
+| Por CI y origen | 5 | 15 min |
+| Por CI y origen (espera creciente) | 15 | 24 h |
+| Por CI (todos los orígenes) | 30 | 1 h |
 
-*Por qué así:* la CI de un empleado no es secreta, así que solo protege la contraseña. Un límite solo "por CI" permitiría bloquear a un empleado a propósito; por eso la clave incluye la IP, y el contador global por CI es alto y dura poco. Código: `backend/src/utils/limiteDeCredenciales.js`.
+El **origen** es el dispositivo si es conocido, y la IP si no lo es.
+
+*Por qué así:* la CI de un empleado no es secreta, así que solo protege la contraseña. Un límite solo "por CI" permitiría bloquear a un empleado a propósito; por eso la clave incluye el origen, y el contador global por CI es alto y dura poco. Código: `backend/src/utils/limiteDeCredenciales.js`.
+
+**Dispositivo conocido (RNF-13, #303).** Todo el local sale a internet por la misma IP, y el dueño pidió que la equivocación de un empleado no frene a los demás. Al iniciar sesión bien, el servidor deja en ese navegador una cookie que dice "desde aquí ya entró alguien". Desde entonces sus fallos se cuentan aparte: ni él frena al local, ni lo frena otro equipo o un cliente que pruebe contraseñas desde el wifi.
+
+| Medida | Cómo |
+|--------|------|
+| No autentica | No dice quién es ni da permisos: sin token, la API responde 401. Quien la robe solo consigue un contador propio, con los mismos topes |
+| No se inventa | Va firmada (HS256) con una clave derivada de `JWT_SECRET`, así que una cookie no sirve de token ni un token de cookie. Falsa, alterada o vencida: se trata como desconocido |
+| Atributos | `drg_dispositivo`, `HttpOnly`, `SameSite=Strict`, `Path=/api/v1` y `Secure` cuando se entra por HTTPS |
+| Duración | 30 días, que se renuevan en cada inicio de sesión. ⚠ Valor de prueba, pendiente de definir con el dueño |
+
+*Por qué una cookie y no solo subir el límite de la IP:* un límite alto para todos también lo aprovecha quien ataca desde afuera. Así, el que nunca entró sigue con el límite de siempre. *Por qué no una tabla de dispositivos:* la firma alcanza para comprobarla. El costo es que no se puede revocar una cookie suelta; no hace falta, porque no abre nada (cambiar `JWT_SECRET` las anula todas).
+
+**Lo que no cubre:** un empleado puede juntar varias cookies entrando muchas veces con su cuenta. Lo frena el contador por CI (30 por hora, venga de donde venga), y cada intento queda en el registro de accesos (sección 2.2). Ese mismo contador es el único con el que alguien de afuera puede dejar esperando a un empleado, hasta 1 hora. El primer ingreso de un equipo nuevo depende todavía del límite de la IP. Código: `backend/src/utils/dispositivo.js`.
 
 ## 2.1 Sesión (RF-74, #60, #191)
 
@@ -64,6 +79,7 @@ Responde "¿quién entró, qué falló, desde cuándo y desde dónde?". Una lín
 
 | Medida | Cómo |
 |--------|------|
+| Qué equipo | `dispositivo`: los primeros 8 caracteres del id de la cookie (al azar), si el equipo es conocido. Todo el local comparte la IP, así que la IP sola no lo distingue |
 | Sin datos personales | Nunca la contraseña, el token ni el nombre. El empleado va por su id. La CI escrita, solo en los fallos y con los últimos 3 caracteres; si tiene 5 o menos, no se muestra nada |
 | Una semana | Un archivo por día (`accesos-AAAA-MM-DD.log`, día de Bolivia). El servidor borra los viejos al arrancar y cada hora: cada evento dura 7 días completos y se borra al terminar el octavo día, contando el suyo |
 | Quién lo lee | Solo el usuario del servidor (carpeta `700`, archivos `600`). No hay pantalla |
@@ -107,7 +123,7 @@ Código: `backend/src/middlewares/catalogoPublico.js`. **`LANDING_ORIGINS` es un
 
 | Zona | Dónde | Valor de prueba |
 |------|-------|-----------------|
-| `drg_login` | `/api/v1/auth/` | 10 por minuto por IP, ráfaga 10 |
+| `drg_login` | `/api/v1/auth/` | 30 por minuto por IP, ráfaga 20 |
 | `drg_publico` | `/api/v1/publico/puntos` y `/api/v1/publico/catalogo` | 60 por minuto por IP, ráfaga 20 |
 | `drg_api` | resto de `/api/v1/` | 30 por segundo por IP, ráfaga 60 |
 

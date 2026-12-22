@@ -313,7 +313,7 @@ Crea el archivo de límites, que va en el contexto `http` (por eso está en `con
 ```bash
 sudo tee /etc/nginx/conf.d/drg-limites.conf >/dev/null <<'NGX'
 # Límites de ritmo por IP (zonas compartidas de 10 MB: cabe información de unas 160.000 IP cada una)
-limit_req_zone $binary_remote_addr zone=drg_login:10m   rate=10r/m;
+limit_req_zone $binary_remote_addr zone=drg_login:10m   rate=30r/m;
 limit_req_zone $binary_remote_addr zone=drg_publico:10m rate=60r/m;
 limit_req_zone $binary_remote_addr zone=drg_api:10m     rate=30r/s;
 
@@ -329,7 +329,7 @@ NGX
 
 | Zona | Dónde se usa | Valor | Porqué |
 |------|--------------|-------|--------|
-| `drg_login` | `/api/v1/auth/` | 10 por minuto por IP, con ráfaga de 10 | Un empleado inicia sesión pocas veces al día; todo el personal del café comparte **una sola IP pública**, así que no puede ser muy bajo. |
+| `drg_login` | `/api/v1/auth/` | 30 por minuto por IP, con ráfaga de 20 | Cuenta **todos** los inicios, también los correctos, y todo el personal del café comparte **una sola IP pública**: al empezar el turno entran varios a la vez. Solo corta el tráfico bruto; quien cuenta los fallos es la app, que distingue los dispositivos conocidos (RNF-13, #303). Nginx no puede hacerlo: no sabe comprobar la firma de la cookie. |
 | `drg_publico` | `/api/v1/publico/puntos` y `/api/v1/publico/catalogo` | 60 por minuto por IP, con ráfaga de 20 | La app ya limita a 30 por minuto por IP y 6 por IP y número en la consulta de saldo, y 120 por minuto por IP en el catálogo; Nginx es el techo grueso. ⚠ Los celulares con datos móviles pueden compartir IP (CGNAT): si clientes reales reciben 429, se sube. |
 | `drg_api` | el resto de `/api/v1/` | 30 por segundo por IP, con ráfaga de 60 | Muy por encima del uso humano de un POS; solo frena a un script. |
 
@@ -474,7 +474,7 @@ server {
 
     # Login y firma con credenciales
     location /api/v1/auth/ {
-        limit_req zone=drg_login burst=10 nodelay;
+        limit_req zone=drg_login burst=20 nodelay;
         proxy_pass http://127.0.0.1:3000;
         include snippets/drg-proxy.conf;
     }
@@ -935,7 +935,7 @@ grep -hE '"resultado":"(fallido|bloqueado)"' accesos-*.log \
 | El sitio no carga, pero por el túnel sí | Casi siempre es el NSG (sección 8, paso 1) o `iptables` (paso 2): `curl -I https://127.0.0.1 -k` desde el servidor responde, entonces es la red. |
 | 502 Bad Gateway | La app no corre: `pm2 status` y `pm2 logs drg --lines 50`. |
 | 429 para todos los clientes | Un límite muy bajo o muchos clientes detrás de la misma IP (CGNAT): `grep ' 429 ' /var/log/nginx/access.log`; sube el valor de la zona. |
-| 429 para todo el personal en el café | Todos comparten **una IP**: se acumularon intentos. Espera unos minutos; si pasa seguido, se sube el límite de `drg_login`. |
+| 429 para todo el personal en el café | Si la respuesta trae `DEMASIADOS_INTENTOS`, lo puso la app: solo afecta a los equipos donde nadie entró en los últimos 30 días (#303); el registro de accesos dice quién falla. Si no lo trae, fue Nginx: se sube el límite de `drg_login`. |
 | «No se pudo verificar» el certificado / HTTPS caduca | `sudo certbot renew` y `sudo systemctl reload nginx`; `systemctl list-timers \| grep certbot`. |
 | Todos los usuarios con la misma IP en los límites (`::1` o `127.0.0.1`) | Falta el `X-Forwarded-For` de Nginx o `trust proxy` (sección 6.1). |
 | Error de `bcrypt` al hacer login o `npm ci` | `npm install-scripts approve bcrypt` y `npm rebuild bcrypt`. |

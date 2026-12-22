@@ -21,15 +21,15 @@ function alcanceDeLaAplicacion(aplicacion) {
     throw errorConEstado(400, 'Aplicación desconocida. Sin "aplicacion" se inicia la sesión de la web.');
 }
 
-// `ip` es req.ip. Con los intentos fallidos agotados lanza un 429 (#174): va fuera del try para que
+// `origen` sale de `origenDe(req)`. Con los intentos fallidos agotados lanza un 429 (#174): va fuera del try para que
 // no se convierta en un 500. `aplicacion` ya pasó por alcanceDeLaAplicacion (null o un alcance).
-async function login(ci, contrasenia, ip, alcance = null) {
-    limite.exigirCupo(ip, ci, 'login');
+async function login(ci, contrasenia, origen, alcance = null) {
+    limite.exigirCupo(origen, ci, 'login');
     const aplicacion = alcance ?? 'web';
     // Para el empleado los tres motivos son el mismo 401; el registro de accesos (#192) sí los distingue
     const rechazar = (motivo, empleadoId) => {
-        limite.registrarFallo(ip, ci);
-        registrarAcceso('login', 'fallido', { ip, ci, aplicacion, motivo, empleadoId });
+        limite.registrarFallo(origen, ci);
+        registrarAcceso('login', 'fallido', { ...origen, ci, aplicacion, motivo, empleadoId });
         return null;
     };
     try {
@@ -44,8 +44,8 @@ async function login(ci, contrasenia, ip, alcance = null) {
         if (!isPasswordValid) return rechazar('contrasenia', empleado.id);
         if (!empleado.activo) return rechazar('inactivo', empleado.id);
 
-        limite.registrarExito(ip, ci);
-        registrarAcceso('login', 'correcto', { ip, aplicacion, empleadoId: empleado.id });
+        limite.registrarExito(origen, ci);
+        registrarAcceso('login', 'correcto', { ...origen, aplicacion, empleadoId: empleado.id });
 
         const tokenPayload = {
             id: empleado.id,

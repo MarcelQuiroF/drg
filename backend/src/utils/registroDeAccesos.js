@@ -35,7 +35,7 @@ function enmascararCi(ci) {
  * @param {'login'|'firma'|'permiso'} evento
  * @param {'correcto'|'fallido'|'bloqueado'|'denegado'} resultado
  */
-function registrarAcceso(evento, resultado, { ip, ci, empleadoId, aplicacion, motivo, permiso } = {}) {
+function registrarAcceso(evento, resultado, { ip, dispositivo, ci, empleadoId, aplicacion, motivo, permiso } = {}) {
     const ahora = reloj.ahora();
     const dia = fechaLocal(ahora);
     // JSON.stringify quita los campos sin valor y escapa los saltos de línea: nadie puede inventar una línea
@@ -47,6 +47,8 @@ function registrarAcceso(evento, resultado, { ip, ci, empleadoId, aplicacion, mo
         resultado,
         motivo,
         ip,
+        // Todo el local comparte la IP: el comienzo del id de la cookie (al azar) distingue el equipo (#303)
+        dispositivo: dispositivo?.slice(0, 8),
         empleado_id: empleadoId,
         ci: ci === undefined ? undefined : enmascararCi(ci),
         aplicacion,
