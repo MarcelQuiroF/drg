@@ -1,5 +1,6 @@
 const authService = require('../services/authService');
 const httpCodes = require('../utils/httpCodes');
+const { origenDe, recordarDispositivo } = require('../utils/dispositivo');
 
 async function loginHandler(req, res, next) {
     const { ci, contrasenia, aplicacion } = req.body;
@@ -13,7 +14,7 @@ async function loginHandler(req, res, next) {
     try {
         // #200: `aplicacion: 'pedidos'` pide la sesión de la PWA del personal (sin cobrar ni abrir el día)
         const alcance = authService.alcanceDeLaAplicacion(aplicacion);
-        const result = await authService.login(ci, contrasenia, req.ip, alcance);
+        const result = await authService.login(ci, contrasenia, origenDe(req), alcance);
 
         if (!result) {
             return res.status(httpCodes.UNAUTHORIZED.code).json({
@@ -21,6 +22,7 @@ async function loginHandler(req, res, next) {
             });
         }
 
+        recordarDispositivo(req, res); // desde ahora sus fallos no se cuentan con los del resto del local (#303)
         return res.status(httpCodes.OK.code).json({
             message: 'Login exitoso',
             token: result.token,

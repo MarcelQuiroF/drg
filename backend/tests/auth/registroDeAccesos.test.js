@@ -146,8 +146,20 @@ describe('Eventos del registro de accesos', () => {
         expect(eventos()[0]).toMatchObject({ evento: 'permiso', resultado: 'denegado', motivo: 'aplicacion' });
     });
 
+    test('en el local todos comparten la IP: el registro distingue el equipo por el comienzo de su id (#303)', async () => {
+        const cookie = (await login(USUARIOS.CAJERO)).headers['set-cookie'][0].split(';')[0];
+        await request(app)
+            .post(`${API}/auth/login`)
+            .set('Cookie', cookie)
+            .send({ ci: USUARIOS.ADMIN.ci, contrasenia: MALA });
+        const [primero, fallo] = eventos();
+        expect(primero).not.toHaveProperty('dispositivo'); // al entrar por primera vez todavía no era conocido
+        expect(fallo.dispositivo).toMatch(/^[0-9a-f]{8}$/);
+        expect(texto()).not.toContain(cookie.split('=')[1]);
+    });
+
     test('un intento de fuerza bruta se reconstruye: los fallos en orden y después el bloqueo', async () => {
-        const { maximo } = LIMITES.POR_CI_E_IP;
+        const { maximo } = LIMITES.POR_CI_Y_ORIGEN;
         for (let i = 0; i < maximo + 2; i += 1) await login({ ci: USUARIOS.CAJERO.ci, contrasenia: MALA });
 
         const lista = eventos();
@@ -169,7 +181,7 @@ describe('Datos que nunca aparecen', () => {
         const api = await comoRol('CAJERO');
         await api.post('/asistencias').send({ ci, contrasenia: MALA });
         await api.post('/empleados').send({});
-        for (let i = 0; i < LIMITES.POR_CI_E_IP.maximo; i += 1) await login({ ci, contrasenia: MALA });
+        for (let i = 0; i < LIMITES.POR_CI_Y_ORIGEN.maximo; i += 1) await login({ ci, contrasenia: MALA });
 
         const { nombre } = await Empleado.findOne({ where: { ci } });
         const token = await iniciarSesion('CAJERO');

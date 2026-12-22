@@ -1,6 +1,7 @@
 'use strict';
 
 const httpCodes = require('../utils/httpCodes');
+const { origenDe } = require('../utils/dispositivo');
 const { registrarAcceso } = require('../utils/registroDeAccesos');
 const { existePermiso, tienePermiso, permiteElAlcance } = require('../config/permisos');
 
@@ -20,7 +21,7 @@ function requierePermiso(permiso) {
             return res.status(httpCodes.UNAUTHORIZED.code).json({ message: 'No autenticado.' });
         }
         const denegado = (motivo) =>
-            registrarAcceso('permiso', 'denegado', { ip: req.ip, empleadoId: req.empleado.id, permiso, motivo });
+            registrarAcceso('permiso', 'denegado', { ...origenDe(req), empleadoId: req.empleado.id, permiso, motivo });
         if (!tienePermiso(req.empleado.rol, permiso)) {
             denegado('rol');
             return res.status(httpCodes.FORBIDDEN.code).json({

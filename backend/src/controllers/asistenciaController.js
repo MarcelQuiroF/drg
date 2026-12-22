@@ -6,6 +6,7 @@ const { verificarCredenciales } = require('../utils/credenciales');
 const { Op } = require('sequelize');
 const { fechaLocal, inicioDelDia, finDelDia } = require('../utils/fechas');
 const { esDelDia, segundosDeAtraso, descuentoQueCorresponde } = require('../utils/atraso');
+const { origenDe } = require('../utils/dispositivo');
 const { registrarAcceso } = require('../utils/registroDeAccesos');
 const reloj = require('../utils/reloj');
 
@@ -113,7 +114,7 @@ async function aprobarAsistencia(req, res, next) {
         }
 
         // 1. Validar la firma del supervisor
-        const supervisor = await firmaDeSupervisor(ci, contrasenia, req.ip);
+        const supervisor = await firmaDeSupervisor(ci, contrasenia, origenDe(req));
         if (!supervisor) return firmaRechazada(res);
 
         // 2. Aprobar asistencia
@@ -133,12 +134,12 @@ async function aprobarAsistencia(req, res, next) {
 
 // Firma de quien aprueba o anula: un empleado activo con el permiso asistencia.aprobar (ADMIN y
 // CAJERO hoy, ADR-008). Devuelve el empleado o null.
-async function firmaDeSupervisor(ci, contrasenia, ip) {
-    const supervisor = await verificarCredenciales(ci, contrasenia, ip);
+async function firmaDeSupervisor(ci, contrasenia, origen) {
+    const supervisor = await verificarCredenciales(ci, contrasenia, origen);
     if (!supervisor) return null;
     const permiso = 'asistencia.aprobar';
     if (tienePermiso(supervisor.rol, permiso)) return supervisor;
-    registrarAcceso('firma', 'denegado', { ip, empleadoId: supervisor.id, permiso, motivo: 'rol' });
+    registrarAcceso('firma', 'denegado', { ...origen, empleadoId: supervisor.id, permiso, motivo: 'rol' });
     return null;
 }
 
@@ -172,7 +173,7 @@ async function eliminarAsistencia(req, res, next) {
                     message: 'La asistencia ya está aprobada: para anularla hace falta la firma de un supervisor.'
                 });
             }
-            const supervisor = await firmaDeSupervisor(ci, contrasenia, req.ip);
+            const supervisor = await firmaDeSupervisor(ci, contrasenia, origenDe(req));
             if (!supervisor) return firmaRechazada(res);
             anuladaPor = supervisor.id;
         }
