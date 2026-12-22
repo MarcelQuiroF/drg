@@ -45,6 +45,12 @@ export const EXPLICACIONES = Object.freeze({
     HORA_CORREGIDA: 'La hora de la caja estaba fuera del día y se corrigió.',
     PRODUCTO_NO_DISPONIBLE: 'El producto estaba agotado o desactivado.',
     JUEGO_NO_DISPONIBLE: 'El juego estaba desactivado.',
+    IMPRESION_ZONA_INVALIDA: 'No se registró la impresión porque la zona no existe.',
+    IMPRESION_JUEGO: 'Se omitió un juego de la comanda.',
+    IMPRESION_LINEA_NO_EXISTE: 'Se omitió una línea que no pertenece a la orden.',
+    IMPRESION_CLAVE_USADA: 'La clave ya corresponde a otra impresión.',
+    IMPRESO_DE_MAS: 'Se imprimieron más unidades de las pendientes.',
+    ZONA_DISTINTA: 'La comanda incluye productos de otra zona.',
     MESA_DESACTIVADA: 'La mesa estaba desactivada.'
 });
 
