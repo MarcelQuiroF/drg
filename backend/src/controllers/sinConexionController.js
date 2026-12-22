@@ -1,5 +1,6 @@
 const sinConexionService = require('../services/sinConexionService');
 const loteSinConexionService = require('../services/loteSinConexionService');
+const revisionSinConexionService = require('../services/revisionSinConexionService');
 
 async function salud(req, res, next) {
     res.set('Cache-Control', 'no-store');
@@ -29,4 +30,23 @@ async function subirLote(req, res, next) {
     }
 }
 
-module.exports = { salud, foto, subirLote };
+// GET /sin-conexion/revision?estado=pendientes|resueltas (#298)
+async function revision(req, res, next) {
+    res.set('Cache-Control', 'no-store');
+    try {
+        res.json(await revisionSinConexionService.listar({ estado: req.query.estado }));
+    } catch (error) {
+        next(error);
+    }
+}
+
+// POST /sin-conexion/revision/resolver (#298): { operaciones: [ids], nota }
+async function resolver(req, res, next) {
+    try {
+        res.json(await revisionSinConexionService.resolver(req.body, req.empleado));
+    } catch (error) {
+        next(error);
+    }
+}
+
+module.exports = { salud, foto, subirLote, revision, resolver };

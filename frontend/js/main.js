@@ -19,6 +19,7 @@ import { initAdminAsistencias } from './modules/adminAsistencias.js';
 import { initAdminDescuentos } from './modules/adminDescuentos.js';
 import { initAdminPuntos } from './modules/adminPuntos.js';
 import { initAdminConfiguracion } from './modules/adminConfiguracion.js';
+import { initAdminSinConexion } from './modules/adminSinConexion.js';
 
 const token = localStorage.getItem('token_drg');
 const rol = localStorage.getItem('usuario_rol');
@@ -130,6 +131,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         });
         document.getElementById('menu-admin-configuracion')?.addEventListener('click', () => {
             cargarHTML('../html/admin-configuracion.html', initAdminConfiguracion);
+        });
+        // #298: revisión de lo subido sin internet (conflictos y avisos)
+        document.getElementById('menu-admin-sin-conexion')?.addEventListener('click', () => {
+            cargarHTML('../html/admin-sin-conexion.html', initAdminSinConexion);
         });
     } else {
         cargarHTML('../html/mesas.html', initMesas);
