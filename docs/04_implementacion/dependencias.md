@@ -1,6 +1,6 @@
 # Dependencias: cómo revisarlas y actualizarlas
 
-> Versión 0.1 · 25/11/2026 · Issue #111.
+> Versión 0.2 · 22/12/2026 · Issues #111 y #57.
 
 El sistema va a correr en la red del local, con los celulares de los meseros conectados a la PC. Una dependencia con una vulnerabilidad conocida es una puerta que ya está documentada en internet, así que las dependencias se revisan **antes de cada entrega** y **una vez al mes**.
 
@@ -18,7 +18,7 @@ El frontend no tiene dependencias de npm (los íconos, las fuentes y Chart.js se
 El job **Dependencias** (`.github/workflows/ci.yml`) corre `npm audit --omit=dev --audit-level=critical` en `backend/` en cada PR y en cada push a `main`:
 
 - **Falla con una vulnerabilidad crítica** en lo que va a producción.
-- **No falla con las altas.** `xlsx` tiene una alta sin arreglo (se reemplaza en #57): con `--audit-level=high` el job estaría siempre en rojo y nadie lo miraría. Cuando se cierre #57 conviene subir el nivel a `high`.
+- **No falla con las altas.** Desde #57 no queda ninguna alta en producción, así que conviene subir el nivel a `high`. Es un cambio del CI y lo decide Marcelo.
 - No es un check obligatorio de la protección de `main`. Si se vuelve obligatorio, una vulnerabilidad nueva publicada un día cualquiera bloquea todos los PRs hasta actualizar. Para un desarrollador solo eso es razonable con las críticas, pero lo decide Marcelo en la configuración del repo.
 - Las vulnerabilidades se publican todos los días, así que el job puede ponerse rojo en un PR que no tocó dependencias. En ese caso se arregla en un PR aparte (`chore`), no en el que lo descubrió.
 
@@ -47,21 +47,24 @@ El job **Dependencias** (`.github/workflows/ci.yml`) corre `npm audit --omit=dev
 5. Probar: `npm run check`, `npm test` y, si cambió algo que las pruebas no cubren (por ejemplo `multer` en la importación de Excel), una prueba a mano.
 6. En el PR, anotar las versiones que cambiaron y lo que queda sin arreglar, con el motivo.
 
+### `xlsx` (SheetJS) se actualiza a mano
+
+SheetJS dejó de publicar en npm (allí quedó la 0.18.5, con fallas sin arreglo), así que `package.json` apunta al archivo que publica en `https://cdn.sheetjs.com` (#57). El lock guarda su huella (`integrity`): si el archivo cambiara, `npm ci` fallaría. La contra es que `npm outdated` no avisa de versiones nuevas, así que se revisan en esa página antes de cada entrega y se instala la nueva con `npm install <dirección del .tgz>`. Para instalar el backend hace falta llegar a ese servidor, además del registro de npm.
+
 ### Versiones mayores
 
 `npm audit fix --force` y los arreglos que dicen *"Will install X@N, which is a breaking change"* **no se aplican sin leer**. A veces el "arreglo" es una versión **más vieja**: npm propone `sequelize@3` para la alerta de `uuid` de `sequelize@6`, y `jest@29` para la de `glob` de `jest@30`. Una versión mayor va en su propia issue, después de leer las notas de cambio (*changelog* o *release notes* del repo del paquete) y con las pruebas en verde.
 
 ## Lo que queda sin arreglar (22/12/2026)
 
-`npm audit --omit=dev` en `backend/`: **3** (1 alta, 2 moderadas). Ninguna crítica.
+`npm audit --omit=dev` en `backend/`: **2** moderadas. Ninguna alta ni crítica.
 
 | Paquete | Nivel | Por qué queda | Qué hacer |
 |---------|-------|---------------|-----------|
-| `xlsx` 0.18.5 | alta | La versión de npm de SheetJS no tiene arreglo (*prototype pollution* y ReDoS al leer un archivo). La usan la importación de Excel, que es del ADMIN, y el script `convertirCatalogoLanding.js` | Reemplazarla en **#57** |
 | `uuid` 8 (dentro de `sequelize` 6) | moderada | La falla está en `v3`, `v5` y `v6` cuando se les pasa un `buf`. `sequelize` solo llama a `v1()` y `v4()` sin `buf`. `sequelize` 6 exige `uuid ^8`, y el único "arreglo" que ofrece npm es bajar a `sequelize@3` | Nada por ahora. Se resuelve cuando `sequelize` actualice `uuid` (o con Sequelize 7, en un ADR) |
 | `sequelize` | moderada | Es la misma alerta de `uuid` vista desde el paquete que la trae | — |
 
-En `backend/` con las herramientas de pruebas: **25** (1 alta, que es `xlsx`, y 24 moderadas). Las moderadas vienen de `glob`, `minimatch` y `js-beautify` dentro de Jest, nodemon y sequelize-cli. Para todas, npm propone bajar de versión. No van a la PC del local.
+En `backend/` con las herramientas de pruebas: **24**, todas moderadas. Vienen de `glob`, `minimatch` y `js-beautify` dentro de Jest, nodemon y sequelize-cli. Para todas, npm propone bajar de versión. No van a la PC del local.
 
 En la raíz (ESLint y Prettier) y en `landing/`: **0**.
 
