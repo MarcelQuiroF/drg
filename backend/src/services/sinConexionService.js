@@ -7,6 +7,7 @@ const { errorConEstado, descuentosDeOrdenes, descuentoDeTotal, lineasDeTotal } =
 const { calcularTotales } = require('../utils/totales');
 const { aCentavos, aBs } = require('../utils/dinero');
 const { impresasPorLinea } = require('./impresionService');
+const { descuentosConCanje } = require('./puntosService');
 
 async function salud() {
     try {
@@ -60,7 +61,14 @@ async function ordenesAbiertas(transaction) {
                 association: 'Cobros',
                 separate: true,
                 attributes: ['id'],
-                include: [{ association: 'pagos', attributes: ['cantidad'] }]
+                include: [
+                    { association: 'pagos', attributes: ['cantidad'] },
+                    {
+                        association: 'items',
+                        separate: true,
+                        attributes: ['id', 'cobro_id', 'contenedor_producto_id', 'contenedor_juego_id', 'cantidad']
+                    }
+                ]
             }
         ]
     });
@@ -75,18 +83,34 @@ async function ordenesAbiertas(transaction) {
         filas.flatMap((o) => o.ContenedorProductos.map((linea) => linea.id)),
         transaction
     );
+    // #316: la caja no ofrece sin internet lo que el servidor rechazaría al subir: quitar un canje de
+    // Dragomonedas, o descontar y quitar unidades que alguien ya pagó en la cuenta por ítems (#36)
+    const canjes = new Set(
+        await descuentosConCanje(
+            [...porOrden.values()].flat().map((d) => d.id),
+            transaction
+        )
+    );
     return filas.map((fila) => {
-        const { Mesa, ContenedorProductos, ContenedorJuegos: juegos, Cobros, ...orden } = fila.get({ plain: true });
-        const descuentos = porOrden.get(orden.id) ?? [];
+        const { Mesa, ContenedorProductos, ContenedorJuegos, Cobros, ...orden } = fila.get({ plain: true });
+        const items = Cobros.flatMap((c) => c.items);
+        const pagadas = (columna, id) =>
+            items.filter((i) => i[columna] === id).reduce((suma, i) => suma + i.cantidad, 0);
+        const descuentos = (porOrden.get(orden.id) ?? []).map((d) => ({ ...d, es_canje: canjes.has(d.id) }));
         const { total } = calcularTotales({
-            lineas: lineasDeTotal(ContenedorProductos, juegos),
+            lineas: lineasDeTotal(ContenedorProductos, ContenedorJuegos),
             descuentos: descuentos.map(descuentoDeTotal)
         });
         const pagado = Cobros.flatMap((c) => c.pagos).reduce((suma, pago) => suma + aCentavos(pago.cantidad), 0);
         // #293 (RF-15): lo impreso sale del historial de impresiones. Enviado no equivale a impreso.
         const productos = ContenedorProductos.map((linea) => ({
             ...linea,
-            cantidad_impresa: impresas.get(linea.id) ?? 0
+            cantidad_impresa: impresas.get(linea.id) ?? 0,
+            cantidad_pagada: pagadas('contenedor_producto_id', linea.id)
+        }));
+        const juegos = ContenedorJuegos.map((linea) => ({
+            ...linea,
+            cantidad_pagada: pagadas('contenedor_juego_id', linea.id)
         }));
         return {
             ...orden,

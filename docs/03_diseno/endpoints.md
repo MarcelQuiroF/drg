@@ -56,6 +56,7 @@ Requiere `sin_conexion.usar` (ADMIN, CAJERO y MESERO en la web). **401** sin ses
 - `configuracion` contiene `modo_cobro_juegos` y `precio_entrada`. `jornada` contiene `id`, `fecha` y `abierta_en`, o vale `null` si el día está cerrado.
 - `ordenes` contiene solo las abiertas, con `mesa_id`, `mesa_numero`, modo y precio de entrada, `productos`, `juegos`, `descuentos`, `total` y `pagado` (números en Bs). Las líneas conservan `cantidad`, `comentario` y `precio_unitario` (texto decimal en Bs). El total usa ese precio y los descuentos vigentes. El pago acumulado excluye cobros anulados. Se omiten clientes, reservas, credenciales, CI y teléfonos.
 - Cada línea de producto indica `cantidad_recibido`, `cantidad_preparando`, `cantidad_terminado` y `cantidad_enviado`. Esta última cuenta entregas. `cantidad_impresa` es lo impreso según el historial de impresiones (#293): impresas menos desmarcadas, 0 si nunca se imprimió.
+- Cada línea de producto y de juego trae `cantidad_pagada`, las unidades ya pagadas en la cuenta por ítems (sin los cobros anulados), y cada descuento trae `es_canje`, `true` si es un canje de Dragomonedas (#316). Con eso la caja no ofrece sin internet lo que el servidor rechazaría al subir. Del canje no se informa el teléfono ni las monedas.
 
 ### POST `/api/v1/sin-conexion/lotes` (#288)
 
@@ -96,7 +97,7 @@ La caja sube la cola de lo que hizo sin internet (ADR-016, decisiones 7 a 11). R
 | `IMPRIMIR` | `zona` y `lineas` (`linea`, `cantidad`) | Registra la comanda en el historial (RF-15), incluso con la orden cobrada. Con `lineas: []` no crea historial |
 | `DESCONTAR` | `descuento` (UUID), `item` opcional (como `linea`, o `{ "tipo": "entrada" }`), `porcentaje` o `monto` y `motivo` | `POST /ordenes/:id/descuento` con "aplicar igual" ya confirmado |
 | `QUITAR_DESCUENTO` | `descuento` (id o UUID) | `DELETE /ordenes/:id/descuento/:id`; un canje de Dragomonedas no se quita sin internet |
-| `COBRAR` | `cobro` (UUID), `pagos` (como en `POST /ordenes/:id/cobros`, al menos uno) y `cierra` (si la caja cerró la orden con este cobro) | `POST /ordenes/:id/cobros` por monto (la cuenta por ítems sin internet queda para después) |
+| `COBRAR` | `cobro` (UUID), `pagos` (como en `POST /ordenes/:id/cobros`, al menos uno) y `cierra` (si la caja cerró la orden con este cobro) | `POST /ordenes/:id/cobros` por monto (la cuenta por ítems sin internet queda para después). Desde la pantalla, #316 |
 | `CERRAR_SIN_PAGO` | — | `POST /ordenes/:id/cobros` con `"pagos": []` |
 | `LIBERAR_MESA` | — | Borrar una orden vacía (#44) |
 
