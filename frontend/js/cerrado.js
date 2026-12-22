@@ -3,6 +3,7 @@
 // órdenes). Abrir y cerrar piden el CI y la contraseña de quien lo hace (RF-22, RN-16). Con el día
 // cerrado, el administrador lo puede reabrir con un motivo y su firma (#35, RF-56).
 import { authFetch, cerrarSesion } from './api.js';
+import { leerCaja } from './almacenCaja.js';
 import { escaparHTML, ZONA_HORARIA } from './utils.js';
 
 const $ = (id) => document.getElementById(id);
@@ -117,12 +118,26 @@ async function cargarEstado() {
     pintar(await res.json());
 }
 
+async function sinSubir() {
+    try {
+        return (await leerCaja()).cola.length;
+    } catch {
+        return 0; // un navegador sin IndexedDB no es la caja
+    }
+}
+
 async function enviar(e) {
     e.preventDefault();
     mostrarError('');
     const credenciales = { ci: $('dia-ci').value.trim(), contrasenia: $('dia-contrasenia').value };
     const abrir = !estadoActual;
     const ruta = abrir ? '/jornadas' : '/jornadas/actual/cerrar';
+
+    // ADR-016, decisión 15: la caja no ofrece cerrar mientras tenga operaciones sin subir
+    if (!abrir && (await sinSubir()) > 0) {
+        mostrarError('Todavía hay operaciones hechas sin internet sin subir: espere a que se suban y vuelva a cerrar.');
+        return;
+    }
 
     $('btn-dia').disabled = true;
     try {

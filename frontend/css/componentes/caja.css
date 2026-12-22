@@ -44,3 +44,107 @@
         display: none;
     }
 }
+
+/* #312: las pantallas del modo sin internet tapan la caja normal. La barra de estado queda encima. */
+.sin-internet {
+    position: fixed;
+    inset: 0;
+    z-index: 1400;
+    display: flex;
+    flex-direction: column;
+    background: var(--blanco);
+    color: var(--negro);
+    overflow: auto;
+    padding: 1rem 1rem 3rem;
+}
+.sin-internet header {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem 1rem;
+    align-items: center;
+}
+.sin-internet main {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+    gap: 1rem;
+    align-items: start;
+}
+.sin-internet button {
+    padding: .6rem .8rem;
+    border: 1px solid var(--gris-2);
+    border-radius: .4rem;
+    background: var(--blanco);
+    color: var(--negro);
+    cursor: pointer;
+}
+.sin-internet .fila button {
+    white-space: nowrap;
+}
+.sin-internet-orden > button {
+    margin: .5rem .5rem 0 0;
+}
+.sin-internet button:disabled {
+    opacity: .5;
+}
+.sin-internet button.ocupada {
+    background: var(--gris-1);
+    color: var(--blanco);
+}
+.sin-internet button.elegida {
+    outline: 3px solid var(--color-primario);
+}
+.sin-internet-aviso:not(:empty) {
+    padding: .6rem;
+    border: 2px solid var(--color-primario);
+    border-radius: .4rem;
+}
+.sin-internet .rejilla,
+.sin-internet-catalogo,
+.sin-internet-pestanias {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+}
+.sin-internet-catalogo {
+    max-height: 55vh;
+    overflow: auto;
+    padding: 4px;
+}
+.sin-internet-agregar label,
+.sin-internet-agregar input[type='search'] {
+    display: block;
+    margin: .5rem 0;
+}
+.sin-internet-agregar input {
+    padding: .4rem;
+}
+.sin-internet ul {
+    list-style: none;
+    padding: 0;
+}
+.sin-internet .fila {
+    display: flex;
+    gap: .5rem;
+    align-items: center;
+    justify-content: space-between;
+    padding: .3rem 0;
+    border-bottom: 1px solid var(--gris-2);
+    overflow-wrap: anywhere;
+}
+#papel-sin-internet {
+    display: none;
+}
+@media print {
+    body.imprime-sin-internet > * {
+        display: none !important;
+    }
+    body.imprime-sin-internet > #papel-sin-internet {
+        display: block !important;
+        font-family: var(--fuente-ticket);
+        color: var(--negro);
+        visibility: visible;
+    }
+    body.imprime-sin-internet #papel-sin-internet * {
+        visibility: visible;
+    }
+}
