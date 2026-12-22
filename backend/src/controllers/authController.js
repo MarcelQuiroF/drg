@@ -33,6 +33,16 @@ async function loginHandler(req, res, next) {
     }
 }
 
+async function logoutHandler(req, res, next) {
+    try {
+        await authService.cerrarSesion(req.empleado);
+        return res.status(httpCodes.OK.code).json({ message: 'Sesión cerrada.' });
+    } catch (error) {
+        next(error);
+    }
+}
+
 module.exports = {
-    loginHandler
+    loginHandler,
+    logoutHandler
 };

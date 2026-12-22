@@ -1,4 +1,4 @@
-import { authFetch } from './api.js';
+import { authFetch, cerrarSesion } from './api.js';
 import { cerrarNotificacion } from './utils.js';
 import { paginaDeInicio, usaLaWeb } from './inicioPorRol.js';
 import { cargarHTML } from './utils.js';
@@ -189,11 +189,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         console.error(error);
     }
 
-    document.getElementById('logout-btn')?.addEventListener('click', () => {
-        localStorage.removeItem('token_drg');
-        localStorage.removeItem('usuario_rol');
-        window.location.href = 'login.html';
-    });
+    document.getElementById('logout-btn')?.addEventListener('click', cerrarSesion);
 
     darkModeBtn?.addEventListener('click', () => document.body.classList.toggle('dark-mode'));
     menuBtn?.addEventListener('click', () => sidebar.classList.toggle('minimize'));

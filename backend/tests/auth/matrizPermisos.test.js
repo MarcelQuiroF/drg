@@ -8,7 +8,7 @@
 // terminan en 400/404/500 sin cambiar datos. Esta prueba solo mira el permiso (que no sea 401
 // ni 403); lo que hace cada ruta se prueba en su módulo.
 
-const { comoRol, anonimo } = require('../soporte/api');
+const { comoRol, anonimo, olvidarSesiones } = require('../soporte/api');
 const { ROLES, leerMatriz, leerCatalogo, esPublica, permisoQueFalta } = require('../soporte/permisosDoc');
 
 const ID_INEXISTENTE = '999999';
@@ -50,6 +50,8 @@ describe.each(MATRIZ.map((f) => [`${f.metodo} ${f.ruta}`, f]))('%s', (_nombre, f
         test(nombre, async () => {
             const api = await comoRol(rol);
             const res = await api[metodo](ruta).send({});
+            // Salir cierra la sesión del rol (#191): la fila siguiente inicia otra
+            if (ruta === '/auth/logout') olvidarSesiones();
             if (permitido) {
                 expect([401, 403]).not.toContain(res.status);
             } else {

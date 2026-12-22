@@ -2,7 +2,7 @@
 
 // Inicio de sesión, token y configuración por rol (casos T1, T2 y T2b del análisis).
 const jwt = require('jsonwebtoken');
-const { anonimo, comoRol, USUARIOS, iniciarSesion, API, app } = require('../soporte/api');
+const { anonimo, comoRol, USUARIOS, iniciarSesion, olvidarSesiones, API, app } = require('../soporte/api');
 const request = require('supertest');
 const { Empleado, Configuracion } = require('../../src/models');
 
@@ -44,6 +44,7 @@ describe('Inicio de sesión', () => {
             expect(res.status).toBe(401);
         } finally {
             await empleado.update({ activo: true });
+            olvidarSesiones(); // desactivarlo cerró la que guardan las pruebas (#191)
         }
     });
 });

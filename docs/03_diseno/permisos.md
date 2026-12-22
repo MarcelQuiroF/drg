@@ -33,7 +33,7 @@ Las rutas no se protegen por **rol**, sino por **permiso** (ADR-008): cada ruta 
 
 - **El ADMIN tiene siempre todos los permisos** (RN-17). No figura en el mapa: el código lo trata como superusuario. No se le puede quitar ningún permiso, ni siquiera él mismo, y cualquier permiso nuevo lo tiene automáticamente.
 - **CAJERO, MESERO, COCINA y CAFETERIA** tienen los permisos del mapa, que vive en **un solo archivo**: `backend/src/config/permisos.js` (#25). Un rol que no está en el mapa (por ejemplo, un `COCINERO` guardado antes de #109) no tiene ningún permiso. Si el dueño lo pide, el ADMIN podrá editarlo desde el panel de administración (#87, P-22).
-- Dos rutas no piden permiso, solo una sesión iniciada (`GET /empleados/perfil` y `GET /configuracion`), y cuatro son públicas.
+- Tres rutas no piden permiso, solo una sesión iniciada (`POST /auth/logout`, `GET /empleados/perfil` y `GET /configuracion`), y cuatro son públicas.
 - El login y `GET /empleados/perfil` devuelven `permisos`: la lista de permisos del usuario, para que la interfaz sepa qué mostrar. Se calcula con el rol en cada petición (no va dentro del token), así que un cambio en el mapa se aplica sin volver a iniciar sesión. Con una sesión de la PWA, la lista ya viene recortada por el alcance (#200).
 
 ### Catálogo de permisos
@@ -98,7 +98,7 @@ El alcance `pedidos` es una **lista blanca**: los permisos con ✅ en la columna
 - **Límite:** el alcance lo elige el cliente al iniciar sesión, así que no es una barrera contra el propio mesero, que con su CI puede entrar a la web y cobrar, como hoy. Lo que garantiza es que un celular (propio o perdido con la sesión abierta) no cobra ni reabre el día.
 - **Sin `aplicacion`**, el login es el de la web y el token no lleva alcance. Un `aplicacion` que no existe responde 400. Un token con un alcance que el servidor no conoce no sirve (401): mejor negar todo que dar los permisos completos del rol.
 - El alcance va **firmado dentro del token**: es un dato de la sesión, no del empleado. El rol y si sigue activo se siguen leyendo de la base en cada petición (#60).
-- Las rutas de **solo sesión** (`GET /empleados/perfil`, `GET /configuracion`) y las públicas no piden permiso, así que el alcance no las cambia.
+- Las rutas de **solo sesión** (`POST /auth/logout`, `GET /empleados/perfil`, `GET /configuracion`) y las públicas no piden permiso, así que el alcance no las cambia.
 
 ## Leyenda
 
@@ -118,6 +118,7 @@ La columna **Permiso** dice qué permiso pide la ruta (ver el catálogo): `🌐 
 | Método | Ruta | Permiso | ADMIN | CAJERO | MESERO | COCINA | CAFETERIA | Notas |
 |--------|------|---------|:-----:|:------:|:------:|:------:|:---------:|-------|
 | POST | `/auth/login` | 🌐 público | 🌐 | 🌐 | 🌐 | 🌐 | 🌐 | Falta límite de intentos (#69) |
+| POST | `/auth/logout` | solo sesión | ✅ | ✅ | ✅ | ✅ | ✅ | Cierra las sesiones de ese empleado en la aplicación desde la que sale (#191) |
 | GET | `/empleados/perfil` | solo sesión | ✅ | ✅ | ✅ | ✅ | ✅ | Devuelve los datos y el rol de la base, no del token (#60) |
 | GET | `/empleados` | `asistencia.registrar` | ✅ | ✅ | ✅ | ❌ | ❌ | La usa la pantalla de asistencia (RN-16) |
 | POST | `/empleados` | `empleados.gestionar` | ✅ | ❌ | ❌ | ❌ | ❌ | |

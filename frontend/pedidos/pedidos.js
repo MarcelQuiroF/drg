@@ -269,7 +269,12 @@ ingreso.addEventListener('submit', async (evento) => {
     }
 });
 
-salir.addEventListener('click', () => cerrarSesion());
+salir.addEventListener('click', () => {
+    // El servidor cierra la sesión (#191). No se espera: el celular vuelve al ingreso enseguida, y si no hay
+    // conexión el token vale hasta que vence.
+    if (sesion) pedirApi('/auth/logout', { token: sesion.token, metodo: 'POST' }).catch(() => {});
+    cerrarSesion();
+});
 reintentar.addEventListener('click', () => reanudarConsulta());
 zonas.addEventListener('click', (evento) => {
     const zona = evento.target.closest('button')?.dataset.zona;

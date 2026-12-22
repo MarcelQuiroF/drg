@@ -228,6 +228,25 @@ Maneja el control de acceso inicial al sistema para todo el personal.
 
   El contador por CI e IP se borra con un inicio correcto. Los contadores viven en memoria: un reinicio del servidor los borra.
 
+### Cerrar Sesión (Logout)
+
+* **Ruta:** `POST /api/v1/auth/logout` (#191)
+* **Acceso:** Autenticado (Cualquier Rol). Sin cuerpo.
+* Cierra **en el servidor** las sesiones de ese empleado en la aplicación desde la que sale: la web (caja y panel) o la PWA del personal. La otra aplicación sigue abierta. Si el empleado tenía la misma aplicación abierta en dos equipos, se cierra en los dos.
+* **Respuesta Exitosa (200 OK):** `{ "message": "Sesión cerrada." }`
+* **401** si la sesión ya no valía.
+
+### Cuándo deja de valer un token
+
+Toda ruta con sesión responde **401** con `WWW-Authenticate: Bearer error="invalid_token"` y el motivo en `message`:
+
+| Caso | `message` |
+|------|-----------|
+| Venció (`JWT_EXPIRATION`) | *"La sesión venció…"* |
+| Se cerró con `POST /auth/logout`, el administrador cambió la contraseña, o el empleado fue desactivado y reactivado (#191). También los tokens emitidos antes de #191 | *"La sesión se cerró o la contraseña cambió…"* |
+| El empleado está desactivado o ya no existe (#60) | *"La sesión ya no es válida…"* |
+| Firma, formato o algoritmo incorrectos | *"Token inválido…"* |
+
 ---
 
 ## 2. Módulo de Empleados (`/api/v1/empleados`)
@@ -334,7 +353,7 @@ Gestión de perfiles de usuarios y personal del restaurante. Todas las rutas de 
 * Tanto al crear como al actualizar se puede enviar `"horarios": [{"dia":"LUNES","hora_entrada":"05:00","hora_salida":"13:00"}]`. Cada día de la semana aparece una sola vez. Ambas horas son obligatorias en formato de 24 horas (HH:MM o HH:MM:SS). Un día inválido o repetido, una hora inválida o una salida anterior o igual a la entrada devuelve **400** sin guardar cambios. Los horarios antiguos pueden tener `hora_salida: null`.
 * `rol` (si viene): `ADMIN`, `CAJERO` o `MESERO`; otro valor → **400** (#109). `activo` (si viene): `true` o `false`; otro valor → **400**.
 * `ci`, `telefono` y `correo`: los mismos formatos que al crear (#60). El `telefono` solo se revisa si cambia, para que un número guardado antes con otro formato no impida editar lo demás.
-* Desactivar a un empleado o cambiarle el rol se aplica a su sesión abierta desde su siguiente petición (#60).
+* Desactivar a un empleado o cambiarle el rol se aplica a su sesión abierta desde su siguiente petición (#60). Cambiarle la contraseña o desactivarlo **cierra sus sesiones** de la web y de la PWA (#191): si el administrador cambia la suya, vuelve al login.
 * **409** si el cambio le quita el rol `ADMIN` o desactiva al **último administrador activo** (RN-18, #109). No se guarda ningún cambio.
 * **404** si el empleado no existe.
 

@@ -2,7 +2,7 @@
 // en el localStorage de este navegador (otro navegador no la veía y el servidor seguía aceptando
 // órdenes). Abrir y cerrar piden el CI y la contraseña de quien lo hace (RF-22, RN-16). Con el día
 // cerrado, el administrador lo puede reabrir con un motivo y su firma (#35, RF-56).
-import { authFetch } from './api.js';
+import { authFetch, cerrarSesion } from './api.js';
 import { escaparHTML, ZONA_HORARIA } from './utils.js';
 
 const $ = (id) => document.getElementById(id);
@@ -180,10 +180,6 @@ document.addEventListener('DOMContentLoaded', () => {
     $('btn-volver').addEventListener('click', () => {
         window.location.href = 'index.html';
     });
-    $('btn-salir').addEventListener('click', () => {
-        localStorage.removeItem('token_drg');
-        localStorage.removeItem('usuario_rol');
-        window.location.href = 'login.html';
-    });
+    $('btn-salir').addEventListener('click', cerrarSesion);
     cargarEstado();
 });

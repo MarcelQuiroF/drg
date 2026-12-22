@@ -20,6 +20,10 @@ const VARIABLES_OBLIGATORIAS = {
     JWT_SECRET: 'clave para firmar los tokens de sesión'
 };
 
+// Un secreto corto se puede adivinar sin conexión a partir de un solo token, y quien lo adivina fabrica
+// sesiones de cualquiera (#191). 32 bytes es el mínimo de HS256 (RFC 7518, sección 3.2).
+const LARGO_MINIMO_SECRETO = 32;
+
 // Detiene el arranque con un mensaje claro si falta una variable obligatoria,
 // en lugar de fallar más tarde (por ejemplo, recién en el primer login).
 function validarEntorno() {
@@ -32,6 +36,14 @@ function validarEntorno() {
         throw new Error(
             `Faltan variables de entorno obligatorias:\n${detalle}\n` +
                 'Copia backend/.env.example a backend/.env y completa los valores.'
+        );
+    }
+
+    if (process.env.JWT_SECRET.trim().length < LARGO_MINIMO_SECRETO) {
+        throw new Error(
+            `JWT_SECRET es demasiado corto: tiene que tener al menos ${LARGO_MINIMO_SECRETO} caracteres al azar.\n` +
+                "Genera uno con: node -e \"console.log(require('crypto').randomBytes(32).toString('hex'))\"\n" +
+                'y ponlo en backend/.env. Las sesiones abiertas se cierran: todos vuelven a iniciar sesión.'
         );
     }
 

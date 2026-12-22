@@ -245,8 +245,8 @@ unset CLAVE_DB
 | Variable | Qué se pone | Porqué |
 |----------|-------------|--------|
 | `DATABASE_URL` | la base local del paso 4.3 | Solo `127.0.0.1`. Es obligatoria. |
-| `JWT_SECRET` | 64 caracteres al azar, **generados en el servidor** | Firma las sesiones. Es obligatoria. Quien la conozca puede fabricar tokens: nunca pasa por el repo ni por un chat. |
-| `JWT_EXPIRATION` | `8h` (un turno) | Es el valor por defecto; aquí queda a la vista. |
+| `JWT_SECRET` | 64 caracteres al azar, **generados en el servidor** | Firma las sesiones. Es obligatoria y de 32 caracteres o más: si no, el servidor no arranca (#191). Quien la conozca puede fabricar tokens: nunca pasa por el repo ni por un chat. |
+| `JWT_EXPIRATION` | `8h` (un turno) | Es el valor por defecto; aquí queda a la vista. ⚠ Cuánto dura la sesión: pendiente de definir con el dueño (RF-74). |
 | `CORS_ORIGINS` | **vacía** (no se escribe) | Ver abajo. |
 | `LANDING_ORIGINS` | el origen de la landing (se llena al publicar #219) | Solo la ruta del catálogo lo acepta. Ver abajo. |
 | `PORT` | `3000` | Nginx le hace proxy a este puerto, que **no se abre** en ningún firewall. |

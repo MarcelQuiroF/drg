@@ -257,6 +257,8 @@ erDiagram
         bool activo
         varchar direccion "NULL"
         varchar correo "NULL"
+        uuid sesion_web
+        uuid sesion_pedidos
     }
     horario {
         int id PK
@@ -479,7 +481,7 @@ Lo que la caja hizo sin internet y subió después por `POST /sin-conexion/lotes
 
 | Tabla | Para qué | Notas |
 |-------|----------|-------|
-| `empleado` | Usuarios del sistema | `ci` único (pero admite nulos), `contrasenia` con hash bcrypt, `rol` como texto (`ADMIN`, `CAJERO`, `MESERO`), `activo`, `direccion` y `correo` |
+| `empleado` | Usuarios del sistema | `ci` único (pero admite nulos), `contrasenia` con hash bcrypt, `rol` como texto (`ADMIN`, `CAJERO`, `MESERO`), `activo`, `direccion` y `correo`. `sesion_web` y `sesion_pedidos` (UUID, `NOT NULL`, desde #191): el identificador de las sesiones vigentes en la web y en la PWA del personal. El token lleva una copia y cada petición la compara; cambiarlo (salir, contraseña nueva, desactivar) cierra las sesiones abiertas. No salen en ninguna respuesta. Migración `20261222100000-agregar-sesion-a-empleado` |
 | `horario` | Horario de cada empleado por día | `dia` como texto, en mayúsculas y sin tildes (`LUNES` … `DOMINGO`), `hora_entrada` obligatoria y `hora_salida` (la app la exige desde #61; en la base admite nulos por los horarios viejos). **Un solo horario vigente por empleado y día** (#275): índice único parcial `horario_un_vigente_por_dia` sobre `(empleado_id, dia)` `WHERE "deletedAt" IS NULL`. Al cambiar la hora de un día o quitarlo, el horario anterior se borra de forma lógica y, si cambió, se crea otro: las asistencias que ya lo usan lo leen con `paranoid: false` y conservan la hora de entrada con que se calculó su atraso |
 | `asistencia` | Llegada de un empleado | `fecha_hora_llegada`, `estado` (`PRESENTE`, `FALTA`, `PERMISO`, validado solo en el modelo), `aprobado` (por defecto `false` desde #28), `horario_id` obligatorio (sin horario, 400) y `descuento_id` opcional. Desde #30: **una sola llegada por empleado y día** (índice único parcial `asistencia_una_llegada_por_dia` sobre `empleado_id` y el día de la llegada en hora de Bolivia, solo filas no anuladas) y **anular no borra**: borrado lógico (`deletedAt`) más `anulada_por` (quién anuló; FK a `empleado`, `RESTRICT`) |
 | `descuento_atraso` | Tabla de descuentos por atraso | `cantidad_tiempo` (tipo `time`), `descuento` y `descuento_porcentual`. El seed carga la tabla RN-01: desde `00:10:00` −10 %, desde `00:20:00` −20 % y desde `00:25:01` −100 % (`cantidad_tiempo` es el atraso mínimo, inclusive). El cálculo en el servidor llega con #29 |

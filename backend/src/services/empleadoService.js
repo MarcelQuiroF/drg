@@ -68,6 +68,8 @@ function sinContrasenia(empleado) {
     const datos = empleado.toJSON();
     delete datos.contrasenia;
     delete datos.deletedAt;
+    delete datos.sesion_web;
+    delete datos.sesion_pedidos;
     return datos;
 }
 
@@ -79,7 +81,7 @@ async function buscarHorarioVigente(empleado_id, id) {
 
 async function listar() {
     return await Empleado.findAll({
-        attributes: { exclude: ['contrasenia'] },
+        attributes: { exclude: ['contrasenia', 'sesion_web', 'sesion_pedidos'] },
         include: [{ model: Horario, required: false }],
         order: [['nombre', 'ASC']]
     });

@@ -31,6 +31,12 @@ async function iniciarSesion(rol, aplicacion) {
     return tokens[clave];
 }
 
+// Los tokens se guardan por archivo de pruebas. Después de algo que cierra sesiones (salir, cambiar una
+// contraseña o desactivar, #191) hay que olvidarlos para que comoRol() vuelva a iniciar sesión.
+function olvidarSesiones() {
+    for (const clave of Object.keys(tokens)) delete tokens[clave];
+}
+
 // Un cliente con un token ya puesto
 function conElToken(token) {
     const conToken = (metodo) => (ruta) =>
@@ -80,6 +86,7 @@ module.exports = {
     API,
     USUARIOS,
     iniciarSesion,
+    olvidarSesiones,
     conElToken,
     comoRol,
     comoRolEnPedidos,

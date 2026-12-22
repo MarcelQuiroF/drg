@@ -2,7 +2,7 @@
 
 const { randomUUID } = require('node:crypto');
 const { Cliente, OperacionPuntos, MovimientoPuntos, Empleado, sequelize } = require('../../src/models');
-const { comoRol } = require('../soporte/api');
+const { comoRol, olvidarSesiones } = require('../soporte/api');
 const { reiniciarDatos } = require('../soporte/baseDePruebas');
 
 let admin;
@@ -11,6 +11,13 @@ const rutas = ['/puntos/clientes', '/puntos/clientes/1/movimientos', '/puntos/op
 beforeAll(async () => {
     admin = await comoRol('ADMIN');
 });
+
+// El seed vuelve a crear a los empleados, con otro identificador de sesión (#191)
+async function reiniciar() {
+    await reiniciarDatos(sequelize);
+    olvidarSesiones();
+    admin = await comoRol('ADMIN');
+}
 
 function ajustar(telefono, puntos, clave = randomUUID()) {
     return admin.post('/puntos/ajustes').send({ clave, telefono, puntos, motivo: 'Corrección de prueba' });
@@ -47,7 +54,7 @@ test('lista clientes con actividad, incluso en cero, y busca literalmente por no
 });
 
 test('historial muestra autor, motivo, reversión y saldo después de un reintento', async () => {
-    await reiniciarDatos(sequelize);
+    await reiniciar();
     const telefono = '70017501';
     const clave = randomUUID();
     const ajuste = await ajustar(telefono, 10, clave);
@@ -94,7 +101,7 @@ test('historial muestra autor, motivo, reversión y saldo después de un reinten
 });
 
 test('control combina filtros por día boliviano, empleado y tipo y devuelve todas las líneas', async () => {
-    await reiniciarDatos(sequelize);
+    await reiniciar();
     const empleado = await Empleado.findOne({ where: { rol: 'ADMIN' } });
     const carga = await admin.post('/puntos/carga-masiva').send({
         clave: randomUUID(),
@@ -143,7 +150,7 @@ test('control combina filtros por día boliviano, empleado y tipo y devuelve tod
 });
 
 test('las tres consultas paginan de a 20, ordenan del más reciente y conservan el total', async () => {
-    await reiniciarDatos(sequelize);
+    await reiniciar();
     const telefono = '70017501';
     const fecha = new Date('2026-12-10T12:00:00Z');
     const clientes = await Cliente.bulkCreate(
