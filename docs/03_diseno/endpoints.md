@@ -93,7 +93,7 @@ La caja sube la cola de lo que hizo sin internet (ADR-016, decisiones 7 a 11). R
 | `PRESTAR_JUEGO` | `linea` (UUID), `juego_id`, `precio` (el de la foto), `cantidad` (1 por defecto) y `comentario` | `POST /ordenes-juegos` |
 | `ENTRADA` | `personas` (el total) | `PUT /ordenes/:id/entrada` |
 | `QUITAR` | `linea` (`{ "tipo": "producto" \| "juego", "id" }` o `{ "tipo", "uuid" }`) y `cantidad` (unidades a quitar; todas = quitar la línea) | Bajar o quitar un ítem (#43, #44, RF-76) |
-| `IMPRIMIR` | `zona` y `lineas` (`linea`, `cantidad`) | ⚠ Se guarda como hecho: el historial de impresiones (RF-15) todavía no existe |
+| `IMPRIMIR` | `zona` y `lineas` (`linea`, `cantidad`) | Registra la comanda en el historial (RF-15), incluso con la orden cobrada. Con `lineas: []` no crea historial |
 | `DESCONTAR` | `descuento` (UUID), `item` opcional (como `linea`, o `{ "tipo": "entrada" }`), `porcentaje` o `monto` y `motivo` | `POST /ordenes/:id/descuento` con "aplicar igual" ya confirmado |
 | `QUITAR_DESCUENTO` | `descuento` (id o UUID) | `DELETE /ordenes/:id/descuento/:id`; un canje de Dragomonedas no se quita sin internet |
 | `COBRAR` | `cobro` (UUID), `pagos` (como en `POST /ordenes/:id/cobros`, al menos uno) y `cierra` (si la caja cerró la orden con este cobro) | `POST /ordenes/:id/cobros` por monto (la cuenta por ítems sin internet queda para después) |
@@ -122,9 +122,9 @@ La caja sube la cola de lo que hizo sin internet (ADR-016, decisiones 7 a 11). R
 }
 ```
 
-**Conflictos** (`estado: "CONFLICTO"`, `motivo`): `DIA_CERRADO`, `DIA_DISTINTO` (el día de la foto ya no es el abierto), `ORDEN_NO_EXISTE`, `ORDEN_BORRADA`, `ORDEN_COBRADA`, `ORDEN_EN_CONFLICTO`, `MESA_NO_EXISTE`, `MESA_OCUPADA`, `PRODUCTO_NO_EXISTE`, `JUEGO_NO_EXISTE`, `ITEM_NO_EXISTE`, `CANTIDAD_MAYOR`, `DESCUENTO_NO_EXISTE`, `DESCUENTO_CON_CANJE`, `ORDEN_CON_ITEMS`, `ORDEN_CON_COBROS`, `ORDEN_CON_DESCUENTOS`, `CLAVE_USADA` (el UUID de lo que se crea ya existe) y los códigos de las reglas de siempre (`PAGO_SUPERA`, `ITEM_EN_PREPARACION`, `ITEM_PAGADO`, `ITEM_CON_DESCUENTO`, `PAGADO_SUPERA_TOTAL`, `ORDEN_EN_MODO_ENTRADA`...). Los datos del error quedan en `operacion_sin_conexion.resultado`.
+**Conflictos** (`estado: "CONFLICTO"`, `motivo`): `DIA_CERRADO`, `DIA_DISTINTO` (el día de la foto ya no es el abierto), `ORDEN_NO_EXISTE`, `ORDEN_BORRADA`, `ORDEN_COBRADA`, `ORDEN_EN_CONFLICTO`, `MESA_NO_EXISTE`, `MESA_OCUPADA`, `PRODUCTO_NO_EXISTE`, `JUEGO_NO_EXISTE`, `ITEM_NO_EXISTE` (la línea no pertenece a la orden), `ZONA_INVALIDA` (la zona normalizada no es `COCINA` ni `CAFETERIA`), `LINEA_NO_IMPRIMIBLE` (los juegos no salen en comanda), `CANTIDAD_MAYOR`, `DESCUENTO_NO_EXISTE`, `DESCUENTO_CON_CANJE`, `ORDEN_CON_ITEMS`, `ORDEN_CON_COBROS`, `ORDEN_CON_DESCUENTOS`, `CLAVE_USADA` (el UUID de lo que se crea ya existe) y los códigos de las reglas de siempre (`PAGO_SUPERA`, `ITEM_EN_PREPARACION`, `ITEM_PAGADO`, `ITEM_CON_DESCUENTO`, `PAGADO_SUPERA_TOTAL`, `ORDEN_EN_MODO_ENTRADA`...). Los datos del error quedan en `operacion_sin_conexion.resultado`.
 
-**Avisos** (se aplica igual): `PRECIO_DISTINTO`, `PRODUCTO_NO_DISPONIBLE`, `JUEGO_NO_DISPONIBLE`, `MESA_DESACTIVADA`, `HORA_CORREGIDA`, `CAMBIO_DURANTE_EL_CORTE` (otro dispositivo agregó, quitó, descontó o cobró algo en la orden después de la foto) y `QUEDO_SALDO` (la caja la cerró, con `cierra` o `CERRAR_SIN_PAGO`, y en el servidor quedó saldo: la orden sigue abierta con lo que falta).
+**Avisos** (se aplica igual): `PRECIO_DISTINTO`, `PRODUCTO_NO_DISPONIBLE`, `JUEGO_NO_DISPONIBLE`, `MESA_DESACTIVADA`, `HORA_CORREGIDA`, `IMPRESO_DE_MAS` (se imprimieron más unidades de las pendientes), `ZONA_DISTINTA` (hay líneas de otra zona), `CAMBIO_DURANTE_EL_CORTE` (otro dispositivo agregó, quitó, descontó o cobró algo en la orden después de la foto) y `QUEDO_SALDO` (la caja la cerró, con `cierra` o `CERRAR_SIN_PAGO`, y en el servidor quedó saldo: la orden sigue abierta con lo que falta).
 
 **Errores** (no se aplica nada): **400** `LOTE_INVALIDO` (con `operacion` si es de una operación) o `SESION_INVALIDA` (firma que no es del servidor, sesión de la PWA, empleado sin `sin_conexion.usar`); **409** `CLAVE_USADA`.
 
@@ -1536,7 +1536,7 @@ RF-15: el personal imprime la comanda de una orden **por zona** (`COCINA` o `CAF
 | 409 | Desmarcar más de lo impreso (con `linea` e `impresa`) | `SUPERA_IMPRESO` |
 | 409 | La `clave` ya se usó en otra impresión | `CLAVE_USADA` |
 
-**Sin internet (para #288):** la operación `IMPRIMIR` de `POST /sin-conexion/lotes` se guardará en este historial con `impresionService.registrarEnOrden(..., { comoHecho: true, hora })`: el papel ya salió, así que imprimir de más, una línea de otra zona o una línea quitada durante el corte no se rechazan, se guardan con un aviso (`IMPRESO_DE_MAS`, `ZONA_DISTINTA`) y con la hora de la caja.
+**Sin internet.** `IMPRIMIR` de `POST /sin-conexion/lotes` registra el papel con la clave de la operación, la hora acotada de la caja y el empleado de la sesión del corte. Suma las cantidades que apuntan a la misma línea por id o UUID. Una línea quitada conserva su historial y tiene cero unidades pendientes. Imprimir de más o en otra zona genera avisos (`IMPRESO_DE_MAS`, `ZONA_DISTINTA`). Si la clave ya se registró en línea, la operación queda `APLICADA` sin duplicar el historial cuando coinciden orden, tipo, zona y líneas con sus cantidades. Si difieren, queda en conflicto por `CLAVE_USADA`.
 
 ---
 

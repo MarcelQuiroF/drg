@@ -203,8 +203,7 @@ async function listar(ordenIdCrudo) {
 
 /**
  * Guarda una impresión o un desmarcado en una orden que quien llama YA BLOQUEÓ (FOR UPDATE), dentro de
- * su transacción `t`. La usan las rutas de esta issue y la usará la subida de lotes sin internet
- * (`IMPRIMIR`, #288), con la orden bloqueada por ella.
+ * su transacción `t`. La usan las rutas en línea y la operación IMPRIMIR de los lotes sin internet.
  *
  * @param {object} orden     la orden bloqueada
  * @param {{ tipo, clave, zona, lineas }} pedido  ya validado (leerPedido); `lineas` con ids de contenedor_producto
