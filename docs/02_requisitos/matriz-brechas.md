@@ -1,6 +1,6 @@
 # Matriz de brechas
 
-> **16/12/2026 · Versión 0.4**. Las filas de RF-67 a RF-76 y RNF-11 a RNF-14 contrastan [`requisitos.md`](requisitos.md) v0.9 con el código de `main` (commit `73eb64a`) y las issues. Las demás conservan la evaluación de la versión 0.3 (`cb210d6`).
+> **22/12/2026 · Versión 0.5**. RF-73, RF-74, RNF-12 y RNF-13 se actualizaron con lo hecho en #190, #191, #192 y #303. Las demás filas de RF-67 a RF-76 y RNF-11 a RNF-14 contrastan [`requisitos.md`](requisitos.md) v0.9 con el código de `main` (commit `73eb64a`) y las issues. Las demás conservan la evaluación de la versión 0.3 (`cb210d6`).
 > El estado sale del análisis técnico del proyecto (4 revisiones del código, con pruebas en ejecución, noviembre de 2026). Los códigos entre paréntesis (`T6`, `F2`, `§4.1`…) son las pruebas y secciones de ese análisis. Lo marcado **[verificar]** se dedujo del código, pero no se probó.
 > Esta matriz es la base del backlog de la **Etapa 2**: cada fila con ⚠, 🟡 o ❌ que el dueño confirme se convierte en una issue.
 
@@ -164,16 +164,16 @@
 | RF-53 | ❌ | Las tablas `Registro*` existen, pero nada las llena (§3) | Preguntar (P-19) |
 | RF-58 | ❌ | Los permisos están escritos en cada ruta como listas de roles; no hay forma de cambiarlos sin tocar el código | Primero las rutas pasan a permisos por acción con el mapa en código (#25, ADR-008); la pantalla del admin es #87, bloqueada hasta P-22 |
 | RF-54 | ❌ | No hay respaldos | Etapa 7 (P-14) |
-| RF-73 | 🟡 | Solo el administrador cambia contraseñas, pero el servidor no exige ocho caracteres al crear o editar empleados | Exigir el mínimo y ajustar #190, que también propone que el empleado cambie su propia contraseña |
-| RF-74 | 🟡 | Cada petición autenticada comprueba en la base si el empleado sigue activo (#60). La sesión vence por tiempo (8 h por defecto), sin relación con el fin del turno | Definir la duración con el dueño y coordinar el cierre por turno con #191 |
+| RF-73 | ✅ | El servidor exige al menos 8 caracteres al crear y al editar un empleado, y en `npm run admin:crear`. Solo el administrador cambia contraseñas (#190). Las anteriores a la regla siguen sirviendo hasta que se cambien | Ninguna |
+| RF-74 | 🟡 | Cada petición comprueba en la base si el empleado sigue activo (#60). Salir, cambiar la contraseña y desactivar cierran la sesión en el servidor (#191). La sesión vence por tiempo (8 h por defecto), sin relación con el fin del turno | ⚠ Definir con el dueño cuánto dura y si se cierra sola al terminar el turno |
 
 ### Requisitos no funcionales
 
 | Req. | Estado | Situación actual | Acción |
 |------|:------:|------------------|--------|
 | RNF-11 | ❌ | La caja necesita conexión. No hay sincronización de operaciones sin duplicados al recuperar internet. ADR-016 aceptado (modo sin internet en la caja); implementación por tandas (#281 a #285 y siguientes) | Mientras tanto, cobrar en papel y cargar después ([guía](../04_implementacion/guia-papel-sin-internet.md)) |
-| RNF-12 | ❌ | El inicio de sesión escribe CI y nombre en la consola. Falta un registro de accesos e intentos fallidos sin datos personales que se borre a la semana | Implementar el registro y la purga a los siete días (#192) |
-| RNF-13 | 🟡 | El límite de #174 (PR #176) cuenta los fallos por CI y por combinación de CI e IP, pero mantiene un tope compartido de 20 fallos por IP en 15 minutos. Al alcanzarlo se bloquea a todo el local que usa esa IP | Ajustar el límite compartido y evaluar cómo reconocer dispositivos conocidos |
+| RNF-12 | ✅ | Los inicios de sesión, los intentos fallidos, los bloqueos y los accesos denegados quedan en un archivo por día, sin contraseña, nombre ni CI completa. El servidor los borra a la semana (#192) | Ninguna. Se lee en el servidor: no hay pantalla |
+| RNF-13 | ✅ | Los fallos de un dispositivo donde ya entró alguien se cuentan aparte, así que no frenan al resto del local ni lo frenan a él (#303). Uno desconocido sigue con el tope de 20 fallos por IP en 15 minutos | ⚠ Confirmar con el dueño los topes y los 30 días que se recuerda un dispositivo (valores de prueba) |
 | RNF-14 | ✅ | La consulta pública de saldo admite por minuto 30 consultas por IP y 6 por combinación de IP y número (valores de prueba). Al superar cualquiera de los límites responde 429 con `Retry-After` (#170) | Ninguna |
 
 ## Descartados
