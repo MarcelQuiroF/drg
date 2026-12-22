@@ -12,6 +12,23 @@ const RUTA_LOGIN = '/html/login.html';
 // que llamó no siga y no muestre errores de una pantalla que ya se está cerrando.
 const sinRespuesta = () => new Promise(() => {});
 
+// "Salir" (#191): el servidor cierra la sesión, así el token deja de servir aunque alguien lo haya copiado.
+// Aquí se borra siempre, también sin conexión (en ese caso el token vale hasta que vence). Se espera la
+// respuesta 3 s como máximo, para que "Salir" no se quede colgado con una red lenta.
+export async function cerrarSesion() {
+    const token = getToken();
+    localStorage.removeItem('token_drg');
+    localStorage.removeItem('usuario_rol');
+    if (token) {
+        await fetch(`${API_URL}/auth/logout`, {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${token}` },
+            signal: AbortSignal.timeout(3000)
+        }).catch(() => {});
+    }
+    window.location.href = RUTA_LOGIN;
+}
+
 // Reglas de sesión para todas las respuestas de la API (#26):
 // - 401: la sesión no vale (sin token, token inválido o vencido). Se borra la sesión y se vuelve
 //   al login con el motivo, que login.js muestra.

@@ -99,15 +99,15 @@ sequenceDiagram
     N->>A: CI + contraseña
     A->>DB: busca el empleado por CI
     A->>A: bcrypt.compare y revisa "activo"
-    A-->>N: token JWT {id, rol, nombre} + datos del empleado
+    A-->>N: token JWT {id, rol, nombre, sesion} + datos del empleado
     N->>N: guarda token_drg y usuario_rol en localStorage
     N->>A: siguientes peticiones con "Authorization: Bearer <token>"
 ```
 
 - Las contraseñas se guardan con **bcrypt**, en los *hooks* `beforeCreate` y `beforeUpdate` del modelo `Empleado`, y no se devuelven en las respuestas.
-- El token dura lo que diga `JWT_EXPIRATION` y se firma con `JWT_SECRET`. Si falta `JWT_SECRET`, el backend no arranca (#14).
+- El token dura lo que diga `JWT_EXPIRATION` y se firma con `JWT_SECRET` y el algoritmo fijo HS256. Si `JWT_SECRET` falta (#14) o tiene menos de 32 caracteres (#191), el backend no arranca.
 - `authenticate` responde **401** sin token o con un token inválido o vencido, y `requierePermiso` **403** cuando el rol no tiene el permiso de la ruta (#26, #25). En el frontend, `manejarSesion` (`js/api.js`) borra la sesión y vuelve al login ante un 401, con el motivo, y muestra un aviso ante un 403.
-- El token solo identifica al empleado: `authenticate` lee de la base, en cada petición, si sigue activo y qué rol tiene (#60, ADR-008). Un empleado desactivado o borrado recibe **401** desde su siguiente petición, y un cambio de rol se aplica enseguida. `GET /empleados/perfil` devuelve esos datos de la base, y la web actualiza el menú si el rol cambió. Es una consulta por clave primaria sin caché, para no volver a abrir la ventana en la que un desactivado sigue operando. Invalidar un token robado o cerrar la sesión en el servidor queda para #191.
+- El token solo identifica al empleado: `authenticate` lee de la base, en cada petición, si sigue activo y qué rol tiene (#60, ADR-008). Un empleado desactivado o borrado recibe **401** desde su siguiente petición, y un cambio de rol se aplica enseguida. `GET /empleados/perfil` devuelve esos datos de la base, y la web actualiza el menú si el rol cambió. Es una consulta por clave primaria sin caché, para no volver a abrir la ventana en la que un desactivado sigue operando. En esa misma consulta compara el `sesion` del token con `empleado.sesion_web` o `sesion_pedidos` (#191): si no coincide, la sesión se cerró (con "Salir", al cambiar la contraseña o al desactivar) y responde **401**.
 - Hay tres roles: `ADMIN`, `CAJERO` y `MESERO`. Cada ruta pide un **permiso por acción** con `requierePermiso('...')` (ADR-008, #25); el mapa rol → permisos está en un solo archivo, `backend/src/config/permisos.js`, y el ADMIN tiene siempre todos (RN-17). Qué puede hacer cada rol está en [`permisos.md`](permisos.md), y las pruebas comprueban que el código coincide. `usuario_rol` en `localStorage` solo decide qué menú se muestra; la protección real es la del servidor.
 
 ### 2.5 Errores
@@ -157,7 +157,7 @@ sequenceDiagram
 |----------|----------|-------------|
 | `DATABASE_URL` | Conexión que usan `sequelize-cli` (migraciones y seed) y la app | Obligatoria. `config/config.js` es la única fuente: lo leen `sequelize-cli` y `models/index.js` (#14) |
 | `PORT` | Puerto de Express | 3000 por defecto |
-| `JWT_SECRET`, `JWT_EXPIRATION` | Firma y duración del token | `JWT_SECRET` es obligatoria; `JWT_EXPIRATION` vale `8h` si falta (#14) |
+| `JWT_SECRET`, `JWT_EXPIRATION` | Firma y duración del token | `JWT_SECRET` es obligatoria, de 32 caracteres o más (#191); `JWT_EXPIRATION` vale `8h` si falta (#14) |
 
 `.sequelizerc` apunta `sequelize-cli` a `src/config/config.js`, `src/models`, `src/migrations` y `src/seeders`. Las variables están documentadas en `backend/.env.example` (#14).
 

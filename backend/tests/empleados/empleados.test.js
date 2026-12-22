@@ -2,12 +2,14 @@
 
 // Empleados: rol válido y el último administrador activo (#109).
 // El seed deja un solo ADMIN (1234567LP), un CAJERO y un MESERO.
-const { comoRol, anonimo, USUARIOS } = require('../soporte/api');
+const { comoRol, conElToken, olvidarSesiones, anonimo, USUARIOS } = require('../soporte/api');
 const { Empleado } = require('../../src/models');
 
 let admin;
 
-beforeAll(async () => {
+// En cada prueba: cambiar la contraseña del ADMIN cierra sus sesiones (#191)
+beforeEach(async () => {
+    olvidarSesiones();
     admin = await comoRol('ADMIN');
 });
 
@@ -50,6 +52,7 @@ describe('Rol del empleado', () => {
         expect((await adminDelSeed()).rol).toBe('ADMIN');
 
         const login = await anonimo.post('/auth/login').send({ ci: emp.ci, contrasenia: 'nueva-del-admin' });
+        admin = conElToken(login.body.token); // el cambio cerró la sesión anterior (#191)
         expect(login.status).toBe(200);
         expect(login.body.empleado.rol).toBe('ADMIN');
 

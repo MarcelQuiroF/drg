@@ -39,7 +39,7 @@ describe('leerOrigenesPermitidos()', () => {
 
     test('validarEntorno() detiene el arranque si CORS_ORIGINS es inválida', () => {
         const antes = { ...process.env };
-        Object.assign(process.env, { DATABASE_URL: 'postgres://x', JWT_SECRET: 'x', CORS_ORIGINS: '*' });
+        Object.assign(process.env, { DATABASE_URL: 'postgres://x', JWT_SECRET: 'x'.repeat(32), CORS_ORIGINS: '*' });
         try {
             expect(() => validarEntorno()).toThrow(/CORS_ORIGINS/);
         } finally {
@@ -230,7 +230,7 @@ describe('LANDING_ORIGINS (#218)', () => {
 
     test('validarEntorno() detiene el arranque si LANDING_ORIGINS es inválida', () => {
         const antes = { ...process.env };
-        Object.assign(process.env, { DATABASE_URL: 'postgres://x', JWT_SECRET: 'x', LANDING_ORIGINS: '*' });
+        Object.assign(process.env, { DATABASE_URL: 'postgres://x', JWT_SECRET: 'x'.repeat(32), LANDING_ORIGINS: '*' });
         try {
             expect(() => validarEntorno()).toThrow(/LANDING_ORIGINS/);
         } finally {

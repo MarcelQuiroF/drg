@@ -32,7 +32,14 @@ async function authenticate(req, res, next) {
         // El token solo identifica al empleado: si sigue activo y su rol se leen de la base (#60,
         // ADR-008). Antes se usaba el rol del token, y un empleado desactivado o con otro rol seguía
         // operando hasta que el token vencía (8 h).
-        const empleado = await empleadoDeLaSesion(payload);
+        const { empleado, cerrada } = await empleadoDeLaSesion(payload);
+        if (cerrada) {
+            return noAutenticado(
+                res,
+                'La sesión se cerró o la contraseña cambió. Vuelva a iniciar sesión.',
+                'invalid_token'
+            );
+        }
         if (!empleado) {
             return noAutenticado(
                 res,

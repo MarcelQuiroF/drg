@@ -31,6 +31,20 @@ Solo cuentan los **intentos fallidos**. Aplica al login y a toda firma con CI y 
 
 *Por qué así:* la CI de un empleado no es secreta, así que solo protege la contraseña. Un límite solo "por CI" permitiría bloquear a un empleado a propósito; por eso la clave incluye la IP, y el contador global por CI es alto y dura poco. Código: `backend/src/utils/limiteDeCredenciales.js`.
 
+## 2.1 Sesión (RF-74, #60, #191)
+
+| Medida | Cómo |
+|--------|------|
+| Empleado activo y rol | Se leen de la base en cada petición, no del token (#60) |
+| Cierre real | "Salir" llama a `POST /auth/logout`: el token deja de servir en el servidor, no solo en el navegador |
+| Contraseña cambiada o empleado desactivado | Se cierran todas sus sesiones, en la web y en la PWA. Reactivarlo no las revive |
+| Firma | HS256 fijo al firmar y al verificar. `JWT_SECRET` de 32 caracteres o más; si no, el servidor no arranca |
+| Duración | 8 h (`JWT_EXPIRATION`). ⚠ Pendiente de definir con el dueño: cuánto dura y si se cierra sola al terminar el turno, como prefiere (RF-74) |
+
+*Por qué así:* cada empleado tiene en su fila un identificador al azar por aplicación (`sesion_web` y `sesion_pedidos`), y el token lleva una copia. Cerrar es cambiar el de la fila. No hace falta una tabla de tokens anulados ni una consulta más, porque esa fila ya se lee en cada petición. El costo: "Salir" cierra esa aplicación en todos los equipos donde ese empleado la tenga abierta. Son dos y no uno para que el mesero que cobra en la caja y sale no pierda la sesión de su celular.
+
+**Lo que no cubre:** si "Salir" se pulsa sin conexión, el token se borra del equipo pero vale en el servidor hasta que vence. Con un equipo robado, el administrador cambia la contraseña del empleado o lo desactiva. Una sesión cerrada sigue sirviendo para decir **quién** hizo lo que la caja anotó sin internet (ADR-016, decisión 9), nunca para autorizar. Código: `backend/src/services/authService.js`.
+
 ## 3. Consulta pública del saldo de Dragomonedas (#170)
 
 Es la única ruta sin sesión que lee datos de clientes (`/api/v1/publico/puntos`).

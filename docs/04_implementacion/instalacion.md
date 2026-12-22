@@ -51,7 +51,7 @@ Abrir `backend/.env` y completar:
 | Variable | Qué poner | Ejemplo |
 |----------|-----------|---------|
 | `DATABASE_URL` | Usuario, contraseña, servidor, puerto y **nombre de la base**. La base **no** hace falta crearla: la crea el paso 3.4 | `postgres://postgres:mi_clave@localhost:5432/mesa_dragon_db` |
-| `JWT_SECRET` | Una cadena larga y aleatoria. Se genera con el comando de abajo | `3f9a…` (64 caracteres) |
+| `JWT_SECRET` | Una cadena aleatoria de **32 caracteres o más** (si es más corta, el servidor no arranca, #191). Se genera con el comando de abajo | `3f9a…` (64 caracteres) |
 | `PORT` | Opcional (3000 por defecto) | `3000` |
 | `JWT_EXPIRATION` | Opcional (8 h por defecto) | `8h` |
 | `CORS_ORIGINS` | Opcional. Otros orígenes que pueden llamar a la API desde un navegador, separados por comas y sin ruta ni `*`. La web propia no lo necesita (se sirve desde la misma API). Sin esta variable solo se aceptan `localhost` y `127.0.0.1` en el `PORT`. Un valor inválido detiene el arranque | `https://mesadragon.example` |
@@ -173,7 +173,7 @@ Se cambia **editando al empleado desde el panel del ADMIN**:
 4. Escribir la contraseña nueva en el campo **Contraseña** (si se deja vacío, la contraseña no cambia). No tocar los demás campos.
 5. Pulsar **Guardar Empleado**.
 
-Desde ese momento el empleado entra con la contraseña nueva y la anterior deja de funcionar. Probado con el ADMIN, el cajero y el mesero.
+Desde ese momento el empleado entra con la contraseña nueva, la anterior deja de funcionar y sus sesiones abiertas se cierran (#191). Probado con el ADMIN, el cajero y el mesero.
 
 **Lo primero al instalar con datos reales: cambiar la contraseña del ADMIN.** El ADMIN se edita igual que los demás y conserva su rol (corregido en #109).
 

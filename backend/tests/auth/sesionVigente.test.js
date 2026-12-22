@@ -95,7 +95,10 @@ describe('Rol cambiado (#60)', () => {
     test('el rol se toma de la base: un token que dice ADMIN con el id de un mesero no entra al panel (403)', async () => {
         const { empleado } = await empleadoConSesion('MESERO');
         // Firmado con el secreto real: simula un token emitido cuando el empleado era ADMIN
-        const token = jwt.sign({ id: empleado.id, rol: 'ADMIN', nombre: empleado.nombre }, process.env.JWT_SECRET);
+        const token = jwt.sign(
+            { id: empleado.id, rol: 'ADMIN', nombre: empleado.nombre, sesion: empleado.sesion_web },
+            process.env.JWT_SECRET
+        );
 
         const res = await request(app).get(`${API}${SOLO_ADMIN}`).set('Authorization', `Bearer ${token}`);
         expect(res.status).toBe(403);

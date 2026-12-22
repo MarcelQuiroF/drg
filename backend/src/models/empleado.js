@@ -2,6 +2,7 @@
 const { largoMaximo } = require('../utils/largoMaximo');
 
 const bcrypt = require('bcrypt');
+const { randomUUID } = require('crypto');
 
 module.exports = (sequelize, DataTypes) => {
     const Empleado = sequelize.define(
@@ -39,7 +40,11 @@ module.exports = (sequelize, DataTypes) => {
                 type: DataTypes.STRING(50),
                 allowNull: false
             },
-            activo: { type: DataTypes.BOOLEAN, defaultValue: true }
+            activo: { type: DataTypes.BOOLEAN, defaultValue: true },
+            // Identificadores de las sesiones vigentes, uno por aplicación (#191). El token lleva una copia:
+            // si no coincide con la de aquí, la sesión está cerrada. No salen en ninguna respuesta de la API
+            sesion_web: { type: DataTypes.UUID, allowNull: false, defaultValue: DataTypes.UUIDV4 },
+            sesion_pedidos: { type: DataTypes.UUID, allowNull: false, defaultValue: DataTypes.UUIDV4 }
         },
         {
             tableName: 'empleado',
@@ -55,6 +60,13 @@ module.exports = (sequelize, DataTypes) => {
                     if (empleado.changed('contrasenia')) {
                         const salt = await bcrypt.genSalt(10);
                         empleado.contrasenia = await bcrypt.hash(empleado.contrasenia, salt);
+                    }
+                    // Cambiar la contraseña o desactivar cierra las sesiones abiertas (#191), venga del panel
+                    // o de npm run admin:crear. Un UUID nuevo y no un contador: dos cambios a la vez que lean
+                    // el mismo contador escribirían el mismo número, y un token emitido en el medio valdría.
+                    if (empleado.changed('contrasenia') || (empleado.changed('activo') && !empleado.activo)) {
+                        empleado.sesion_web = randomUUID();
+                        empleado.sesion_pedidos = randomUUID();
                     }
                 }
             }

@@ -100,7 +100,7 @@ describe('npm start (src/server.js) con el puerto ocupado', () => {
                 NODE_ENV: 'development',
                 // La base de pruebas: el servidor solo se conecta para comprobar que existe
                 DATABASE_URL: process.env.DATABASE_URL_TEST,
-                JWT_SECRET: 'arranque-110',
+                JWT_SECRET: 'arranque-110-con-32-caracteres-o-mas',
                 PORT: String(puerto)
             }
         });
