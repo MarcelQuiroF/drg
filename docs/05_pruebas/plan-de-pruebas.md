@@ -37,6 +37,8 @@ MOSTRAR_LOGS=1 npm test  # muestra los console.log y console.error de la app (si
 
 No hace falta definir `JWT_SECRET` ni migrar a mano: las pruebas usan sus propios valores y aplican las migraciones solas.
 
+Se corren con `npm test`, **no con `npx jest`**: el script agrega `--experimental-vm-modules`, que Jest necesita para cargar los módulos ES que el servidor comparte con el navegador (`frontend/js/compartido/`, #316). Node muestra un `ExperimentalWarning` al empezar; es esperado. El servidor no usa esa opción: Node 26 carga esos módulos con `require()`.
+
 ## 4. Decisiones (y por qué)
 
 ### 4.1 Una base de datos aparte, con su propia variable
@@ -119,6 +121,8 @@ backend/
     ├── asistencia/
     └── catalogo/                ← productos, juegos, categorías, pisos y mesas
 ```
+
+**Navegador contra servidor (#316):** `sinConexionCuenta.test.js` arma colas del modo sin internet con el código real de la caja (`frontend/js/colaCaja.js`), con acciones al azar de semilla fija, las sube y compara el total, lo pagado y cada descuento en centavos. Si una regla de dinero cambia en un solo lado, falla.
 
 **Nombres:** `describe` por funcionalidad y, en cada prueba, el código del caso cuando viene del análisis: `'T10 · borrar un producto no cambia el total de una orden abierta (#22)'`. Así se puede buscar un caso por su código en el código, en `casos.md` y en las issues.
 

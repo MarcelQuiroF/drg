@@ -1,6 +1,6 @@
 # Matriz de brechas
 
-> **22/12/2026 · Versión 0.5**. RF-73, RF-74, RNF-12 y RNF-13 se actualizaron con lo hecho en #190, #191, #192 y #303. Las demás filas de RF-67 a RF-76 y RNF-11 a RNF-14 contrastan [`requisitos.md`](requisitos.md) v0.9 con el código de `main` (commit `73eb64a`) y las issues. Las demás conservan la evaluación de la versión 0.3 (`cb210d6`).
+> **22/12/2026 · Versión 0.6**. RNF-11 se actualizó con el modo sin internet (#285 a #316). RF-73, RF-74, RNF-12 y RNF-13 se actualizaron con lo hecho en #190, #191, #192 y #303. Las demás filas de RF-67 a RF-76 y RNF-11 a RNF-14 contrastan [`requisitos.md`](requisitos.md) v0.9 con el código de `main` (commit `73eb64a`) y las issues. Las demás conservan la evaluación de la versión 0.3 (`cb210d6`).
 > El estado sale del análisis técnico del proyecto (4 revisiones del código, con pruebas en ejecución, noviembre de 2026). Los códigos entre paréntesis (`T6`, `F2`, `§4.1`…) son las pruebas y secciones de ese análisis. Lo marcado **[verificar]** se dedujo del código, pero no se probó.
 > Esta matriz es la base del backlog de la **Etapa 2**: cada fila con ⚠, 🟡 o ❌ que el dueño confirme se convierte en una issue.
 
@@ -171,7 +171,7 @@
 
 | Req. | Estado | Situación actual | Acción |
 |------|:------:|------------------|--------|
-| RNF-11 | ❌ | La caja necesita conexión. No hay sincronización de operaciones sin duplicados al recuperar internet. ADR-016 aceptado (modo sin internet en la caja); implementación por tandas (#281 a #285 y siguientes) | Mientras tanto, cobrar en papel y cargar después ([guía](../04_implementacion/guia-papel-sin-internet.md)) |
+| RNF-11 | 🟡 | La caja abre sin internet, toma órdenes, imprime, cobra y descuenta, y al volver sube todo sin duplicar (ADR-016; #285, #288, #298, #312, #316). Falta reintentar órdenes en conflicto (#302) y la prueba de corte de punta a punta | Mientras tanto, cobrar en papel y cargar después ([guía](../04_implementacion/guia-papel-sin-internet.md)) |
 | RNF-12 | ✅ | Los inicios de sesión, los intentos fallidos, los bloqueos y los accesos denegados quedan en un archivo por día, sin contraseña, nombre ni CI completa. El servidor los borra a la semana (#192) | Ninguna. Se lee en el servidor: no hay pantalla |
 | RNF-13 | ✅ | Los fallos de un dispositivo donde ya entró alguien se cuentan aparte, así que no frenan al resto del local ni lo frenan a él (#303). Uno desconocido sigue con el tope de 20 fallos por IP en 15 minutos | ⚠ Confirmar con el dueño los topes y los 30 días que se recuerda un dispositivo (valores de prueba) |
 | RNF-14 | ✅ | La consulta pública de saldo admite por minuto 30 consultas por IP y 6 por combinación de IP y número (valores de prueba). Al superar cualquiera de los límites responde 429 con `Retry-After` (#170) | Ninguna |
@@ -223,3 +223,4 @@ Los documentos del equipo se usan como fuente, pero tienen errores que no se deb
 | 0.2 | 25/11/2026 | Respuestas de Marcelo: se agregan RF-55, RF-56 y RF-57, se descartan RF-04, RF-05 y RF-16 y se actualizan las reglas |
 | 0.3 | 25/11/2026 | Matriz de permisos (issue #9): se agrega RF-58 y las reglas RN-16 y RN-17; RF-52 enlaza la matriz |
 | 0.4 | 16/12/2026 | Se agregan RF-67 a RF-76 y RNF-11 a RNF-14 (#243). RF-75 queda pendiente de definición y se aclara el alcance de los conteos |
+| 0.6 | 22/12/2026 | RNF-11 pasa a 🟡: la caja toma órdenes, imprime, cobra y descuenta sin internet (#316). Faltan #302 y la prueba de corte |
