@@ -38,26 +38,3 @@ export async function sinServidor(solicitar) {
         return true;
     }
 }
-
-export function fotoLocal(registro) {
-    return new Promise((resolve, reject) => {
-        const apertura = indexedDB.open('drg-caja', 1);
-        apertura.onupgradeneeded = () => apertura.result.createObjectStore('fotos');
-        apertura.onerror = () => reject(apertura.error);
-        apertura.onsuccess = () => {
-            const db = apertura.result;
-            const tx = db.transaction('fotos', registro ? 'readwrite' : 'readonly');
-            const almacen = tx.objectStore('fotos');
-            const lectura = almacen.get('actual');
-            lectura.onsuccess = () => {
-                // Otra pestaña puede haber recibido una foto más reciente.
-                if (registro && (!lectura.result || registro.foto.hora_servidor >= lectura.result.foto.hora_servidor)) {
-                    almacen.put(registro, 'actual');
-                }
-            };
-            tx.oncomplete = () => resolve(lectura.result);
-            tx.onabort = () => reject(tx.error);
-            db.close();
-        };
-    });
-}
