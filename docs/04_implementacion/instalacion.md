@@ -143,7 +143,7 @@ cd backend
 npm run admin:crear
 ```
 
-Pide la CI, el nombre y la contraseña (dos veces; no se ve al escribirla ni queda en el historial de la terminal). También acepta las variables `ADMIN_CI`, `ADMIN_NOMBRE` y `ADMIN_CONTRASENIA` para usarlo sin terminal. Si ya existe un empleado con esa CI (aunque esté desactivado), pasa a ser `ADMIN` activo con la contraseña nueva. La contraseña tiene al menos 8 caracteres (⚠ valor de prueba, #190) y no puede ser la del seed.
+Pide la CI, el nombre y la contraseña (dos veces; no se ve al escribirla ni queda en el historial de la terminal). También acepta las variables `ADMIN_CI`, `ADMIN_NOMBRE` y `ADMIN_CONTRASENIA` para usarlo sin terminal. Si ya existe un empleado con esa CI (aunque esté desactivado), pasa a ser `ADMIN` activo con la contraseña nueva. La contraseña tiene al menos 8 caracteres (RF-73) y no puede ser la del seed ni la misma CI.
 
 ### Cargar el catálogo real de la landing: `npm run catalogo:cargar` (#217)
 
@@ -170,12 +170,12 @@ Se cambia **editando al empleado desde el panel del ADMIN**:
 1. Entrar como `ADMIN`.
 2. En el menú de la izquierda, abrir **Gestionar empleado**.
 3. En la tarjeta del empleado, pulsar el **lápiz** (editar).
-4. Escribir la contraseña nueva en el campo **Contraseña** (si se deja vacío, la contraseña no cambia). No tocar los demás campos.
+4. Escribir la contraseña nueva en el campo **Contraseña** (al menos 8 caracteres; si se deja vacío, la contraseña no cambia). No tocar los demás campos.
 5. Pulsar **Guardar Empleado**.
 
 Desde ese momento el empleado entra con la contraseña nueva y la anterior deja de funcionar. Probado con el ADMIN, el cajero y el mesero.
 
-**Lo primero al instalar con datos reales: cambiar la contraseña del ADMIN.** El ADMIN se edita igual que los demás y conserva su rol (corregido en #109).
+**Lo primero al instalar con datos reales: cambiar la contraseña del ADMIN.** El ADMIN se edita igual que los demás y conserva su rol (corregido en #109). El panel no acepta volver a poner la contraseña pública del seed (#190).
 
 > El sistema no deja quitarle el rol ni desactivar al **último administrador activo** (responde "No se puede quitar el rol ADMIN ni desactivar al último administrador activo"). Para cambiar de administrador, primero se le da el rol `ADMIN` a otro empleado.
 

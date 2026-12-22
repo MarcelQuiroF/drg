@@ -53,8 +53,9 @@ describe('Rol del empleado', () => {
         expect(login.status).toBe(200);
         expect(login.body.empleado.rol).toBe('ADMIN');
 
-        // Deja la contraseña del seed para el resto del archivo
-        await admin.put(`/empleados/${emp.id}`).send({ contrasenia: USUARIOS.ADMIN.contrasenia });
+        // Deja la contraseña del seed para el resto del archivo. Va directo a la base: la API no acepta
+        // la contraseña pública del seed (#190)
+        await (await adminDelSeed()).update({ contrasenia: USUARIOS.ADMIN.contrasenia });
     });
 
     test.each([
@@ -170,9 +171,13 @@ describe('CI, teléfono y correo (#60)', () => {
     test('un teléfono con letras o con menos de 7 dígitos responde 400 y no crea al empleado', async () => {
         const antes = await Empleado.count();
         for (const telefono of ['7123abc', '12345', '1234567890123456']) {
-            const res = await admin
-                .post('/empleados')
-                .send({ nombre: 'Teléfono malo', ci: `T${telefono}`, contrasenia: 'x', rol: 'MESERO', telefono });
+            const res = await admin.post('/empleados').send({
+                nombre: 'Teléfono malo',
+                ci: `T${telefono}`,
+                contrasenia: 'una-contrasenia',
+                rol: 'MESERO',
+                telefono
+            });
             expect(res.status).toBe(400);
             expect(res.body.message).toMatch(/teléfono/);
         }
@@ -203,9 +208,13 @@ describe('CI, teléfono y correo (#60)', () => {
     });
 
     test('un correo con formato inválido responde 400, al crear y al editar', async () => {
-        const res = await admin
-            .post('/empleados')
-            .send({ nombre: 'Correo malo', ci: 'C-1', contrasenia: 'x', rol: 'MESERO', correo: 'no-es-correo' });
+        const res = await admin.post('/empleados').send({
+            nombre: 'Correo malo',
+            ci: 'C-1',
+            contrasenia: 'una-contrasenia',
+            rol: 'MESERO',
+            correo: 'no-es-correo'
+        });
         expect(res.status).toBe(400);
         expect(res.body.message).toMatch(/correo/);
 
@@ -220,7 +229,7 @@ describe('CI, teléfono y correo (#60)', () => {
         for (const ci of [emp.ci, `  ${emp.ci} `]) {
             const res = await admin
                 .post('/empleados')
-                .send({ nombre: 'Repetido', ci, contrasenia: 'x', rol: 'MESERO' });
+                .send({ nombre: 'Repetido', ci, contrasenia: 'una-contrasenia', rol: 'MESERO' });
             expect(res.status).toBe(400);
             expect(res.body.message).toBe('Esta Cédula de Identidad (CI) ya está registrada');
         }
@@ -243,7 +252,7 @@ describe('CI, teléfono y correo (#60)', () => {
         try {
             const res = await admin
                 .post('/empleados')
-                .send({ nombre: 'Repetido', ci: '1234567', contrasenia: 'x', rol: 'MESERO' });
+                .send({ nombre: 'Repetido', ci: '1234567', contrasenia: 'una-contrasenia', rol: 'MESERO' });
             expect(res.status).toBe(400);
             expect(res.body.message).toBe(mensaje);
         } finally {
@@ -254,7 +263,7 @@ describe('CI, teléfono y correo (#60)', () => {
     test('un CI de solo espacios responde 400', async () => {
         const res = await admin
             .post('/empleados')
-            .send({ nombre: 'Sin CI', ci: '   ', contrasenia: 'x', rol: 'MESERO' });
+            .send({ nombre: 'Sin CI', ci: '   ', contrasenia: 'una-contrasenia', rol: 'MESERO' });
         expect(res.status).toBe(400);
         expect(res.body.message).toMatch(/CI/);
     });

@@ -1,6 +1,7 @@
 const { Empleado, Horario, sequelize } = require('../models');
 const { DIAS_SEMANA, normalizarDia, segundosDelDia } = require('../utils/atraso');
 const { normalizarTelefono, esTelefonoValido } = require('../utils/telefono');
+const { problemaDeContrasenia } = require('../utils/contrasenia');
 
 // Roles del sistema (ADR-008). COCINA y CAFETERIA (#200) solo ven y preparan comandas desde la PWA
 // del personal. El rol es texto en la base, sin CHECK: agregar uno no necesita migración.
@@ -47,6 +48,13 @@ function limpiarTelefono(telefono) {
         );
     }
     return normalizado;
+}
+
+// La política está en utils/contrasenia.js (RF-73, #190). Va en el servicio y no en el modelo porque el
+// hook del modelo ya recibe la contraseña para cifrarla, y las pruebas y el seed crean filas directas.
+function validarContrasenia(contrasenia, ci) {
+    const problema = problemaDeContrasenia(contrasenia, ci);
+    if (problema) throw errorConEstado(400, problema);
 }
 
 // El formato lo revisa el modelo (isEmail); aquí solo se trata el texto vacío como "sin correo"
@@ -133,6 +141,7 @@ async function crearEmpleado(datos) {
         throw errorConEstado(400, 'Faltan datos obligatorios (nombre, ci, contraseña, rol).');
     }
     validarRol(rol);
+    validarContrasenia(contrasenia, ci);
 
     return sequelize.transaction(async (t) => {
         const nuevoEmpleado = await Empleado.create(
@@ -206,8 +215,11 @@ async function actualizarEmpleado(id, datos) {
         if (rol !== undefined) empleado.rol = rol;
         if (activo !== undefined) empleado.activo = activo;
 
-        // Una contraseña vacía no cambia la actual
-        if (contrasenia && contrasenia.trim() !== '') {
+        // Una contraseña vacía no cambia la actual, ni la revisa: la que se guardó antes de la regla de
+        // RF-73 sigue sirviendo hasta que el administrador la cambie
+        const sinCambio = contrasenia === undefined || contrasenia === null || String(contrasenia).trim() === '';
+        if (!sinCambio) {
+            validarContrasenia(contrasenia, empleado.ci);
             empleado.contrasenia = contrasenia;
         }
 

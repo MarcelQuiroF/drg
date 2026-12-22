@@ -159,6 +159,7 @@ Las pruebas leen `ventana_bloqueo`, `ventana_llegada` y `minutos_tolerancia` de 
 | E1 | Editar al ADMIN desde el panel cambiando solo la contraseña | ✅ | 200, sigue siendo `ADMIN` y entra con la contraseña nueva (corregido en #109: el selector no tenía `ADMIN` y guardaba `rol = ''`). El formulario se probó en Chrome | #109 | ✔ |
 | E2 | Crear o editar un empleado con un rol que no es `ADMIN`, `CAJERO` ni `MESERO` (vacío, `COCINERO`, en minúsculas, nulo) | ✅ | 400 y no se guarda nada | #109 | ✔ |
 | E3 | Quitar el rol o desactivar al último ADMIN activo (también con un ADMIN inactivo de más, y dos cambios simultáneos) | ✅ | 409 y no cambia nada; con dos ADMIN activos, uno sí se puede cambiar (RN-18) | #109 | ✔ |
+| E4 | Contraseña al crear o editar un empleado (RF-73, `tests/empleados/contrasenia.test.js`): 7 caracteres, solo espacios, 73 bytes, la del seed, la misma CI o un tipo que no es texto | ✅ | 400 con el motivo y no se guarda nada (un número al editar daba 500); con 8 caracteres o 72 bytes justos, 201 y entra. Editar sin contraseña no toca una anterior a la regla. CAJERO, MESERO, COCINA y CAFETERIA no pueden cambiar ni la suya (403). `admin:crear` usa la misma regla | #190 | ✔ |
 
 ## Apertura y cierre del día (`tests/jornada/`)
 

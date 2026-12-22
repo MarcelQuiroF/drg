@@ -14,9 +14,7 @@ const readline = require('readline');
 
 require('../src/config/env');
 
-// ⚠ Valor de prueba: el largo mínimo definitivo de las contraseñas lo decide el dueño (#190).
-const LARGO_MINIMO_CONTRASENIA = 8;
-const CONTRASENIA_DEL_SEED = 'drg-desarrollo';
+const { problemaDeContrasenia } = require('../src/utils/contrasenia');
 
 // Devuelve la lista de problemas de los datos (vacía si están bien).
 function validarDatos({ ci, nombre, contrasenia }) {
@@ -25,11 +23,8 @@ function validarDatos({ ci, nombre, contrasenia }) {
     else if (ci.trim().length > 20) problemas.push('La CI no puede pasar de 20 caracteres.');
     if (!nombre || !nombre.trim()) problemas.push('El nombre es obligatorio.');
     else if (nombre.trim().length > 100) problemas.push('El nombre no puede pasar de 100 caracteres.');
-    if (!contrasenia || contrasenia.length < LARGO_MINIMO_CONTRASENIA) {
-        problemas.push(`La contraseña debe tener al menos ${LARGO_MINIMO_CONTRASENIA} caracteres.`);
-    } else if (contrasenia === CONTRASENIA_DEL_SEED) {
-        problemas.push('Esa contraseña es la pública del seed: elige otra.');
-    }
+    const problemaDeLaContrasenia = problemaDeContrasenia(contrasenia ?? '', ci);
+    if (problemaDeLaContrasenia) problemas.push(problemaDeLaContrasenia);
     return problemas;
 }
 
@@ -127,4 +122,4 @@ if (require.main === module) {
     });
 }
 
-module.exports = { crearOReemplazarAdmin, validarDatos, LARGO_MINIMO_CONTRASENIA };
+module.exports = { crearOReemplazarAdmin, validarDatos };
