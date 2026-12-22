@@ -6,6 +6,7 @@ const { verificarCredenciales } = require('../utils/credenciales');
 const { Op } = require('sequelize');
 const { fechaLocal, inicioDelDia, finDelDia } = require('../utils/fechas');
 const { esDelDia, segundosDeAtraso, descuentoQueCorresponde } = require('../utils/atraso');
+const { registrarAcceso } = require('../utils/registroDeAccesos');
 const reloj = require('../utils/reloj');
 
 async function registrarAsistencia(req, res, next) {
@@ -134,7 +135,11 @@ async function aprobarAsistencia(req, res, next) {
 // CAJERO hoy, ADR-008). Devuelve el empleado o null.
 async function firmaDeSupervisor(ci, contrasenia, ip) {
     const supervisor = await verificarCredenciales(ci, contrasenia, ip);
-    return supervisor && tienePermiso(supervisor.rol, 'asistencia.aprobar') ? supervisor : null;
+    if (!supervisor) return null;
+    const permiso = 'asistencia.aprobar';
+    if (tienePermiso(supervisor.rol, permiso)) return supervisor;
+    registrarAcceso('firma', 'denegado', { ip, empleadoId: supervisor.id, permiso, motivo: 'rol' });
+    return null;
 }
 
 // La firma que no sirve responde 403, no 401: quien hace la petición sí tiene sesión (su token

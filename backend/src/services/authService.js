@@ -5,6 +5,7 @@ const { comparePassword } = require('../utils/bcrypt');
 const { generateToken } = require('../utils/jwt');
 const limite = require('../utils/limiteDeCredenciales');
 const { errorConEstado } = require('../utils/orderUtils');
+const { registrarAcceso } = require('../utils/registroDeAccesos');
 
 // Cada aplicación tiene su identificador de sesión en la fila del empleado (#191): cerrar la de la caja no
 // cierra la del celular. Un alcance nuevo en config/permisos.js necesita su columna aquí.
@@ -23,38 +24,28 @@ function alcanceDeLaAplicacion(aplicacion) {
 // `ip` es req.ip. Con los intentos fallidos agotados lanza un 429 (#174): va fuera del try para que
 // no se convierta en un 500. `aplicacion` ya pasó por alcanceDeLaAplicacion (null o un alcance).
 async function login(ci, contrasenia, ip, alcance = null) {
-    limite.exigirCupo(ip, ci);
+    limite.exigirCupo(ip, ci, 'login');
+    const aplicacion = alcance ?? 'web';
+    // Para el empleado los tres motivos son el mismo 401; el registro de accesos (#192) sí los distingue
+    const rechazar = (motivo, empleadoId) => {
+        limite.registrarFallo(ip, ci);
+        registrarAcceso('login', 'fallido', { ip, ci, aplicacion, motivo, empleadoId });
+        return null;
+    };
     try {
-        console.log('--- Login Attempt ---');
-        console.log('Searching for CI:', ci);
-
         const empleado = await Empleado.findOne({
             where: { ci: ci }
         });
 
-        if (!empleado) {
-            console.log('Empleado no encontrado');
-            limite.registrarFallo(ip, ci);
-            return null;
-        }
-
-        console.log('Found Employee:', empleado.nombre);
-        console.log('Is active?:', empleado.activo);
+        if (!empleado) return rechazar('ci_desconocida');
 
         const isPasswordValid = await comparePassword(contrasenia, empleado.contrasenia);
 
-        if (!isPasswordValid) {
-            limite.registrarFallo(ip, ci);
-            return null;
-        }
-
-        if (!empleado.activo) {
-            console.log('Empleado inactivo');
-            limite.registrarFallo(ip, ci);
-            return null;
-        }
+        if (!isPasswordValid) return rechazar('contrasenia', empleado.id);
+        if (!empleado.activo) return rechazar('inactivo', empleado.id);
 
         limite.registrarExito(ip, ci);
+        registrarAcceso('login', 'correcto', { ip, aplicacion, empleadoId: empleado.id });
 
         const tokenPayload = {
             id: empleado.id,
@@ -84,7 +75,8 @@ async function login(ci, contrasenia, ip, alcance = null) {
             permisos: permisosDe(empleado.rol, alcance)
         };
     } catch (error) {
-        console.error('Error in login service:', error);
+        // Solo la traza: el objeto de un error de Sequelize trae la consulta, con la CI adentro
+        console.error('Error en el inicio de sesión:', error.stack);
         throw new Error('Internal server error during login.');
     }
 }

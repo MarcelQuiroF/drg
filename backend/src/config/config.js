@@ -10,7 +10,10 @@ const base = {
     // Zona de la conexión (#27): Sequelize manda los Date con el desfase de Bolivia (-04:00) y
     // PostgreSQL usa esa zona en now(), CURRENT_DATE y al convertir un Date a una columna `time`.
     // Las columnas timestamptz guardan el instante igual con cualquier zona.
-    timezone: ZONA_HORARIA
+    timezone: ZONA_HORARIA,
+    // Sequelize escribe por defecto cada consulta en la consola, con sus valores: la de cada inicio de sesión
+    // lleva la CI completa (RNF-06, #192). Para depurar en desarrollo: SQL_LOG=1
+    logging: process.env.SQL_LOG === '1' ? console.log : false
 };
 
 module.exports = {

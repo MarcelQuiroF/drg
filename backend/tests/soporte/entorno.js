@@ -1,5 +1,8 @@
 'use strict';
 
+const os = require('os');
+const path = require('path');
+
 // Se carga antes que cualquier otro módulo, en globalSetup y en cada archivo de pruebas.
 // Fija un entorno igual en todas las máquinas (también en el CI de #19).
 
@@ -7,6 +10,10 @@
 // tiene que poner sola la zona del negocio (America/La_Paz) al cargar config/env.js (#27): si
 // no lo hiciera, las pruebas de zona horaria fallarían. Por eso va ANTES del require.
 process.env.TZ = 'UTC';
+
+// El registro de accesos (#192) escribe en una carpeta temporal, no en backend/logs. Con el pid: dos corridas
+// a la vez no se mezclan. La borra antesDeCadaArchivo.js.
+process.env.REGISTRO_ACCESOS_DIR = path.join(os.tmpdir(), `drg-accesos-${process.pid}`);
 
 // backend/.env puede traer DATABASE_URL_TEST; las variables del sistema tienen prioridad.
 require('../../src/config/env');

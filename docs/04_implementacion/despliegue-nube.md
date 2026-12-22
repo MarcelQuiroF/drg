@@ -249,6 +249,7 @@ unset CLAVE_DB
 | `JWT_EXPIRATION` | `8h` (un turno) | Es el valor por defecto; aquí queda a la vista. ⚠ Cuánto dura la sesión: pendiente de definir con el dueño (RF-74). |
 | `CORS_ORIGINS` | **vacía** (no se escribe) | Ver abajo. |
 | `LANDING_ORIGINS` | el origen de la landing (se llena al publicar #219) | Solo la ruta del catálogo lo acepta. Ver abajo. |
+| `REGISTRO_ACCESOS_DIR` | **vacía** (no se escribe) | Carpeta del registro de accesos (sección 13). Sin ella, `backend/logs/`, que está en `.gitignore`. |
 | `PORT` | `3000` | Nginx le hace proxy a este puerto, que **no se abre** en ningún firewall. |
 
 **`CORS_ORIGINS`.** Con este despliegue **no hace falta**: el sistema y la PWA llaman a la API desde su propio origen (Nginx le pasa cada subdominio a la misma app), y CORS solo interviene cuando *otro* origen llama a la API. Sin la variable, solo se aceptan `localhost` y `127.0.0.1`, que en el servidor no sirven a nadie de afuera: es lo más seguro. Si algún día otro sitio tiene que llamar a la API desde el navegador (la landing con datos de la API, o una app web aparte), se agrega **solo ese origen**, completo y sin ruta: `CORS_ORIGINS=https://puntos.midominio.example`. Un valor mal escrito (con ruta, con `*`) detiene el arranque con un mensaje claro, a propósito.
@@ -916,6 +917,17 @@ df -h /                                    # el disco no debe pasar del 80 %
 **Cada mes:** `npm audit --omit=dev` (sección 12.2), una restauración de prueba (sección 10.1) y revisar la facturación del proveedor (que siga en 0 si se usa solo el cupo gratuito).
 
 **Registros:** `pm2 logs drg --lines 100` (la app), `sudo tail -f /var/log/nginx/error.log` y `sudo tail -f /var/log/nginx/access.log` (Nginx). Para que los registros de pm2 no llenen el disco: `pm2 install pm2-logrotate`.
+
+**Registro de accesos (RNF-12, #192):** quién entró y qué intentos fallaron, en `~/drg/backend/logs/accesos-AAAA-MM-DD.log`, un archivo por día. **No hay que configurar la rotación:** la app borra sola lo que pasó de una semana. Por eso esa carpeta **no se agrega a los respaldos** (duraría más que esa semana). Los campos están en [`seguridad.md`](../03_diseno/seguridad.md#22-registro-de-accesos-rnf-12-192).
+
+```bash
+cd ~/drg/backend/logs
+tail -n 20 accesos-$(TZ=America/La_Paz date +%F).log                    # lo último de hoy
+grep -hE '"resultado":"(fallido|bloqueado)"' accesos-*.log              # todo lo que falló en la semana
+grep -hE '"resultado":"(fallido|bloqueado)"' accesos-*.log \
+  | grep -oE '"ip":"[^"]+"' | sort | uniq -c | sort -rn                 # ¿desde qué IP insisten más?
+```
+
 
 | Síntoma | Qué mirar |
 |---------|-----------|

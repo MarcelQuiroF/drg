@@ -1,6 +1,7 @@
 'use strict';
 
 const httpCodes = require('../utils/httpCodes');
+const { registrarAcceso } = require('../utils/registroDeAccesos');
 const { existePermiso, tienePermiso, permiteElAlcance } = require('../config/permisos');
 
 // Exige un permiso por acción (ADR-008). Va después de `authenticate`, que deja en req.empleado el
@@ -18,7 +19,10 @@ function requierePermiso(permiso) {
         if (!req.empleado) {
             return res.status(httpCodes.UNAUTHORIZED.code).json({ message: 'No autenticado.' });
         }
+        const denegado = (motivo) =>
+            registrarAcceso('permiso', 'denegado', { ip: req.ip, empleadoId: req.empleado.id, permiso, motivo });
         if (!tienePermiso(req.empleado.rol, permiso)) {
+            denegado('rol');
             return res.status(httpCodes.FORBIDDEN.code).json({
                 message: `No tienes permiso para esta acción (${permiso}).`,
                 permiso
@@ -26,6 +30,7 @@ function requierePermiso(permiso) {
         }
         // Va después del rol: a la cocina que pide cobrar le falta el permiso, no la aplicación
         if (!permiteElAlcance(req.empleado.alcance, permiso)) {
+            denegado('aplicacion');
             return res.status(httpCodes.FORBIDDEN.code).json({
                 message: 'Esto se hace en la caja.',
                 codigo: 'FUERA_DE_LA_APLICACION',

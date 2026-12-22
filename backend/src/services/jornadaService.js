@@ -9,6 +9,7 @@ const { errorConEstado } = require('../utils/orderUtils');
 const { fechaLocal } = require('../utils/fechas');
 const { resumenDeCobros } = require('./cobrosService');
 const { conflictosDeJornada } = require('./revisionSinConexionService');
+const { registrarAcceso } = require('../utils/registroDeAccesos');
 const reloj = require('../utils/reloj');
 
 const PERMISO = 'dia.abrir_cerrar';
@@ -45,6 +46,7 @@ async function identificar({ ci, contrasenia } = {}, accion, permiso = PERMISO, 
     const empleado = await verificarCredenciales(ci, contrasenia, ip);
     if (!empleado) throw errorConEstado(403, 'CI o contraseña incorrectos, o el empleado está inactivo.');
     if (!tienePermiso(empleado.rol, permiso)) {
+        registrarAcceso('firma', 'denegado', { ip, empleadoId: empleado.id, permiso, motivo: 'rol' });
         throw errorConEstado(403, `${empleado.nombre} no tiene permiso para ${accion} el día (${permiso}).`);
     }
     return empleado;

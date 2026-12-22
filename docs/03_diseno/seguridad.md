@@ -45,6 +45,32 @@ Solo cuentan los **intentos fallidos**. Aplica al login y a toda firma con CI y 
 
 **Lo que no cubre:** si "Salir" se pulsa sin conexión, el token se borra del equipo pero vale en el servidor hasta que vence. Con un equipo robado, el administrador cambia la contraseña del empleado o lo desactiva. Una sesión cerrada sigue sirviendo para decir **quién** hizo lo que la caja anotó sin internet (ADR-016, decisión 9), nunca para autorizar. Código: `backend/src/services/authService.js`.
 
+## 2.2 Registro de accesos (RNF-12, #192)
+
+Responde "¿quién entró, qué falló, desde cuándo y desde dónde?". Una línea de JSON por evento:
+
+| `evento` | `resultado` | Cuándo |
+|----------|-------------|--------|
+| `login` | `correcto` | Alguien inició sesión |
+| `login` | `fallido` | `motivo`: `ci_desconocida`, `contrasenia` o `inactivo` (al navegador se le responde lo mismo en los tres casos) |
+| `firma` | `fallido` | Una firma con CI y contraseña que no sirve. `motivo`: `contrasenia` o `ci_desconocida_o_inactivo` |
+| `firma` | `denegado` | La firma es correcta, pero ese empleado no tiene el permiso |
+| `login`, `firma` | `bloqueado` | El límite de la sección 2 respondió 429 |
+| `permiso` | `denegado` | Un 403: `permiso` dice cuál y `motivo`, si fue por el `rol` o por la `aplicacion` (algo de la caja pedido desde la PWA) |
+
+```json
+{"fecha":"2026-12-22T20:15:03-04:00","nivel":"warn","evento":"login","resultado":"fallido","motivo":"contrasenia","ip":"203.0.113.7","empleado_id":2,"ci":"***8LP","aplicacion":"web"}
+```
+
+| Medida | Cómo |
+|--------|------|
+| Sin datos personales | Nunca la contraseña, el token ni el nombre. El empleado va por su id. La CI escrita, solo en los fallos y con los últimos 3 caracteres; si tiene 5 o menos, no se muestra nada |
+| Una semana | Un archivo por día (`accesos-AAAA-MM-DD.log`, día de Bolivia). El servidor borra los viejos al arrancar y cada hora: cada evento dura 7 días completos y se borra al terminar el octavo día, contando el suyo |
+| Quién lo lee | Solo el usuario del servidor (carpeta `700`, archivos `600`). No hay pantalla |
+| Si el disco falla | El empleado entra igual y el error va a la consola |
+
+*Por qué archivos y no una tabla:* los respaldos de la base se guardan meses (sección 6), así que en ellos el registro duraría mucho más que la semana que pidió el dueño. *Por qué lo borra el sistema y no `pm2-logrotate`:* ese cuenta archivos, no días, y depende de que alguien lo configure en cada servidor. Código: `backend/src/utils/registroDeAccesos.js`; cómo leerlo, en la [guía de despliegue](../04_implementacion/despliegue-nube.md#13-mantenimiento-y-si-algo-falla).
+
 ## 3. Consulta pública del saldo de Dragomonedas (#170)
 
 Es la única ruta sin sesión que lee datos de clientes (`/api/v1/publico/puntos`).
@@ -95,7 +121,7 @@ Cuerpo máximo: 1 MB en el sistema (10 MB en la importación), 1 KB en el subdom
 - **Primer administrador real:** `npm run admin:crear` (CI, nombre y contraseña por terminal sin eco, o por `ADMIN_*`). Crea o reemplaza al ADMIN sin pasar por el seed y no imprime la contraseña ni el hash.
 - **Contraseñas de los empleados (RF-73, #190):** al menos 8 caracteres (respuesta del dueño) y hasta 72 bytes, el máximo que usa bcrypt; no pueden ser la CI ni la del seed. Solo las cambia el administrador, desde el panel. La regla está en un solo lugar, `backend/src/utils/contrasenia.js`, que usan la API y `npm run admin:crear`. Las contraseñas anteriores a la regla siguen sirviendo hasta que se cambien: el sistema guarda solo el hash y no puede saber cuáles son cortas.
 - **Respaldos:** `pg_dump` diario; la copia que sale del servidor va **cifrada con una llave pública** (la privada se guarda fuera del servidor). Se conservan 14 diarios y 12 mensuales (⚠ valores de prueba del ADR-004, pendientes con el dueño).
-- Los datos personales (CI y teléfonos) no se escriben en logs (#70, pendiente) ni en el repo.
+- Los datos personales (CI y teléfonos) no se escriben en el repo ni en los logs: el login ya no imprime la CI ni el nombre, y las consultas SQL (que llevan sus valores) no se imprimen salvo con `SQL_LOG=1`, solo para depurar en desarrollo (#192). Ordenar el resto de los mensajes de la consola es #70.
 
 ## 7. Límites conocidos
 

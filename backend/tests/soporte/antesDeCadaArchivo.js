@@ -2,6 +2,7 @@
 
 // Corre antes de cada archivo de pruebas (setupFilesAfterEnv): cada archivo empieza con la
 // base recién sembrada y no depende de lo que hicieron los demás.
+const fs = require('fs');
 const { sequelize } = require('../../src/models');
 const { reiniciarDatos } = require('./baseDePruebas');
 const { reiniciarLimites } = require('../../src/utils/limiteDeCredenciales');
@@ -24,4 +25,5 @@ beforeEach(reiniciarLimites);
 
 afterAll(async () => {
     await sequelize.close();
+    fs.rmSync(process.env.REGISTRO_ACCESOS_DIR, { recursive: true, force: true });
 });
