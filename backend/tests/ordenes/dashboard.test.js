@@ -26,22 +26,35 @@ beforeAll(async () => {
     admin = await comoRol('ADMIN');
 });
 
-test('las reservas se cuentan por creación y se excluyen las canceladas incluso en Todo (#332)', async () => {
+test('las reservas cuentan el día reservado en Bolivia y las canceladas se excluyen incluso en Todo (#332, #341)', async () => {
     const { Cliente, Reserva } = require('../../src/models');
     const cliente = await Cliente.create({ nombre: 'Prueba panel', telefono: '70000332' });
     const mesa = await mesaLibre();
-    const total = async () => (await admin.get('/reportes/dashboard').expect(200)).body.totales.reservas;
+    const total = async (dia) => {
+        const consulta = admin.get('/reportes/dashboard');
+        if (dia) consulta.query({ inicio: dia, fin: dia });
+        return (await consulta.expect(200)).body.totales.reservas;
+    };
     const antes = await total();
     await Reserva.bulkCreate(
-        ['PENDIENTE', 'LLEGO', 'EXPIRADA', 'CANCELADA', 'PENDIENTE'].map((estado, i) => ({
+        [
+            ['PENDIENTE', '2025-01-10T23:30:00-04:00'],
+            ['LLEGO', '2025-01-10T12:00:00-04:00'],
+            ['EXPIRADA', '2025-01-10T15:00:00-04:00'],
+            ['CANCELADA', '2025-01-10T18:00:00-04:00'],
+            ['PENDIENTE', '2025-01-11T00:30:00-04:00']
+        ].map(([estado, hora]) => ({
             cliente_id: cliente.id,
             mesa_id: mesa.id,
-            hora: new Date(Date.now() + (i + 1) * 86400000),
-            createdAt: new Date(mediodia(i === 4 ? '2025-01-10' : '2025-01-09')),
+            hora: new Date(hora),
+            createdAt: new Date(mediodia('2025-01-09')),
             estado
-        }))
+        })),
+        { validate: false } // Datos históricos para probar el corte de medianoche.
     );
-    expect((await dashboard('2025-01-09')).totales.reservas).toBe(3);
+    expect(await total('2025-01-10')).toBe(3);
+    expect(await total('2025-01-09')).toBe(0);
+    expect(await total('2025-01-11')).toBe(1);
     expect(await total()).toBe(antes + 4);
 });
 

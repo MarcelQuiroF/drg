@@ -66,7 +66,7 @@ async function obtenerDatosDashboard(req, res, next) {
             Reserva.count({
                 where: {
                     estado: { [Op.ne]: 'CANCELADA' },
-                    ...(rango && { createdAt: { [Op.between]: [rango.fechaInicio, rango.fechaFin] } })
+                    ...(rango && { hora: { [Op.between]: [rango.fechaInicio, rango.fechaFin] } })
                 }
             })
         ]);
