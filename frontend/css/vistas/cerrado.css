@@ -205,6 +205,25 @@ body.pagina-cerrado {
     margin-bottom: 5px;
 }
 
+.form-dia label {
+    text-align: left;
+    font-size: 0.9rem;
+    color: var(--gris-15);
+}
+
+/* Lo contado no coincide con lo que debería haber (#65) */
+.no-cuadra {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    text-align: left;
+}
+
+.no-cuadra p {
+    margin: 0;
+    color: var(--color-primario-suave);
+}
+
 .error-dia {
     color: var(--color-primario);
     margin: 0;

@@ -1,9 +1,11 @@
 // Pantalla del día (#34): abre y cierra la jornada en el servidor. Antes el cierre era una marca
 // en el localStorage de este navegador (otro navegador no la veía y el servidor seguía aceptando
 // órdenes). Abrir y cerrar piden el CI y la contraseña de quien lo hace (RF-22, RN-16). Con el día
-// cerrado, el administrador lo puede reabrir con un motivo y su firma (#35, RF-56).
+// cerrado, el administrador lo puede reabrir con un motivo y su firma (#35, RF-56). Al abrir se anota el
+// dinero de la caja y al cerrar se cuenta otra vez (#65, RF-23).
 import { authFetch, cerrarSesion } from './api.js';
 import { leerCaja } from './almacenCaja.js';
+import { crearAvisos, filasDelCierre, textoConteoAnterior } from './arqueo.js';
 import { escaparHTML, ZONA_HORARIA } from './utils.js';
 
 const $ = (id) => document.getElementById(id);
@@ -13,22 +15,13 @@ const hora = (instante) =>
     new Date(instante).toLocaleTimeString('es-BO', { timeZone: ZONA_HORARIA, hour: '2-digit', minute: '2-digit' });
 const bs = (n) => `Bs ${Number(n || 0).toFixed(2)}`;
 
-function mostrarResumen(resumen) {
+function mostrarResumen(jornada) {
     const contenedor = $('resumen-dia');
-    if (!resumen) {
+    if (!jornada?.resumen) {
         contenedor.hidden = true;
         return;
     }
-    const filas = [
-        ['Órdenes cobradas', resumen.ordenes],
-        ['Total cobrado', bs(resumen.ingresos)],
-        ['Efectivo', bs(resumen.efectivo)],
-        ['QR', bs(resumen.qr)],
-        [`Descuentos (${resumen.descuentos?.cantidad ?? 0})`, bs(resumen.descuentos?.monto)]
-    ];
-    // #36: lo que se aceptó por la tolerancia de 0.50 Bs (RN-07); los resúmenes anteriores no lo tienen
-    if (resumen.redondeo > 0) filas.push(['Redondeo (tolerancia RN-07)', bs(resumen.redondeo)]);
-    const filasHTML = filas
+    const filasHTML = filasDelCierre(jornada)
         .map(([nombre, valor]) => `<tr><td>${escaparHTML(nombre)}</td><td>${escaparHTML(valor)}</td></tr>`)
         .join('');
     contenedor.innerHTML = `<table>${filasHTML}</table>`;
@@ -70,6 +63,15 @@ function mostrarSinConfirmar(asistencias = []) {
     $('btn-dia').hidden = asistencias.length > 0;
 }
 
+// RF-23 (#65): lo contado no coincide. El servidor no dice cuánto falta o sobra: quien cierra cuenta otra vez
+// y corrige el monto, o cierra con la diferencia. El resultado se ve con el día cerrado.
+function mostrarNoCuadra(mensaje) {
+    $('texto-no-cuadra').textContent = mensaje || '';
+    $('no-cuadra').hidden = !mensaje;
+    // La tarjeta tiene alto fijo: en una pantalla baja, el botón del aviso quedaría fuera de la vista
+    if (mensaje) $('no-cuadra').scrollIntoView({ block: 'nearest' });
+}
+
 // Un mensaje en su lugar; vacío, lo oculta
 function mostrarError(mensaje, id = 'error-dia') {
     $(id).textContent = mensaje || '';
@@ -100,6 +102,7 @@ function mostrarReaperturas(reaperturas = []) {
 
 let estadoActual = null;
 let jornadaMostrada = null;
+const avisos = crearAvisos();
 
 function pintar({ abierta, jornada }) {
     estadoActual = abierta;
@@ -108,8 +111,12 @@ function pintar({ abierta, jornada }) {
     mostrarError('', 'error-reabrir');
     mostrarOrdenesAbiertas([]);
     mostrarSinConfirmar([]);
+    mostrarNoCuadra('');
+    avisos.olvidar();
     mostrarError('', 'faltas-dia');
     mostrarReaperturas(jornada?.reaperturas);
+    mostrarError(abierta ? textoConteoAnterior(jornada?.reaperturas) : '', 'conteo-anterior');
+    $('dia-monto').value = $('nota-arqueo').value = '';
     $('dia-contrasenia').value = '';
     $('reabrir-contrasenia').value = '';
     jornadaMostrada = jornada;
@@ -119,7 +126,7 @@ function pintar({ abierta, jornada }) {
             `El día ${fechaCorta(jornada.fecha)} está abierto desde las ${hora(jornada.abierta_en)}` +
             (jornada.abridor ? ` (lo abrió ${jornada.abridor.nombre}).` : '.');
         $('texto-form').textContent =
-            'Para cerrar el día, escriba su CI y su contraseña. Quien tenía turno y no marcó su llegada queda con falta.';
+            'Para cerrar el día, cuente el dinero de la caja y escriba el total, su CI y su contraseña. Quien tenía turno y no marcó su llegada queda con falta.';
         $('btn-dia').textContent = 'CERRAR EL DÍA';
         mostrarResumen(null);
         $('reabrir').hidden = true;
@@ -129,9 +136,10 @@ function pintar({ abierta, jornada }) {
             ? `El día ${fechaCorta(jornada.fecha)} se cerró a las ${hora(jornada.cerrada_en)}` +
               (jornada.cerrador ? ` (lo cerró ${jornada.cerrador.nombre}).` : '.')
             : 'Todavía no se abrió ningún día.';
-        $('texto-form').textContent = 'Para abrir el día, escriba su CI y su contraseña.';
+        $('texto-form').textContent =
+            'Para abrir el día, escriba el dinero que hay en la caja (0 si no hay), su CI y su contraseña.';
         $('btn-dia').textContent = 'ABRIR EL DÍA';
-        mostrarResumen(jornada?.resumen);
+        mostrarResumen(jornada);
         // Solo se reabre el último día cerrado: el que muestra esta pantalla (⚠ valor de prueba, P-09)
         $('reabrir').hidden = !jornada;
         $('btn-volver').hidden = true;
@@ -159,9 +167,17 @@ async function sinSubir() {
 async function enviar(e) {
     e.preventDefault();
     mostrarError('');
-    const credenciales = { ci: $('dia-ci').value.trim(), contrasenia: $('dia-contrasenia').value };
     const abrir = !estadoActual;
-    if (!$('btn-sin-confirmar').hidden) credenciales.cerrar_sin_confirmar = true;
+    // El botón que se pulsó acepta su aviso; con Enter se envía sin aceptar nada nuevo
+    if (e.submitter === $('btn-sin-confirmar')) avisos.aceptarSinConfirmar();
+    if (e.submitter === $('btn-con-diferencia')) avisos.aceptarDiferencia();
+    const datos = {
+        ci: $('dia-ci').value.trim(),
+        contrasenia: $('dia-contrasenia').value,
+        ...(abrir
+            ? { monto_inicial: $('dia-monto').value }
+            : { monto_contado: $('dia-monto').value, ...avisos.cuerpo($('nota-arqueo').value) })
+    };
     const ruta = abrir ? '/jornadas' : '/jornadas/actual/cerrar';
 
     // ADR-016, decisión 15: la caja no ofrece cerrar mientras tenga operaciones sin subir
@@ -170,12 +186,17 @@ async function enviar(e) {
         return;
     }
 
-    $('btn-dia').disabled = $('btn-sin-confirmar').disabled = true;
+    const botones = [$('btn-dia'), $('btn-sin-confirmar'), $('btn-con-diferencia')];
+    botones.forEach((boton) => (boton.disabled = true));
     try {
-        const res = await authFetch(ruta, { method: 'POST', body: JSON.stringify(credenciales) });
+        const res = await authFetch(ruta, { method: 'POST', body: JSON.stringify(datos) });
         const cuerpo = await res.json().catch(() => ({}));
         if (!res.ok) {
-            if (!cuerpo.asistenciasSinConfirmar) mostrarError(cuerpo.message || 'No se pudo completar la operación.');
+            const noCuadra = cuerpo.codigo === 'ARQUEO_NO_CUADRA';
+            if (!cuerpo.asistenciasSinConfirmar && !noCuadra) {
+                mostrarError(cuerpo.message || 'No se pudo completar la operación.');
+            }
+            mostrarNoCuadra(noCuadra && cuerpo.message);
             mostrarOrdenesAbiertas(cuerpo.ordenesAbiertas);
             mostrarSinConfirmar(cuerpo.asistenciasSinConfirmar);
             return;
@@ -187,7 +208,7 @@ async function enviar(e) {
         pintar({ abierta: false, jornada: cuerpo.jornada });
         mostrarError(textoFaltas(cuerpo.faltas), 'faltas-dia');
     } finally {
-        $('btn-dia').disabled = $('btn-sin-confirmar').disabled = false;
+        botones.forEach((boton) => (boton.disabled = false));
     }
 }
 
@@ -221,6 +242,11 @@ async function reabrir(e) {
 document.addEventListener('DOMContentLoaded', () => {
     $('form-dia').addEventListener('submit', enviar);
     $('form-reabrir').addEventListener('submit', reabrir);
+    // Con otro monto hay que volver a comparar: se quita el aviso y lo que se había aceptado
+    $('dia-monto').addEventListener('input', () => {
+        avisos.olvidarDiferencia();
+        mostrarNoCuadra('');
+    });
     // Al desplegar la reapertura, el foco va al motivo (y la tarjeta se desplaza hasta el formulario)
     $('reabrir').addEventListener('toggle', () => {
         if ($('reabrir').open) $('reabrir-motivo').focus();
