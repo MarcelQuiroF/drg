@@ -1,6 +1,6 @@
 # Matriz de brechas
 
-> **23/12/2026 · Versión 0.10.** Todas las filas se compararon con el código de `main` (commit `57f1af5`), no con evaluaciones anteriores; las de asistencia, reportes y PWA se actualizaron con `e902de3`. Lo que solo se ve con el local (impresora, PC de caja, servidor del negocio) no está probado.
+> **23/12/2026 · Versión 0.11.** Todas las filas se compararon con el código de `main` (commit `57f1af5`), no con evaluaciones anteriores; las de asistencia, reportes y PWA se actualizaron con `e902de3`. Lo que solo se ve con el local (impresora, PC de caja, servidor del negocio) no está probado.
 
 ## Leyenda
 
@@ -45,7 +45,7 @@ De los 14 requisitos no funcionales, 6 están cumplidos y 8 a medias. RF-04, RF-
 | Mesa que sigue "reservada" (#157), aviso al abrir (#49) y bloqueo 1 h antes (#51) | RF-28, RF-06, RN-12 | Concurrencia |
 | Cuenta en 0 Bs fuera del conteo del resumen | RF-21 | Cierre del día (dinero) |
 | Aviso al cerrar si quedó comida sin entregar | RF-64 | Cierre del día |
-| Panel: reservas por el día reservado (PR #342, abierto), mesas ocupadas y atrasos | RF-47 | No |
+| Panel: mesas ocupadas y atrasos | RF-47 | No |
 | Aviso de "Listo" con la app minimizada, y probar el sonido en celulares reales | RF-65 | No |
 | Enlace a las reglas, QR de mesa y retirar `catalogo.html` (#58) | RF-40, RN-13 | No |
 
@@ -154,7 +154,7 @@ Además quedan el despliegue del negocio (RNF-01, RNF-02, datos base de #197) lo
 | Req. | Estado | Situación actual | Pendiente |
 |------|:------:|------------------|-----------|
 | RF-46 | ✅ | Hoy, ayer, esta semana (desde el lunes), semana anterior, este mes, 7 y 30 días, todo y rango libre (#332) | — |
-| RF-47 | ⚠ | Ingresos por método, órdenes, más vendidos, entradas y reservas sin las canceladas (#332). **Pendiente:** las reservas se cuentan por la fecha en que se registraron y no por la reservada; faltan mesas ocupadas y atrasos en el panel | Reservas: PR #342, abierto · el resto, sin issue |
+| RF-47 | ⚠ | Ingresos por método, órdenes, más vendidos, entradas y reservas sin las canceladas (#332), contadas por el día reservado (#341). **Pendiente:** faltan mesas ocupadas y atrasos en el panel | Sin issue |
 | RF-48 | ❌ | Sin costo no hay ganancia | #54 (futuro) |
 | RF-49 | ✅ | Todos los descuentos con fecha, orden, monto, motivo, autor, reserva, ítem y canje (#39, #250) | — |
 | RF-50 | ❌ | No hay vista de operaciones por empleado | #47, depende de #46 |
@@ -274,3 +274,4 @@ Los documentos del equipo se usan como fuente, pero tienen errores que no se deb
 | 0.8 | 23/12/2026 | Todas las filas se comparan de nuevo con el código de `main` (#329); se agregan RF-59 a RF-66 y los RNF, y una lista de lo que falta |
 | 0.9 | 23/12/2026 | Asistencia y reportes al día con #331 y #332, y las respuestas del 23/12 marcadas como pendientes (#336) |
 | 0.10 | 23/12/2026 | RF-43, RF-44 y RN-01 cumplidos (#335) y sonido del aviso de "Listo" (#338) (#343) |
+| 0.11 | 23/12/2026 | RF-47: las reservas ya se cuentan por el día reservado (#341) (#348) |
