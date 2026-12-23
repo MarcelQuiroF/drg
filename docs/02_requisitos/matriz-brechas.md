@@ -146,7 +146,7 @@ Además quedan el despliegue del negocio (RNF-01, RNF-02, datos base de #197) lo
 |------|:------:|------------------|-----------|
 | RF-41 | ✅ | Alta, edición y desactivación con un rol, CI único y teléfono y correo validados (#60) | — |
 | RF-42 | ✅ | Horario por día con entrada y salida; lo anterior no se pierde (#61, #275) | — |
-| RF-43 | 🟡 | Una llegada por día, permiso de autorizar por empleado, "confirmar todas" con una firma y aviso al cerrar (#331). **Pendiente:** marcar con un toque (hoy pide CI y contraseña). ⚠ Quien confirma puede confirmar la suya | En curso |
+| RF-43 | 🟡 | Una llegada por día, permiso de autorizar por empleado, "confirmar todas" con una firma y aviso al cerrar (#331). **Pendiente:** marcar con un toque (hoy pide CI y contraseña). ⚠ Quien confirma puede confirmar la suya (valor de prueba) | En curso |
 | RF-44 | 🟡 | El servidor calcula el descuento y el administrador lo quita o restaura (#29, #331). **Pendiente:** hoy FALTA y PERMISO descuentan 100 % y el permiso no debe descontar; la falta no se crea sola; minutos, porcentaje o monto fijo no se configuran. En un servidor sin seed la tabla de atrasos está vacía | En curso · #197 para los datos base |
 | RF-45 | ✅ | Reporte mensual por empleado con porcentaje acumulado y ventana de sueldo neto que no guarda el sueldo (#62) | — |
 
@@ -231,7 +231,7 @@ Además quedan el despliegue del negocio (RNF-01, RNF-02, datos base de #197) lo
 | RN-07 | ✅ | Una sola tolerancia de 0.50 Bs |
 | RN-08 | ✅ | Un agotado no se puede pedir |
 | RN-09 | ✅ | Empleados, productos, juegos y mesas se desactivan o se borran de forma lógica |
-| RN-10 | ✅ | Confirma quien tenga el permiso, por rol o por empleado (ADR-017). ⚠ Hoy puede confirmar su propia llegada |
+| RN-10 | ✅ | Confirma quien tenga el permiso, por rol o por empleado (ADR-017). ⚠ De momento puede confirmar su propia llegada (valor de prueba) |
 | RN-11 | ✅ | El reporte acumula por mes (valor de prueba) |
 | RN-12 | 🟡 | Las reservas se separan 2 h, pero la mesa pasa a "reservada" 30 min antes, no 1 h, y se puede abrir una orden en ella (#51) |
 | RN-13 | ⚠ | La landing muestra solo juegos activos; `catalogo.html` todavía muestra todos |

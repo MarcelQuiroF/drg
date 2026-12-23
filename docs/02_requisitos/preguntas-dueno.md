@@ -442,7 +442,7 @@ Lo que sigue sin respuesta del dueño. Mientras tanto rige el valor de prueba de
 | Cortes de internet: a nombre de quién queda lo cargado, y qué hacer si la caja y un mesero abrieron la misma mesa | **P-51**, **P-53** |
 | Cortes de internet: respaldo con datos móviles, cada cuánto se corta, abrir o cerrar el día | P-47, P-48, P-50 |
 | Dragomonedas: valor en Bs, topes del canje, entrada por persona, anular un cobro con canje, formato de números extranjeros | P-43 a P-46, P-27 |
-| Asistencia: si quien confirma puede confirmar su propia llegada, y si un día en que el local no abre cuenta como falta | RF-43, RF-44 |
+| Asistencia: si quien confirma puede confirmar su propia llegada (de momento sí), y si un día en que el local no abre cuenta como falta | RF-43, RF-44 |
 | Juegos: tamaño de cada juego, color de cada tamaño, precios distintos a la etiqueta y modo entrada | P-23, P-35, P-36, P-41, P-42 |
 | Menú: zona de cada categoría | P-38 |
 | Caja y cobro: si se escribe un motivo al anular un cobro | RN-25 |
