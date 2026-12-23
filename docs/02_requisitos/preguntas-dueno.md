@@ -1,6 +1,6 @@
 # Preguntas para el dueño
 
-> **Para validar el alcance.** Preparadas el 24/11/2026. El 25/11/2026 Marcelo respondió las que conoce (ver [Respuestas](#respuestas)); el resto queda para la **presentación del MVP al dueño, el 10/12/2026** (ver [Pendientes para el 10/12](#pendientes-para-el-1012)).
+> **Para validar el alcance.** Preparadas el 24/11/2026. El 25/11/2026 Marcelo respondió las que conoce (ver [Respuestas](#respuestas)); el dueño respondió la mayoría en la entrevista de diciembre de 2026 y lo que falta queda para la **segunda entrevista** (ver [Para la segunda entrevista](#para-la-segunda-entrevista)).
 > Cada pregunta dice **por qué importa** y, cuando hay una, **la propuesta por defecto**: si el dueño no tiene una preferencia, se usa esa. Las respuestas se anotan aquí mismo, con la fecha, y después se actualizan [`requisitos.md`](requisitos.md) y la [matriz de brechas](matriz-brechas.md).
 
 ## Cómo usar esta lista en la reunión
@@ -400,10 +400,10 @@ Mostrarle la lista de requisitos marcados como **I** (imprescindibles) y pedirle
 | P-46 Lo canjeado al anular un cobro | Pendiente. Mientras tanto, se queda canjeado | Prueba | RN-22 |
 | P-47 Respaldo de internet para la caja | Pendiente. Mientras tanto, sin respaldo: modo sin internet y papel | Prueba | RNF-11 |
 | P-48 Cómo se corta hoy el internet | Pendiente. Mientras tanto, se supone que los cortes duran de minutos a horas, dentro del día | Prueba | RNF-11 |
-| P-49 Cobrar por QR sin internet | Pendiente. Mientras tanto, se registra QR si quien cobra confirma la transferencia en un celular con datos | Prueba | RNF-11 |
+| P-49 Cobrar por QR sin internet | **Sí se acepta QR** sin internet (22/12/2026). Cómo se confirma la transferencia sigue como antes: quien cobra la confirma en un celular con datos (prueba) | M · confirmación: prueba | RNF-11 |
 | P-50 Abrir o cerrar el día sin internet | Pendiente. Mientras tanto, abrir y cerrar piden internet; sin internet, papel | Prueba | RNF-11, RF-22 |
-| P-51 A nombre de quién queda lo hecho sin internet | Pendiente. Mientras tanto, de quien tenía la sesión abierta en la caja | Prueba | RNF-11 |
-| P-52 Dragomonedas de un cobro sin internet | Pendiente. Mientras tanto, el número se anota en papel y se asignan al volver | Prueba | RNF-11, RF-72 |
+| P-51 A nombre de quién queda lo hecho sin internet | Se deja como está: de quien tenía la sesión abierta en la caja. Se pregunta al dueño en la **segunda entrevista** (22/12/2026) | Prueba · segunda entrevista | RNF-11 |
+| P-52 Dragomonedas de un cobro sin internet | El número se anota en papel y **se cargan después, sin fecha límite** (22/12/2026) | M | RNF-11, RF-59, RF-61 |
 | P-53 Lo hecho sin internet en una mesa que ya tenía orden | Pendiente. Mientras tanto, el administrador elige: líneas nuevas en la orden de esa mesa, u otra mesa libre | Prueba | RNF-11 |
 
 **Otras respuestas del dueño (sin código de pregunta):**
@@ -431,25 +431,19 @@ Mostrarle la lista de requisitos marcados como **I** (imprescindibles) y pedirle
 
 **Requisito nuevo sin pregunta:** mover una orden abierta a otra mesa (RF-55), para cuando un grupo chico ocupa una mesa grande y llega un grupo más grande. La mesa de destino tiene que estar libre y sin reserva próxima (RN-15).
 
-## Pendientes para el 10/12
+## Para la segunda entrevista
 
-Lista corta para la presentación del MVP al dueño, en orden de importancia:
+Lo que sigue sin respuesta del dueño. Mientras tanto rige el valor de prueba de cada pregunta.
 
-1. **P-01** · Qué es imprescindible para empezar a usar el sistema.
-2. **P-09** · ¿Se cuenta el dinero al abrir y al cerrar (arqueo)? ¿Qué debe mostrar el reporte de cierre? ¿Quién puede reabrir un día cerrado?
-3. **P-21** · ¿Quién puede borrar una orden con ítems ya enviados a cocina? ¿Con motivo? (Mientras tanto: cualquier rol.) Confirmar también que el mesero cobra y tiene casi los mismos permisos que el cajero (RN-16).
-4. **P-22** · ¿Quiere cambiar él mismo los permisos del cajero y del mesero desde el panel? ¿El mesero también puede aprobar asistencias y anular pagos?
-5. **P-23** · ¿Algún juego tiene un precio distinto al de su etiqueta de color? (Mientras tanto: no; el precio sale solo del tamaño.) Pedirle la **lista de tamaños** (nombre, precio y color de cada uno) y confirmar que un juego prestado después de un cambio de precio, en una orden ya abierta, se cobra al precio nuevo (D4 de #37).
-6. **P-05** · ¿Cuánto tiempo antes de una reserva se deja de dar la mesa? (Prueba: 1 h.)
-7. **P-07** · ¿Quién confirma la llegada de un empleado? (Prueba: el cajero.) ¿Una llegada marcada como FALTA o PERMISO lleva descuento por atraso? (Mientras tanto: no; el descuento solo se calcula para PRESENTE, #29.)
-8. **P-08** · ¿El sistema solo reporta atrasos, o también calcula sueldos? (Prueba: solo atrasos.)
-9. **P-10** · Impresoras (cuántas, tipo, marca y modelo). ¿El mesero tiene que ver al instante cuándo está listo un pedido?
-10. **P-12** · ¿Las zonas son solo Cocina y Cafetería? ¿Quién marca un producto como agotado? (Desde #32 la zona es una lista cerrada `COCINA`/`CAFETERIA`; si hace falta otra, se agrega con una migración.)
-11. **P-13 a P-15** · Equipos del local, respaldos y los Excel actuales.
-12. **P-16** · ¿Cuántos pisos y mesas hay hoy?
-13. **P-17 a P-20** · Clientes frecuentes, catálogo por QR, bitácora, piloto y entrega.
-    - **Dragomonedas (P-17, P-24 a P-28):** confirmar las reglas de RF-59 a RF-63 y RN-19 a RN-23: el nombre, los topes (prueba: 100 puntos por número y 10 números por cobro), si el cajero resta en la carga masiva, si basta el número o hace falta un PIN, si se aceptan números extranjeros y si ya hay puntos que cargar. Y para qué servirán los puntos (por ahora no hay canje).
-14. **P-29 a P-34** · PWA del personal (ADR-012): si cocina y cafetería usan pantalla y si se sigue imprimiendo (P-29), quién prepara las bebidas (P-30), si el mesero cobra desde el celular o solo en la caja (P-31), qué celulares usan (P-32), si el aviso de "Listo" tiene que llegar con el celular bloqueado (P-33) y qué pasa con la comida de una mesa que ya pagó (P-34).
-15. **P-35 a P-40** · Landing dentro del sistema (ADR-013): si el pase libre de 10 Bs existe y qué hace con el precio por tamaño (P-35), el tamaño de cada juego (P-36), los precios del menú (P-37), la zona de cada categoría (P-38), si la página muestra los juegos desactivados (P-39) y si las reservas entran al sistema (P-40).
-    - **Entrada por persona (ADR-014, P-35, P-41 y P-42):** si conviven el cobro por tamaño y la entrada (prueba: sí, por configuración), si en modo entrada se anotan los juegos que saca cada mesa (prueba: no) y si la entrada tiene condiciones como límite de tiempo o precio para niños (prueba: un solo precio y sin límite).
-16. **Confirmar con el dueño** las respuestas de Marcelo, sobre todo la tabla de atrasos (RN-01) y los descuentos sin tope (RN-06).
+| Tema | Preguntas |
+|------|-----------|
+| Cortes de internet: a nombre de quién queda lo cargado, y qué hacer si la caja y un mesero abrieron la misma mesa | **P-51**, **P-53** |
+| Cortes de internet: respaldo con datos móviles, cada cuánto se corta, abrir o cerrar el día | P-47, P-48, P-50 |
+| Dragomonedas: valor en Bs, topes del canje, entrada por persona, anular un cobro con canje, formato de números extranjeros | P-43 a P-46, P-27 |
+| Asistencia: cuánto descuenta una falta o un permiso, y si la llegada se marca con un toque o con CI y contraseña | P-07, RF-43 |
+| Juegos: tamaño de cada juego, color de cada tamaño, precios distintos a la etiqueta y modo entrada | P-23, P-35, P-36, P-41, P-42 |
+| Menú: zona de cada categoría | P-38 |
+| Caja y cobro: si se escribe un motivo al anular un cobro | RN-25 |
+| Sesión: cuánto dura y si se cierra sola al terminar el turno | RF-74 |
+| Local: impresora, PC de la caja y quién prueba primero | P-10, P-13, P-20 |
+| Permisos que el dueño quiere cambiar desde el panel, además de abrir caja y autorizar asistencias | P-22 |
