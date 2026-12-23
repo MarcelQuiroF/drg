@@ -358,8 +358,8 @@ Mostrarle la lista de requisitos marcados como **I** (imprescindibles) y pedirle
 | P-04 Precio de juegos | El precio depende del tamaño. Cada préstamo se cobra: si sacan dos juegos, se registran los dos en la mesa. El admin debe poder definir tamaños y asignar un precio a cada uno | M | RN-04, RF-37, RF-38, **RF-57 nuevo** |
 | P-05 Reservas | Tolerancia 30 min, la mesa se bloquea 1 h antes, un grupo se queda de 1 a 2 h y se registra cuántas personas vienen: sí a todo | Dueño | RN-02, RN-12, RF-25 |
 | P-06 Descuentos | Los aplican el **cajero y el mesero**, **sin tope** y **sin doble comprobación**. Motivos habituales: cumpleaños y comida entregada por error. El admin debe tener una sección con los descuentos hechos y su motivo | M | RN-06, RF-11, RF-49 (prioridad I) |
-| P-07 Atrasos | Quién confirma: un empleado con el permiso de autorizar asistencias, configurable en el panel de empleados. Una llegada marcada FALTA o PERMISO lleva descuento y el dueño puede quitarlo. ⚠ Cuánto descuento lleva una falta o un permiso: sin respuesta | Dueño · monto: pendiente | RN-10, RF-43, RF-44 |
-| P-08 Sueldos | El sistema calcula el sueldo neto en una **ventana emergente**: el dueño escribe el sueldo (no se guarda) y marca faltas, permisos y asistencias sin confirmar como aceptadas o no. Los horarios son por día | Dueño | RF-45 |
+| P-07 Atrasos | Quién confirma: un empleado con el permiso de autorizar asistencias, configurable en el panel de empleados. La llegada se marca **con un toque**. Quien no marca un día de trabajo cuenta como **falta**, que descuenta el día; con **permiso** no se descuenta. El administrador configura desde cuántos minutos se descuenta y si es porcentaje o monto fijo, y puede quitar un descuento (23/12/2026) | Dueño · M | RN-01, RN-10, RF-43, RF-44, RF-45 |
+| P-08 Sueldos | El sistema calcula el sueldo neto en una **ventana emergente**: el dueño escribe el sueldo (no se guarda) y marca faltas y asistencias sin confirmar como aceptadas o no (un permiso no descuenta, P-07). Los horarios son por día | Dueño | RF-45 |
 | P-09 Apertura y cierre | Se anota el dinero en caja al abrir y al cerrar. El reporte de cierre muestra dinero en caja y dinero entrante a la cuenta del dueño (otras ideas: a recomendación de Marcelo). Se reabre solo el último día cerrado, solo el administrador, con CI y contraseña, sin plazo. Abre y cierra cualquier empleado con el permiso de abrir caja (por defecto, todos) | Dueño | RF-22, RF-23, RF-56 |
 | P-10 Roles y áreas | Cocina y cafetería usan la pantalla (P-29); la comanda impresa queda de respaldo. Hay una impresora: tipo y modelo pendientes. El mesero debe saber cuándo está listo un pedido (P-33) | Dueño · impresora: pendiente | RF-15, RF-64, RNF-04 |
 | P-11 Facturación | No, el dueño no espera facturar pronto | Dueño | RF-24 |
@@ -416,6 +416,8 @@ Mostrarle la lista de requisitos marcados como **I** (imprescindibles) y pedirle
 | Cuenta en 0 Bs | No hace falta que aparezca en el resumen del día | RF-21 |
 | Cuenta repartida con descuento | Ver P-02 | RF-18 |
 | Cobro: efectivo y QR | El efectivo aparece con el total; al tocarlo se borra y el resto va a QR | RF-71 |
+| Atajos de fecha del panel | La semana empieza el **lunes** (Marcelo, 23/12/2026) | RF-46 |
+| Reservas en el resumen | Cuentan por el **día reservado**, no por el día en que se registran (Marcelo, 23/12/2026) | RF-47 |
 | Quitar o cambiar un plato (#211, #43, #202) | Solo lo que cocina no empezó; lo empezado se corrige con un descuento con motivo; la nota no se cambia | RF-76 |
 | Descuentos (RN-06) | Sin tope ni autorización, pero el panel muestra orden, hora y reserva; se pueden canjear Dragomonedas, por ítem o por orden | RN-06, RF-11, RF-49, RF-72 |
 | Reservas canceladas en el resumen (#156) | No cuentan | RF-47 |
@@ -440,7 +442,7 @@ Lo que sigue sin respuesta del dueño. Mientras tanto rige el valor de prueba de
 | Cortes de internet: a nombre de quién queda lo cargado, y qué hacer si la caja y un mesero abrieron la misma mesa | **P-51**, **P-53** |
 | Cortes de internet: respaldo con datos móviles, cada cuánto se corta, abrir o cerrar el día | P-47, P-48, P-50 |
 | Dragomonedas: valor en Bs, topes del canje, entrada por persona, anular un cobro con canje, formato de números extranjeros | P-43 a P-46, P-27 |
-| Asistencia: cuánto descuenta una falta o un permiso, y si la llegada se marca con un toque o con CI y contraseña | P-07, RF-43 |
+| Asistencia: si quien confirma puede confirmar su propia llegada (de momento sí), y si un día en que el local no abre cuenta como falta | RF-43, RF-44 |
 | Juegos: tamaño de cada juego, color de cada tamaño, precios distintos a la etiqueta y modo entrada | P-23, P-35, P-36, P-41, P-42 |
 | Menú: zona de cada categoría | P-38 |
 | Caja y cobro: si se escribe un motivo al anular un cobro | RN-25 |

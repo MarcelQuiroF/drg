@@ -1,6 +1,6 @@
 # ADR-013: La landing entra al repositorio como un proyecto aparte y lee el catálogo del sistema
 
-- **Estado:** Propuesto
+- **Estado:** Aceptado
 - **Fecha:** 2026-12-15
 - **Issue:** #214 (plan en #213)
 - **Relacionado:** [ADR-002](002-frontend-vanilla-vite.md) · [ADR-007](007-precios-juegos-por-tamano.md) · [ADR-010](010-despliegue-internet.md)

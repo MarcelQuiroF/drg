@@ -1,6 +1,6 @@
 # ADR-015: Canje de Dragomonedas y descuento por ítem
 
-- **Estado:** Propuesto
+- **Estado:** Aceptado
 - **Fecha:** 2026-12-16
 - **Issue:** #247 (plan en #244)
 - **Relacionado:** [ADR-008](008-rbac-permisos-por-accion.md) · [ADR-009](009-cobro-por-persona.md) · [ADR-011](011-historial-de-puntos.md) · [ADR-014](014-configuracion-y-entrada-por-persona.md) · RF-11, RF-18, RF-49, RF-72, RN-06, RN-20, RN-22 · P-43 a P-46

@@ -1,6 +1,6 @@
 # ADR-011: Historial de movimientos de puntos y asignación fuera del cobro
 
-- **Estado:** Propuesto <!-- pasa a Aceptado cuando Marcelo lo apruebe en el PR -->
+- **Estado:** Aceptado
 - **Fecha:** 2026-12-10
 - **Issue:** #166 (la implementación es #164, PR #165)
 
