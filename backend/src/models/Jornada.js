@@ -10,9 +10,11 @@ module.exports = (sequelize, DataTypes) => {
             fecha: { type: DataTypes.DATEONLY, allowNull: false },
             abierta_por: { type: DataTypes.INTEGER, allowNull: false },
             abierta_en: { type: DataTypes.DATE, allowNull: false },
+            // Dinero en la caja al abrir (#65, RF-23). NULL: no se anotó (días anteriores a #65), que no es 0
+            monto_inicial: { type: DataTypes.DECIMAL(10, 2), allowNull: true, validate: { min: 0 } },
             cerrada_por: { type: DataTypes.INTEGER, allowNull: true },
             cerrada_en: { type: DataTypes.DATE, allowNull: true },
-            // Totales congelados al cerrar (valor de prueba de P-09)
+            // Totales congelados al cerrar, con el arqueo en `caja` desde #65
             resumen: { type: DataTypes.JSONB, allowNull: true }
         },
         {
