@@ -520,8 +520,8 @@ describe('conflictos: hechos, no órdenes', () => {
     });
 
     // #322 (encontrado en la prueba de corte, #321): las unidades se suman a la línea que ya existe, así
-    // que no hay una fila nueva y el aviso no se entera.
-    test.failing('#322: sumar a una línea que ya estaba también deja CAMBIO_DURANTE_EL_CORTE', async () => {
+    // que no hay una fila nueva. Los demás casos, en su propio grupo más abajo.
+    test('#322: sumar a una línea que ya estaba también deja CAMBIO_DURANTE_EL_CORTE', async () => {
         const orden = await ordenEnLinea(await mesaLibre(), { productos: [[cafe, 2]] });
         const foto_en = new Date().toISOString();
         await new Promise((r) => setTimeout(r, 5));
@@ -618,20 +618,6 @@ describe('CAMBIO_DURANTE_EL_CORTE cuando cambia la cantidad de una línea que ya
         await caja.put(`/ordenes/${orden.id}/entrada`).send({ personas }).expect(200);
         return orden;
     }
-
-    test('otro dispositivo suma un café a los que ya había: queda el aviso', async () => {
-        const { orden, linea, foto_en } = await ordenConDosCafes();
-        await caja
-            .post('/ordenes-productos')
-            .send({ orden_id: orden.id, producto_id: cafe.id, cantidad: 1 })
-            .expect(201);
-        expect(await ContenedorProducto.count({ where: { orden_id: orden.id } })).toBe(1);
-        expect((await linea.reload()).cantidad).toBe(3);
-
-        expect(await avisosAlSubir(cobrar(orden.id), foto_en)).toEqual(['CAMBIO_DURANTE_EL_CORTE']);
-        const { body: cuenta } = await caja.get(`/ordenes/${orden.id}/cuenta`).expect(200);
-        expect(cuenta).toMatchObject({ estado: 'PARCIAL', pagado: 5, falta: 25 });
-    });
 
     test.each([3, 1])('otro dispositivo cambia la cantidad de 2 a %i: queda el aviso', async (cantidad) => {
         const { orden, linea, foto_en } = await ordenConDosCafes();

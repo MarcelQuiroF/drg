@@ -43,7 +43,7 @@ Se hizo con `main` en `5da01a7`, Node 26, PostgreSQL 16 y Chromium automatizado 
 
 | Qué | Dónde queda |
 |-----|-------------|
-| Si otro equipo suma unidades a un producto que la orden ya tenía, no queda el aviso `CAMBIO_DURANTE_EL_CORTE` | #322, con `test.failing` |
+| Si otro equipo suma unidades a un producto que la orden ya tenía, no queda el aviso `CAMBIO_DURANTE_EL_CORTE` | #322: corregido el 23/12/2026, con sus pruebas en `sinConexionLotes.test.js` |
 | Lo que está en conflicto por `MESA_OCUPADA` se vuelve a cargar a mano y cocina lo ve como pendiente, aunque ya se sirvió con la comanda en papel: hay que avisarle | #302 (aplicar desde la revisión) |
 | El aviso de la barra cuenta operaciones ("3 en conflicto"), no órdenes (era una) | Observación, sin issue |
 | Con el aviso de conflictos y el de almacenamiento a la vez, la barra tapa el botón de salir hasta pulsar **Entendido** (1280 × 900) | Observación, sin issue |
