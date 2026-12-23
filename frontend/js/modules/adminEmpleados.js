@@ -156,6 +156,7 @@ const openEmployeeModal = (emp = null) => {
     setVal('emp-correo', emp ? emp.correo || '' : '');
     setVal('emp-contrasenia', '');
     setVal('emp-rol', emp ? emp.rol : 'MESERO');
+    setVal('emp-autoriza', String(emp?.autoriza_asistencias ?? ''));
     setVal('emp-activo', emp ? emp.activo.toString() : 'true');
 
     document.getElementById('pass-help-text').style.display = emp ? 'block' : 'none';
@@ -251,12 +252,15 @@ const handleSaveEmployee = async () => {
         return;
     }
 
+    const autoriza = document.getElementById('emp-autoriza').value;
     const data = {
         nombre,
         ci,
         telefono,
         rol: document.getElementById('emp-rol').value,
         activo: document.getElementById('emp-activo').value === 'true',
+        // '' = según su rol (RF-43, ADR-017)
+        autoriza_asistencias: autoriza === '' ? null : autoriza === 'true',
         correo: correoVal.trim() !== '' ? correoVal : null
     };
 

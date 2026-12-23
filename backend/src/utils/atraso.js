@@ -58,7 +58,12 @@ function descuentoQueCorresponde(segundos, tabla) {
     return elegido;
 }
 
+// Descuento (% del pago del día) de un registro sin llegada (RF-44). ⚠ Valores de prueba (#62): cuánto
+// descuenta una falta o un permiso está pendiente de definir con el dueño (P-07).
+const DESCUENTO_SIN_LLEGADA = Object.freeze({ FALTA: 100, PERMISO: 100 });
+
 module.exports = {
+    DESCUENTO_SIN_LLEGADA,
     DIAS_SEMANA,
     normalizarDia,
     diaDeLaSemana,

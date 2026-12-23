@@ -64,6 +64,13 @@ function limpiarCorreo(correo) {
     return texto === '' ? null : texto;
 }
 
+// La excepción al permiso de autorizar asistencias (RF-43, ADR-017): null vuelve a lo que diga el rol
+function validarAutoriza(valor) {
+    if (valor !== undefined && valor !== null && typeof valor !== 'boolean') {
+        throw errorConEstado(400, '"autoriza_asistencias" tiene que ser true, false o null.');
+    }
+}
+
 function sinContrasenia(empleado) {
     const datos = empleado.toJSON();
     delete datos.contrasenia;
@@ -137,12 +144,13 @@ async function guardarAgenda(empleado_id, horarios, t) {
 }
 
 async function crearEmpleado(datos) {
-    const { nombre, ci, telefono, correo, contrasenia, rol, direccion } = datos;
+    const { nombre, ci, telefono, correo, contrasenia, rol, direccion, autoriza_asistencias } = datos;
 
     if (!nombre || !ci || !contrasenia || !rol) {
         throw errorConEstado(400, 'Faltan datos obligatorios (nombre, ci, contraseña, rol).');
     }
     validarRol(rol);
+    validarAutoriza(autoriza_asistencias);
     validarContrasenia(contrasenia, ci);
 
     return sequelize.transaction(async (t) => {
@@ -155,6 +163,7 @@ async function crearEmpleado(datos) {
                 contrasenia,
                 rol,
                 direccion,
+                autoriza_asistencias,
                 activo: true
             },
             { transaction: t }
@@ -191,9 +200,10 @@ async function verificarQueQuedaUnAdmin(empleado, cambios, t) {
 }
 
 async function actualizarEmpleado(id, datos) {
-    const { nombre, ci, telefono, correo, contrasenia, rol, activo, horarios } = datos;
+    const { nombre, ci, telefono, correo, contrasenia, rol, activo, autoriza_asistencias, horarios } = datos;
 
     if (rol !== undefined) validarRol(rol);
+    validarAutoriza(autoriza_asistencias);
     if (activo !== undefined && typeof activo !== 'boolean') {
         throw errorConEstado(400, '"activo" tiene que ser true o false.');
     }
@@ -216,6 +226,7 @@ async function actualizarEmpleado(id, datos) {
         if (correo !== undefined) empleado.correo = limpiarCorreo(correo);
         if (rol !== undefined) empleado.rol = rol;
         if (activo !== undefined) empleado.activo = activo;
+        if (autoriza_asistencias !== undefined) empleado.autoriza_asistencias = autoriza_asistencias;
 
         // Una contraseña vacía no cambia la actual, ni la revisa: la que se guardó antes de la regla de
         // RF-73 sigue sirviendo hasta que el administrador la cambie

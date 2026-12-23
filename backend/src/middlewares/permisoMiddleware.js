@@ -3,11 +3,11 @@
 const httpCodes = require('../utils/httpCodes');
 const { origenDe } = require('../utils/dispositivo');
 const { registrarAcceso } = require('../utils/registroDeAccesos');
-const { existePermiso, tienePermiso, permiteElAlcance } = require('../config/permisos');
+const { existePermiso, empleadoTienePermiso, permiteElAlcance } = require('../config/permisos');
 
 // Exige un permiso por acción (ADR-008). Va después de `authenticate`, que deja en req.empleado el
-// rol (leído de la base) y el alcance de la sesión (leído del token). Pasa quien tiene el permiso en
-// su rol (el ADMIN siempre, RN-17) Y en el alcance de su sesión (#200). La sesión de la web no tiene
+// rol (leído de la base) y el alcance de la sesión (leído del token). Pasa quien tiene el permiso por
+// su rol o por su excepción (el ADMIN siempre, RN-17; ADR-017) Y en el alcance de su sesión (#200). La sesión de la web no tiene
 // alcance; la de la PWA del personal tiene `pedidos`, que deja afuera cobrar y abrir el día aunque
 // el rol pueda hacerlo en la caja.
 //
@@ -22,7 +22,7 @@ function requierePermiso(permiso) {
         }
         const denegado = (motivo) =>
             registrarAcceso('permiso', 'denegado', { ...origenDe(req), empleadoId: req.empleado.id, permiso, motivo });
-        if (!tienePermiso(req.empleado.rol, permiso)) {
+        if (!empleadoTienePermiso(req.empleado, permiso)) {
             denegado('rol');
             return res.status(httpCodes.FORBIDDEN.code).json({
                 message: `No tienes permiso para esta acción (${permiso}).`,

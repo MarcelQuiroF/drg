@@ -6,9 +6,9 @@ let empleadosHoy = [];
 let asistenciasHoy = [];
 let empleadoSeleccionado = null;
 let horarioSeleccionado = null;
-let asistenciaAAprobarId = null;
-// La misma ventana de firma sirve para aprobar y para anular una asistencia ya aprobada (#30)
-let modoFirma = 'aprobar';
+let asistenciaAAnularId = null;
+// La misma ventana de firma sirve para confirmar las llegadas y para anular una ya confirmada (#30, #331)
+let modoFirma = 'confirmar';
 let ASISTENCIA_ID_ELIMINAR = null;
 
 const DIAS_SEMANA = ['DOMINGO', 'LUNES', 'MARTES', 'MIERCOLES', 'JUEVES', 'VIERNES', 'SABADO'];
@@ -115,16 +115,14 @@ const renderizarTablas = () => {
             if (asist.estado === 'FALTA') claseEstadoHTML = 'estado-asistencia-falta';
             if (asist.estado === 'PERMISO') claseEstadoHTML = 'estado-asistencia-permiso';
 
-            const descuentoAtrasoHTML = etiquetaDescuento(asist.DescuentoAtraso);
+            const descuentoAtrasoHTML = asist.descuento_quitado_en
+                ? ' <span class="status-badge status-ontime">Descuento quitado</span>'
+                : etiquetaDescuento(asist.DescuentoAtraso);
             const estadoHTML = `<span class="estado-asistencia ${claseEstadoHTML}">${escaparHTML(asist.estado)}</span>${descuentoAtrasoHTML}`;
 
             const checkIconHTML = asist.aprobado
-                ? '<i class="fa-solid fa-circle-check status-aprobado" title="Aprobado"></i>'
-                : '<i class="fa-solid fa-clock status-pendiente" title="Pendiente de aprobación"></i>';
-
-            const btnAprobarHTML = asist.aprobado
-                ? `<span class="etiqueta-aprobado">Aprobado</span>`
-                : `<button class="btn-aprobar" data-id="${Number(asist.id)}">Aprobar</button>`;
+                ? '<i class="fa-solid fa-circle-check status-aprobado" title="Confirmada"></i>'
+                : '<i class="fa-solid fa-clock status-pendiente" title="Sin confirmar"></i>';
 
             tr.innerHTML = `
                 <td><strong>${escaparHTML(asist.Empleado?.nombre || 'Desconocido')}</strong></td>
@@ -133,18 +131,13 @@ const renderizarTablas = () => {
                 <td>${estadoHTML}</td>
                 <td class="texto-centrado">${checkIconHTML}</td>
                 <td>
-                    ${btnAprobarHTML}
                     <button class="btn-eliminar" data-id="${Number(asist.id)}" title="Anular registro"><i class="fa-solid fa-xmark"></i></button>
                 </td>
             `;
 
-            if (!asist.aprobado) {
-                tr.querySelector('.btn-aprobar').onclick = () => abrirModalAprobar(asist.id);
-            }
-
             tr.querySelector('.btn-eliminar').onclick = () =>
                 asist.aprobado
-                    ? abrirModalFirma(asist.id, 'anular')
+                    ? abrirModalFirma('anular', asist.id)
                     : prepararEliminacion(asist.id, asist.Empleado?.nombre || 'Desconocido');
 
             tbodyRegistros.appendChild(tr);
@@ -153,7 +146,8 @@ const renderizarTablas = () => {
 };
 
 // Lo que calculó el servidor (RN-01, #29): el navegador solo lo muestra
-export const textoAtraso = (atraso) => {
+export const textoAtraso = (atraso, estado = 'PRESENTE') => {
+    if (estado !== 'PRESENTE') return `${estado === 'FALTA' ? 'Falta registrada' : 'Permiso registrado'}.`;
     if (!atraso || !atraso.segundos) return 'Llegada registrada a tiempo.';
     const minutos = `${Number(atraso.minutos)} min de atraso`;
     return atraso.descuento_porcentual
@@ -182,20 +176,26 @@ const abrirModalAsistencia = (empleado, horario) => {
 };
 
 const TEXTOS_FIRMA = {
-    aprobar: {
-        titulo: 'Aprobar Registro',
-        texto: 'Ingresa tus credenciales de Administrador o Cajero para validar este registro.',
-        boton: 'Aprobar'
+    confirmar: {
+        titulo: 'Confirmar llegadas',
+        texto: 'Se confirman todas las llegadas pendientes. Firma alguien con permiso para autorizar asistencias.',
+        boton: 'Confirmar'
     },
     anular: {
-        titulo: 'Anular Registro Aprobado',
-        texto: 'Esta asistencia ya está aprobada: para anularla, firma con tus credenciales de Administrador o Cajero. El registro queda guardado como anulado.',
+        titulo: 'Anular una llegada confirmada',
+        texto: 'Esta llegada ya está confirmada: para anularla, firma alguien con permiso para autorizar asistencias. El registro queda guardado como anulado.',
         boton: 'Anular'
     }
 };
 
-const abrirModalFirma = (id, modo) => {
-    asistenciaAAprobarId = id;
+// Qué se confirmó: el servidor confirma todo lo pendiente, no solo lo que se ve en la tabla
+export const textoConfirmadas = (confirmadas) =>
+    confirmadas.length
+        ? `Llegadas confirmadas: ${confirmadas.map((c) => c.empleado.nombre).join(', ')}.`
+        : 'No había llegadas sin confirmar.';
+
+const abrirModalFirma = (modo, id = null) => {
+    asistenciaAAnularId = id;
     modoFirma = modo;
     document.getElementById('modal-aprobar-titulo').textContent = TEXTOS_FIRMA[modo].titulo;
     document.getElementById('modal-aprobar-texto').textContent = TEXTOS_FIRMA[modo].texto;
@@ -204,8 +204,6 @@ const abrirModalFirma = (id, modo) => {
     document.getElementById('admin-password').value = '';
     abrirCerrarModal('modal-aprobar', true);
 };
-
-const abrirModalAprobar = (id) => abrirModalFirma(id, 'aprobar');
 
 const prepararEliminacion = (id, nombre) => {
     ASISTENCIA_ID_ELIMINAR = id;
@@ -281,7 +279,7 @@ const configurarEventosModales = () => {
             const res = await authFetch('/asistencias', { method: 'POST', body: JSON.stringify(payload) });
             if (res.ok) {
                 const { atraso } = await res.json();
-                mostrarNotificacion('Éxito', textoAtraso(atraso), false);
+                mostrarNotificacion('Éxito', textoAtraso(atraso, payload.estado), false);
                 abrirCerrarModal('modal-asistencia', false);
                 await recargarDatos();
             } else {
@@ -292,6 +290,8 @@ const configurarEventosModales = () => {
             mostrarNotificacion('Error', 'Fallo de conexión.', true);
         }
     });
+
+    document.getElementById('btn-confirmar-llegadas')?.addEventListener('click', () => abrirModalFirma('confirmar'));
 
     document
         .getElementById('btn-cerrar-aprobar')
@@ -306,15 +306,16 @@ const configurarEventosModales = () => {
 
         const anular = modoFirma === 'anular';
         try {
-            const res = await authFetch(
-                anular ? `/asistencias/${asistenciaAAprobarId}` : `/asistencias/${asistenciaAAprobarId}/aprobar`,
-                { method: anular ? 'DELETE' : 'PUT', body: JSON.stringify(payload) }
-            );
+            const res = await authFetch(anular ? `/asistencias/${asistenciaAAnularId}` : '/asistencias/confirmar', {
+                method: anular ? 'DELETE' : 'POST',
+                body: JSON.stringify(payload)
+            });
 
             if (res.ok) {
+                const { confirmadas } = await res.json();
                 mostrarNotificacion(
-                    anular ? 'Anulado' : 'Aprobado',
-                    anular ? 'La asistencia quedó anulada.' : 'La asistencia ha sido aprobada.',
+                    anular ? 'Anulada' : 'Asistencias',
+                    anular ? 'La asistencia quedó anulada.' : textoConfirmadas(confirmadas),
                     false
                 );
                 abrirCerrarModal('modal-aprobar', false);
@@ -324,7 +325,7 @@ const configurarEventosModales = () => {
                 mostrarNotificacion('Error', err.message || 'Credenciales incorrectas.', true);
             }
         } catch (e) {
-            mostrarNotificacion('Error', 'Fallo de conexión al aprobar.', true);
+            mostrarNotificacion('Error', 'Fallo de conexión.', true);
         }
     });
 };

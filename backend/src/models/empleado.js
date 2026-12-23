@@ -41,6 +41,8 @@ module.exports = (sequelize, DataTypes) => {
                 allowNull: false
             },
             activo: { type: DataTypes.BOOLEAN, defaultValue: true },
+            // Excepción al permiso asistencia.aprobar (RF-43, ADR-017): null = lo que diga el rol
+            autoriza_asistencias: { type: DataTypes.BOOLEAN, allowNull: true },
             // Identificadores de las sesiones vigentes, uno por aplicación (#191). El token lleva una copia:
             // si no coincide con la de aquí, la sesión está cerrada. No salen en ninguna respuesta de la API
             sesion_web: { type: DataTypes.UUID, allowNull: false, defaultValue: DataTypes.UUIDV4 },

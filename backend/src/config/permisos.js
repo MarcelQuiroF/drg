@@ -33,7 +33,8 @@ const CATALOGO = Object.freeze({
     'clientes.eliminar': 'Borrar clientes',
     'reservas.gestionar': 'Ver, crear, editar y cancelar reservas',
     'asistencia.registrar': 'Ver la asistencia del día y registrar llegadas',
-    'asistencia.aprobar': 'Aprobar o anular asistencias (con firma)',
+    'asistencia.aprobar': 'Confirmar o anular asistencias (con firma)',
+    'asistencia.quitar_descuento': 'Quitar y restaurar el descuento de un atraso, una falta o un permiso',
     'empleados.gestionar': 'Crear y editar empleados y horarios',
     'reportes.ver': 'Ver el dashboard y el reporte mensual de asistencias',
     'configuracion.editar': 'Cambiar los tiempos de reserva y otros valores',
@@ -144,12 +145,29 @@ function permisosDe(rol, alcance = null) {
     return delRol.filter((permiso) => permiteElAlcance(alcance, permiso));
 }
 
-// Solo el rol: si el permiso está en el mapa (o es el ADMIN). Las firmas con CI y contraseña (abrir
-// el día, aprobar una asistencia) usan esta, porque quien firma no trae una sesión con alcance.
+// Solo el rol: si el permiso está en el mapa (o es el ADMIN). La firma con CI y contraseña para abrir
+// el día usa esta, porque quien firma no trae una sesión con alcance.
 function tienePermiso(rol, permiso) {
     if (!existePermiso(permiso)) return false;
     if (rol === ROL_ADMIN) return true;
     return (PERMISOS_POR_ROL[rol] || []).includes(permiso);
+}
+
+// Permisos que el administrador puede dar o quitar a UN empleado, por encima de su rol (ADR-017), y la
+// columna de `empleado` que guarda la excepción. NULL en la columna = lo que diga el rol.
+const EXCEPCIONES_POR_EMPLEADO = Object.freeze({ 'asistencia.aprobar': 'autoriza_asistencias' });
+
+// Para un empleado concreto (su sesión o su firma) se usa esta y no tienePermiso, que solo mira el rol.
+// Al ADMIN no se le puede quitar ninguno (RN-17): su excepción se ignora.
+function empleadoTienePermiso(empleado, permiso) {
+    const excepcion = empleado.rol === ROL_ADMIN ? null : empleado[EXCEPCIONES_POR_EMPLEADO[permiso]];
+    return typeof excepcion === 'boolean' ? excepcion : tienePermiso(empleado.rol, permiso);
+}
+
+function permisosDelEmpleado(empleado, alcance = null) {
+    return Object.keys(CATALOGO).filter(
+        (permiso) => empleadoTienePermiso(empleado, permiso) && permiteElAlcance(alcance, permiso)
+    );
 }
 
 // Si el mapa nombra un permiso que no está en el catálogo, es un error de escritura: mejor que
@@ -174,5 +192,7 @@ module.exports = {
     existeAlcance,
     permiteElAlcance,
     permisosDe,
-    tienePermiso
+    tienePermiso,
+    empleadoTienePermiso,
+    permisosDelEmpleado
 };

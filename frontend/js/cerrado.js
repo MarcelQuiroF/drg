@@ -51,6 +51,25 @@ function mostrarOrdenesAbiertas(ordenes = []) {
     contenedor.hidden = false;
 }
 
+// RF-43 (#331): el servidor avisa de las llegadas sin confirmar. Se confirman en Asistencia, o se cierra
+// igual con el botón que aparece aquí.
+function mostrarSinConfirmar(asistencias = []) {
+    const aviso = document.createElement('p');
+    aviso.textContent =
+        'Hay llegadas sin confirmar. Puede volver y confirmarlas en Asistencia, o cerrar así: el administrador las verá sin confirmar.';
+    const lista = document.createElement('ul');
+    for (const { empleado, estado, fecha_hora_llegada } of asistencias) {
+        const li = document.createElement('li');
+        li.textContent = `${empleado.nombre} · ${estado === 'PRESENTE' ? hora(fecha_hora_llegada) : estado}`;
+        lista.append(li);
+    }
+    $('sin-confirmar').replaceChildren(aviso, lista);
+    $('sin-confirmar').hidden = asistencias.length === 0;
+    // Un solo botón a la vez: con el aviso a la vista, cerrar es cerrar sin confirmar
+    $('btn-sin-confirmar').hidden = asistencias.length === 0;
+    $('btn-dia').hidden = asistencias.length > 0;
+}
+
 function mostrarError(mensaje, id = 'error-dia') {
     $(id).textContent = mensaje || '';
     $(id).hidden = !mensaje;
@@ -80,6 +99,7 @@ function pintar({ abierta, jornada }) {
     mostrarError('');
     mostrarError('', 'error-reabrir');
     mostrarOrdenesAbiertas([]);
+    mostrarSinConfirmar([]);
     mostrarReaperturas(jornada?.reaperturas);
     $('dia-contrasenia').value = '';
     $('reabrir-contrasenia').value = '';
@@ -131,6 +151,7 @@ async function enviar(e) {
     mostrarError('');
     const credenciales = { ci: $('dia-ci').value.trim(), contrasenia: $('dia-contrasenia').value };
     const abrir = !estadoActual;
+    if (!$('btn-sin-confirmar').hidden) credenciales.cerrar_sin_confirmar = true;
     const ruta = abrir ? '/jornadas' : '/jornadas/actual/cerrar';
 
     // ADR-016, decisión 15: la caja no ofrece cerrar mientras tenga operaciones sin subir
@@ -139,13 +160,14 @@ async function enviar(e) {
         return;
     }
 
-    $('btn-dia').disabled = true;
+    $('btn-dia').disabled = $('btn-sin-confirmar').disabled = true;
     try {
         const res = await authFetch(ruta, { method: 'POST', body: JSON.stringify(credenciales) });
         const cuerpo = await res.json().catch(() => ({}));
         if (!res.ok) {
-            mostrarError(cuerpo.message || 'No se pudo completar la operación.');
+            if (!cuerpo.asistenciasSinConfirmar) mostrarError(cuerpo.message || 'No se pudo completar la operación.');
             mostrarOrdenesAbiertas(cuerpo.ordenesAbiertas);
+            mostrarSinConfirmar(cuerpo.asistenciasSinConfirmar);
             return;
         }
         if (abrir) {
@@ -154,7 +176,7 @@ async function enviar(e) {
         }
         pintar({ abierta: false, jornada: cuerpo.jornada });
     } finally {
-        $('btn-dia').disabled = false;
+        $('btn-dia').disabled = $('btn-sin-confirmar').disabled = false;
     }
 }
 

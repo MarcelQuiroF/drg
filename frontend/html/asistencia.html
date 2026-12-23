@@ -33,6 +33,7 @@
     <section class="turnos-section">
         <div class="section-header">
             <h3>Asistencias Registradas</h3>
+            <button type="button" id="btn-confirmar-llegadas" class="btn-primary">Confirmar llegadas</button>
         </div>
 
         <div class="table-container">
@@ -43,7 +44,7 @@
                         <th>Rol</th>
                         <th>Hora Esperada</th>
                         <th>Estado</th>
-                        <th>Aprobación</th>
+                        <th>Confirmación</th>
                         <th>Acciones</th>
                     </tr>
                 </thead>
@@ -95,10 +96,10 @@
 
 <div id="modal-aprobar" class="custom-modal-hidden">
     <div class="modal-header modal-cabecera-celeste">
-        <h3 id="modal-aprobar-titulo">Aprobar Registro</h3>
+        <h3 id="modal-aprobar-titulo">Confirmar llegadas</h3>
     </div>
     <div class="asistencia-detalles">
-        <p id="modal-aprobar-texto" class="texto-centrado mb-15">Ingresa tus credenciales de Administrador o Cajero para validar este registro.</p>
+        <p id="modal-aprobar-texto" class="texto-centrado mb-15"></p>
         
         <form id="form-aprobar" class="form-grid">
             <div class="form-group mb-15">
@@ -112,7 +113,7 @@
             
             <div class="form-actions form-actions-modal">
                 <button type="button" id="btn-cerrar-aprobar" class="btn-secondary">Cancelar</button>
-                <button type="submit" id="btn-firmar-aprobar" class="btn-primary btn-celeste">Aprobar</button>
+                <button type="submit" id="btn-firmar-aprobar" class="btn-primary btn-celeste">Confirmar</button>
             </div>
         </form>
     </div>

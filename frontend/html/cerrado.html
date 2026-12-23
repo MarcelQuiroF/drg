@@ -36,12 +36,16 @@
 
             <div id="ordenes-abiertas" class="aviso-ordenes" hidden></div>
 
+            <!-- Llegadas sin confirmar (#331, RF-43): avisa antes de cerrar, no lo impide -->
+            <div id="sin-confirmar" class="aviso-ordenes" hidden></div>
+
             <form id="form-dia" class="form-dia" hidden>
                 <p class="card-text" id="texto-form"></p>
                 <input type="text" id="dia-ci" placeholder="CI" autocomplete="username" required>
                 <input type="password" id="dia-contrasenia" placeholder="Contraseña" autocomplete="current-password" required>
                 <p class="error-dia" id="error-dia" hidden></p>
                 <button type="submit" class="btn btn-editar" id="btn-dia">…</button>
+                <button type="submit" class="btn btn-editar" id="btn-sin-confirmar" hidden>CERRAR SIN CONFIRMAR</button>
             </form>
 
             <!-- Reabrir el último día cerrado (#35, RF-56): firma el administrador, con un motivo -->

@@ -1,6 +1,6 @@
 const { randomUUID } = require('crypto');
 const { Empleado } = require('../models');
-const { permisosDe, existeAlcance } = require('../config/permisos');
+const { permisosDelEmpleado, existeAlcance } = require('../config/permisos');
 const { comparePassword } = require('../utils/bcrypt');
 const { generateToken } = require('../utils/jwt');
 const limite = require('../utils/limiteDeCredenciales');
@@ -72,7 +72,7 @@ async function login(ci, contrasenia, origen, alcance = null) {
             alcance,
             // Para que la interfaz sepa qué mostrar; el servidor igual revisa cada ruta (ADR-008).
             // Con alcance, ya recortados (#200)
-            permisos: permisosDe(empleado.rol, alcance)
+            permisos: permisosDelEmpleado(empleado, alcance)
         };
     } catch (error) {
         // Solo la traza: el objeto de un error de Sequelize trae la consulta, con la CI adentro
@@ -104,13 +104,15 @@ async function empleadoDeLaSesion(payload) {
     if (alcance !== null && (typeof alcance !== 'string' || !existeAlcance(alcance))) return noVale;
 
     const columna = columnaDeSesion(alcance);
-    const empleado = await Empleado.findByPk(id, { attributes: ['id', 'nombre', 'ci', 'rol', 'activo', columna] });
+    const empleado = await Empleado.findByPk(id, {
+        attributes: ['id', 'nombre', 'ci', 'rol', 'activo', 'autoriza_asistencias', columna]
+    });
     if (!empleado || !empleado.activo) return noVale;
     // También los tokens emitidos antes de #191, que no llevan `sesion`
     if (payload.sesion !== empleado[columna]) return { empleado: null, cerrada: true };
 
-    const { nombre, ci, rol } = empleado;
-    return { empleado: { id: empleado.id, nombre, ci, rol, alcance }, cerrada: false };
+    const { nombre, ci, rol, autoriza_asistencias } = empleado;
+    return { empleado: { id: empleado.id, nombre, ci, rol, autoriza_asistencias, alcance }, cerrada: false };
 }
 
 // "Salir" (#191): cierra las sesiones de ese empleado en esa aplicación. Es un solo UPDATE, sin leer

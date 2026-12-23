@@ -2,7 +2,7 @@
 // muestra lo que devuelve el servidor en POST /asistencias.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { textoAtraso } from '../js/modules/asistencia.js';
+import { textoAtraso, textoConfirmadas } from '../js/modules/asistencia.js';
 
 test('una llegada sin atraso se informa a tiempo', () => {
     assert.equal(textoAtraso({ minutos: 0, segundos: 0, descuento_porcentual: 0 }), 'Llegada registrada a tiempo.');
@@ -24,4 +24,17 @@ test('un atraso con descuento muestra el porcentaje que calculó el servidor', (
 
 test('sin datos del servidor no inventa un atraso', () => {
     assert.equal(textoAtraso(undefined), 'Llegada registrada a tiempo.');
+});
+
+test('una falta o un permiso no se informan como una llegada a tiempo (#331)', () => {
+    assert.equal(textoAtraso({ minutos: 0, segundos: 0 }, 'FALTA'), 'Falta registrada.');
+    assert.equal(textoAtraso({ minutos: 0, segundos: 0 }, 'PERMISO'), 'Permiso registrado.');
+});
+
+test('al confirmar se nombra a cada empleado confirmado (#331)', () => {
+    assert.equal(
+        textoConfirmadas([{ empleado: { nombre: 'Ana' } }, { empleado: { nombre: 'Luis' } }]),
+        'Llegadas confirmadas: Ana, Luis.'
+    );
+    assert.equal(textoConfirmadas([]), 'No había llegadas sin confirmar.');
 });
