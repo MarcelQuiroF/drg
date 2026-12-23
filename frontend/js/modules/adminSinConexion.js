@@ -1,6 +1,9 @@
 // Revisión del modo sin internet (#298, ADR-016 decisiones 11, 15 y 16). Lista, agrupado por orden, lo
 // que la caja subió y no se pudo aplicar (conflictos) o se aplicó con avisos, y lo marca como resuelto
 // con una nota. Resolver no aplica nada: lo que haga falta se corrige antes en la caja de siempre.
+//
+// Reintentar (#302, decisión 16) sí aplica: vuelve a intentar todo lo que la caja registró en esa orden,
+// después de arreglar la causa. Si la mesa estaba ocupada, se puede elegir otra mesa u otra orden abierta.
 import { authFetch } from '../api.js';
 import { escaparHTML, ZONA_HORARIA } from '../utils.js';
 
@@ -51,7 +54,12 @@ export const EXPLICACIONES = Object.freeze({
     IMPRESION_CLAVE_USADA: 'La clave ya corresponde a otra impresión.',
     IMPRESO_DE_MAS: 'Se imprimieron más unidades de las pendientes.',
     ZONA_DISTINTA: 'La comanda incluye productos de otra zona.',
-    MESA_DESACTIVADA: 'La mesa estaba desactivada.'
+    MESA_DESACTIVADA: 'La mesa estaba desactivada.',
+    // Al reintentar en otra orden (#302)
+    ENTRADA_YA_CARGADA: 'La orden elegida ya tiene entradas cargadas.',
+    PRECIO_DE_ENTRADA_DISTINTO: 'La orden elegida cobra la entrada a otro precio.',
+    DESCUENTO_EN_OTRA_ORDEN: 'Un descuento de toda la cuenta no se puede pasar a otra orden.',
+    LIBERAR_OTRA_ORDEN: 'La caja liberó la mesa de su orden, no la de la orden elegida.'
 });
 
 const lineaDe = (linea) => {
@@ -135,6 +143,64 @@ export function armarResolucion(grupo, nota) {
     return { operaciones: idsPendientes(grupo), nota: texto };
 }
 
+const mesaDe = (mesa) => (mesa ? mesa.nombre : 'mesa sin dato');
+
+/**
+ * Las opciones para aplicar lo de la caja en otro lugar (#302): primero la orden abierta de la mesa que la
+ * caja quería, después las otras órdenes abiertas y las mesas libres.
+ * @param {{ mesa: object|null }} grupo
+ * @param {{ ordenes: object[], mesas: object[] }|null} destinos  de GET /sin-conexion/revision
+ * @returns {{ titulo: string, opciones: { valor: string, texto: string }[] }[]}
+ */
+export function opcionesDeDestino(grupo, destinos) {
+    const { ordenes = [], mesas = [] } = destinos ?? {};
+    const esDeLaMesa = (o) => grupo.mesa !== null && o.mesa?.id === grupo.mesa.id;
+    const deOrden = (o) => ({
+        valor: `orden:${o.id}`,
+        texto: `Orden #${o.id} · ${mesaDe(o.mesa)} · Bs ${Number(o.total).toFixed(2)}`
+    });
+    return [
+        { titulo: 'La orden abierta de esa mesa', opciones: ordenes.filter(esDeLaMesa).map(deOrden) },
+        {
+            titulo: 'Una mesa libre',
+            opciones: mesas.map((m) => ({ valor: `mesa:${m.id}`, texto: `${m.nombre} · ${m.piso}` }))
+        },
+        { titulo: 'Otra orden abierta', opciones: ordenes.filter((o) => !esDeLaMesa(o)).map(deOrden) }
+    ].filter((g) => g.opciones.length > 0);
+}
+
+// El cuerpo de POST /sin-conexion/revision/reintentar. Sin destino, se reintenta donde decía la caja.
+export function armarReintento(grupo, valor = null) {
+    if (valor === null) return { orden: grupo.orden };
+    const [, tipo, id] = /^(orden|mesa):(\d+)$/.exec(valor) ?? [];
+    if (!tipo) throw new Error('Elija en qué mesa u orden aplicarlo.');
+    return { orden: grupo.orden, destino: { [`${tipo}_id`]: Number(id) } };
+}
+
+// Qué se le dice al administrador después de reintentar
+export function mensajeDeReintento({ estado, orden_id, operaciones, avisos, motivo, mensaje }) {
+    if (estado === 'CONFLICTO') return `No se aplicó nada, sigue en conflicto (${motivo}): ${mensaje}`;
+    const donde = orden_id ? ` en la orden #${orden_id}` : '';
+    const revisar = avisos
+        ? ` Queda por revisar: ${plural(avisos, 'operación con avisos', 'operaciones con avisos')}.`
+        : '';
+    return `Se aplicó lo de la caja${donde} (${plural(operaciones, 'operación', 'operaciones')}).${revisar}`;
+}
+
+// Quién reintentó la orden, cuándo y qué eligió (el último reintento), o '' si nadie
+export function textoDeReintento(op) {
+    if (!op.reintentada_en) return '';
+    const { destino } = op;
+    let donde = '';
+    if (destino) {
+        donde = destino.orden_id
+            ? ` en la orden #${destino.orden_id} (${mesaDe(destino.mesa)})`
+            : ` en otra mesa (${mesaDe(destino.mesa)})`;
+    }
+    const que = op.estado === 'CONFLICTO' ? 'Se intentó aplicar' : 'Se aplicó al reintentar';
+    return `${que}${donde}: ${op.reintentada_por?.nombre ?? '—'}, ${fechaHora(op.reintentada_en)}`;
+}
+
 const explicar = (codigo) => EXPLICACIONES[codigo] ?? '';
 
 function estadoComoHTML(op) {
@@ -143,7 +209,37 @@ function estadoComoHTML(op) {
         return `<span class="motivo-sin-conexion">${escaparHTML(op.motivo)}</span><br>${escaparHTML(detalle)}`;
     }
     if (op.estado === 'DESCARTADA') return `Descartada (${escaparHTML(op.motivo ?? 'sin motivo')})`;
+    // Aplicada al reintentar (#302): conserva el motivo del conflicto que tuvo
+    if (op.reintentada_en && op.motivo) return `Aplicada (estuvo en conflicto: ${escaparHTML(op.motivo)})`;
     return 'Aplicada';
+}
+
+// Reintentar la orden donde decía la caja y, si su mesa estaba ocupada, en otra mesa u orden (#302)
+function reintentoHTML(grupo, destinos, indice) {
+    if (!grupo.conflictos) return '';
+    const gruposHTML = opcionesDeDestino(grupo, destinos)
+        .map(({ titulo, opciones }) => {
+            const opcionesHTML = opciones
+                .map((o) => `<option value="${escaparHTML(o.valor)}">${escaparHTML(o.texto)}</option>`)
+                .join('');
+            return `<optgroup label="${escaparHTML(titulo)}">${opcionesHTML}</optgroup>`;
+        })
+        .join('');
+    const destinoHTML = grupo.puede_elegir_destino
+        ? `<label>Aplicar en
+               <select name="destino">
+                   <option value="">Elija una mesa u orden</option>
+                   ${gruposHTML}
+               </select>
+           </label>
+           <button type="submit" class="btn-add" value="destino">Aplicar en otra mesa u orden</button>
+           <p class="ayuda-sin-conexion">En otra orden, lo de la caja se agrega en líneas nuevas: revise antes
+               que no se haya pedido dos veces.</p>`
+        : '';
+    return `<form class="form-reintentar" data-grupo="${Number(indice)}">
+        <button type="submit" class="btn-add" value="reintentar">Reintentar</button>
+        ${destinoHTML}
+    </form>`;
 }
 
 function avisosComoHTML(op) {
@@ -158,7 +254,7 @@ function avisosComoHTML(op) {
         .join('<br>');
 }
 
-function grupoHTML(grupo, nombres, indice) {
+function grupoHTML(grupo, { nombres, destinos }, indice) {
     const filasHTML = grupo.operaciones
         .map((op) => {
             const estadoHTML = estadoComoHTML(op);
@@ -179,6 +275,11 @@ function grupoHTML(grupo, nombres, indice) {
           : '';
     const dia = grupo.operaciones[0]?.lote.jornada?.fecha;
     const pendientes = idsPendientes(grupo);
+    // Las operaciones de una orden se reintentan juntas: una línea por reintento
+    const reintentosHTML = [...new Set(grupo.operaciones.map(textoDeReintento).filter(Boolean))]
+        .map((texto) => `<p class="resolucion-sin-conexion">${escaparHTML(texto)}</p>`)
+        .join('');
+    const reintentarHTML = reintentoHTML(grupo, destinos, indice);
     const resueltas = grupo.operaciones.filter((o) => o.resuelta_en);
     const resolucionHTML = resueltas.length
         ? resueltas
@@ -190,11 +291,12 @@ function grupoHTML(grupo, nombres, indice) {
               )
               .join('')
         : '';
+    const accion = grupo.conflictos ? 'Resolver sin aplicar' : 'Marcar como revisada';
     const formHTML = pendientes.length
         ? `<form class="form-resolver" data-grupo="${Number(indice)}">
                <textarea name="nota" maxlength="255" required
                    placeholder="Qué se hizo (por ejemplo: se cobró en la orden 120 desde la caja)"></textarea>
-               <button type="submit" class="btn-add">Marcar como resuelta (${Number(pendientes.length)})</button>
+               <button type="submit" class="btn-add">${escaparHTML(accion)} (${Number(pendientes.length)})</button>
            </form>`
         : '';
     return `<article class="orden-sin-conexion${grupo.bloquea_cierre ? ' bloquea' : ''}">
@@ -208,12 +310,19 @@ function grupoHTML(grupo, nombres, indice) {
                 <tbody>${filasHTML}</tbody>
             </table>
         </div>
+        ${reintentosHTML}
         ${resolucionHTML}
+        ${reintentarHTML}
         ${formHTML}
     </article>`;
 }
 
 let ultimo = null;
+
+function mostrarHecho(mensaje) {
+    $('sin-conexion-hecho').textContent = mensaje;
+    $('sin-conexion-hecho').hidden = !mensaje;
+}
 
 function mostrarError(mensaje) {
     $('sin-conexion-error').textContent = mensaje;
@@ -233,7 +342,7 @@ function pintar(datos) {
             datos.estado === 'resueltas' ? 'Todavía no se resolvió nada.' : 'No hay nada pendiente de revisar.';
         return;
     }
-    $('sin-conexion-lista').innerHTML = datos.ordenes.map((g, i) => grupoHTML(g, datos.nombres, i)).join('');
+    $('sin-conexion-lista').innerHTML = datos.ordenes.map((g, i) => grupoHTML(g, datos, i)).join('');
 }
 
 async function cargar() {
@@ -248,11 +357,45 @@ async function cargar() {
     pintar(cuerpo);
 }
 
-async function resolver(e) {
-    const form = e.target.closest('.form-resolver');
-    if (!form) return;
+async function reintentar(form, conDestino) {
+    const grupo = ultimo?.ordenes[Number(form.dataset.grupo)];
+    if (!grupo) return;
+    let cuerpo;
+    try {
+        cuerpo = armarReintento(grupo, conDestino ? form.elements.destino.value : null);
+    } catch (error) {
+        mostrarError(error.message);
+        return;
+    }
+    const botones = form.querySelectorAll('button');
+    for (const boton of botones) boton.disabled = true;
+    try {
+        const res = await authFetch('/sin-conexion/revision/reintentar', {
+            method: 'POST',
+            body: JSON.stringify(cuerpo)
+        });
+        const respuesta = await res.json().catch(() => ({}));
+        // Cargar primero: la lista nueva borra los mensajes de antes
+        if (res.ok || res.status === 409) await cargar();
+        if (!res.ok) mostrarError(respuesta.message || 'No se pudo reintentar.');
+        else if (respuesta.estado === 'CONFLICTO') mostrarError(mensajeDeReintento(respuesta));
+        else mostrarHecho(mensajeDeReintento(respuesta));
+    } finally {
+        for (const boton of botones) boton.disabled = false;
+    }
+}
+
+function enviar(e) {
+    const form = e.target;
+    if (!form.matches('.form-resolver, .form-reintentar')) return;
     e.preventDefault();
     mostrarError('');
+    mostrarHecho('');
+    if (form.matches('.form-reintentar')) reintentar(form, e.submitter?.value === 'destino');
+    else resolver(form);
+}
+
+async function resolver(form) {
     const grupo = ultimo?.ordenes[Number(form.dataset.grupo)];
     if (!grupo) return;
     let cuerpo;
@@ -281,9 +424,14 @@ async function resolver(e) {
     }
 }
 
+function recargar() {
+    mostrarHecho('');
+    return cargar();
+}
+
 export function initAdminSinConexion() {
-    $('sin-conexion-estado').addEventListener('change', cargar);
-    $('sin-conexion-recargar').addEventListener('click', cargar);
-    $('sin-conexion-lista').addEventListener('submit', resolver);
+    $('sin-conexion-estado').addEventListener('change', recargar);
+    $('sin-conexion-recargar').addEventListener('click', recargar);
+    $('sin-conexion-lista').addEventListener('submit', enviar);
     cargar();
 }

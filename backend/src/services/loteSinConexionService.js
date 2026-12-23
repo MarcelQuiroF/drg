@@ -20,6 +20,11 @@
 //    operación, de la orden...), el grupo se reintenta y entonces se ve como repetido.
 // 4. Un conflicto se guarda con el día bloqueado, como cualquier escritura del día (#298). El cierre no
 //    puede pasar entre que el grupo se evalúa y su conflicto se guarda: si pasó, se vuelve a evaluar.
+//
+// Reintentar una orden en conflicto desde la revisión (reintentoSinConexionService.js, #302) aplica las
+// operaciones con las mismas funciones de este archivo: bloquearOrdenYMesa y evaluarOperaciones. Para que
+// una subida y un reintento de la misma orden no se crucen, los dos bloquean las operaciones en conflicto
+// de esa orden justo después del día: jornada → operaciones en conflicto → orden → mesa.
 
 const crypto = require('crypto');
 const { Op, UniqueConstraintError, DatabaseError } = require('sequelize');
@@ -218,14 +223,15 @@ function comoConflicto(error) {
 }
 
 // ¿Otro dispositivo agregó, quitó, descontó o cobró algo en esta orden después de la foto (o de la última
-// subida de esta orden)? Solo es un aviso (decisión 11): "revisar que no se haya pedido dos veces".
+// aplicación de lo de la caja en esta orden)? Solo es un aviso (decisión 11): "revisar que no se haya pedido dos veces".
 // Sumar a una línea que ya estaba no crea una fila: se ve en `cantidad_cambiada_en` (#322). No se usa
-// "updatedAt", que también cambia con el avance de cocina.
+// "updatedAt", que también cambia con el avance de cocina. Una operación que entró al reintentar (#302)
+// cuenta desde el reintento, no desde la subida: si no, lo que cambió ella misma parecería de otro.
 async function cambioDuranteElCorte(orden, fotoEn, t) {
     const [fila] = await sequelize.query(
         `SELECT GREATEST(
              :fotoEn::timestamptz,
-             (SELECT MAX("createdAt") FROM operacion_sin_conexion
+             (SELECT MAX(GREATEST("createdAt", reintentada_en)) FROM operacion_sin_conexion
               WHERE orden_id = :ordenId AND estado = 'APLICADA')
          ) AS desde`,
         { replacements: { fotoEn, ordenId: orden.id }, type: sequelize.QueryTypes.SELECT, transaction: t }
@@ -247,84 +253,120 @@ async function cambioDuranteElCorte(orden, fotoEn, t) {
     return Number(cambios) > 0;
 }
 
-// Bloquea lo que el grupo va a tocar, siempre en el orden jornada → orden → mesa:
+// El día abierto (o null), FOR SHARE: lo primero que bloquea toda escritura
+const bloquearDia = (t) => Jornada.findOne({ where: { cerrada_en: null }, transaction: t, lock: t.LOCK.SHARE });
+
+// Las operaciones en conflicto de una orden, por id. Con FOR SHARE (la subida) se espera al reintento que
+// las está aplicando; con FOR UPDATE (el reintento, #302), a las subidas y a los otros reintentos. Va
+// siempre entre el día y la orden: en otro lugar, una subida y un reintento podrían quedar esperándose.
+const bloquearConflictos = (ordenRef, t, lock, opciones = {}) =>
+    OperacionSinConexion.findAll({
+        where: { orden_ref: ordenRef, estado: 'CONFLICTO' },
+        order: [['id', 'ASC']],
+        transaction: t,
+        lock,
+        ...opciones
+    });
+
+// Si lo de la caja se aplicó en otra orden (#302), su UUID no es la clave de ninguna orden: dice cuál es
+// la operación ABRIR_ORDEN. Así, lo que la caja suba después de esa orden va al mismo lugar.
+async function ordenDondeSeAplico(ordenRef, t) {
+    const abrir = await OperacionSinConexion.findOne({
+        where: { orden_ref: ordenRef, tipo: 'ABRIR_ORDEN', estado: 'APLICADA', orden_id: { [Op.ne]: null } },
+        attributes: ['orden_id'],
+        transaction: t
+    });
+    if (!abrir) return null;
+    return Orden.findByPk(abrir.orden_id, { paranoid: false, transaction: t, lock: t.LOCK.UPDATE });
+}
+
+// Bloquea la orden o la mesa que el grupo va a tocar (el día ya está bloqueado):
 // - una orden que ya existe (id del servidor, o UUID de una orden subida en un lote anterior): su fila;
 // - una orden nueva (ABRIR_ORDEN en este grupo): la mesa, como POST /ordenes.
-async function bloquear(grupo, t) {
-    const jornada = await Jornada.findOne({ where: { cerrada_en: null }, transaction: t, lock: t.LOCK.SHARE });
+// `destino` (#302) es lo que eligió el administrador al reintentar: { orden_id } o { mesa_id }.
+// `enOtraOrden`: lo de la caja va a una orden que no abrió la caja.
+async function bloquearOrdenYMesa(grupo, t, destino = null) {
+    if (destino?.orden_id) {
+        const elegida = await Orden.findByPk(destino.orden_id, {
+            paranoid: false,
+            transaction: t,
+            lock: t.LOCK.UPDATE
+        });
+        return { orden: elegida, mesa: null, enOtraOrden: true };
+    }
     const ref = grupo[0].orden;
     const porClave = typeof ref === 'string';
-    const buscarOrden = () =>
-        porClave
-            ? Orden.findOne({ where: { clave: ref }, paranoid: false, transaction: t, lock: t.LOCK.UPDATE })
-            : Orden.findByPk(ref, { transaction: t, lock: t.LOCK.UPDATE });
-    const orden = await buscarOrden();
+    let orden = porClave
+        ? await Orden.findOne({ where: { clave: ref }, paranoid: false, transaction: t, lock: t.LOCK.UPDATE })
+        : await Orden.findByPk(ref, { transaction: t, lock: t.LOCK.UPDATE });
+    let enOtraOrden = false;
+    if (!orden && porClave) {
+        orden = await ordenDondeSeAplico(grupo[0].ordenRef, t);
+        enOtraOrden = orden !== null;
+    }
     let mesa = null;
     const abrir = grupo.find((op) => op.tipo === 'ABRIR_ORDEN');
     if (!orden && abrir) {
-        mesa = await Mesa.findByPk(abrir.datos.mesa_id, { paranoid: false, transaction: t, lock: t.LOCK.UPDATE });
+        mesa = await Mesa.findByPk(destino?.mesa_id ?? abrir.datos.mesa_id, {
+            paranoid: false,
+            transaction: t,
+            lock: t.LOCK.UPDATE
+        });
         // Otra subida la creó mientras se esperaba la mesa: se vuelve a empezar para bloquear la orden
         // primero (si no, el orden de los bloqueos sería mesa → orden)
         if (await Orden.count({ where: { clave: ref }, paranoid: false, transaction: t })) throw new Reintentar();
     }
-    return { jornada, orden, mesa };
+    return { orden, mesa, enOtraOrden };
 }
 
-// `evaluado.jornadaId`: el día abierto con que se evaluó el grupo (null si no había). Lo usa
-// guardarConflictos para saber si el día cambió antes de guardar el conflicto.
-async function aplicarGrupoEn(grupo, lote, sesion, t, evaluado) {
-    const { jornada, orden, mesa } = await bloquear(grupo, t);
-    evaluado.jornadaId = jornada?.id ?? null;
-
-    // Con los bloqueos tomados: si otra subida ya aplicó estas operaciones, se ven ahora
-    const guardadas = await operacionesGuardadas(grupo, t);
-    const nuevas = grupo.filter((op) => !guardadas.has(op.clave));
-    if (nuevas.length === 0) return;
-
+/**
+ * Aplica las operaciones de UNA orden, en el orden dado y con los bloqueos ya tomados: todas o ninguna. Si
+ * una no se puede aplicar, lanza ConflictoDeGrupo y quien llama deshace la transacción (o el savepoint).
+ * No toca operacion_sin_conexion: la subida inserta las filas y el reintento actualiza las que ya están.
+ * @param {object[]} ops  cada una con su `lote` (jornada_id, foto_en) y su `sesion` (quién estaba en la caja)
+ * @param {{ jornada, orden, mesa, enOtraOrden: boolean, destino: object|null, t }} bloqueado
+ * @returns {Map<string, object>} por clave, las columnas del resultado de cada operación
+ */
+async function evaluarOperaciones(ops, { jornada, orden, mesa, enOtraOrden, destino = null, t }) {
     const ordenId = orden && !orden.deletedAt ? orden.id : null;
     const deGrupo = (codigo, mensaje) => new ConflictoDeGrupo(new Conflicto(codigo, mensaje), null, ordenId);
-    const previa = await OperacionSinConexion.findOne({
-        where: { orden_ref: grupo[0].ordenRef, estado: 'CONFLICTO' },
-        transaction: t
-    });
-    if (previa) {
-        throw deGrupo(
-            'ORDEN_EN_CONFLICTO',
-            'Una operación anterior de esta orden está en conflicto: espera la revisión del administrador.'
-        );
-    }
     if (!jornada) throw deGrupo('DIA_CERRADO', 'El día se cerró en el servidor durante el corte.');
-    if (jornada.id !== lote.jornada_id) {
+    if (ops.some((op) => op.lote.jornada_id !== jornada.id)) {
         throw deGrupo('DIA_DISTINTO', 'El día de la foto ya no es el día abierto en el servidor.');
     }
     if (orden?.deletedAt) throw deGrupo('ORDEN_BORRADA', 'La orden se borró o se liberó en el servidor.');
-    if (!orden && nuevas[0].tipo !== 'ABRIR_ORDEN') {
+    if (!orden && ops[0].tipo !== 'ABRIR_ORDEN') {
         throw deGrupo('ORDEN_NO_EXISTE', 'La orden no existe en el servidor.');
     }
 
     const ctx = {
         t,
-        sesion,
+        sesion: null,
         orden,
         mesa,
         ocupaMesa: Boolean(orden && !orden.finalizado),
         creadaEnGrupo: false,
+        enOtraOrden,
+        abrir: ops.find((op) => op.tipo === 'ABRIR_ORDEN'),
         borrada: false,
         ids: new Map(),
         cierres: []
     };
     const ahora = reloj.ahora();
-    const avisosDe = new Map(nuevas.map((op) => [op.clave, []]));
+    const avisosDe = new Map(ops.map((op) => [op.clave, []]));
     const resultados = new Map();
     const horas = new Map();
-    if (orden && (await cambioDuranteElCorte(orden, lote.foto_en, t))) {
-        avisosDe.get(nuevas[0].clave).push({ codigo: 'CAMBIO_DURANTE_EL_CORTE' });
+    // Si el administrador eligió la orden (#302), ya vio que tenía otras cosas: el aviso saldría siempre
+    if (orden && !destino?.orden_id && (await cambioDuranteElCorte(orden, ops[0].lote.foto_en, t))) {
+        avisosDe.get(ops[0].clave).push({ codigo: 'CAMBIO_DURANTE_EL_CORTE' });
     }
 
-    for (const op of nuevas) {
+    for (const op of ops) {
         const avisos = avisosDe.get(op.clave);
         const hora = horaDe(op, jornada, ahora, avisos);
         horas.set(op.clave, hora);
+        // Al reintentar, las operaciones pueden ser de lotes con sesiones distintas
+        ctx.sesion = op.sesion;
         try {
             resultados.set(op.clave, await APLICAR[op.tipo](op, ctx, hora, avisos));
         } catch (error) {
@@ -344,8 +386,13 @@ async function aplicarGrupoEn(grupo, lote, sesion, t, evaluado) {
         });
         if (otras > 0 || ctx.mesa.estado === 1) {
             throw new ConflictoDeGrupo(
-                new Conflicto('MESA_OCUPADA', 'La mesa se ocupó en el servidor durante el corte.'),
-                nuevas.find((op) => op.tipo === 'ABRIR_ORDEN'),
+                new Conflicto(
+                    'MESA_OCUPADA',
+                    destino?.mesa_id
+                        ? 'La mesa elegida está ocupada en el servidor.'
+                        : 'La mesa se ocupó en el servidor durante el corte.'
+                ),
+                ops.find((op) => op.tipo === 'ABRIR_ORDEN'),
                 null
             );
         }
@@ -357,23 +404,60 @@ async function aplicarGrupoEn(grupo, lote, sesion, t, evaluado) {
             avisosDe.get(op.clave).push({ codigo: 'QUEDO_SALDO', total: Number(final.total) });
     }
 
+    return new Map(
+        ops.map((op) => [
+            op.clave,
+            {
+                orden_id: ctx.borrada || !ctx.orden ? (ordenId ?? null) : ctx.orden.id,
+                aplicada_con_hora: horas.get(op.clave),
+                estado: 'APLICADA',
+                avisos: avisosDe.get(op.clave),
+                resultado: { ids: resultados.get(op.clave) ?? {} }
+            }
+        ])
+    );
+}
+
+// `evaluado.jornadaId`: el día abierto con que se evaluó el grupo (null si no había). Lo usa
+// guardarConflictos para saber si el día cambió antes de guardar el conflicto.
+async function aplicarGrupoEn(grupo, t, evaluado) {
+    const jornada = await bloquearDia(t);
+    evaluado.jornadaId = jornada?.id ?? null;
+    // Si el administrador está reintentando esta orden, se lo espera: lo que llega se aplica después
+    await bloquearConflictos(grupo[0].ordenRef, t, t.LOCK.SHARE, { attributes: ['id'] });
+    const { orden, mesa, enOtraOrden } = await bloquearOrdenYMesa(grupo, t);
+
+    // Con los bloqueos tomados: si otra subida ya aplicó estas operaciones, se ven ahora
+    const guardadas = await operacionesGuardadas(grupo, t);
+    const nuevas = grupo.filter((op) => !guardadas.has(op.clave));
+    if (nuevas.length === 0) return;
+
+    const previa = await OperacionSinConexion.findOne({
+        where: { orden_ref: grupo[0].ordenRef, estado: 'CONFLICTO' },
+        transaction: t
+    });
+    if (previa) {
+        throw new ConflictoDeGrupo(
+            new Conflicto(
+                'ORDEN_EN_CONFLICTO',
+                'Una operación anterior de esta orden está en conflicto: espera la revisión del administrador.'
+            ),
+            null,
+            orden && !orden.deletedAt ? orden.id : null
+        );
+    }
+
+    const resultados = await evaluarOperaciones(nuevas, { jornada, orden, mesa, enOtraOrden, t });
     await OperacionSinConexion.bulkCreate(
-        nuevas.map((op) => ({
-            ...filaDe(op, lote),
-            orden_id: ctx.borrada || !ctx.orden ? (ordenId ?? null) : ctx.orden.id,
-            aplicada_con_hora: horas.get(op.clave),
-            estado: 'APLICADA',
-            avisos: avisosDe.get(op.clave),
-            resultado: { ids: resultados.get(op.clave) ?? {} }
-        })),
+        nuevas.map((op) => ({ ...filaDe(op), ...resultados.get(op.clave) })),
         { transaction: t }
     );
 }
 
-const filaDe = (op, lote) => ({
+const filaDe = (op) => ({
     clave: op.clave,
     huella: op.huella,
-    lote_id: lote.id,
+    lote_id: op.lote.id,
     posicion: op.posicion,
     tipo: op.tipo,
     orden_ref: op.ordenRef,
@@ -381,8 +465,22 @@ const filaDe = (op, lote) => ({
     datos: op.datos
 });
 
-// El grupo no se aplicó: todas sus operaciones nuevas quedan en conflicto. La que falló, con su motivo;
-// las otras, con ORDEN_EN_CONFLICTO. Si otra subida ya las guardó, no se pisan (ON CONFLICT DO NOTHING).
+// Cómo queda una operación de un grupo que no se aplicó: la que falló, con su motivo; las otras, con
+// ORDEN_EN_CONFLICTO
+function conflictoDe(op, { conflicto, op: fallida }) {
+    const propia = !fallida || op === fallida;
+    return {
+        estado: 'CONFLICTO',
+        motivo: propia ? conflicto.codigo : 'ORDEN_EN_CONFLICTO',
+        mensaje: propia
+            ? conflicto.message
+            : `No se aplicó: la operación ${fallida.posicion + 1} de esta orden quedó en conflicto (${conflicto.codigo}).`,
+        resultado: propia && Object.keys(conflicto.datos).length > 0 ? { datos: conflicto.datos } : null
+    };
+}
+
+// El grupo no se aplicó: todas sus operaciones nuevas quedan en conflicto (conflictoDe). Si otra subida ya
+// las guardó, no se pisan (ON CONFLICT DO NOTHING).
 //
 // El candado del cierre (#298): el día no se cierra con conflictos sin resolver. El grupo se evaluó con
 // el día bloqueado (FOR SHARE), pero esa transacción se deshizo; entre ella y esta, el día se pudo cerrar
@@ -390,41 +488,34 @@ const filaDe = (op, lote) => ({
 // FOR UPDATE, espera a que el conflicto quede guardado y entonces lo ve) y, si ya no es el mismo con que
 // se evaluó (se cerró, se reabrió o se abrió otro), se reintenta el grupo: con el día cerrado queda como
 // DIA_CERRADO, que es lo que pasó para el servidor (llegó después del cierre).
-async function guardarConflictos(grupo, lote, { conflicto, op: fallida, ordenId }, evaluado) {
+//
+// Lo mismo con ORDEN_EN_CONFLICTO: si en el medio el administrador reintentó la orden y se aplicó (#302), ya
+// no hay nada que esperar y el grupo se vuelve a evaluar.
+async function guardarConflictos(grupo, fallo, evaluado) {
     await sequelize.transaction(async (t) => {
-        const abierta = await Jornada.findOne({ where: { cerrada_en: null }, transaction: t, lock: t.LOCK.SHARE });
+        const abierta = await bloquearDia(t);
         if ((abierta?.id ?? null) !== evaluado.jornadaId) throw new Reintentar();
+        const enConflicto = await bloquearConflictos(grupo[0].ordenRef, t, t.LOCK.SHARE, { attributes: ['id'] });
+        if (fallo.conflicto.codigo === 'ORDEN_EN_CONFLICTO' && enConflicto.length === 0) throw new Reintentar();
         const guardadas = await operacionesGuardadas(grupo, t);
         const nuevas = grupo.filter((op) => !guardadas.has(op.clave));
         await OperacionSinConexion.bulkCreate(
-            nuevas.map((op) => {
-                const propia = !fallida || op === fallida;
-                return {
-                    ...filaDe(op, lote),
-                    orden_id: ordenId,
-                    estado: 'CONFLICTO',
-                    motivo: propia ? conflicto.codigo : 'ORDEN_EN_CONFLICTO',
-                    mensaje: propia
-                        ? conflicto.message
-                        : `No se aplicó: la operación ${fallida.posicion + 1} de esta orden quedó en conflicto (${conflicto.codigo}).`,
-                    resultado: propia && Object.keys(conflicto.datos).length > 0 ? { datos: conflicto.datos } : null
-                };
-            }),
+            nuevas.map((op) => ({ ...filaDe(op), orden_id: fallo.ordenId, ...conflictoDe(op, fallo) })),
             { transaction: t, ignoreDuplicates: true }
         );
     });
 }
 
-async function aplicarGrupo(grupo, lote, sesion) {
+async function aplicarGrupo(grupo) {
     for (let intento = 1; intento <= INTENTOS_POR_GRUPO; intento++) {
         const evaluado = { jornadaId: null };
         try {
-            await sequelize.transaction((t) => aplicarGrupoEn(grupo, lote, sesion, t, evaluado));
+            await sequelize.transaction((t) => aplicarGrupoEn(grupo, t, evaluado));
             return;
         } catch (error) {
             if (error instanceof ConflictoDeGrupo) {
                 try {
-                    await guardarConflictos(grupo, lote, error, evaluado);
+                    await guardarConflictos(grupo, error, evaluado);
                     return;
                 } catch (alGuardar) {
                     // El día cambió entre la evaluación y el guardado: se vuelve a evaluar el grupo
@@ -482,8 +573,9 @@ async function subirLote(cuerpo, subidoPor) {
     const { lote: guardado, repetido } = await registrarLote(lote, huella, sesion, subidoPor.id);
 
     // Grupos por orden, en el orden de su primera operación en la cola
-    const grupos = Map.groupBy(lote.operaciones, (op) => op.ordenRef);
-    for (const grupo of grupos.values()) await aplicarGrupo(grupo, guardado, sesion);
+    const operacionesDelLote = lote.operaciones.map((op) => ({ ...op, lote: guardado, sesion }));
+    const grupos = Map.groupBy(operacionesDelLote, (op) => op.ordenRef);
+    for (const grupo of grupos.values()) await aplicarGrupo(grupo);
 
     const filas = new Map(
         (
@@ -501,4 +593,17 @@ async function subirLote(cuerpo, subidoPor) {
     };
 }
 
-module.exports = { subirLote, MAX_OPERACIONES, MARGEN_HORA_MS };
+module.exports = {
+    subirLote,
+    MAX_OPERACIONES,
+    MARGEN_HORA_MS,
+    // Para reintentar una orden en conflicto (reintentoSinConexionService.js, #302)
+    INTENTOS_POR_GRUPO,
+    Reintentar,
+    ConflictoDeGrupo,
+    bloquearDia,
+    bloquearConflictos,
+    bloquearOrdenYMesa,
+    evaluarOperaciones,
+    conflictoDe
+};

@@ -32,6 +32,7 @@ const {
     Descuento,
     OrdenDescuento,
     Cobro,
+    OperacionSinConexion,
     sequelize
 } = require('../models');
 const {
@@ -278,7 +279,7 @@ function leerOperacion(op, posicion) {
 
 // ---------------------------------------------------------------------------------------------
 // Aplicación. `ctx` es el estado del grupo (una orden) dentro de su transacción:
-//   { t, sesion, orden, mesa, ocupaMesa, creadaEnGrupo, borrada, ids: Map(uuid → id), cierres: [] }
+//   { t, sesion, orden, mesa, ocupaMesa, creadaEnGrupo, enOtraOrden, abrir, borrada, ids: Map(uuid → id), cierres: [] }
 // Cada función recibe la operación, el contexto, la hora y la lista de avisos de esa operación, y
 // devuelve los ids que les tocaron a los UUID que creó ({ uuid: id }).
 // ---------------------------------------------------------------------------------------------
@@ -328,12 +329,41 @@ function avisoDePrecio(avisos, datos, enCatalogo) {
     avisos.push({ codigo: 'PRECIO_DISTINTO', ...datos, foto: aBs(datos.foto), catalogo: Number(enCatalogo) });
 }
 
+// La entrada de la caja en otra orden (#302). `personas` es el TOTAL de la orden (RN-24), no "+2": en una
+// orden que ya tiene entrada, cargarla cambiaría las personas que ya estaban, y no se sabe si son las mismas.
+// ⚠ Pendiente de definir con el dueño (P-53): mientras tanto no se suma ni se reemplaza, queda en conflicto.
+// El precio es el que la orden guardó al abrirse: si no es el que la caja le dijo al cliente, tampoco.
+async function comprobarEntradaEnOtraOrden(op, ctx) {
+    const { t } = ctx;
+    const previas = await OperacionSinConexion.findAll({
+        where: { orden_ref: op.ordenRef, tipo: ['ABRIR_ORDEN', 'ENTRADA'], estado: 'APLICADA' },
+        transaction: t
+    });
+    const laCargoLaCaja = ctx.entradaCargada || previas.some((p) => p.tipo === 'ENTRADA');
+    if (!laCargoLaCaja && (await lineaDeLaOrden({ tipo: 'entrada' }, ctx))) {
+        throw new Conflicto(
+            'ENTRADA_YA_CARGADA',
+            'La orden elegida ya tiene entradas cargadas: no se sabe si son las mismas personas. Aplíquelo en una mesa libre.'
+        );
+    }
+    const abrir = ctx.abrir ?? previas.find((p) => p.tipo === 'ABRIR_ORDEN');
+    if (abrir && abrir.datos.precio_entrada !== aCentavos(ctx.orden.precio_entrada)) {
+        throw new Conflicto(
+            'PRECIO_DE_ENTRADA_DISTINTO',
+            'La orden elegida cobra la entrada a otro precio que el de la caja. Aplíquelo en una mesa libre.'
+        );
+    }
+}
+
 const APLICAR = {
     // La orden se crea sin pedir que la mesa esté libre: la caja la vio libre en ese momento. Si al final
     // del grupo la orden quedó abierta, el orquestador ocupa la mesa o, si otro la ocupó, MESA_OCUPADA.
     // ⚠ Decisión a revisar: no marca sola la llegada de una reserva (la llegada automática usa la hora del
     // servidor); el cajero la marca al volver.
+    // La mesa (`ctx.mesa`) es la de la caja o la que eligió el administrador al reintentar (#302). Si
+    // eligió otra orden, no se abre ninguna: lo que sigue se aplica en esa.
     async ABRIR_ORDEN(op, ctx, hora, avisos) {
+        if (ctx.enOtraOrden) return { [op.orden]: (await ordenAbierta(ctx)).id };
         const { mesa } = ctx;
         if (!mesa || mesa.deletedAt) throw new Conflicto('MESA_NO_EXISTE', 'La mesa ya no existe en el servidor.');
         if (!mesa.activo) avisos.push({ codigo: 'MESA_DESACTIVADA', mesa_id: mesa.id });
@@ -469,7 +499,11 @@ const APLICAR = {
 
     async ENTRADA(op, ctx, hora) {
         const orden = await ordenAbierta(ctx);
+        if (ctx.enOtraOrden && orden.modo_juegos === entradaService.MODOS.ENTRADA) {
+            await comprobarEntradaEnOtraOrden(op, ctx);
+        }
         await entradaService.cargarPersonasEnOrden(orden, op.datos.personas, ctx.t, { hora });
+        ctx.entradaCargada = true;
         return {};
     },
 
@@ -580,6 +614,15 @@ const APLICAR = {
         const orden = await ordenAbierta(ctx);
         const { t } = ctx;
         const { descuento: clave, motivo, porcentaje, monto } = op.datos;
+        // En otra orden (#302), un porcentaje de toda la cuenta descontaría también lo que esa orden ya tenía:
+        // más de lo que se le dijo al cliente. Un monto o el descuento de un ítem valen lo mismo en las dos.
+        if (ctx.enOtraOrden && !op.datos.item && porcentaje > 0) {
+            throw new Conflicto(
+                'DESCUENTO_EN_OTRA_ORDEN',
+                `El descuento de ${porcentaje} % es de toda la cuenta de la caja: en otra orden descontaría también ` +
+                    'lo que esa orden ya tenía. Aplíquelo en una mesa libre.'
+            );
+        }
         claveUsada(await Descuento.count({ where: { clave }, paranoid: false, transaction: t }), 'del descuento');
         let item = null;
         if (op.datos.item) {
@@ -675,6 +718,13 @@ const APLICAR = {
     async LIBERAR_MESA(op, ctx) {
         const orden = await ordenAbierta(ctx);
         const { t } = ctx;
+        // La caja liberó SU orden, no la que eligió el administrador (#302), que es de otras personas
+        if (ctx.enOtraOrden) {
+            throw new Conflicto(
+                'LIBERAR_OTRA_ORDEN',
+                'La caja liberó la mesa de su orden: no se libera otra orden. Reintente sin elegir otra orden.'
+            );
+        }
         const lineas =
             (await ContenedorProducto.count({ where: { orden_id: orden.id }, transaction: t })) +
             (await ContenedorJuego.count({ where: { orden_id: orden.id }, transaction: t }));

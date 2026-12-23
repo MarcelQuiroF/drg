@@ -1,7 +1,7 @@
 # Modelo de datos de DRG – Mesa Dragón
 
-> **23/12/2026 · Versión 0.17** · Issues #11, #22, #28, #30, #32, #34, #39, #40, #230, #231, #248, #249, #250, #274, #275, #282, #288, #298 y #322.
-> Describe la base **tal como la dejan las migraciones de `main`** (65 migraciones, de noviembre de 2025 a diciembre de 2026). No sale de los modelos de Sequelize porque en varios puntos no coinciden con la base real (ver la sección 5).
+> **23/12/2026 · Versión 0.18** · Issues #11, #22, #28, #30, #32, #34, #39, #40, #230, #231, #248, #249, #250, #274, #275, #282, #288, #298, #302 y #322.
+> Describe la base **tal como la dejan las migraciones de `main`** (66 migraciones, de noviembre de 2025 a diciembre de 2026). No sale de los modelos de Sequelize porque en varios puntos no coinciden con la base real (ver la sección 5).
 
 ## Cómo se obtuvo
 
@@ -98,6 +98,9 @@ erDiagram
     lote_sin_conexion ||--o{ operacion_sin_conexion : "lote_id"
     orden |o--o{ operacion_sin_conexion : "orden_id"
     empleado |o--o{ operacion_sin_conexion : "resuelta_por"
+    empleado |o--o{ operacion_sin_conexion : "reintentada_por"
+    orden |o--o{ operacion_sin_conexion : "destino_orden_id"
+    mesa |o--o{ operacion_sin_conexion : "destino_mesa_id"
     asistencia {
         int id PK
         int empleado_id FK
@@ -318,6 +321,10 @@ erDiagram
         int resuelta_por FK "NULL"
         timestamptz resuelta_en "NULL"
         varchar nota_resolucion "NULL"
+        int reintentada_por FK "NULL"
+        timestamptz reintentada_en "NULL"
+        int destino_orden_id FK "NULL"
+        int destino_mesa_id FK "NULL"
     }
     juego {
         int id PK
@@ -477,7 +484,7 @@ Lo que la caja hizo sin internet y subió después por `POST /sin-conexion/lotes
 | Tabla | Para qué | Notas |
 |-------|----------|-------|
 | `lote_sin_conexion` | Cada subida de la cola | `clave` UUID **única** (`lote_sin_conexion_clave_unica`): la genera la caja; el mismo lote otra vez responde "repetido". `huella`: SHA-256 del contenido (misma clave con otra huella = 409 `CLAVE_USADA`). `dispositivo` (texto libre de la caja), `jornada_id` (el día de la foto; FK `RESTRICT`), `foto_en` (hora del servidor en la foto, para el aviso `CAMBIO_DURANTE_EL_CORTE`), `sesion_empleado_id` (quién tenía la sesión en la caja durante el corte: a su nombre queda lo hecho, ⚠ P-51) y `subido_por` (quién subió; FK a `empleado`, `RESTRICT`). Solo `createdAt`: no se edita |
-| `operacion_sin_conexion` | Cada operación de la cola. Es a la vez la idempotencia, el registro de lo hecho sin internet y la lista de conflictos (ADR-016, decisión 18) | `clave` UUID **única** (`operacion_sin_conexion_clave_unica`) y `huella`. `lote_id` (el lote que la trajo primero) y `posicion` (su lugar en la cola de ese lote). `tipo`: `ABRIR_ORDEN`, `PEDIR`, `PRESTAR_JUEGO`, `ENTRADA`, `QUITAR`, `IMPRIMIR`, `DESCONTAR`, `QUITAR_DESCUENTO`, `COBRAR`, `CERRAR_SIN_PAGO` o `LIBERAR_MESA` (`CHECK operacion_sin_conexion_tipo_valido`). `orden_ref`: la orden como la nombró la caja (id del servidor o UUID de una orden abierta sin internet; índice); `orden_id`: la orden del servidor, cuando existe (FK `RESTRICT`, índice parcial). `ocurrio_en` (la hora que dice la caja) y `aplicada_con_hora` (la que se usó, acotada al día). `datos` (JSONB, tal como llegaron, ya validados). `estado`: `APLICADA`, `CONFLICTO` o `DESCARTADA` (`CHECK operacion_sin_conexion_estado_valido`); un conflicto lleva `motivo` (`CHECK operacion_sin_conexion_conflicto_con_motivo`) y `mensaje`. `avisos` (JSONB, lista: `PRECIO_DISTINTO`, `HORA_CORREGIDA`, `QUEDO_SALDO`...). `resultado` (JSONB): `{ ids: { uuid: id } }` con el id que le tocó a cada UUID creado, o los datos del conflicto. `resuelta_por`, `resuelta_en` y `nota_resolucion`: los completa la revisión (#298, `POST /sin-conexion/revision/resolver`) con quién, cuándo y la nota: un `CONFLICTO` pasa a `DESCARTADA` (no se aplica; lo que haga falta se hace en la caja de siempre y la nota lo dice) y una `APLICADA` con avisos sigue `APLICADA`, marcada como revisada. Un `CONFLICTO` de un lote de la jornada abierta no deja cerrar el día (`409 CONFLICTOS_SIN_RESOLVER`). Índice parcial `operacion_sin_conexion_conflictos` (`WHERE estado = 'CONFLICTO'`). Lo creado sin internet guarda su UUID como `clave` de su propia fila (`orden`, `contenedor_juego`, `descuento`, `cobro`, `pedido`): así una operación de un lote siguiente lo encuentra |
+| `operacion_sin_conexion` | Cada operación de la cola. Es a la vez la idempotencia, el registro de lo hecho sin internet y la lista de conflictos (ADR-016, decisión 18) | `clave` UUID **única** (`operacion_sin_conexion_clave_unica`) y `huella`. `lote_id` (el lote que la trajo primero) y `posicion` (su lugar en la cola de ese lote). `tipo`: `ABRIR_ORDEN`, `PEDIR`, `PRESTAR_JUEGO`, `ENTRADA`, `QUITAR`, `IMPRIMIR`, `DESCONTAR`, `QUITAR_DESCUENTO`, `COBRAR`, `CERRAR_SIN_PAGO` o `LIBERAR_MESA` (`CHECK operacion_sin_conexion_tipo_valido`). `orden_ref`: la orden como la nombró la caja (id del servidor o UUID de una orden abierta sin internet; índice); `orden_id`: la orden del servidor, cuando existe (FK `RESTRICT`, índice parcial). `ocurrio_en` (la hora que dice la caja) y `aplicada_con_hora` (la que se usó, acotada al día). `datos` (JSONB, tal como llegaron, ya validados). `estado`: `APLICADA`, `CONFLICTO` o `DESCARTADA` (`CHECK operacion_sin_conexion_estado_valido`); un conflicto lleva `motivo` (`CHECK operacion_sin_conexion_conflicto_con_motivo`) y `mensaje`. `avisos` (JSONB, lista: `PRECIO_DISTINTO`, `HORA_CORREGIDA`, `QUEDO_SALDO`...). `resultado` (JSONB): `{ ids: { uuid: id } }` con el id que le tocó a cada UUID creado, o los datos del conflicto. `resuelta_por`, `resuelta_en` y `nota_resolucion`: los completa la revisión (#298, `POST /sin-conexion/revision/resolver`) con quién, cuándo y la nota: un `CONFLICTO` pasa a `DESCARTADA` (no se aplica; lo que haga falta se hace en la caja de siempre y la nota lo dice) y una `APLICADA` con avisos sigue `APLICADA`, marcada como revisada. `reintentada_por` y `reintentada_en` (#302, migración `20261223110000-agregar-reintento-a-operacion-sin-conexion`): quién reintentó la orden y cuándo, el último reintento, haya funcionado o no (`CHECK operacion_sin_conexion_reintento_con_autor`: las dos o ninguna); si funcionó, la operación pasa a `APLICADA` y conserva el `motivo` del conflicto que tuvo. `destino_orden_id` o `destino_mesa_id` (FK `RESTRICT`; `CHECK operacion_sin_conexion_un_destino`: a lo más una, y solo con reintento): dónde eligió aplicarla el administrador, sin tocar `datos`; `NULL` si fue donde decía la caja. En `ABRIR_ORDEN` aplicada en otra orden, `orden_id` es esa orden: así lo que la caja suba después con el UUID de la suya la encuentra. Un `CONFLICTO` de un lote de la jornada abierta no deja cerrar el día (`409 CONFLICTOS_SIN_RESOLVER`). Índice parcial `operacion_sin_conexion_conflictos` (`WHERE estado = 'CONFLICTO'`). Lo creado sin internet guarda su UUID como `clave` de su propia fila (`orden`, `contenedor_juego`, `descuento`, `cobro`, `pedido`): así una operación de un lote siguiente lo encuentra |
 
 ### Personal
 
@@ -587,3 +594,4 @@ Siguen sin lista de valores en la base `asistencia.estado`, `contenedor_transacc
 | 0.15 | 17/12/2026 | #288 (ADR-016): tablas `lote_sin_conexion` y `operacion_sin_conexion` para subir lo hecho sin internet (migración `20261217130000-crear-lotes-sin-conexion`) |
 | 0.16 | 17/12/2026 | #298 (ADR-016): cómo la revisión usa `resuelta_por`, `resuelta_en` y `nota_resolucion` de `operacion_sin_conexion`, y el candado del cierre con conflictos (sin migración) |
 | 0.17 | 23/12/2026 | #322 (ADR-016): `cantidad_cambiada_en` en `contenedor_producto` y `contenedor_juego`, para que el aviso `CAMBIO_DURANTE_EL_CORTE` vea las unidades sumadas a una línea que ya estaba (migración `20261223100000-agregar-hora-del-cambio-de-cantidad`) |
+| 0.18 | 23/12/2026 | #302 (ADR-016): `reintentada_por`, `reintentada_en`, `destino_orden_id` y `destino_mesa_id` en `operacion_sin_conexion`, para reintentar una orden en conflicto o aplicarla en otra mesa u orden (migración `20261223110000-agregar-reintento-a-operacion-sin-conexion`) |

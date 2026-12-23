@@ -1,6 +1,6 @@
 # Prueba de corte de internet
 
-> Versión 0.1 · 22/12/2026 · Issue #321 · [ADR-016](../03_diseno/adr/016-modo-sin-internet.md) · RNF-11
+> Versión 0.2 · 23/12/2026 · Issues #321 y #302 · [ADR-016](../03_diseno/adr/016-modo-sin-internet.md) · RNF-11
 
 Recorre un corte completo: la caja trabaja sin internet, vuelve la conexión, sube lo hecho y se cierra el día. Las pruebas automáticas cubren la ruta de lotes y las cuentas; esta mira que las piezas funcionen juntas en un navegador y que el dinero del cierre sea el de la caja. **Se repite antes de cada entrega** y cuando cambien las reglas de tomar órdenes, cobrar o descontar.
 
@@ -26,7 +26,7 @@ Recorre un corte completo: la caja trabaja sin internet, vuelve la conexión, su
 | 8 | Esperar a que venza la sesión y reconectar | Pide iniciar sesión; la cola no se pierde |
 | 9 | Iniciar sesión y cortar mientras sube, de modo que la respuesta no llegue; reconectar | Sube todo **una sola vez** |
 | 10 | Intentar cerrar el día | No deja: hay conflictos (mesa C ocupada) |
-| 11 | Administración → Sin internet: cargar en la orden de la mesa C lo servido y marcar lo resuelto | No queda nada pendiente |
+| 11 | Administración → Sin internet: aplicar lo de la mesa C en la orden abierta de esa mesa y marcar los avisos revisados | Lo de la caja entra en líneas nuevas, como entregado, y no queda nada pendiente |
 | 12 | Cobrar las órdenes abiertas y cerrar el día | El resumen coincide con la suma de lo cobrado, por efectivo y por QR |
 
 ## 3. Resultado del 22/12/2026
@@ -44,7 +44,7 @@ Se hizo con `main` en `5da01a7`, Node 26, PostgreSQL 16 y Chromium automatizado 
 | Qué | Dónde queda |
 |-----|-------------|
 | Si otro equipo suma unidades a un producto que la orden ya tenía, no queda el aviso `CAMBIO_DURANTE_EL_CORTE` | #322: corregido el 23/12/2026, con sus pruebas en `sinConexionLotes.test.js` |
-| Lo que está en conflicto por `MESA_OCUPADA` se vuelve a cargar a mano y cocina lo ve como pendiente, aunque ya se sirvió con la comanda en papel: hay que avisarle | #302 (aplicar desde la revisión) |
+| Lo que está en conflicto por `MESA_OCUPADA` se vuelve a cargar a mano y cocina lo ve como pendiente, aunque ya se sirvió con la comanda en papel: hay que avisarle | #302: hecho el 23/12/2026. Al aplicarlo desde la revisión entra como entregado (paso 11, cambiado después de esta corrida) |
 | El aviso de la barra cuenta operaciones ("3 en conflicto"), no órdenes (era una) | Observación, sin issue |
 | Con el aviso de conflictos y el de almacenamiento a la vez, la barra tapa el botón de salir hasta pulsar **Entendido** (1280 × 900) | Observación, sin issue |
 | Al recargar sin internet, la pantalla de siempre queda vacía ("Cargando…") detrás de la barra: se trabaja desde **Trabajar sin internet** | Observación, sin issue |

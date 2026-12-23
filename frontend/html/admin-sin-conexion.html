@@ -1,7 +1,8 @@
 <!-- Revisión del modo sin internet (#298, ADR-016 decisiones 11, 15 y 16): lo que la caja subió al
-     volver internet y no se pudo aplicar (conflictos) o se aplicó con avisos. El administrador corrige en
-     la caja de siempre lo que haga falta y lo marca como resuelto con una nota. Con conflictos del día
-     abierto, el día no se cierra. -->
+     volver internet y no se pudo aplicar (conflictos) o se aplicó con avisos. El administrador reintenta la
+     orden después de arreglar la causa, o la aplica en otra mesa u orden (#302); o corrige en la caja de
+     siempre lo que haga falta y lo marca como resuelto con una nota. Con conflictos del día abierto, el
+     día no se cierra. -->
 <header class="main-header">
     <h1>Sin internet: revisión</h1>
     <button type="button" id="marcar-caja">Marcar este navegador como caja</button>
@@ -20,10 +21,13 @@
 
     <p class="resumen-sin-conexion" id="sin-conexion-resumen"></p>
     <p class="ayuda-sin-conexion" id="sin-conexion-ayuda">
-        Resolver no aplica nada en el sistema: primero corrija en la caja lo que haga falta (cobrar, quitar,
-        descontar, abrir la orden en otra mesa) y después escriba en la nota qué se hizo.
+        <strong>Reintentar</strong> vuelve a aplicar todo lo que la caja registró en esa orden: primero arregle la
+        causa (por ejemplo, reabra el día). <strong>Resolver sin aplicar</strong> no carga nada en el sistema:
+        primero corrija en la caja lo que haga falta (cobrar, quitar, descontar) y después escriba en la nota
+        qué se hizo.
     </p>
-    <p class="error-sin-conexion" id="sin-conexion-error" hidden></p>
+    <p class="hecho-sin-conexion" id="sin-conexion-hecho" role="status" hidden></p>
+    <p class="error-sin-conexion" id="sin-conexion-error" role="alert" hidden></p>
 
     <div id="sin-conexion-lista" class="lista-sin-conexion"></div>
 </div>

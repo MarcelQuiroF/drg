@@ -5,6 +5,10 @@ import {
     idsPendientes,
     armarResolucion,
     tituloDeOrden,
+    opcionesDeDestino,
+    armarReintento,
+    mensajeDeReintento,
+    textoDeReintento,
     bsDeCentavos,
     fechaCorta
 } from '../js/modules/adminSinConexion.js';
@@ -94,4 +98,55 @@ test('el título dice qué orden y qué mesa', () => {
         tituloDeOrden({ ...grupo, orden: '999', orden_id: null, mesa: null }),
         'Orden #999 (no está en el servidor) · mesa sin dato'
     );
+});
+
+test('#302: primero la orden abierta de esa mesa, después las mesas libres y las otras órdenes', () => {
+    const destinos = {
+        ordenes: [
+            { id: 118, total: 15, mesa: { id: 1, nombre: 'Mesa 1' } },
+            { id: 120, total: 20.5, mesa: { id: 3, nombre: 'Mesa 3' } }
+        ],
+        mesas: [{ id: 8, nombre: 'Mesa 8', piso: 'Planta baja' }]
+    };
+    assert.deepEqual(
+        opcionesDeDestino(grupo, destinos).map((g) => g.opciones),
+        [
+            [{ valor: 'orden:120', texto: 'Orden #120 · Mesa 3 · Bs 20.50' }],
+            [{ valor: 'mesa:8', texto: 'Mesa 8 · Planta baja' }],
+            [{ valor: 'orden:118', texto: 'Orden #118 · Mesa 1 · Bs 15.00' }]
+        ]
+    );
+    assert.deepEqual(opcionesDeDestino(grupo, null), []);
+});
+
+test('#302: el reintento lleva la orden como la nombró la caja y, si se eligió, el destino', () => {
+    assert.deepEqual(armarReintento(grupo), { orden: 'c9' });
+    assert.deepEqual(armarReintento(grupo, 'mesa:8'), { orden: 'c9', destino: { mesa_id: 8 } });
+    assert.deepEqual(armarReintento(grupo, 'orden:120'), { orden: 'c9', destino: { orden_id: 120 } });
+    // Apretó "Aplicar en otra mesa u orden" sin elegir: no se reintenta donde decía la caja sin querer
+    assert.throws(() => armarReintento(grupo, ''), /Elija/);
+});
+
+test('#302: dice si se aplicó o si sigue en conflicto, y qué queda por revisar', () => {
+    const aplicada = { estado: 'APLICADA', orden_id: 120, operaciones: 3, avisos: 0 };
+    assert.equal(mensajeDeReintento(aplicada), 'Se aplicó lo de la caja en la orden #120 (3 operaciones).');
+    assert.match(mensajeDeReintento({ ...aplicada, avisos: 1 }), /Queda por revisar: 1 operación con avisos\.$/);
+    assert.equal(
+        mensajeDeReintento({ estado: 'CONFLICTO', motivo: 'DIA_CERRADO', mensaje: 'El día se cerró.' }),
+        'No se aplicó nada, sigue en conflicto (DIA_CERRADO): El día se cerró.'
+    );
+});
+
+test('#302: queda a la vista quién reintentó y qué eligió', () => {
+    const op = {
+        estado: 'APLICADA',
+        reintentada_en: '2026-12-23T18:30:00Z',
+        reintentada_por: { id: 1, nombre: 'Ana' },
+        destino: { orden_id: 120, mesa: { id: 3, nombre: 'Mesa 3' } }
+    };
+    assert.match(textoDeReintento(op), /^Se aplicó al reintentar en la orden #120 \(Mesa 3\): Ana, 23\/12.*14:30$/);
+    const enMesa = { ...op, estado: 'CONFLICTO', destino: { orden_id: null, mesa: { id: 8, nombre: 'Mesa 8' } } };
+    assert.match(textoDeReintento(enMesa), /^Se intentó aplicar en otra mesa \(Mesa 8\)/);
+    assert.match(textoDeReintento({ ...op, destino: null }), /^Se aplicó al reintentar: Ana/);
+    assert.equal(textoDeReintento({ ...op, reintentada_en: null }), '');
 });

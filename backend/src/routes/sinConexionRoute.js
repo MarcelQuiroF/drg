@@ -14,5 +14,12 @@ router.post(
     requierePermiso('sin_conexion.resolver'),
     sinConexionController.resolver
 );
+// #302: volver a aplicar una orden en conflicto, donde decía la caja o en otra orden o mesa
+router.post(
+    '/revision/reintentar',
+    authenticate,
+    requierePermiso('sin_conexion.resolver'),
+    sinConexionController.reintentar
+);
 
 module.exports = router;
