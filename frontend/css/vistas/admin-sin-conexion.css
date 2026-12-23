@@ -38,6 +38,11 @@
     font-weight: 600;
 }
 
+.hecho-sin-conexion {
+    color: var(--color-exito);
+    font-weight: 600;
+}
+
 .lista-sin-conexion {
     display: grid;
     gap: 16px;
@@ -103,7 +108,8 @@
     font-weight: 600;
 }
 
-.form-resolver {
+.form-resolver,
+.form-reintentar {
     display: flex;
     flex-wrap: wrap;
     align-items: flex-end;
@@ -119,6 +125,27 @@
     border-radius: 8px;
     font-size: 0.95rem;
     font-family: inherit;
+}
+
+.form-reintentar label {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.form-reintentar select {
+    max-width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    font-size: 0.95rem;
+}
+
+.form-reintentar .ayuda-sin-conexion {
+    flex-basis: 100%;
+    margin: 0;
 }
 
 .resolucion-sin-conexion {
