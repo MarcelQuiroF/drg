@@ -287,7 +287,7 @@ sudo ss -ltnp | grep 3000           # Node escucha en todas las interfaces: por 
 >
 > **Sobre `catalogo:cargar` (#217):** carga los 250 juegos y los 29 productos de la landing desde `backend/datos/catalogo-inicial/`. Va **después** de `db:preparar` (necesita las tablas) y de `admin:crear`, y se corre **una sola vez**: no duplica ni pisa nada si se repite, pero compara por nombre, así que un juego que el admin renombró se volvería a agregar con el nombre original. Los juegos quedan sin tamaño y el POS no los presta hasta que el admin les asigne uno. ⚠ Los precios del menú, la zona de cada categoría y el tamaño de cada juego son valores de prueba, pendientes de definir con el dueño (P-36 a P-38). Las fotos se sirven desde `landing/public/juegos/` del mismo clon, en `/juegos/`.
 >
-> ⚠ **Pendiente (se descubrió en #188):** el seed también cargaba la configuración de reservas (`configuracion`) y la tabla de descuentos por atraso, que no vienen de ninguna migración. Sin seed, el servidor arranca sin esas filas (el código usa 20 y 30 minutos por defecto, pero el panel no puede editar claves que no existen) y sin pisos ni mesas. Falta una forma de cargar esos datos base reales (#197); el catálogo ya lo carga `catalogo:cargar`.
+> ⚠ **Pendiente (se descubrió en #188):** el seed también cargaba la configuración de reservas (`configuracion`) y la tabla de descuentos por atraso. Las dos las cargan ahora las migraciones (#230 y #335). Sin seed, el servidor arranca sin pisos ni mesas. Falta una forma de cargar esos datos base reales (#197); el catálogo ya lo carga `catalogo:cargar`.
 
 ### 5.2 Entrar por un túnel SSH y cargar los datos reales
 

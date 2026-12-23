@@ -51,8 +51,14 @@
     margin-bottom: 20px;
 }
 
-#btn-confirmar-llegadas {
+#btn-confirmar-llegadas,
+.acciones-turno button {
     width: auto;
+}
+
+.acciones-turno {
+    display: flex;
+    gap: 8px;
 }
 
 .table-container {
@@ -123,45 +129,6 @@
 .asistencia-detalles p {
     margin: 8px 0;
     font-size: 1.1rem;
-}
-
-#modal-asistencia {
-    position: fixed;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    z-index: 9999;
-}
-
-#modal-asistencia {
-    position: fixed;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    z-index: 9999;
-    width: 95%;
-    max-width: 500px;
-    padding: 20px;
-
-    background-color: var(--color-surface, var(--blanco));
-    border-radius: 12px;
-    box-shadow: 0 10px 30px var(--negro-a30);
-    transition: all 0.3s ease;
-}
-
-#modal-asistencia .modal-header {
-    background-color: var(--color-primario);
-    color: var(--blanco);
-    margin: -20px -20px 20px -20px;
-    padding: 15px 20px;
-    border-radius: 10px 10px 0 0;
-}
-
-#modal-asistencia .modal-header h3 {
-    margin: 0;
-    font-size: 1.2rem;
-    font-weight: 600;
-    color: var(--blanco);
 }
 
 .asistencia-detalles {
@@ -267,19 +234,6 @@ body.dark-mode .turnos-table tr:hover {
 
 .estado-asistencia-permiso {
     color: var(--ambar);
-}
-
-.form-grid-nota {
-    grid-column: 1 / -1;
-    margin: 0;
-}
-
-.form-actions-completa {
-    grid-column: 1 / -1;
-    display: flex;
-    justify-content: flex-end;
-    gap: 10px;
-    margin-top: 20px;
 }
 
 .form-actions-modal {

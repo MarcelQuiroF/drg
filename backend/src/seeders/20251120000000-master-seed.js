@@ -119,10 +119,13 @@ const HORARIOS = [
 // RN-01: descuento sobre el pago diario desde que se cruza cada umbral.
 // cantidad_tiempo es el atraso mínimo desde el que se aplica (inclusive):
 // desde 10 min −10 %, desde 20 min −20 % y más de 25 min no se paga el día.
-const DESCUENTOS_ATRASO = [
-    { cantidad_tiempo: '00:10:00', descuento_porcentual: 10 },
-    { cantidad_tiempo: '00:20:00', descuento_porcentual: 20 },
-    { cantidad_tiempo: '00:25:01', descuento_porcentual: 100 }
+// Una falta descuenta el día y un permiso no descuenta (#335).
+const DESCUENTOS_ASISTENCIA = [
+    { motivo: 'ATRASO', cantidad_tiempo: '00:10:00', descuento_porcentual: 10 },
+    { motivo: 'ATRASO', cantidad_tiempo: '00:20:00', descuento_porcentual: 20 },
+    { motivo: 'ATRASO', cantidad_tiempo: '00:25:01', descuento_porcentual: 100 },
+    { motivo: 'FALTA', cantidad_tiempo: null, descuento_porcentual: 100 },
+    { motivo: 'PERMISO', cantidad_tiempo: null, descuento_porcentual: 0 }
 ];
 
 // Desde #230 el valor es texto y cada clave tiene su tipo (config/configuracion.js)
@@ -314,11 +317,11 @@ module.exports = {
                 transaction
             );
 
-            await insertar(
-                queryInterface,
+            // La migración 20261223130000 ya los carga (#335): el seed no pisa lo que haya
+            await queryInterface.bulkInsert(
                 'descuento_atraso',
-                DESCUENTOS_ATRASO.map((d) => ({ ...d, descuento: 0 })),
-                transaction
+                DESCUENTOS_ASISTENCIA.map((d) => ({ ...d, ...fechas() })),
+                { transaction, ignoreDuplicates: true }
             );
             await queryInterface.bulkInsert(
                 'configuracion',
@@ -351,13 +354,7 @@ module.exports = {
                 { clave: { [Op.in]: CONFIGURACION.map((c) => c.clave) } },
                 opciones
             );
-            await queryInterface.bulkDelete(
-                'descuento_atraso',
-                {
-                    cantidad_tiempo: { [Op.in]: DESCUENTOS_ATRASO.map((d) => d.cantidad_tiempo) }
-                },
-                opciones
-            );
+            // Los descuentos de asistencia no se tocan: los carga una migración y sin ellos no se registra (#335)
 
             const [productos] = await queryInterface.sequelize.query(
                 'SELECT id FROM producto WHERE nombre IN (:nombres)',

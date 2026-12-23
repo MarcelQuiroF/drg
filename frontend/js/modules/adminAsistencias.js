@@ -1,6 +1,6 @@
 import { authFetch } from '../api.js';
 import { fechaLocalISO, mostrarNotificacion } from '../utils.js';
-import { calcularSueldoNeto, lineasDescuento } from '../sueldoNeto.js';
+import { calcularSueldoNeto, lineasDescuento, textoDescuento } from '../sueldoNeto.js';
 
 function elemento(tipo, texto) {
     const nodo = document.createElement(tipo);
@@ -33,7 +33,10 @@ function abrirNeto(empleado, mes) {
     }
 
     for (const linea of lineas) {
-        const etiqueta = elemento('label', descripcion(linea) + ' · ' + linea.porcentaje + ' % ');
+        const etiqueta = elemento(
+            'label',
+            descripcion(linea) + ' · ' + (textoDescuento(linea.porcentaje, linea.monto) || 'sin descuento') + ' '
+        );
         const casilla = document.createElement('input');
         casilla.type = 'checkbox';
         casilla.checked = linea.aceptado;
@@ -76,10 +79,11 @@ async function cambiarDescuento(asistencia, recargar) {
 }
 
 function renglon(asistencia, recargar) {
-    const { descuento_original: original, descuento_quitado: quitado } = asistencia;
-    const texto = descripcion(asistencia) + ' · ' + (quitado ? original + ' % quitado' : original + ' %');
+    const { descuento_quitado: quitado } = asistencia;
+    const original = textoDescuento(asistencia.descuento_original, asistencia.monto_original);
+    const texto = descripcion(asistencia) + ' · ' + (original || 'sin descuento') + (quitado ? ' quitado' : '');
     const nodo = elemento('p', texto + ' ');
-    if (original > 0) {
+    if (original) {
         const boton = elemento('button', quitado ? 'Restaurar descuento' : 'Quitar descuento');
         boton.type = 'button';
         boton.onclick = () => {
@@ -91,13 +95,18 @@ function renglon(asistencia, recargar) {
     return nodo;
 }
 
+// Los porcentajes y los montos no se pueden sumar entre sí: se muestran los dos
+function acumulado({ porcentaje_acumulado: porcentaje, monto_acumulado: monto }) {
+    return porcentaje + ' %' + (monto ? ' y ' + textoDescuento(0, monto) : '');
+}
+
 function ficha(empleado, mes, recargar) {
     const ficha = document.createElement('article');
     const boton = elemento('button', 'Sueldo neto');
     boton.onclick = () => abrirNeto(empleado, mes);
     ficha.append(
         elemento('h3', empleado.nombre),
-        elemento('strong', 'Atrasos acumulados · ' + empleado.porcentaje_acumulado + ' %'),
+        elemento('strong', 'Atrasos acumulados · ' + acumulado(empleado)),
         boton
     );
     if (empleado.sin_confirmar) {
@@ -105,9 +114,11 @@ function ficha(empleado, mes, recargar) {
         aviso.className = 'aviso-sin-confirmar';
         ficha.append(aviso);
     }
-    const porRevisar = empleado.asistencias.filter((a) => a.minutos || a.descuento_original || !a.aprobado);
+    const porRevisar = empleado.asistencias.filter(
+        (a) => a.minutos || a.descuento_original || a.monto_original || a.estado !== 'PRESENTE' || !a.aprobado
+    );
     for (const a of porRevisar) ficha.append(renglon(a, recargar));
-    if (!porRevisar.length) ficha.append(elemento('p', 'Sin atrasos ni faltas este mes.'));
+    if (!porRevisar.length) ficha.append(elemento('p', 'Sin atrasos, faltas ni permisos este mes.'));
     return ficha;
 }
 

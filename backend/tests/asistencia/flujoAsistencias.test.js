@@ -246,20 +246,19 @@ describe('RF-44 · quitar un descuento', () => {
         });
     });
 
-    test.each(['FALTA', 'PERMISO'])(
-        'un registro de %s lleva descuento (⚠ 100 %%, prueba) y se quita',
-        async (estado) => {
-            const registro = await llegada({ estado, aprobado: true });
-            const antes = await enElReporte(registro);
-            expect(antes.asistencia).toMatchObject({ descuento_porcentual: 100, minutos: 0 });
-            expect(antes.empleado.porcentaje_acumulado).toBe(0); // el acumulado es de atrasos
-            await cambiar(admin, registro.id, true).expect(200);
-            expect((await enElReporte(registro)).asistencia).toMatchObject({
-                descuento_porcentual: 0,
-                descuento_original: 100
-            });
-        }
-    );
+    test('una falta descuenta el día y se quita; un permiso no tiene descuento que quitar (#335)', async () => {
+        const { id } = await DescuentoAtraso.findOne({ where: { motivo: 'FALTA' }, rejectOnEmpty: true });
+        const falta = await llegada({ estado: 'FALTA', aprobado: true, descuento_id: id });
+        const antes = await enElReporte(falta);
+        expect(antes.asistencia).toMatchObject({ descuento_porcentual: 100, minutos: 0 });
+        expect(antes.empleado.porcentaje_acumulado).toBe(0); // el acumulado es de atrasos
+        await cambiar(admin, falta.id, true).expect(200);
+        expect((await enElReporte(falta)).asistencia).toMatchObject({
+            descuento_porcentual: 0,
+            descuento_original: 100
+        });
+        await cambiar(admin, (await llegada({ estado: 'PERMISO' })).id, true).expect(409);
+    });
 
     test('sin descuento, 409; sin decir quitado o con un id malo, 400; si no existe o está anulada, 404', async () => {
         const puntual = await llegada();

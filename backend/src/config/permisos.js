@@ -41,6 +41,8 @@ const CATALOGO = Object.freeze({
     // #230 (ADR-014): no está en ningún rol, solo el ADMIN
     'configuracion.cobro':
         'Cambiar cómo se cobran los juegos y el precio de la entrada, y ver el historial de la configuración',
+    // #335: solo el ADMIN, porque cambia lo que se le paga a cada empleado
+    'configuracion.asistencias': 'Cambiar cuánto descuentan los atrasos, las faltas y los permisos',
     'importacion.usar': 'Importar desde Excel y descargar las plantillas',
     'dia.ver': 'Saber si el día está abierto, sin montos ni quién lo abrió',
     'dia.abrir_cerrar': 'Ver el estado del día, abrirlo y cerrarlo (con CI y contraseña)',

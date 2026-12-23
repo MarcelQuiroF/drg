@@ -18,7 +18,7 @@ let porPorcentaje;
 
 beforeAll(async () => {
     cajero = await comoRol('CAJERO');
-    tabla = await DescuentoAtraso.findAll();
+    tabla = await DescuentoAtraso.findAll({ where: { motivo: 'ATRASO' } });
     porPorcentaje = Object.fromEntries(tabla.map((d) => [d.descuento_porcentual, d]));
 });
 
@@ -64,8 +64,7 @@ describe('Cálculo (funciones puras) en los bordes de RN-01', () => {
 describe('POST /asistencias calcula el descuento con la hora del servidor', () => {
     let contador = 0;
 
-    // Empleado nuevo con un horario de hoy a las 10:00. Manda también su CI y contraseña: hoy el
-    // servidor las ignora, y así la prueba sigue sirviendo cuando la llegada las exija (RF-43, #30).
+    // Empleado nuevo con un horario de hoy a las 10:00
     async function empleadoConEntradaALas10() {
         contador += 1;
         const empleado = await Empleado.create({
@@ -88,8 +87,6 @@ describe('POST /asistencias calcula el descuento con la hora del servidor', () =
         const res = await cajero.post('/asistencias').send({
             empleado_id: empleado.id,
             horario_id: horario.id,
-            ci: empleado.ci,
-            contrasenia: CONTRASENIA,
             estado: 'PRESENTE',
             ...extra
         });
@@ -130,12 +127,12 @@ describe('POST /asistencias calcula el descuento con la hora del servidor', () =
         expect(registrada.DescuentoAtraso).toMatchObject({ descuento_porcentual: 20 });
     });
 
-    test('FALTA y PERMISO no se calculan como llegada tarde (⚠ P-07)', async () => {
-        for (const estado of ['FALTA', 'PERMISO']) {
-            const { res } = await llegarALas('11:00:00', { estado });
-            expect(res.status).toBe(201);
-            expect(res.body.data.descuento_id).toBeNull();
-        }
+    test('un permiso no se calcula como llegada tarde ni descuenta, y una falta no se registra a mano (#335)', async () => {
+        const { res } = await llegarALas('11:00:00', { estado: 'PERMISO' });
+        expect(res.status).toBe(201);
+        expect(res.body.data).toMatchObject({ estado: 'PERMISO', descuento_id: null, aprobado: false });
+        expect(res.body.atraso).toMatchObject({ segundos: 0, descuento_porcentual: 0, descuento_monto: 0 });
+        expect((await llegarALas('11:00:00', { estado: 'FALTA' })).res.status).toBe(400);
     });
 
     test('un horario de otro día de la semana responde 400', async () => {
@@ -145,8 +142,6 @@ describe('POST /asistencias calcula el descuento con la hora del servidor', () =
         const res = await cajero.post('/asistencias').send({
             empleado_id: empleado.id,
             horario_id: horario.id,
-            ci: empleado.ci,
-            contrasenia: CONTRASENIA,
             estado: 'PRESENTE'
         });
         expect(res.status).toBe(400);

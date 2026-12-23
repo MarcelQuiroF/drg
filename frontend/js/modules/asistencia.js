@@ -1,11 +1,10 @@
 import { authFetch } from '../api.js';
 import { mostrarNotificacion, escaparHTML } from '../utils.js';
+import { textoDescuento } from '../sueldoNeto.js';
 
 let relojInterval = null;
 let empleadosHoy = [];
 let asistenciasHoy = [];
-let empleadoSeleccionado = null;
-let horarioSeleccionado = null;
 let asistenciaAAnularId = null;
 // La misma ventana de firma sirve para confirmar las llegadas y para anular una ya confirmada (#30, #331)
 let modoFirma = 'confirmar';
@@ -94,9 +93,17 @@ const renderizarTablas = () => {
             <td>${escaparHTML(emp.rol)}</td>
             <td>${escaparHTML(horarioHoy.hora_entrada.substring(0, 5))}</td>
             <td>${estadoHTML}</td>
-            <td><button class="btn-primary btn-registrar-llegada">Registrar</button></td>
+            <td>
+                <div class="acciones-turno">
+                    <button type="button" class="btn-primary btn-llego">Llegó</button>
+                    <button type="button" class="btn-secondary btn-permiso">Permiso</button>
+                </div>
+            </td>
         `;
-        tr.querySelector('.btn-registrar-llegada').onclick = () => abrirModalAsistencia(emp, horarioHoy);
+        const llego = tr.querySelector('.btn-llego');
+        const permiso = tr.querySelector('.btn-permiso');
+        llego.onclick = () => registrar(emp, horarioHoy, 'PRESENTE', [llego, permiso]);
+        permiso.onclick = () => registrar(emp, horarioHoy, 'PERMISO', [llego, permiso]);
         tbodyTurnos.appendChild(tr);
     });
 
@@ -147,32 +154,39 @@ const renderizarTablas = () => {
 
 // Lo que calculó el servidor (RN-01, #29): el navegador solo lo muestra
 export const textoAtraso = (atraso, estado = 'PRESENTE') => {
-    if (estado !== 'PRESENTE') return `${estado === 'FALTA' ? 'Falta registrada' : 'Permiso registrado'}.`;
+    if (estado === 'PERMISO') return 'Permiso registrado.';
     if (!atraso || !atraso.segundos) return 'Llegada registrada a tiempo.';
     const minutos = `${Number(atraso.minutos)} min de atraso`;
-    return atraso.descuento_porcentual
-        ? `Llegada registrada con ${minutos}: descuento de ${Number(atraso.descuento_porcentual)} % del pago del día.`
-        : `Llegada registrada con ${minutos}, sin descuento.`;
+    const descuento = textoDescuento(atraso.descuento_porcentual, atraso.descuento_monto);
+    if (!descuento) return `Llegada registrada con ${minutos}, sin descuento.`;
+    const deQue = atraso.descuento_porcentual ? ' del pago del día' : '';
+    return `Llegada registrada con ${minutos}: descuento de ${descuento}${deQue}.`;
 };
 
-const etiquetaDescuento = (descuento) =>
-    descuento && descuento.descuento_porcentual
-        ? ` <span class="status-badge status-late">−${Number(descuento.descuento_porcentual)} %</span>`
-        : '';
+const etiquetaDescuento = (descuento) => {
+    const texto = textoDescuento(descuento?.descuento_porcentual, descuento?.descuento_monto);
+    return texto ? ` <span class="status-badge status-late">−${escaparHTML(texto)}</span>` : '';
+};
 
-const abrirModalAsistencia = (empleado, horario) => {
-    empleadoSeleccionado = empleado;
-    horarioSeleccionado = horario;
-    // RF-43 (#30): la llegada la confirma el propio empleado con su CI y contraseña
-    document.getElementById('asistencia-ci').value = '';
-    document.getElementById('asistencia-contrasenia').value = '';
-    const ahora = new Date();
-
-    document.getElementById('modal-emp-nombre').textContent = empleado.nombre;
-    document.getElementById('modal-emp-esperada').textContent = horario.hora_entrada.substring(0, 5);
-    document.getElementById('modal-emp-llegada').textContent = ahora.toLocaleTimeString('es-ES', { hour12: false });
-
-    abrirCerrarModal('modal-asistencia', true);
+// Un toque (RF-43, #335): sin credenciales. Queda pendiente hasta que la confirma alguien que autoriza
+const registrar = async (empleado, horario, estado, botones) => {
+    botones.forEach((boton) => (boton.disabled = true));
+    try {
+        const res = await authFetch('/asistencias', {
+            method: 'POST',
+            body: JSON.stringify({ empleado_id: empleado.id, horario_id: horario.id, estado })
+        });
+        const cuerpo = await res.json().catch(() => ({}));
+        if (res.ok) {
+            mostrarNotificacion(empleado.nombre, textoAtraso(cuerpo.atraso, estado), false);
+        } else {
+            mostrarNotificacion('Error', cuerpo.message || 'Error al registrar.', true);
+        }
+        await recargarDatos();
+    } catch {
+        mostrarNotificacion('Error', 'Fallo de conexión.', true);
+        botones.forEach((boton) => (boton.disabled = false));
+    }
 };
 
 const TEXTOS_FIRMA = {
@@ -261,36 +275,6 @@ const cerrarModalEliminarGlobal = () => {
 };
 
 const configurarEventosModales = () => {
-    document
-        .getElementById('btn-cerrar-asistencia')
-        ?.addEventListener('click', () => abrirCerrarModal('modal-asistencia', false));
-
-    document.getElementById('form-asistencia')?.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const payload = {
-            empleado_id: empleadoSeleccionado.id,
-            ci: document.getElementById('asistencia-ci').value.trim(),
-            contrasenia: document.getElementById('asistencia-contrasenia').value,
-            horario_id: horarioSeleccionado ? horarioSeleccionado.id : null,
-            estado: document.getElementById('asistencia-estado').value
-        };
-
-        try {
-            const res = await authFetch('/asistencias', { method: 'POST', body: JSON.stringify(payload) });
-            if (res.ok) {
-                const { atraso } = await res.json();
-                mostrarNotificacion('Éxito', textoAtraso(atraso, payload.estado), false);
-                abrirCerrarModal('modal-asistencia', false);
-                await recargarDatos();
-            } else {
-                const err = await res.json();
-                mostrarNotificacion('Error', err.message || 'Error al registrar.', true);
-            }
-        } catch (e) {
-            mostrarNotificacion('Error', 'Fallo de conexión.', true);
-        }
-    });
-
     document.getElementById('btn-confirmar-llegadas')?.addEventListener('click', () => abrirModalFirma('confirmar'));
 
     document

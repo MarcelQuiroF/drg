@@ -40,18 +40,8 @@ async function empleadoConHorarioHoy() {
     return { empleado: nuevo, horario };
 }
 
-// La llegada la registra el propio empleado con su CI y contraseña (RF-43, #30). Los empleados
-// de prueba se crean con 'no-se-usa'; los del seed, con la contraseña de desarrollo.
-async function credencialesDe(empleadoId) {
-    const e = await Empleado.findByPk(empleadoId, { rejectOnEmpty: true });
-    const delSeed = Object.values(USUARIOS).find((u) => u.ci === e.ci);
-    return { ci: e.ci, contrasenia: delSeed ? delSeed.contrasenia : 'no-se-usa' };
-}
-
-async function registrarLlegada(datos) {
-    const credenciales = datos.empleado_id ? await credencialesDe(datos.empleado_id) : {};
-    return cajero.post('/asistencias').send({ estado: 'PRESENTE', ...credenciales, ...datos });
-}
+// Con un toque, sin credenciales (RF-43, #335)
+const registrarLlegada = (datos) => cajero.post('/asistencias').send({ estado: 'PRESENTE', ...datos });
 
 async function asistenciaNueva() {
     const { empleado: e, horario } = await empleadoConHorarioHoy();
