@@ -86,7 +86,7 @@
 | RF-56 | ❌ | Como el cierre no existe en el servidor, tampoco la reapertura. Hoy basta con borrar el `localStorage` (§4.7) | Junto con RF-22 |
 | RF-23 | ❌ | No hay monto inicial ni arqueo | Preguntar (P-09) |
 | RF-24 | ➖ | No hay facturación. El negocio no factura | Futuro (P-11) |
-| RF-71 | ❌ | Al abrir el cobro, efectivo y QR quedan vacíos. Se escribe el QR y el sistema calcula cuánto corresponde en efectivo | Prellenar el efectivo con el importe a pagar, borrar la sugerencia al tocar el campo y calcular el QR restante |
+| RF-71 | ✅ | El efectivo aparece con el monto a pagar; al tocarlo se borra y el resto pasa a QR, con y sin internet (#327) | Nada. Un resto de hasta 0.50 Bs no se anota como QR (RN-07) |
 | RF-72 | ❌ | Hay descuentos generales y por ítem (#248), pero ninguno descuenta Dragomonedas del saldo del cliente | Incorporar consulta de saldo, canje, historial y detalle en el panel (#249, #251, #252). Valor, topes y uso con entrada pendientes de definir con el dueño |
 
 ### Reservas y clientes
