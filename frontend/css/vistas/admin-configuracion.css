@@ -57,6 +57,30 @@
     border-radius: 8px;
 }
 
+[data-vista="admin-configuracion"] #tramos-atraso {
+    display: grid;
+    gap: 10px;
+}
+
+[data-vista="admin-configuracion"] .descuento-asistencia {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+
+[data-vista="admin-configuracion"] .descuento-asistencia > span {
+    width: 70px;
+}
+
+[data-vista="admin-configuracion"] .descuento-asistencia :is(input, select) {
+    width: auto;
+}
+
+[data-vista="admin-configuracion"] .descuento-asistencia input {
+    width: 100px;
+}
+
 [data-vista="admin-configuracion"] .btn-add {
     justify-self: start;
 }

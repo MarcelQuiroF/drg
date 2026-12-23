@@ -51,11 +51,6 @@ document.addEventListener('click', (e) => {
             document.getElementById('close-delete-modal')?.click();
         }
 
-        const modalAsistencia = document.getElementById('modal-asistencia');
-        if (modalAsistencia && modalAsistencia.classList.contains('custom-modal-visible')) {
-            document.getElementById('btn-cerrar-asistencia')?.click();
-        }
-
         const modalAprobar = document.getElementById('modal-aprobar');
         if (modalAprobar && modalAprobar.classList.contains('custom-modal-visible')) {
             document.getElementById('btn-cerrar-aprobar')?.click();

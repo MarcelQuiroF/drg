@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calcularSueldoNeto, lineasDescuento } from '../js/sueldoNeto.js';
+import { calcularSueldoNeto, lineasDescuento, textoDescuento } from '../js/sueldoNeto.js';
 
 test('aplica solo atrasos y faltas confirmados hasta cambiar las casillas', () => {
     const lineas = lineasDescuento([
         { estado: 'PRESENTE', aprobado: true, descuento_porcentual: 20 },
         { estado: 'FALTA', aprobado: true, descuento_porcentual: 100 },
-        { estado: 'PERMISO', aprobado: true, descuento_porcentual: 100 },
+        { estado: 'PERMISO', aprobado: false, descuento_porcentual: 100 },
         { estado: 'PRESENTE', aprobado: false, descuento_porcentual: 10 },
         { estado: 'PRESENTE', aprobado: false, descuento_porcentual: 0 },
         { estado: 'PRESENTE', aprobado: true, descuento_porcentual: 0 },
@@ -40,4 +40,31 @@ test('un descuento que el administrador quitó no resta del sueldo (#331)', () =
     assert.equal(lineas.length, 1);
     lineas[0].aceptado = true;
     assert.equal(calcularSueldoNeto(3000, 20, lineas), 3000);
+});
+
+test('un monto fijo se resta en Bs, junto con los porcentajes (#335)', () => {
+    const fijo = { estado: 'PRESENTE', aprobado: true, descuento_porcentual: 0, descuento_monto: 20 };
+    assert.equal(calcularSueldoNeto(3000, 20, lineasDescuento([fijo])), 2980);
+    const falta = { estado: 'FALTA', aprobado: true, descuento_porcentual: 100, descuento_monto: 0 };
+    assert.equal(calcularSueldoNeto(3000, 20, lineasDescuento([fijo, falta])), 2830);
+    assert.equal(calcularSueldoNeto(3000, 20, lineasDescuento([{ ...fijo, aprobado: false }])), 3000);
+    assert.equal(calcularSueldoNeto(1000, 20, lineasDescuento([{ ...fijo, descuento_monto: 0.1 }])), 999.9);
+});
+
+test('los montos fijos no dejan un sueldo negativo (#335)', () => {
+    const lineas = [{ porcentaje: 0, monto: 500, aceptado: true }];
+    assert.equal(calcularSueldoNeto(300, 20, lineas), 0);
+});
+
+test('un permiso confirmado sin descuento no aparece en la lista; con descuento, se aplica (#335)', () => {
+    const permiso = { estado: 'PERMISO', aprobado: true, descuento_porcentual: 0, descuento_monto: 0 };
+    assert.deepEqual(lineasDescuento([permiso]), []);
+    assert.equal(lineasDescuento([{ ...permiso, descuento_porcentual: 50 }])[0].aceptado, true);
+});
+
+test('el descuento se escribe en % o en Bs', () => {
+    assert.equal(textoDescuento(10, 0), '10 %');
+    assert.equal(textoDescuento(null, '12.50'), 'Bs 12.50');
+    assert.equal(textoDescuento(0, 0), '');
+    assert.equal(textoDescuento(undefined, undefined), '');
 });

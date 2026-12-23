@@ -70,9 +70,17 @@ function mostrarSinConfirmar(asistencias = []) {
     $('btn-dia').hidden = asistencias.length > 0;
 }
 
+// Un mensaje en su lugar; vacío, lo oculta
 function mostrarError(mensaje, id = 'error-dia') {
     $(id).textContent = mensaje || '';
     $(id).hidden = !mensaje;
+}
+
+// Las faltas que registró el cierre (RF-43, #335), para corregirlas en el momento si alguien se olvidó de marcar
+function textoFaltas(faltas = []) {
+    if (faltas.length === 0) return '';
+    const nombres = faltas.map((f) => f.nombre).join(', ');
+    return `Con falta: ${nombres}. Si alguien se olvidó de marcar, el administrador le quita el descuento.`;
 }
 
 // Una línea por reapertura: "Reabierto por X a las 21:10: motivo". Los datos de la API
@@ -100,6 +108,7 @@ function pintar({ abierta, jornada }) {
     mostrarError('', 'error-reabrir');
     mostrarOrdenesAbiertas([]);
     mostrarSinConfirmar([]);
+    mostrarError('', 'faltas-dia');
     mostrarReaperturas(jornada?.reaperturas);
     $('dia-contrasenia').value = '';
     $('reabrir-contrasenia').value = '';
@@ -109,7 +118,8 @@ function pintar({ abierta, jornada }) {
         $('texto-estado').textContent =
             `El día ${fechaCorta(jornada.fecha)} está abierto desde las ${hora(jornada.abierta_en)}` +
             (jornada.abridor ? ` (lo abrió ${jornada.abridor.nombre}).` : '.');
-        $('texto-form').textContent = 'Para cerrar el día, escriba su CI y su contraseña.';
+        $('texto-form').textContent =
+            'Para cerrar el día, escriba su CI y su contraseña. Quien tenía turno y no marcó su llegada queda con falta.';
         $('btn-dia').textContent = 'CERRAR EL DÍA';
         mostrarResumen(null);
         $('reabrir').hidden = true;
@@ -175,6 +185,7 @@ async function enviar(e) {
             return;
         }
         pintar({ abierta: false, jornada: cuerpo.jornada });
+        mostrarError(textoFaltas(cuerpo.faltas), 'faltas-dia');
     } finally {
         $('btn-dia').disabled = $('btn-sin-confirmar').disabled = false;
     }

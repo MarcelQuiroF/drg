@@ -87,6 +87,130 @@ function prepararFormulario(
     });
 }
 
+// ---- Descuentos de asistencia (#335) ----
+
+function opciones(nombre, etiqueta, valores, elegido) {
+    const control = document.createElement('select');
+    control.dataset.campo = nombre;
+    control.setAttribute('aria-label', etiqueta);
+    for (const [valor, texto] of valores) control.add(new Option(texto, valor, false, valor === elegido));
+    return control;
+}
+
+function numero(nombre, etiqueta, valor, { min, max, step = '1' }) {
+    const control = document.createElement('input');
+    Object.assign(control, { type: 'number', required: true, min, max, step });
+    control.value = valor;
+    control.dataset.campo = nombre;
+    control.setAttribute('aria-label', etiqueta);
+    return control;
+}
+
+// El valor y su unidad. Los límites cambian con la unidad; los que valen son los del servidor.
+function controlesDeValor(nombre, { tipo, valor }, minimo) {
+    const cantidad = numero('valor', `Descuento: ${nombre}`, valor, { min: minimo });
+    const unidad = opciones(
+        'tipo',
+        `Unidad: ${nombre}`,
+        [
+            ['PORCENTAJE', '% del pago del día'],
+            ['MONTO', 'Bs fijos']
+        ],
+        tipo
+    );
+    const limitar = () => {
+        const esMonto = unidad.value === 'MONTO';
+        cantidad.max = esMonto ? '9999.99' : '100';
+        cantidad.step = esMonto ? '0.01' : '1';
+        cantidad.min = esMonto && minimo ? '0.01' : minimo;
+    };
+    unidad.onchange = limitar;
+    limitar();
+    return [cantidad, unidad];
+}
+
+function filaTramo(tramo) {
+    const fila = document.createElement('div');
+    fila.className = 'descuento-asistencia';
+    const condicion = opciones(
+        'condicion',
+        'Desde o más de',
+        [
+            ['DESDE', 'Desde'],
+            ['MAS_DE', 'Más de']
+        ],
+        tramo.condicion
+    );
+    const minutos = numero('minutos', 'Minutos de atraso', tramo.minutos, { min: 0, max: 1439 });
+    const quitar = document.createElement('button');
+    quitar.type = 'button';
+    quitar.className = 'btn-add';
+    quitar.textContent = 'Quitar';
+    quitar.onclick = () => fila.remove();
+    fila.append(condicion, minutos, 'min', ...controlesDeValor('atraso', tramo, 1), quitar);
+    return fila;
+}
+
+// De los controles a lo que espera la API: los números, como número
+export function armarDescuento(campos) {
+    const dato = { ...campos };
+    for (const clave of ['valor', 'minutos']) if (clave in dato) dato[clave] = Number(dato[clave]);
+    return dato;
+}
+
+const leerFila = (fila) =>
+    armarDescuento(
+        Object.fromEntries([...fila.querySelectorAll('[data-campo]')].map((c) => [c.dataset.campo, c.value]))
+    );
+
+async function prepararAsistencias(vista) {
+    const formulario = vista.querySelector('#config-asistencias');
+    const grupo = formulario.querySelector('fieldset');
+    const estado = formulario.querySelector('[role="status"]');
+    const tramos = formulario.querySelector('#tramos-atraso');
+    const fila = (motivo) => formulario.querySelector(`[data-motivo="${motivo}"]`);
+
+    function pintar(datos) {
+        for (const motivo of ['falta', 'permiso']) {
+            fila(motivo).replaceChildren(fila(motivo).firstElementChild, ...controlesDeValor(motivo, datos[motivo], 0));
+        }
+        tramos.replaceChildren(...datos.atrasos.map(filaTramo));
+        const cambio = datos.ultimo_cambio;
+        formulario.querySelector('#ultimo-cambio-asistencias').textContent = cambio
+            ? `Último cambio: ${cambio.empleado?.nombre ?? '—'}, ${fechaLocalISO(cambio.fecha)} ${horaLocal(cambio.fecha)}`
+            : '';
+    }
+
+    formulario.querySelector('#agregar-tramo').onclick = () => {
+        tramos.append(filaTramo({ condicion: 'DESDE', minutos: '', tipo: 'PORCENTAJE', valor: '' }));
+        tramos.lastElementChild.querySelector('input').focus();
+    };
+    formulario.addEventListener('submit', async (evento) => {
+        evento.preventDefault();
+        const datos = {
+            falta: leerFila(fila('falta')),
+            permiso: leerFila(fila('permiso')),
+            atrasos: [...tramos.children].map(leerFila)
+        };
+        grupo.disabled = true;
+        estado.textContent = 'Guardando…';
+        try {
+            pintar(await pedir('/asistencias', datos));
+            estado.textContent = 'Cambios guardados.';
+        } catch (error) {
+            estado.textContent = error.message;
+        } finally {
+            grupo.disabled = false;
+        }
+    });
+    try {
+        pintar(await pedir('/asistencias'));
+        grupo.disabled = false;
+    } catch (error) {
+        estado.textContent = 'No se pudieron cargar los descuentos. ' + error.message;
+    }
+}
+
 export async function initAdminConfiguracion() {
     const vista = document.getElementById('admin-configuracion');
     const estado = vista.querySelector('#estado-catalogo');
@@ -96,6 +220,8 @@ export async function initAdminConfiguracion() {
         evento.preventDefault();
         document.getElementById('menu-admin-puntos').click();
     });
+
+    prepararAsistencias(vista);
 
     let catalogo = [];
     let consulta = 0;

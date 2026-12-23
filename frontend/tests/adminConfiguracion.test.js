@@ -1,6 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { armarReservas, armarCobro, mostrarValor, filaCambio } from '../js/modules/adminConfiguracion.js';
+import {
+    armarReservas,
+    armarCobro,
+    armarDescuento,
+    mostrarValor,
+    filaCambio
+} from '../js/modules/adminConfiguracion.js';
 
 test('reservas envía solo los tiempos como números y conserva el cero', () => {
     const datos = { minutos_tolerancia: '0', ventana_llegada: '15', ventana_bloqueo: '30', precio_entrada: '7' };
@@ -13,6 +19,16 @@ test('reservas envía solo los tiempos como números y conserva el cero', () => 
         ]
     });
     assert.throws(() => armarReservas(claves, { ...datos, ventana_llegada: '' }));
+});
+
+test('un descuento de asistencia manda los números como número (#335)', () => {
+    assert.deepEqual(armarDescuento({ condicion: 'MAS_DE', minutos: '25', tipo: 'MONTO', valor: '12.50' }), {
+        condicion: 'MAS_DE',
+        minutos: 25,
+        tipo: 'MONTO',
+        valor: 12.5
+    });
+    assert.deepEqual(armarDescuento({ tipo: 'PORCENTAJE', valor: '0' }), { tipo: 'PORCENTAJE', valor: 0 });
 });
 
 test('cobro conserva los decimales y no incluye claves de reservas', () => {

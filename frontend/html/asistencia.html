@@ -55,45 +55,6 @@
     </section>
 </div>
 
-<div id="modal-asistencia" class="custom-modal-hidden">
-    <div class="modal-header">
-        <h3 id="modal-asistencia-title">Registrar Llegada</h3>
-    </div>
-
-    <div class="asistencia-detalles">
-        <p><strong>Empleado:</strong> <span id="modal-emp-nombre"></span></p>
-        <p><strong>Hora Programada:</strong> <span id="modal-emp-esperada"></span></p>
-        <p><strong>Hora Exacta de Llegada:</strong> <span id="modal-emp-llegada"></span></p>
-        
-        <p class="nota-atraso">El atraso y el descuento los calcula el sistema con la hora del servidor al confirmar.</p>
-    </div>
-    
-    <form id="form-asistencia" class="form-grid mt-15">
-        <p class="form-grid-nota">El empleado escribe su CI y su contraseña para registrar su llegada.</p>
-        <div class="form-group">
-            <label for="asistencia-ci">CI del empleado</label>
-            <input type="text" id="asistencia-ci" class="form-input" required autocomplete="off">
-        </div>
-        <div class="form-group">
-            <label for="asistencia-contrasenia">Contraseña del empleado</label>
-            <input type="password" id="asistencia-contrasenia" class="form-input" required autocomplete="off">
-        </div>
-        <div class="form-group">
-            <label for="asistencia-estado">Estado</label>
-            <select id="asistencia-estado" class="form-input">
-                <option value="PRESENTE">Presente</option>
-                <option value="FALTA">Falta</option>
-                <option value="PERMISO">Permiso</option>
-            </select>
-        </div>
-
-        <div class="form-actions form-actions-completa">
-            <button type="button" id="btn-cerrar-asistencia" class="btn-secondary">Cancelar</button>
-            <button type="submit" class="btn-primary">Confirmar</button>
-        </div>
-    </form>
-</div>
-
 <div id="modal-aprobar" class="custom-modal-hidden">
     <div class="modal-header modal-cabecera-celeste">
         <h3 id="modal-aprobar-titulo">Confirmar llegadas</h3>

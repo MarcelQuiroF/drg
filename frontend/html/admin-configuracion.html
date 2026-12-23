@@ -26,6 +26,22 @@
         </section>
     </div>
     <section>
+        <h2>Descuentos de asistencia</h2>
+        <p>Un porcentaje del pago del día o un monto fijo. Los cambios valen para los registros nuevos: los anteriores conservan su descuento.</p>
+        <form id="config-asistencias">
+            <fieldset disabled>
+                <div class="descuento-asistencia" data-motivo="falta"><span>Falta</span></div>
+                <div class="descuento-asistencia" data-motivo="permiso"><span>Permiso</span></div>
+                <h3>Atrasos</h3>
+                <div id="tramos-atraso"></div>
+                <button class="btn-add" type="button" id="agregar-tramo">Agregar tramo</button>
+                <button class="btn-add" type="submit">Guardar descuentos</button>
+            </fieldset>
+            <p role="status"></p>
+            <p id="ultimo-cambio-asistencias"></p>
+        </form>
+    </section>
+    <section>
         <h2>Dragomonedas</h2>
         <a href="../html/admin-puntos.html" id="abrir-puntos">Configurar Dragomonedas <i class="fa-solid fa-arrow-right"></i></a>
     </section>
