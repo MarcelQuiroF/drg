@@ -1,7 +1,7 @@
 'use strict';
 
 // Comprueba un CI y una contraseña de un empleado ACTIVO, sin abrir una sesión. Lo usan la firma
-// del supervisor (aprobar y anular asistencias) y la llegada del propio empleado (RF-43, #30).
+// del supervisor (confirmar y anular asistencias) y la llegada del propio empleado (RF-43, #30).
 // Devuelve el empleado o null: quien llama decide el mensaje y el código (403, ver #26).
 // Limita los intentos fallidos por IP y por CI (#174): si ya se agotaron lanza un 429 sin mirar la
 // contraseña. `origen` sale de `origenDe(req)`.

@@ -9,6 +9,7 @@ const { errorConEstado } = require('../utils/orderUtils');
 const { fechaLocal } = require('../utils/fechas');
 const { resumenDeCobros } = require('./cobrosService');
 const { conflictosDeJornada } = require('./revisionSinConexionService');
+const { pendientesDesde, resumenDe } = require('./asistenciaService');
 const { registrarAcceso } = require('../utils/registroDeAccesos');
 const reloj = require('../utils/reloj');
 
@@ -94,7 +95,8 @@ async function abrir(credenciales, origen) {
     return Jornada.findByPk(jornada.id, { include: conDetalle });
 }
 
-async function cerrar(credenciales, origen) {
+// `cerrar_sin_confirmar: true` acepta el aviso de las llegadas sin confirmar (RF-43)
+async function cerrar({ cerrar_sin_confirmar: aceptaAviso, ...credenciales } = {}, origen) {
     const empleado = await identificar(credenciales, 'cerrar', PERMISO, origen);
 
     const jornada = await sequelize.transaction(async (t) => {
@@ -144,6 +146,18 @@ async function cerrar(credenciales, origen) {
                     total: Number(o.total),
                     mesa: o.Mesa ? { id: o.Mesa.id, nombre: o.Mesa.nombre, numero: o.Mesa.numero } : null
                 }))
+            };
+            throw error;
+        }
+
+        // RF-43 (#331): avisa, no impide. Va al final: lo de arriba hay que resolverlo igual. Se aceptan
+        // quedando "sin confirmar", y el administrador las ve en su panel.
+        const sinConfirmar = await pendientesDesde(abierta.fecha, { transaction: t });
+        if (sinConfirmar.length > 0 && aceptaAviso !== true) {
+            const error = errorConEstado(409, `Hay ${sinConfirmar.length} llegada(s) sin confirmar.`);
+            error.datos = {
+                codigo: 'ASISTENCIAS_SIN_CONFIRMAR',
+                asistenciasSinConfirmar: sinConfirmar.map(resumenDe)
             };
             throw error;
         }

@@ -18,10 +18,14 @@ router.post(
     asistenciaController.registrarAsistencia
 );
 
-// Aprobar una asistencia (requiere credenciales en el body)
-router.put('/:id/aprobar', requierePermiso('asistencia.aprobar'), asistenciaController.aprobarAsistencia);
+// Confirmar todas las llegadas pendientes (RF-43, #331). La sesión solo presta la pantalla, como al abrir el
+// día: el permiso asistencia.aprobar lo tiene que tener quien firma, y lo revisa el servicio
+router.post('/confirmar', requierePermiso('asistencia.registrar'), asistenciaController.confirmarAsistencias);
 
-// Anular una asistencia: queda marcada, no se borra (RN-09). Si estaba aprobada, pide la firma (#30)
+// Quitar o restaurar el descuento de un registro (RF-44, #331)
+router.put('/:id/descuento', requierePermiso('asistencia.quitar_descuento'), asistenciaController.cambiarDescuento);
+
+// Anular una asistencia: queda marcada, no se borra (RN-09). Si estaba confirmada, pide la firma (#30)
 router.delete('/:id', requierePermiso('asistencia.aprobar'), asistenciaController.eliminarAsistencia);
 
 module.exports = router;

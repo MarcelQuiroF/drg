@@ -1,7 +1,7 @@
 'use strict';
 
 // Límite de intentos fallidos de CI y contraseña (#174, S-1 del plan de puntos). Lo usan el login y
-// toda firma con credenciales (abrir, cerrar y reabrir el día, aprobar y anular asistencias, llegada).
+// toda firma con credenciales (abrir, cerrar y reabrir el día, confirmar y anular asistencias, llegada).
 //
 // El problema: la CI de un empleado no es secreta, así que solo protege la contraseña. Con el sistema
 // abierto a internet (ADR-010), un bot puede probar miles de contraseñas por hora.

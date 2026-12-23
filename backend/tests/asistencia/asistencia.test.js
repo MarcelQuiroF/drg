@@ -8,7 +8,6 @@ const { fechaLocal } = require('../../src/utils/fechas');
 const { repetirCarrera } = require('../soporte/carreras');
 
 const DIAS_SEMANA = ['DOMINGO', 'LUNES', 'MARTES', 'MIERCOLES', 'JUEVES', 'VIERNES', 'SABADO'];
-const CONTRASENIA = 'drg-desarrollo';
 
 let cajero;
 let admin;
@@ -99,34 +98,6 @@ describe('Registrar la llegada', () => {
     });
 });
 
-describe('Aprobar la llegada (doble verificación)', () => {
-    const aprobar = (id, ci, contrasenia) => cajero.put(`/asistencias/${id}/aprobar`).send({ ci, contrasenia });
-
-    // 403 y no 401: quien aprueba tiene sesión; lo que no sirve es la firma del supervisor (#26)
-    test('A2 · con contraseña incorrecta responde 403 y no se aprueba', async () => {
-        const asistencia = await asistenciaNueva();
-        expect((await aprobar(asistencia.id, USUARIOS.CAJERO.ci, 'incorrecta')).status).toBe(403);
-        await expect(Asistencia.findByPk(asistencia.id)).resolves.toMatchObject({ aprobado: false });
-    });
-
-    test('A2 · con la firma de un MESERO responde 403 y no se aprueba', async () => {
-        const asistencia = await asistenciaNueva();
-        expect((await aprobar(asistencia.id, USUARIOS.MESERO.ci, CONTRASENIA)).status).toBe(403);
-        await expect(Asistencia.findByPk(asistencia.id)).resolves.toMatchObject({ aprobado: false });
-    });
-
-    test('sin CI o sin contraseña responde 400', async () => {
-        const asistencia = await asistenciaNueva();
-        expect((await aprobar(asistencia.id, USUARIOS.CAJERO.ci, '')).status).toBe(400);
-    });
-
-    test.each(['ADMIN', 'CAJERO'])('A3 · con la firma del %s responde 200 y queda aprobada', async (rol) => {
-        const asistencia = await asistenciaNueva();
-        expect((await aprobar(asistencia.id, USUARIOS[rol].ci, CONTRASENIA)).status).toBe(200);
-        await expect(Asistencia.findByPk(asistencia.id)).resolves.toMatchObject({ aprobado: true });
-    });
-});
-
 describe('Anular una asistencia', () => {
     test('una asistencia sin aprobar se puede quitar para devolver al empleado a la lista', async () => {
         const asistencia = await asistenciaNueva();
@@ -138,9 +109,7 @@ describe('Anular una asistencia', () => {
 
     test('A4 · una asistencia aprobada no se puede borrar sin firma (#30)', async () => {
         const asistencia = await asistenciaNueva();
-        await cajero
-            .put(`/asistencias/${asistencia.id}/aprobar`)
-            .send({ ci: USUARIOS.CAJERO.ci, contrasenia: CONTRASENIA });
+        await cajero.post('/asistencias/confirmar').send(USUARIOS.CAJERO).expect(200);
         const res = await cajero.delete(`/asistencias/${asistencia.id}`);
         expect(res.status).toBeGreaterThanOrEqual(400); // antes de #30, 200
         // RN-09: se anula sin borrar; antes desaparecía por el borrado físico

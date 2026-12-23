@@ -26,6 +26,14 @@ module.exports = (sequelize, DataTypes) => {
                 allowNull: true
             },
 
+            // Quién la confirmó y cuándo (#331). Nulas en las confirmadas antes de guardarlo
+            aprobada_por: { type: DataTypes.INTEGER, allowNull: true },
+            aprobada_en: { type: DataTypes.DATE, allowNull: true },
+
+            // El administrador quitó el descuento (RF-44, #331). descuento_id no se borra, para poder restaurarlo
+            descuento_quitado_por: { type: DataTypes.INTEGER, allowNull: true },
+            descuento_quitado_en: { type: DataTypes.DATE, allowNull: true },
+
             // Quién la anuló (#30). Anular = borrado lógico (deletedAt) + esta columna, nunca físico
             anulada_por: { type: DataTypes.INTEGER, allowNull: true }
         },

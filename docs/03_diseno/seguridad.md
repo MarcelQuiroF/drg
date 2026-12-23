@@ -20,7 +20,7 @@ Con el sistema en internet (RNF-01), el login, el cobro, el admin y la importaci
 
 ## 2. Límite de intentos de login y firmas (#174, RNF-13, #303)
 
-Solo cuentan los **intentos fallidos**. Aplica al login y a toda firma con CI y contraseña (abrir, cerrar y reabrir el día, aprobar y anular asistencias, llegada). Cuando algo está bloqueado responde **429** con `Retry-After` **sin comprobar la contraseña**, aunque sea la correcta.
+Solo cuentan los **intentos fallidos**. Aplica al login y a toda firma con CI y contraseña (abrir, cerrar y reabrir el día, confirmar y anular asistencias, llegada). Cuando algo está bloqueado responde **429** con `Retry-After` **sin comprobar la contraseña**, aunque sea la correcta.
 
 | Contador | Máximo de fallos | Ventana |
 |----------|------------------|---------|

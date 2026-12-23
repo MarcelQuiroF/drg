@@ -20,6 +20,7 @@ Qué es un ADR y cómo se escribe: ver [`../README.md`](../README.md#adr-archite
 | [014](014-configuracion-y-entrada-por-persona.md) | Configuración tipada del local y entrada por persona (modo por tamaño o entrada, en parte reemplaza al ADR-007) | Propuesto |
 | [015](015-canje-y-descuento-por-item.md) | Canje de Dragomonedas como descuento y descuento por ítem con un cálculo único del total | Propuesto |
 | [016](016-modo-sin-internet.md) | Modo sin internet de la caja: cola de operaciones en el navegador y sincronización idempotente con el servidor, con papel de respaldo | Aceptado |
+| [017](017-permiso-por-empleado.md) | Excepción de un permiso por empleado, por encima del rol (autorizar asistencias) | Propuesto |
 
 Los ADR 001 a 008 se escribieron en la issue #10, uno por PR, y Marcelo los aprobó el 25/11/2026 (#91). Un ADR nuevo entra como **Propuesto**. Cuando Marcelo lo aprueba en la revisión del PR, el estado se cambia a **Aceptado** (en el ADR y en esta tabla) antes del merge.
 

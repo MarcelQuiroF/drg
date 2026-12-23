@@ -1,16 +1,24 @@
 const { Op } = require('sequelize');
 const { Empleado, Asistencia, Horario, DescuentoAtraso } = require('../models');
 const { inicioDelDia, fechaLocal } = require('../utils/fechas');
-const { segundosDeAtraso, esDelDia } = require('../utils/atraso');
+const { segundosDeAtraso, esDelDia, DESCUENTO_SIN_LLEGADA } = require('../utils/atraso');
 
-function detalle({ fecha_hora_llegada: llegada, estado, aprobado, Horario, DescuentoAtraso }) {
+function detalle(registro) {
+    const { id, fecha_hora_llegada: llegada, estado, aprobado, descuento_quitado_en } = registro;
+    const { Horario, DescuentoAtraso } = registro;
     const presente = estado === 'PRESENTE';
+    const original = presente ? Number(DescuentoAtraso?.descuento_porcentual ?? 0) : DESCUENTO_SIN_LLEGADA[estado];
+    const quitado = Boolean(descuento_quitado_en);
     return {
+        id,
         fecha: fechaLocal(llegada),
         estado,
         aprobado,
         minutos: presente ? Math.floor(segundosDeAtraso(llegada, Horario.hora_entrada) / 60) : 0,
-        descuento_porcentual: presente ? Number(DescuentoAtraso?.descuento_porcentual ?? 0) : 0
+        // Lo que se aplica; 0 si el administrador lo quitó (RF-44)
+        descuento_porcentual: quitado ? 0 : original,
+        descuento_original: original,
+        descuento_quitado: quitado
     };
 }
 
@@ -29,7 +37,7 @@ async function reporteMensual(mes) {
     }
 
     const registros = await Asistencia.findAll({
-        attributes: ['empleado_id', 'fecha_hora_llegada', 'estado', 'aprobado'],
+        attributes: ['id', 'empleado_id', 'fecha_hora_llegada', 'estado', 'aprobado', 'descuento_quitado_en'],
         where: { fecha_hora_llegada: { [Op.gte]: inicio, [Op.lt]: fin } },
         include: [
             { model: Horario, attributes: ['hora_entrada'], paranoid: false },
@@ -54,7 +62,11 @@ async function reporteMensual(mes) {
             empleado_id: id,
             nombre,
             dias_de_trabajo_del_mes: dias.filter((dia) => Horarios.some((h) => esDelDia(h, dia))).length,
-            porcentaje_acumulado: asistencias.reduce((total, a) => total + a.descuento_porcentual, 0),
+            // Solo los atrasos. Las faltas y los permisos van aparte: ⚠ su valor es de prueba (P-07)
+            porcentaje_acumulado: asistencias
+                .filter((a) => a.estado === 'PRESENTE')
+                .reduce((total, a) => total + a.descuento_porcentual, 0),
+            sin_confirmar: asistencias.filter((a) => !a.aprobado).length,
             asistencias
         };
     });

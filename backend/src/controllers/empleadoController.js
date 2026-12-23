@@ -1,5 +1,5 @@
 const empleadoService = require('../services/empleadoService');
-const { permisosDe } = require('../config/permisos');
+const { permisosDelEmpleado } = require('../config/permisos');
 const httpCodes = require('../utils/httpCodes');
 
 async function crearEmpleado(req, res, next) {
@@ -21,10 +21,12 @@ async function obtenerPerfil(req, res, next) {
         if (!req.empleado) {
             return res.status(httpCodes.UNAUTHORIZED.code).json({ message: 'No autorizado' });
         }
+        // La excepción al permiso (ADR-017) ya está aplicada en `permisos`
+        const { autoriza_asistencias: _excepcion, ...empleado } = req.empleado;
         res.status(httpCodes.OK.code).json({
             message: 'Perfil obtenido',
-            empleado: req.empleado,
-            permisos: permisosDe(req.empleado.rol, req.empleado.alcance)
+            empleado,
+            permisos: permisosDelEmpleado(req.empleado, req.empleado.alcance)
         });
     } catch (error) {
         next(error);

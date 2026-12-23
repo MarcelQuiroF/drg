@@ -1,6 +1,6 @@
 # Matriz de permisos por rol y endpoint
 
-> **23/12/2026 · Versión 0.13** · Issues #9, #25, #34, #38, #39, #200, #204, #230, #231, #249, #298 y #302 · Requisitos RF-22, RF-52, RF-58, RF-72, RN-16 y RN-17 · ADR-008, ADR-014, ADR-015 y ADR-016.
+> **23/12/2026 · Versión 0.14** · Issues #9, #25, #34, #38, #39, #200, #204, #230, #231, #249, #298, #302 y #331 · Requisitos RF-22, RF-43, RF-44, RF-52, RF-58, RF-72, RN-10, RN-16 y RN-17 · ADR-008, ADR-014, ADR-015, ADR-016 y ADR-017.
 > Dice **qué puede hacer cada rol en cada endpoint** de la API (`/api/v1`). Es la especificación: las pruebas de `backend/tests/auth/` se generan desde este documento y fallan si el código no coincide (ver *Cómo se mantiene esta matriz*).
 
 ## Roles
@@ -23,9 +23,9 @@
 | Mecanismo | Dónde | Qué hace |
 |-----------|-------|----------|
 | `authenticate` | `middlewares/authMiddleware.js` | Exige un token JWT válido. Sin token, o con un token inválido o vencido, responde **401** (#26) |
-| `requierePermiso('...')` | `middlewares/permisoMiddleware.js` | Exige que el rol del empleado tenga el permiso, según el mapa de `config/permisos.js`, **y** que el alcance de la sesión lo permita (#200, ver *Alcance de sesión*). Si el rol no lo tiene, responde **403** con el permiso que faltó; si lo tiene pero la sesión es de la PWA, **403** con `codigo: FUERA_DE_LA_APLICACION`. Un permiso que no está en el catálogo detiene el arranque del servidor |
+| `requierePermiso('...')` | `middlewares/permisoMiddleware.js` | Exige que el empleado tenga el permiso, por su rol (el mapa de `config/permisos.js`) o por su excepción (ver *Excepción por empleado*), **y** que el alcance de la sesión lo permita (#200, ver *Alcance de sesión*). Si el rol no lo tiene, responde **403** con el permiso que faltó; si lo tiene pero la sesión es de la PWA, **403** con `codigo: FUERA_DE_LA_APLICACION`. Un permiso que no está en el catálogo detiene el arranque del servidor |
 
-Desde #25 ya no hay `authorize([...])` (se borró `roleMiddleware.js`) ni revisiones de rol a mano en los controladores. La firma del supervisor que aprueba una asistencia también se revisa por permiso: quien firma tiene que tener `asistencia.aprobar`.
+Desde #25 ya no hay `authorize([...])` (se borró `roleMiddleware.js`) ni revisiones de rol a mano en los controladores. La firma de quien confirma las llegadas también se revisa por permiso: tiene que tener `asistencia.aprobar`.
 
 ## Permisos por acción (RBAC)
 
@@ -61,7 +61,8 @@ Las rutas no se protegen por **rol**, sino por **permiso** (ADR-008): cada ruta 
 | `clientes.eliminar` | Borrar clientes | ❌ | ❌ | ❌ | ❌ | ❌ |
 | `reservas.gestionar` | Ver, crear, editar y cancelar reservas | ✅ | ✅ | ❌ | ❌ | ❌ |
 | `asistencia.registrar` | Ver la asistencia del día y registrar llegadas | ✅ | ✅ | ❌ | ❌ | ❌ |
-| `asistencia.aprobar` | Aprobar o anular asistencias (con firma) | ✅ | ❌ ⚠ | ❌ | ❌ | ❌ |
+| `asistencia.aprobar` | Confirmar o anular asistencias (con firma) | ✅ | ❌ ⚠ | ❌ | ❌ | ❌ |
+| `asistencia.quitar_descuento` | Quitar y restaurar el descuento de un atraso, una falta o un permiso | ❌ | ❌ | ❌ | ❌ | ❌ |
 | `empleados.gestionar` | Crear y editar empleados y horarios | ❌ | ❌ | ❌ | ❌ | ❌ |
 | `reportes.ver` | Ver el dashboard y el reporte mensual de asistencias | ❌ | ❌ | ❌ | ❌ | ❌ |
 | `configuracion.editar` | Cambiar los tiempos de reserva y otros valores | ✅ | ✅ | ❌ | ❌ | ❌ |
@@ -86,7 +87,17 @@ Los cuatro permisos `puntos.*` (Dragomonedas) entraron juntos en #164, aunque `p
 
 `puntos.canjear` (#249, D7 del plan de #244, ADR-015) es aparte de `puntos.asignar` para que el dueño pueda separar quién da y quién descuenta monedas cuando se haga #87. Lo tienen el cajero y el mesero, porque los dos cobran (RN-16), pero **no entra al alcance `pedidos`**: desde la PWA del mesero no se canjea, porque se cobra en la caja (P-31). `POST /ordenes/:id/canjes` pide `ordenes.descontar` **y** `puntos.canjear` (es un descuento y resta monedas). Quitar un descuento con canje (o borrar la orden que lo tiene) devuelve las monedas, así que también lo pide: lo revisa el servicio, porque depende del descuento, y responde 403 `CANJE_REQUIERE_PERMISO`.
 
+`asistencia.quitar_descuento` (#331, RF-44) es solo del ADMIN: cambia cuánto se le paga a una persona, así que es otra acción que confirmar llegadas (ADR-008).
+
 **Permisos previstos** por el backlog (se agregan al catálogo cuando se implementen): `permisos.gestionar` (solo ADMIN, fijo, #87).
+
+### Excepción por empleado (#331, ADR-017)
+
+El ADMIN puede dar o quitar `asistencia.aprobar` a **un empleado**, por encima de su rol, desde el panel de empleados (RF-43, RN-10). Se guarda en `empleado.autoriza_asistencias`: `true` lo tiene, `false` no lo tiene y `null` (por defecto) es lo que diga su rol. Es el único permiso con excepción. La matriz de este documento muestra los permisos **del rol**, es decir, los de un empleado sin excepción.
+
+- Al ADMIN no se le puede quitar (RN-17): su excepción se ignora.
+- Vale desde la siguiente petición, sin volver a iniciar sesión.
+- No pasa por encima del alcance de la PWA.
 
 ### Alcance de sesión (#200)
 
@@ -255,7 +266,8 @@ Desde #36 no existe el módulo `/pagos` (`GET`, `POST /pagos` y `DELETE /pagos/:
 |--------|------|---------|:-----:|:------:|:------:|:------:|:---------:|-------|
 | GET | `/asistencias/hoy` | `asistencia.registrar` | ✅ | ✅ | ✅ | ❌ | ❌ | RN-16: si el cajero se atrasa, el mesero abre y registra las llegadas (#63) |
 | POST | `/asistencias` | `asistencia.registrar` | ✅ | ✅ | ✅ | ❌ | ❌ | Se registra con el CI y la contraseña **del propio empleado** (RF-43, #30) |
-| PUT | `/asistencias/:id/aprobar` | `asistencia.aprobar` | ✅ | ✅ ⚠ | ❌ | ❌ | ❌ | Además pide la firma (CI y contraseña) de un ADMIN o CAJERO. RN-10: el cajero confirma (valor de prueba) |
+| POST | `/asistencias/confirmar` | `asistencia.registrar` | ✅ | ✅ | ✅ | ❌ | ❌ | RF-43: confirma todas las pendientes. La sesión solo presta la pantalla: quien **firma** (CI y contraseña) tiene que tener `asistencia.aprobar`, por su rol o por su excepción (ADR-017, #331) |
+| PUT | `/asistencias/:id/descuento` | `asistencia.quitar_descuento` | ✅ | ❌ | ❌ | ❌ | ❌ | RF-44: quitar o restaurar un descuento (#331) |
 | DELETE | `/asistencias/:id` | `asistencia.aprobar` | ✅ | ✅ ⚠ | ❌ | ❌ | ❌ | Tiene que anular con firma, no borrar (#30) |
 
 ### Apertura y cierre del día
@@ -293,7 +305,7 @@ Por RN-16 son pocas. Las dos quedan marcadas con ⚠ para confirmarlas con el du
 
 | Acción | CAJERO | MESERO | Motivo |
 |--------|:------:|:------:|--------|
-| Aprobar o anular una asistencia (`PUT /asistencias/:id/aprobar`, `DELETE /asistencias/:id`) | ✅ | ❌ | RN-10: la llegada la confirma otro usuario; valor de prueba, el cajero |
+| Confirmar (con su firma) o anular una asistencia (`POST /asistencias/confirmar`, `DELETE /asistencias/:id`) | ✅ | ❌ | RN-10. Es lo que trae el rol: el administrador lo cambia por empleado (#331) |
 | Anular un cobro (`DELETE /ordenes/:id/cobros/:cobroId`, antes `DELETE /pagos/:id`) | ✅ | ❌ | Ya es así hoy; corrige dinero cobrado |
 | Usar la carga masiva de Dragomonedas (`puntos.carga_masiva`, `/puntos/carga-masiva`) | ✅ ⚠ | ❌ ⚠ | Plan de puntos: el cajero, solo si el administrador la habilitó (#167) |
 
@@ -316,7 +328,7 @@ Antes de #25 las rutas se protegían por rol con `authorize([...])` y algunas no
 
 ## Efectos en el frontend
 
-- **Menú de asistencia:** se muestra a los 3 roles; los botones de aprobar y anular, solo a ADMIN y CAJERO (#63).
+- **Menú de asistencia:** se muestra a los 3 roles; el botón de anular, solo a quien tiene `asistencia.aprobar` (#63). *Confirmar llegadas* lo ven todos, porque el permiso es de quien firma (#331).
 - **Anular un pago:** el botón se oculta para el MESERO.
 - **Mensajes:** un 403 se muestra como error de permisos, no como lista vacía (#63); un 401 vuelve al login (#26).
 - El rol guardado en `localStorage` sirve solo para la interfaz. La protección real es la del servidor.
@@ -356,3 +368,4 @@ Antes de #25 las rutas se protegían por rol con `authorize([...])` y algunas no
 | 0.11 | 16/12/2026 | #249 (ADR-015): permiso `puntos.canjear` (CAJERO y MESERO, fuera del alcance `pedidos`) y `POST /ordenes/:id/canjes`, la primera ruta con dos permisos. Quitar un descuento con canje o borrar su orden también lo pide |
 | 0.12 | 17/12/2026 | #298 (ADR-016): `GET /sin-conexion/revision` y `POST /sin-conexion/revision/resolver` con `sin_conexion.resolver` (solo ADMIN), que ya tiene ruta |
 | 0.13 | 23/12/2026 | #302 (ADR-016): `POST /sin-conexion/revision/reintentar` con `sin_conexion.resolver` (solo ADMIN, ⚠ P-53) |
+| 0.14 | 23/12/2026 | #331 (ADR-017): excepción por empleado de `asistencia.aprobar`, permiso `asistencia.quitar_descuento` (solo ADMIN), `POST /asistencias/confirmar` (reemplaza a `PUT /asistencias/:id/aprobar`) y `PUT /asistencias/:id/descuento` |

@@ -17,7 +17,7 @@ Desde #26 las rutas protegidas distinguen dos errores, para que el frontend web 
 | Código | Cuándo | Qué hace el cliente |
 |--------|--------|---------------------|
 | **401** | Sin cabecera `Authorization: Bearer …`, token con otra firma, token mal formado o **vencido**, o un token válido de un empleado **desactivado o borrado** (#60). La respuesta trae `WWW-Authenticate: Bearer` (sin token) o `Bearer error="invalid_token"` (token que no sirve) | Borrar la sesión y volver al login. El `message` dice el motivo: *"La sesión venció. Vuelva a iniciar sesión."*, *"Token inválido. Vuelva a iniciar sesión."* o *"La sesión ya no es válida: el usuario fue desactivado o ya no existe. Hable con el administrador."* |
-| **403** | La sesión es válida, pero el rol no tiene el permiso de la ruta (la respuesta trae `permiso`, el que faltó, #25), o la firma de un supervisor que pide la ruta no sirve (aprobar asistencia). Con una sesión de la PWA del personal (alcance `pedidos`, #200), también cuando el rol tiene el permiso pero el alcance no: trae `codigo: "FUERA_DE_LA_APLICACION"` | Mostrar el `message` y quedarse en la pantalla |
+| **403** | La sesión es válida, pero el rol no tiene el permiso de la ruta (la respuesta trae `permiso`, el que faltó, #25), o la firma de un supervisor que pide la ruta no sirve (confirmar asistencias). Con una sesión de la PWA del personal (alcance `pedidos`, #200), también cuando el rol tiene el permiso pero el alcance no: trae `codigo: "FUERA_DE_LA_APLICACION"` | Mostrar el `message` y quedarse en la pantalla |
 
 ```json
 { "message": "La sesión venció. Vuelva a iniciar sesión." }
@@ -352,6 +352,7 @@ Gestión de perfiles de usuarios y personal del restaurante. Todas las rutas de 
 ```
 
 * `rol`: `ADMIN`, `CAJERO`, `MESERO`, `COCINA` o `CAFETERIA` (los dos últimos desde #200), escrito así (#109). Cualquier otro valor, incluido el texto vacío, responde **400** y no crea el empleado.
+* `autoriza_asistencias` (opcional, RF-43, #331, [ADR-017](adr/017-permiso-por-empleado.md)), al crear y al editar: `true` o `false` da o quita el permiso `asistencia.aprobar` a ese empleado; `null` (por defecto) es lo que diga su rol. Otro valor, **400**. Al `ADMIN` no le cambia nada. `GET /empleados` también lo devuelve.
 * `contrasenia` (RF-73, #190), al crear y al editar: texto de al menos **8 caracteres** y hasta 72 bytes (bcrypt no usa más). No puede ser igual a la CI ni la pública del seed. Si no cumple, **400** con el motivo y no se guarda nada. Solo la cambia el `ADMIN`: no hay ruta para que el empleado cambie la suya.
 * `direccion` (opcional, hasta 255 caracteres) se guarda desde #28; antes se descartaba (C3). Largos máximos: `nombre` 100, `ci` 20, `telefono` 20 y `correo` 100 (si no, 400).
 * Formatos (#60), al crear y al editar: `ci` se guarda sin los espacios de los bordes y es único (repetido → **400**). `telefono` (opcional) se guarda normalizado con la misma regla que el de los clientes: solo dígitos, sin separadores ni el prefijo `591`, de 7 a 15 dígitos (si no, **400**). `correo` (opcional) tiene que ser un correo válido (si no, **400**). Un `telefono` o `correo` vacío se guarda como `null`.
@@ -481,40 +482,39 @@ Monitoreo de asistencia diaria y control de penalizaciones por atrasos. Requiere
 ```
 
 * **Errores:** `400` si falta `empleado_id` o `estado`, si falta `horario_id` (*"El empleado no tiene un horario para hoy…"*; antes 500, T11), si el horario no existe o es de otro empleado (#28) o si el horario es de otro día de la semana (*"El horario indicado es del LUNES, no de hoy."*, #29). Una llegada sin horario se rechaza porque sin la hora de entrada no se puede calcular el atraso (RN-01).
-* **Atraso y descuento (RN-01, #29):** los calcula el **servidor**. La hora de llegada es la del servidor, en hora de Bolivia; el atraso se mide contra `hora_entrada` del horario de hoy y se trunca al segundo (llegar antes o a la hora es 0). El descuento es la fila de `descuento_atraso` con el mayor `cantidad_tiempo` alcanzado (umbral **inclusive**): con el seed, desde 10:00 min −10 %, desde 20:00 min −20 % y desde 25:01 min (más de 25) −100 %. Solo se calcula para `PRESENTE` (⚠ FALTA y PERMISO, sin descuento hasta confirmarlo con el dueño, P-07). Si el body trae `descuento_id`, **se ignora** (antes se guardaba el que mandaba el navegador, A6). `atraso` devuelve el resultado para que el frontend lo muestre.
+* **Atraso y descuento (RN-01, #29):** los calcula el **servidor**. La hora de llegada es la del servidor, en hora de Bolivia; el atraso se mide contra `hora_entrada` del horario de hoy y se trunca al segundo (llegar antes o a la hora es 0). El descuento es la fila de `descuento_atraso` con el mayor `cantidad_tiempo` alcanzado (umbral **inclusive**): con el seed, desde 10:00 min −10 %, desde 20:00 min −20 % y desde 25:01 min (más de 25) −100 %. Solo se calcula para `PRESENTE`: `FALTA` y `PERMISO` llevan su propio descuento, que se ve en el [reporte mensual](#reporte-mensual-de-asistencias-rf-45-62) (#331). Si el body trae `descuento_id`, **se ignora** (antes se guardaba el que mandaba el navegador, A6). `atraso` devuelve el resultado para que el frontend lo muestre.
 
-### Aprobar Registro de Asistencia
+### Confirmar las Llegadas
 
-* **Ruta:** `PUT /api/v1/asistencias/:id/aprobar`
-* **Acceso:** `ADMIN`, `CAJERO` (Requiere credenciales del supervisor en el body)
-* **Cuerpo de la Solicitud (JSON):**
+* **Ruta:** `POST /api/v1/asistencias/confirmar` (#331, RF-43). Reemplaza a `PUT /asistencias/:id/aprobar`, que confirmaba de a una.
+* **Acceso:** `ADMIN`, `CAJERO`, `MESERO` (permiso `asistencia.registrar`): la sesión solo presta la pantalla. **Quien firma** tiene que tener `asistencia.aprobar`, por su rol o por su excepción.
+* **Qué hace:** confirma **todas** las llegadas pendientes, desde la fecha del día abierto (las mismas que avisa el cierre; sin un día abierto, las de hoy), y guarda `aprobada_por` y `aprobada_en`. ⚠ Incluye la de quien firma: si no debería, está pendiente de definir con el dueño.
+* **Cuerpo de la Solicitud (JSON):** `{ "ci": "2345678LP", "contrasenia": "..." }`
+* **Respuesta Exitosa (200 OK):** sin pendientes, `confirmadas` llega vacía.
 ```json
 {
-  "ci": "1234567",
-  "contrasenia": "password_admin"
+  "message": "Llegadas confirmadas.",
+  "confirmadas": [
+    { "id": 15, "estado": "PRESENTE", "fecha_hora_llegada": "2026-12-23T18:05:23.000Z", "empleado": { "id": 3, "nombre": "Juan Pérez" } }
+  ]
 }
-
 ```
+* **Errores:** `400` si falta el CI o la contraseña; **`403`** si la firma no sirve o esa persona no tiene el permiso (no 401: la sesión de la caja sigue valiendo, #26).
 
+### Quitar o Restaurar un Descuento
 
-* **Respuesta Exitosa (200 OK):**
-```json
-{
-  "message": "Asistencia aprobada correctamente."
-}
-
-```
-
-* **Errores:** `400` si falta el CI o la contraseña; **`403`** si el supervisor no existe, no es `ADMIN` ni `CAJERO`, o la contraseña es incorrecta (antes 401, que cerraba la sesión de quien aprobaba, #26); `404` si la asistencia no existe.
-
-
+* **Ruta:** `PUT /api/v1/asistencias/:id/descuento` (#331, RF-44)
+* **Acceso:** `ADMIN` (permiso `asistencia.quitar_descuento`)
+* **Cuerpo de la Solicitud (JSON):** `{ "quitado": true }` para quitarlo o `{ "quitado": false }` para restaurarlo. Repetirlo no cambia nada.
+* **Respuesta Exitosa (200 OK):** `{ "id": 15, "descuento_quitado": true }`. Deja de sumar en el reporte mensual y en el sueldo neto. Quedan guardados quién lo quitó y cuándo.
+* **Errores:** `400` si `quitado` no es `true` ni `false`, o el id no es válido; `404` si no existe o está anulada; `409` si no tiene descuento.
 
 ### Anular Registro de Asistencia
 
 * **Ruta:** `DELETE /api/v1/asistencias/:id`
 * **Acceso:** `ADMIN`, `CAJERO` (permiso `asistencia.aprobar`)
 * **Qué hace (RN-09, #30):** **anula sin borrar**: borrado lógico (`deletedAt`) y `anulada_por` con quién la anuló. La asistencia deja de aparecer en `GET /hoy`, el empleado vuelve a la lista de turnos y puede registrar su llegada otra vez. Antes era un borrado físico (A4).
-* **Cuerpo:** solo si la asistencia **ya está aprobada**: la firma de un supervisor con el permiso `asistencia.aprobar` (queda como `anulada_por`). Sin aprobar, no hace falta cuerpo (`anulada_por` = quien hace la petición).
+* **Cuerpo:** solo si la asistencia **ya está confirmada**: la firma de alguien con el permiso `asistencia.aprobar` (queda como `anulada_por`). Sin confirmar, no hace falta cuerpo (`anulada_por` = quien hace la petición).
 ```json
 {
   "ci": "1234567",
@@ -527,7 +527,7 @@ Monitoreo de asistencia diaria y control de penalizaciones por atrasos. Requiere
   "message": "Asistencia anulada, empleado regresado a turnos."
 }
 ```
-* **Errores:** `400` si está aprobada y falta la firma; **`403`** si la firma no sirve (contraseña incorrecta o sin `asistencia.aprobar`); `404` si no existe o ya estaba anulada.
+* **Errores:** `400` si está confirmada y falta la firma (también si la confirman mientras se anula); **`403`** si la firma no sirve (contraseña incorrecta o sin `asistencia.aprobar`); `404` si no existe o ya estaba anulada.
 
 
 ## 4. Módulo de Productos (`/api/v1/productos`)
@@ -1627,9 +1627,9 @@ Procesamiento de datos estadísticos agregados para auditoría del negocio. Requ
 
 `GET /api/v1/reportes/asistencias?mes=AAAA-MM` requiere `reportes.ver` (solo ADMIN). Solo lectura. Devuelve 400 si falta el mes o es inválido.
 
-La respuesta 200 incluye `mes` y `empleados`. Cada empleado activo o con registros del mes trae `empleado_id`, `nombre`, `dias_de_trabajo_del_mes` (fechas con horario vigente), `porcentaje_acumulado` y `asistencias`. Cada registro incluye `fecha` de Bolivia, `estado` (PRESENTE, FALTA o PERMISO), `aprobado`, `minutos` de atraso y `descuento_porcentual` según el descuento registrado (RN-01). El acumulado suma los porcentajes del mes, incluso pendientes de confirmación, y excluye anulaciones (RN-11).
+La respuesta 200 incluye `mes` y `empleados`. Cada empleado activo o con registros del mes trae `empleado_id`, `nombre`, `dias_de_trabajo_del_mes` (fechas con horario vigente), `porcentaje_acumulado` y `asistencias`. También trae `sin_confirmar`, cuántas llegadas del mes nadie confirmó (RF-43). Cada registro incluye `id`, `fecha` de Bolivia, `estado` (PRESENTE, FALTA o PERMISO), `aprobado`, `minutos` de atraso y `descuento_porcentual`, lo que se aplica: el de la tabla si es un atraso (RN-01) o el valor de prueba si es `FALTA` o `PERMISO` (⚠ 100 %, P-07). Si el administrador lo quitó (RF-44), `descuento_porcentual` es 0, `descuento_quitado` es `true` y `descuento_original` dice cuánto era. El acumulado suma los porcentajes de los **atrasos** del mes, incluso pendientes de confirmación, sin los quitados, y excluye anulaciones (RN-11).
 
-⚠ Valores de prueba pendientes de confirmar con el dueño. La ventana divide el sueldo entre los días con horario y aplica a ese pago diario el porcentaje por atraso o el 100 % por falta o permiso. Solo se aplican las líneas aceptadas. Inicialmente se aceptan atrasos y faltas confirmados. Permisos y registros sin confirmar quedan sin marcar. El neto se redondea a dos decimales en Bs. El sueldo y las casillas se descartan al cerrar y nunca se envían al servidor.
+⚠ Valores de prueba pendientes de confirmar con el dueño. La ventana divide el sueldo entre los días con horario y aplica a ese pago diario el porcentaje de cada registro. Solo se aplican las líneas aceptadas. Inicialmente se aceptan atrasos y faltas confirmados. Permisos y registros sin confirmar quedan sin marcar. El neto se redondea a dos decimales en Bs. El sueldo y las casillas se descartan al cerrar y nunca se envían al servidor.
 
 ### Control de Descuentos (solo el administrador)
 
@@ -2440,6 +2440,14 @@ El día de trabajo (jornada) se abre, se cierra y se reabre en el servidor (#34,
       "message": "No se puede cerrar el día: hay 1 orden(es) abierta(s). Cóbrelas o bórrelas antes.",
       "codigo": "ORDENES_ABIERTAS",
       "ordenesAbiertas": [{ "id": 51, "total": 36, "mesa": { "id": 1, "nombre": "Mesa 1 (Ventana)", "numero": 1 } }]
+    }
+    ```
+  * `409` `ASISTENCIAS_SIN_CONFIRMAR` (#331, RF-43): es un **aviso**. Se comprueba al final, cuando nada más impide cerrar. Para cerrar igual, se repite la petición con `"cerrar_sin_confirmar": true`; las llegadas quedan sin confirmar y el administrador las ve en su reporte. Los elementos tienen la misma forma que en [Confirmar las Llegadas](#confirmar-las-llegadas):
+    ```json
+    {
+      "message": "Hay 1 llegada(s) sin confirmar.",
+      "codigo": "ASISTENCIAS_SIN_CONFIRMAR",
+      "asistenciasSinConfirmar": [{ "id": 15, "estado": "PRESENTE", "fecha_hora_llegada": "2026-12-23T18:05:23.000Z", "empleado": { "id": 3, "nombre": "Juan Pérez" } }]
     }
     ```
 

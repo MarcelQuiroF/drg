@@ -1,7 +1,7 @@
 # Modelo de datos de DRG – Mesa Dragón
 
-> **23/12/2026 · Versión 0.18** · Issues #11, #22, #28, #30, #32, #34, #39, #40, #230, #231, #248, #249, #250, #274, #275, #282, #288, #298, #302 y #322.
-> Describe la base **tal como la dejan las migraciones de `main`** (66 migraciones, de noviembre de 2025 a diciembre de 2026). No sale de los modelos de Sequelize porque en varios puntos no coinciden con la base real (ver la sección 5).
+> **23/12/2026 · Versión 0.19** · Issues #11, #22, #28, #30, #32, #34, #39, #40, #230, #231, #248, #249, #250, #274, #275, #282, #288, #298, #302, #322 y #331.
+> Describe la base **tal como la dejan las migraciones de `main`** (67 migraciones, de noviembre de 2025 a diciembre de 2026). No sale de los modelos de Sequelize porque en varios puntos no coinciden con la base real (ver la sección 5).
 
 ## Cómo se obtuvo
 
@@ -36,6 +36,8 @@ erDiagram
     empleado ||--o{ asistencia : "empleado_id"
     horario ||--o{ asistencia : "horario_id"
     empleado |o--o{ asistencia : "anulada_por"
+    empleado |o--o{ asistencia : "aprobada_por"
+    empleado |o--o{ asistencia : "descuento_quitado_por"
     juego |o--o{ contenedor_juego : "juego_id"
     orden ||--o{ contenedor_juego : "orden_id"
     orden ||--o{ contenedor_producto : "orden_id"
@@ -110,6 +112,10 @@ erDiagram
         int horario_id FK
         varchar estado
         int anulada_por FK
+        int aprobada_por FK
+        timestamptz aprobada_en
+        int descuento_quitado_por FK
+        timestamptz descuento_quitado_en
     }
     categoria {
         int id PK
@@ -264,6 +270,7 @@ erDiagram
         varchar correo "NULL"
         uuid sesion_web
         uuid sesion_pedidos
+        bool autoriza_asistencias "NULL"
     }
     horario {
         int id PK
@@ -490,9 +497,9 @@ Lo que la caja hizo sin internet y subió después por `POST /sin-conexion/lotes
 
 | Tabla | Para qué | Notas |
 |-------|----------|-------|
-| `empleado` | Usuarios del sistema | `ci` único (pero admite nulos), `contrasenia` con hash bcrypt, `rol` como texto (`ADMIN`, `CAJERO`, `MESERO`), `activo`, `direccion` y `correo`. `sesion_web` y `sesion_pedidos` (UUID, `NOT NULL`, desde #191): el identificador de las sesiones vigentes en la web y en la PWA del personal. El token lleva una copia y cada petición la compara; cambiarlo (salir, contraseña nueva, desactivar) cierra las sesiones abiertas. No salen en ninguna respuesta. Migración `20261222100000-agregar-sesion-a-empleado` |
+| `empleado` | Usuarios del sistema | `ci` único (pero admite nulos), `contrasenia` con hash bcrypt, `rol` como texto (`ADMIN`, `CAJERO`, `MESERO`), `activo`, `direccion` y `correo`. `sesion_web` y `sesion_pedidos` (UUID, `NOT NULL`, desde #191): el identificador de las sesiones vigentes en la web y en la PWA del personal. El token lleva una copia y cada petición la compara; cambiarlo (salir, contraseña nueva, desactivar) cierra las sesiones abiertas. No salen en ninguna respuesta. Migración `20261222100000-agregar-sesion-a-empleado`. `autoriza_asistencias` (#331, ADR-017): excepción al permiso `asistencia.aprobar`; `NULL` = lo que diga su rol |
 | `horario` | Horario de cada empleado por día | `dia` como texto, en mayúsculas y sin tildes (`LUNES` … `DOMINGO`), `hora_entrada` obligatoria y `hora_salida` (la app la exige desde #61; en la base admite nulos por los horarios viejos). **Un solo horario vigente por empleado y día** (#275): índice único parcial `horario_un_vigente_por_dia` sobre `(empleado_id, dia)` `WHERE "deletedAt" IS NULL`. Al cambiar la hora de un día o quitarlo, el horario anterior se borra de forma lógica y, si cambió, se crea otro: las asistencias que ya lo usan lo leen con `paranoid: false` y conservan la hora de entrada con que se calculó su atraso |
-| `asistencia` | Llegada de un empleado | `fecha_hora_llegada`, `estado` (`PRESENTE`, `FALTA`, `PERMISO`, validado solo en el modelo), `aprobado` (por defecto `false` desde #28), `horario_id` obligatorio (sin horario, 400) y `descuento_id` opcional. Desde #30: **una sola llegada por empleado y día** (índice único parcial `asistencia_una_llegada_por_dia` sobre `empleado_id` y el día de la llegada en hora de Bolivia, solo filas no anuladas) y **anular no borra**: borrado lógico (`deletedAt`) más `anulada_por` (quién anuló; FK a `empleado`, `RESTRICT`) |
+| `asistencia` | Llegada de un empleado | `fecha_hora_llegada`, `estado` (`PRESENTE`, `FALTA`, `PERMISO`, validado solo en el modelo), `aprobado` (por defecto `false` desde #28), `horario_id` obligatorio (sin horario, 400) y `descuento_id` opcional. Desde #30: **una sola llegada por empleado y día** (índice único parcial `asistencia_una_llegada_por_dia` sobre `empleado_id` y el día de la llegada en hora de Bolivia, solo filas no anuladas) y **anular no borra**: borrado lógico (`deletedAt`) más `anulada_por` (quién anuló; FK a `empleado`, `RESTRICT`). Desde #331: `aprobada_por` y `aprobada_en` (quién confirmó y cuándo; nulas en las confirmadas antes) y `descuento_quitado_por` y `descuento_quitado_en` (el administrador quitó el descuento, RF-44; las dos o ninguna, `CHECK` `asistencia_descuento_quitado_completo`; `descuento_id` no se borra) |
 | `descuento_atraso` | Tabla de descuentos por atraso | `cantidad_tiempo` (tipo `time`), `descuento` y `descuento_porcentual`. El seed carga la tabla RN-01: desde `00:10:00` −10 %, desde `00:20:00` −20 % y desde `00:25:01` −100 % (`cantidad_tiempo` es el atraso mínimo, inclusive). El cálculo en el servidor llega con #29 |
 
 ### Configuración y bitácora
@@ -595,3 +602,4 @@ Siguen sin lista de valores en la base `asistencia.estado`, `contenedor_transacc
 | 0.16 | 17/12/2026 | #298 (ADR-016): cómo la revisión usa `resuelta_por`, `resuelta_en` y `nota_resolucion` de `operacion_sin_conexion`, y el candado del cierre con conflictos (sin migración) |
 | 0.17 | 23/12/2026 | #322 (ADR-016): `cantidad_cambiada_en` en `contenedor_producto` y `contenedor_juego`, para que el aviso `CAMBIO_DURANTE_EL_CORTE` vea las unidades sumadas a una línea que ya estaba (migración `20261223100000-agregar-hora-del-cambio-de-cantidad`) |
 | 0.18 | 23/12/2026 | #302 (ADR-016): `reintentada_por`, `reintentada_en`, `destino_orden_id` y `destino_mesa_id` en `operacion_sin_conexion`, para reintentar una orden en conflicto o aplicarla en otra mesa u orden (migración `20261223110000-agregar-reintento-a-operacion-sin-conexion`) |
+| 0.19 | 23/12/2026 | #331 (ADR-017): `empleado.autoriza_asistencias`; `aprobada_por`, `aprobada_en`, `descuento_quitado_por` y `descuento_quitado_en` en `asistencia` (migración `20261223120000-completar-flujo-de-asistencias`) |

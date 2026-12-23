@@ -50,7 +50,7 @@ async function asistenciaAprobada() {
     const { empleado, horario } = await empleadoConHorarioHoy();
     const res = await llegada(cajero, empleado, horario);
     expect(res.status).toBe(201);
-    expect((await cajero.put(`/asistencias/${res.body.data.id}/aprobar`).send(FIRMA_CAJERO)).status).toBe(200);
+    expect((await cajero.post('/asistencias/confirmar').send(FIRMA_CAJERO)).status).toBe(200);
     return { asistencia: res.body.data, empleado, horario };
 }
 
