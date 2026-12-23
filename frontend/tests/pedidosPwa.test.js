@@ -269,7 +269,7 @@ test('el worker actualiza la cáscara desde la red, la recupera sin conexión y 
                     put: async (url, respuesta) => recursos.set(url, respuesta)
                 };
             },
-            keys: async () => ['drg-pedidos-v1', 'drg-pedidos-v0', 'drg-puntos-v1'],
+            keys: async () => ['drg-pedidos-v2', 'drg-pedidos-v1', 'drg-puntos-v1'],
             delete: async (nombre) => eliminadas.push(nombre)
         }
     });
@@ -293,7 +293,7 @@ test('el worker actualiza la cáscara desde la red, la recupera sin conexión y 
         .map(([, url]) => url)
         .concat(
             manifest.icons.map(({ src }) => src),
-            ['api.js', 'consulta.js', 'logica.js']
+            ['api.js', 'consulta.js', 'logica.js', 'sonidoListos.js']
         )) {
         assert.ok(recursos.has(new URL(ruta, alcance).href), ruta);
     }
@@ -329,5 +329,5 @@ test('el worker actualiza la cáscara desde la red, la recupera sin conexión y 
     await ejecutar('message', 'ACTUALIZAR');
     assert.equal(activado, true);
     await ejecutar('activate');
-    assert.deepEqual(eliminadas, ['drg-pedidos-v0']);
+    assert.deepEqual(eliminadas, ['drg-pedidos-v1']);
 });
