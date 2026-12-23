@@ -278,7 +278,7 @@ Desde #36 no existe el módulo `/pagos` (`GET`, `POST /pagos` y `DELETE /pagos/:
 | GET | `/jornadas/actual` | `dia.abrir_cerrar` | ✅ | ✅ | ✅ | ❌ | ❌ | La pantalla principal pregunta si el día está abierto (#34) |
 | GET | `/jornadas/estado` | `dia.ver` | ✅ | ✅ | ✅ | ✅ | ✅ | Solo `{ abierto }`, sin montos ni quién abrió: la usan la PWA del personal, la cocina y la cafetería (#200) |
 | POST | `/jornadas` | `dia.abrir_cerrar` | ✅ | ✅ | ✅ | ❌ | ❌ | RF-22, RN-16: además pide el CI y la contraseña de quien abre, que también tiene que tener el permiso (#34) |
-| POST | `/jornadas/actual/cerrar` | `dia.abrir_cerrar` | ✅ | ✅ | ✅ | ❌ | ❌ | Igual que abrir. Con órdenes abiertas responde 409 (⚠ decisión de Marcelo, confirmar con el dueño) |
+| POST | `/jornadas/actual/cerrar` | `dia.abrir_cerrar` | ✅ | ✅ | ✅ | ❌ | ❌ | Igual que abrir. Con órdenes abiertas responde 409 (⚠ decisión de Marcelo, confirmar con el dueño). Aceptar una diferencia en el arqueo no pide otro permiso (⚠ P-58, #65) |
 | POST | `/jornadas/:id/reabrir` | `dia.abrir_cerrar` | ✅ | ✅ | ✅ | ❌ | ❌ | RF-56 (#35): la sesión presta la pantalla; quien firma (CI, contraseña y motivo) tiene que tener `dia.reabrir`, solo ADMIN (⚠ valor de prueba, P-09). Una firma de CAJERO o MESERO responde 403 |
 
 ### Reportes, configuración e importación

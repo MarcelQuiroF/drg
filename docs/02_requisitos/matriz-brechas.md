@@ -1,6 +1,6 @@
 # Matriz de brechas
 
-> **23/12/2026 · Versión 0.11.** Todas las filas se compararon con el código de `main` (commit `57f1af5`), no con evaluaciones anteriores; las de asistencia, reportes y PWA se actualizaron con `e902de3`. Lo que solo se ve con el local (impresora, PC de caja, servidor del negocio) no está probado.
+> **23/12/2026 · Versión 0.12.** Todas las filas se compararon con el código de `main` (commit `57f1af5`), no con evaluaciones anteriores; las de asistencia, reportes y PWA se actualizaron con `e902de3`. Lo que solo se ve con el local (impresora, PC de caja, servidor del negocio) no está probado.
 
 ## Leyenda
 
@@ -19,7 +19,7 @@
 | Mesas y espacio | 4 | — | 1 | — | — |
 | Órdenes | 7 | — | 1 | — | — |
 | Comandas | 2 | — | — | — | — |
-| Pagos y caja | 6 | 1 | 1 | 1 | 1 |
+| Pagos y caja | 7 | 1 | 1 | — | 1 |
 | Reservas y clientes | 5 | 1 | — | — | — |
 | Productos | 5 | — | — | 1 | — |
 | Juegos | 3 | — | 1 | 1 | — |
@@ -29,7 +29,7 @@
 | Seguridad y auditoría | 2 | — | 2 | 2 | — |
 | Dragomonedas | 4 | — | 1 | — | — |
 | PWA del personal | 1 | — | 2 | — | — |
-| **Total (71 requisitos funcionales)** | **51** | **3** | **9** | **7** | **1** |
+| **Total (71 requisitos funcionales)** | **52** | **3** | **9** | **6** | **1** |
 
 De los 14 requisitos no funcionales, 6 están cumplidos y 8 a medias. RF-04, RF-05, RF-16 (reemplazado por RF-64) y RF-19 se descartaron y no se cuentan. No existe RF-75.
 
@@ -37,7 +37,6 @@ De los 14 requisitos no funcionales, 6 están cumplidos y 8 a medias. RF-04, RF-
 
 | Qué | Requisito | Toca dinero, concurrencia o migraciones |
 |-----|-----------|------------------------------------------|
-| Arqueo: monto inicial y final (#65) | RF-23 | Dinero y migración |
 | Respaldo diario y prueba de restauración (#75) | RF-54, RNF-07 | Probable migración |
 | Permisos editables desde el panel (#87) | RF-58, RF-22 | Migración y seguridad |
 | Quién abrió cada orden y operaciones por empleado (#46, #47) | RF-13, RF-50 | Migración |
@@ -93,7 +92,7 @@ Además quedan el despliegue del negocio (RNF-01, RNF-02, datos base de #197) lo
 | RF-21 | ⚠ | La mesa se libera al cubrir el total (tolerancia 0.50 Bs). Una cuenta en 0 Bs no suma dinero, pero **sí cuenta** en el número de órdenes del resumen, y el requisito dice que no debe aparecer | Bug menor, sin issue |
 | RF-22 | 🟡 | Abrir y cerrar con CI y contraseña, resumen con efectivo y QR, sin órdenes fuera del día (#34) y aviso de llegadas sin confirmar al cerrar (#331). Falta cambiar desde el panel quién puede abrir (hoy: administrador, cajero y mesero) | RF-58 |
 | RF-56 | ✅ | Solo el administrador reabre el último día, con firma y motivo (#35) | — |
-| RF-23 | ❌ | No hay monto inicial ni arqueo | #65 |
+| RF-23 | ✅ | Monto inicial al abrir, conteo a ciegas al cerrar y diferencia guardada con el resumen; avisa si no coincide y no impide cerrar (#65). ⚠ No se registran las entradas y salidas de dinero durante el día, y hay otros valores de prueba (P-54 a P-59) | — |
 | RF-24 | ➖ | Sin facturación | Futuro |
 | RF-71 | ✅ | El efectivo aparece con el monto a pagar; al tocarlo se borra y el resto pasa a QR, con y sin internet (#327) | — |
 | RF-72 | ✅ | Canje como descuento a la orden o a un ítem, con saldo, historial y detalle en el panel (#244). No funciona sin internet. ⚠ Valor, topes y modo entrada sin definir (P-43 a P-45) | — |
@@ -275,3 +274,4 @@ Los documentos del equipo se usan como fuente, pero tienen errores que no se deb
 | 0.9 | 23/12/2026 | Asistencia y reportes al día con #331 y #332, y las respuestas del 23/12 marcadas como pendientes (#336) |
 | 0.10 | 23/12/2026 | RF-43, RF-44 y RN-01 cumplidos (#335) y sonido del aviso de "Listo" (#338) (#343) |
 | 0.11 | 23/12/2026 | RF-47: las reservas ya se cuentan por el día reservado (#341) (#348) |
+| 0.12 | 23/12/2026 | RF-23 cumplido: arqueo de caja (#65) |

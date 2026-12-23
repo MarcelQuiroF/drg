@@ -346,6 +346,42 @@ Mostrarle la lista de requisitos marcados como **I** (imprescindibles) y pedirle
 
 ---
 
+## K. Arqueo de caja
+
+> Preguntas agregadas el 23/12/2026 (#65). El dueño pidió anotar el dinero de la caja al abrir y al cerrar (P-09, RF-23); faltan los detalles. Todas son **⚠ pendiente de definir con el dueño**; mientras tanto rige la propuesta.
+
+**P-54 · Dinero que entra o sale de la caja durante el día** *(agregada el 23/12/2026)*
+- ¿Se saca o se pone dinero en la caja durante el día (compras, pagos, retiros, cambio)? ¿Cada cuánto y quién?
+*Por qué:* el arqueo compara lo contado con el monto inicial más lo cobrado en efectivo. Si se saca dinero casi todos los días, daría diferencias falsas. **Es la más importante de este bloque.**
+*Propuesta:* no se registra: aparece como diferencia y se explica en la nota (prueba). Registrarlo se puede agregar después sin cambiar los cierres guardados.
+
+**P-55 · Devolución de un QR pagado de más** *(agregada el 23/12/2026)*
+- Si un cliente paga de más por QR, ¿la devolución sale en efectivo de la caja?
+*Por qué:* con un QR de 100 por una cuenta de 80, el sistema registra 80 (RF-20) y, si se devuelven 20 en efectivo, la caja queda con 20 menos.
+*Propuesta:* no se registra: aparece como diferencia y se explica en la nota (prueba).
+
+**P-56 · El dinero después de cerrar** *(agregada el 23/12/2026)*
+- Al cerrar, ¿el dinero se retira, se queda para mañana o se deja un monto fijo?
+*Por qué:* si se queda todo, el monto inicial de mañana tendría que ser lo contado hoy, y el sistema podría avisar si no lo es.
+*Propuesta:* cada mañana se escribe lo que hay, sin compararlo con el cierre anterior (prueba).
+
+**P-57 · Contar a ciegas** *(agregada el 23/12/2026)*
+- ¿Quien cierra puede ver cuánto debería haber antes de contar?
+*Por qué:* quien ve "540.50" antes de contar tiende a escribir 540.50, y un error o un faltante no se nota.
+*Propuesta:* no: cuenta a ciegas, el aviso no dice cuánto falta o sobra, y el resultado se ve con el día cerrado (prueba).
+
+**P-58 · Cerrar con diferencia** *(agregada el 23/12/2026)*
+- Si el dinero no cuadra, ¿se puede cerrar igual? ¿Quién puede y tiene que escribir por qué?
+*Por qué:* solo hay un día abierto a la vez: si faltaran 5 Bs y eso impidiera cerrar, al día siguiente no se podría abrir.
+*Propuesta:* sí, cualquiera que pueda cerrar, con una nota opcional (prueba).
+
+**P-59 · Corregir el monto inicial** *(agregada el 23/12/2026)*
+- Si se anotó mal el monto inicial, ¿quién lo corrige?
+*Por qué:* bajarlo sin dejar rastro taparía un faltante.
+*Propuesta:* nadie lo edita: se explica en la nota del cierre (prueba).
+
+---
+
 ## Respuestas
 
 **M** = respondió Marcelo (25/11/2026). **Dueño** = lo respondió el dueño en la entrevista de diciembre de 2026. **Prueba** = valor provisional para desarrollar, que se confirma con el dueño.
@@ -405,6 +441,12 @@ Mostrarle la lista de requisitos marcados como **I** (imprescindibles) y pedirle
 | P-51 A nombre de quién queda lo hecho sin internet | Se deja como está: de quien tenía la sesión abierta en la caja. Se pregunta al dueño en la **segunda entrevista** (22/12/2026) | Prueba · segunda entrevista | RNF-11 |
 | P-52 Dragomonedas de un cobro sin internet | El número se anota en papel y **se cargan después, sin fecha límite** (22/12/2026) | M | RNF-11, RF-59, RF-61 |
 | P-53 Lo hecho sin internet en una mesa que ya tenía orden | Pendiente. Mientras tanto, el administrador elige: líneas nuevas en la orden de esa mesa, u otra mesa libre | Prueba | RNF-11 |
+| P-54 Dinero que entra o sale de la caja durante el día | Pendiente. Mientras tanto, no se registra: aparece como diferencia y se explica en la nota | Prueba | RF-23 |
+| P-55 Devolución de un QR pagado de más | Pendiente. Mientras tanto, no se registra: aparece como diferencia y se explica en la nota | Prueba | RF-23 |
+| P-56 El dinero después de cerrar | Pendiente. Mientras tanto, se escribe lo que hay cada mañana, sin compararlo con el cierre anterior | Prueba | RF-23 |
+| P-57 Contar a ciegas | Pendiente. Mientras tanto, no: cuenta a ciegas y ve la diferencia con el día cerrado | Prueba | RF-23 |
+| P-58 Cerrar con diferencia | Pendiente. Mientras tanto, sí, cualquiera que pueda cerrar, con nota opcional | Prueba | RF-23 |
+| P-59 Corregir el monto inicial | Pendiente. Mientras tanto, nadie lo edita: se explica en la nota | Prueba | RF-23 |
 
 **Otras respuestas del dueño (sin código de pregunta):**
 
@@ -445,6 +487,8 @@ Lo que sigue sin respuesta del dueño. Mientras tanto rige el valor de prueba de
 | Asistencia: si quien confirma puede confirmar su propia llegada (de momento sí), y si un día en que el local no abre cuenta como falta | RF-43, RF-44 |
 | Juegos: tamaño de cada juego, color de cada tamaño, precios distintos a la etiqueta y modo entrada | P-23, P-35, P-36, P-41, P-42 |
 | Menú: zona de cada categoría | P-38 |
+| Arqueo: si se saca o se pone dinero en la caja durante el día | **P-54** |
+| Arqueo: QR pagado de más, el dinero después de cerrar, contar a ciegas, cerrar con diferencia, corregir el monto inicial | P-55 a P-59 |
 | Caja y cobro: si se escribe un motivo al anular un cobro | RN-25 |
 | Sesión: cuánto dura y si se cierra sola al terminar el turno | RF-74 |
 | Local: impresora, PC de la caja y quién prueba primero | P-10, P-13, P-20 |
