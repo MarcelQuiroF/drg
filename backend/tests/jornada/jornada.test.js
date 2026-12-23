@@ -196,7 +196,7 @@ describe('D3 · resumen del día al cerrar (P-09, valor de prueba)', () => {
         );
     });
 
-    test('CB11 · una orden de total 0 entra en el resumen y el redondeo de RN-07 se separa de los descuentos (#36)', async () => {
+    test('CB11 · una cuenta de total 0 no cuenta como orden, pero su descuento sí se suma, aparte del redondeo de RN-07 (#36, #345)', async () => {
         // A = 61.00 cobrada con 60.60 (falta 0.40 ≤ 0.50) · B = Catan 25.00 con descuento del 100 %
         const a = await ordenCon(mesero, { productos: [['Cappuccino', 2]], juegos: [['Catan', 1]] });
         const pagoA = await cajero.post(`/ordenes/${a.id}/cobros`).send({
@@ -213,9 +213,9 @@ describe('D3 · resumen del día al cerrar (P-09, valor de prueba)', () => {
         expect((await cajero.post(`/ordenes/${b.id}/cobros`).send({ pagos: [] })).status).toBe(200);
 
         const { resumen } = (await cerrar(mesero)).body.jornada;
-        // Antes: 1 orden, 0 descuentos y 0.40 Bs de "descuento" (ítems − cobrado)
+        // Ítems 86.00 = cobrado 60.60 + descuentos 25.00 + redondeo 0.40. Antes: ordenes 2
         expect(resumen).toEqual({
-            ordenes: 2,
+            ordenes: 1,
             ingresos: 60.6,
             efectivo: 30.6,
             qr: 30,
@@ -223,6 +223,29 @@ describe('D3 · resumen del día al cerrar (P-09, valor de prueba)', () => {
             redondeo: 0.4,
             caja: CAJA_SIN_ARQUEO
         });
+    });
+
+    test('CB11 · el resumen y el dashboard cuentan igual: la cuenta de 0.00 no suma y la de 0.40 cerrada por la tolerancia sí (#345)', async () => {
+        await sequelize.query('UPDATE orden SET "deletedAt" = now() WHERE "deletedAt" IS NULL');
+        // Cappuccino de 18.00 con descuento: una cuenta queda en 0.00 y la otra en 0.40 (RN-07)
+        for (const monto of [18, 17.6]) {
+            const o = await ordenCon(mesero, { productos: [['Cappuccino', 1]] });
+            const descuento = await mesero.post(`/ordenes/${o.id}/descuento`).send({ monto, comentario: 'Cortesía' });
+            expect(descuento.status).toBe(200);
+            expect((await cajero.post(`/ordenes/${o.id}/cobros`).send({ pagos: [] })).status).toBe(200);
+        }
+
+        const { resumen } = (await cerrar(mesero)).body.jornada;
+        expect(resumen).toMatchObject({
+            ordenes: 1,
+            ingresos: 0,
+            descuentos: { cantidad: 2, monto: 35.6 },
+            redondeo: 0.4
+        });
+        const hoy = fechaLocal();
+        const panel = (await admin.get(`/reportes/dashboard?inicio=${hoy}&fin=${hoy}`)).body;
+        expect(panel.totales).toMatchObject({ ordenes: 1, ingresos: 0 });
+        expect(panel.graficas).toEqual({ etiquetas: [hoy], ingresos: [0], ordenes: [1] });
     });
 
     test('cuenta lo cobrado entre la apertura y el cierre, no lo de antes de abrir ni lo de otra jornada', async () => {
