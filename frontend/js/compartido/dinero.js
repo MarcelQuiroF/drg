@@ -24,6 +24,13 @@ export function montoEnCentavos(monto) {
     return centavos;
 }
 
+// Lo mismo, pero acepta 0: el dinero de la caja al abrir y al cerrar (#65). Va aparte porque un cobro de 0
+// no existe, y en la caja sí puede no haber nada. Vacío no es 0: devuelve null.
+export function montoDesdeCeroEnCentavos(monto) {
+    const esCero = typeof monto === 'string' ? monto.trim() !== '' && Number(monto) === 0 : monto === 0;
+    return esCero ? 0 : montoEnCentavos(monto);
+}
+
 /**
  * Cuánto paga una persona por las unidades que eligió (cuenta por ítems, RF-18).
  * - Paga lo que valen sus unidades con el mismo % de descuento que tiene la orden (total/subtotal):

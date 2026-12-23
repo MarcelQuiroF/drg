@@ -108,7 +108,7 @@ describe('Eventos del registro de accesos', () => {
     test('una firma correcta de alguien sin el permiso queda como denegada', async () => {
         const api = await comoRol('CAJERO');
         vaciar();
-        const res = await api.post('/jornadas').send(USUARIOS.COCINA);
+        const res = await api.post('/jornadas').send({ ...USUARIOS.COCINA, monto_inicial: 0 });
         expect(res.status).toBe(403);
         expect(eventos()).toEqual([
             expect.objectContaining({

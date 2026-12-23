@@ -174,7 +174,8 @@ describe('RF-43 · confirmar todas las llegadas pendientes', () => {
 });
 
 describe('RF-43 · aviso al cerrar el día', () => {
-    const cerrar = (extra = {}) => cajero.post('/jornadas/actual/cerrar').send({ ...USUARIOS.CAJERO, ...extra });
+    const cerrar = (extra = {}) =>
+        cajero.post('/jornadas/actual/cerrar').send({ ...USUARIOS.CAJERO, monto_contado: 0, ...extra });
 
     test('con llegadas sin confirmar responde 409 con la lista y el día sigue abierto', async () => {
         const { id, empleado_id } = await llegada();

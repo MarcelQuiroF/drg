@@ -79,7 +79,11 @@ describe('Límite de intentos del login', () => {
 
 describe('Límite de intentos en las firmas con CI y contraseña', () => {
     const { maximo } = LIMITES.POR_CI_Y_ORIGEN;
-    const abrir = (api, cuerpo) => api.post('/jornadas').set('X-Forwarded-For', IP_A).send(cuerpo);
+    const abrir = (api, cuerpo) =>
+        api
+            .post('/jornadas')
+            .set('X-Forwarded-For', IP_A)
+            .send({ monto_inicial: 0, ...cuerpo });
 
     test('las firmas fallidas al abrir el día cuentan y, agotadas, responden 429', async () => {
         const cajero = await comoRol('CAJERO');
