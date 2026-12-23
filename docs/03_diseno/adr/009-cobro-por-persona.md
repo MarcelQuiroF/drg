@@ -1,6 +1,6 @@
 # ADR-009: Cobro por persona con un solo flujo de pago
 
-- **Estado:** Propuesto
+- **Estado:** Aceptado
 - **Fecha:** 2026-12-08
 - **Issue:** #36
 

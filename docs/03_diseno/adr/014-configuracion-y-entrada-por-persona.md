@@ -1,6 +1,6 @@
 # ADR-014: Configuración tipada del local y entrada por persona
 
-- **Estado:** Propuesto
+- **Estado:** Aceptado
 - **Fecha:** 2026-12-16
 - **Issue:** #229 (plan en #228)
 - **Relacionado:** [ADR-007](007-precios-juegos-por-tamano.md) · [ADR-008](008-rbac-permisos-por-accion.md) · [ADR-009](009-cobro-por-persona.md) · [ADR-013](013-landing-en-el-repo.md) · P-35, P-41, P-42

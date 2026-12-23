@@ -1,6 +1,6 @@
 # ADR-012: PWA del personal para meseros, cocina y cafetería
 
-- **Estado:** Propuesto <!-- pasa a Aceptado cuando Marcelo lo apruebe en el PR -->
+- **Estado:** Aceptado
 - **Fecha:** 2026-12-10
 - **Issue:** #198
 - **Reemplaza a:** [ADR-005](005-cliente-movil.md) (app de React Native + Expo)

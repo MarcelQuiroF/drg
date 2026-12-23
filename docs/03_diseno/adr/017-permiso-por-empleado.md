@@ -1,6 +1,6 @@
 # ADR-017: Excepción de un permiso por empleado, por encima del rol
 
-- **Estado:** Propuesto
+- **Estado:** Aceptado
 - **Fecha:** 2026-12-23
 - **Issue:** #331
 - **Relacionado:** [ADR-008](008-rbac-permisos-por-accion.md) · RF-43, RN-10, RN-17, P-22
