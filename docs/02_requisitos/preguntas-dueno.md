@@ -338,6 +338,12 @@ Mostrarle la lista de requisitos marcados como **I** (imprescindibles) y pedirle
 *Por qué:* el dueño aceptó no ver los puntos sin internet, pero el cliente igual espera sus Dragomonedas.
 *Propuesta:* no por ahora: se anota el número en papel y se asignan al volver (prueba).
 
+**P-53 · Lo hecho sin internet en una mesa que ya tenía orden** *(agregada el 23/12/2026, #302)*
+- Durante un corte, la caja abre la mesa 3 y un mesero también la abre desde su celular. Al volver, ¿lo de la caja se junta con la orden del mesero o queda aparte? Si las dos anotaron personas, ¿se suman o son las mismas?
+- ¿Quién puede decidirlo: solo el administrador, o también el cajero?
+*Por qué:* las dos pueden ser el mismo pedido anotado dos veces, o dos pedidos distintos. Si el sistema lo adivina, cobra de más o de menos.
+*Propuesta:* solo el administrador, y elige en cada caso: en la orden de esa mesa lo de la caja entra en líneas nuevas, sin sumarse a las que había, y si las dos tienen entradas no se juntan; o va a otra mesa libre (prueba).
+
 ---
 
 ## Respuestas
@@ -398,6 +404,7 @@ Mostrarle la lista de requisitos marcados como **I** (imprescindibles) y pedirle
 | P-50 Abrir o cerrar el día sin internet | Pendiente. Mientras tanto, abrir y cerrar piden internet; sin internet, papel | Prueba | RNF-11, RF-22 |
 | P-51 A nombre de quién queda lo hecho sin internet | Pendiente. Mientras tanto, de quien tenía la sesión abierta en la caja | Prueba | RNF-11 |
 | P-52 Dragomonedas de un cobro sin internet | Pendiente. Mientras tanto, el número se anota en papel y se asignan al volver | Prueba | RNF-11, RF-72 |
+| P-53 Lo hecho sin internet en una mesa que ya tenía orden | Pendiente. Mientras tanto, el administrador elige: líneas nuevas en la orden de esa mesa, u otra mesa libre | Prueba | RNF-11 |
 
 **Otras respuestas del dueño (sin código de pregunta):**
 
