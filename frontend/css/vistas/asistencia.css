@@ -51,6 +51,10 @@
     margin-bottom: 20px;
 }
 
+#btn-confirmar-llegadas {
+    width: auto;
+}
+
 .table-container {
     overflow-x: auto;
     max-height: 280px;
@@ -174,21 +178,6 @@
     font-size: 1.2rem;
 }
 
-.btn-aprobar {
-    background-color: var(--azul-mesa-reservada);
-    color: var(--blanco);
-    border: none;
-    padding: 6px 12px;
-    border-radius: 4px;
-    cursor: pointer;
-    font-weight: bold;
-    margin-right: 5px;
-}
-
-.btn-aprobar:hover {
-    background-color: var(--azul-cielo);
-}
-
 .btn-eliminar {
     background-color: var(--color-error);
     color: var(--blanco);
@@ -262,12 +251,6 @@ body.dark-mode .turnos-table tr:hover {
     text-align: center;
     padding: 20px;
     color: var(--gris-12);
-}
-
-.etiqueta-aprobado {
-    color: var(--color-exito);
-    font-size: 0.9em;
-    margin-right: 5px;
 }
 
 .estado-asistencia {

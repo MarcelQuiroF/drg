@@ -28,6 +28,15 @@
     grid-column: 1 / -1;
 }
 
+.reporte-asistencias article p button {
+    padding: 4px 10px;
+}
+
+.reporte-asistencias .aviso-sin-confirmar {
+    font-weight: bold;
+    color: var(--color-primario);
+}
+
 .reporte-asistencias button,
 .reporte-asistencias input:not([type='checkbox']) {
     padding: 10px;

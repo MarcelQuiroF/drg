@@ -1,11 +1,11 @@
-// ⚠ Valores de prueba (#62). El porcentaje se aplica al pago diario. Faltas y permisos
-// equivalen a un día. Solo se preseleccionan atrasos y faltas confirmados.
+// El porcentaje se aplica al pago diario y lo pone el servidor, también el de faltas y permisos (0 si el
+// administrador lo quitó, #331). ⚠ Valor de prueba (#62): solo se preseleccionan atrasos y faltas confirmados.
 export function lineasDescuento(asistencias) {
     return asistencias
-        .filter((a) => a.estado !== 'PRESENTE' || a.descuento_porcentual > 0 || !a.aprobado)
+        .filter((a) => a.descuento_porcentual > 0 || !a.aprobado)
         .map((a) => ({
             ...a,
-            porcentaje: a.estado === 'PRESENTE' ? a.descuento_porcentual : 100,
+            porcentaje: a.descuento_porcentual,
             aceptado: a.aprobado && a.estado !== 'PERMISO'
         }));
 }

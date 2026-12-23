@@ -1,5 +1,5 @@
 import { authFetch } from '../api.js';
-import { fechaLocalISO } from '../utils.js';
+import { fechaLocalISO, mostrarNotificacion } from '../utils.js';
 import { calcularSueldoNeto, lineasDescuento } from '../sueldoNeto.js';
 
 function elemento(tipo, texto) {
@@ -58,7 +58,40 @@ function abrirNeto(empleado, mes) {
     sueldo.focus();
 }
 
-function ficha(empleado, mes) {
+// Quitar o restaurar el descuento (RF-44). El servidor lo guarda; después se vuelve a pedir el mes entero.
+async function cambiarDescuento(asistencia, recargar) {
+    try {
+        const respuesta = await authFetch('/asistencias/' + Number(asistencia.id) + '/descuento', {
+            method: 'PUT',
+            body: JSON.stringify({ quitado: !asistencia.descuento_quitado })
+        });
+        if (!respuesta.ok) {
+            const { message } = await respuesta.json().catch(() => ({}));
+            mostrarNotificacion('Error', message || 'No se pudo cambiar el descuento.', true);
+        }
+    } catch {
+        mostrarNotificacion('Error', 'Fallo de conexión.', true);
+    }
+    await recargar();
+}
+
+function renglon(asistencia, recargar) {
+    const { descuento_original: original, descuento_quitado: quitado } = asistencia;
+    const texto = descripcion(asistencia) + ' · ' + (quitado ? original + ' % quitado' : original + ' %');
+    const nodo = elemento('p', texto + ' ');
+    if (original > 0) {
+        const boton = elemento('button', quitado ? 'Restaurar descuento' : 'Quitar descuento');
+        boton.type = 'button';
+        boton.onclick = () => {
+            boton.disabled = true;
+            cambiarDescuento(asistencia, recargar);
+        };
+        nodo.append(boton);
+    }
+    return nodo;
+}
+
+function ficha(empleado, mes, recargar) {
     const ficha = document.createElement('article');
     const boton = elemento('button', 'Sueldo neto');
     boton.onclick = () => abrirNeto(empleado, mes);
@@ -67,9 +100,14 @@ function ficha(empleado, mes) {
         elemento('strong', 'Atrasos acumulados · ' + empleado.porcentaje_acumulado + ' %'),
         boton
     );
-    const atrasos = empleado.asistencias.filter((a) => a.minutos || a.descuento_porcentual);
-    for (const a of atrasos) ficha.append(elemento('p', descripcion(a) + ' · ' + a.descuento_porcentual + ' %'));
-    if (!atrasos.length) ficha.append(elemento('p', 'Sin atrasos este mes.'));
+    if (empleado.sin_confirmar) {
+        const aviso = elemento('p', 'Llegadas sin confirmar · ' + empleado.sin_confirmar);
+        aviso.className = 'aviso-sin-confirmar';
+        ficha.append(aviso);
+    }
+    const porRevisar = empleado.asistencias.filter((a) => a.minutos || a.descuento_original || !a.aprobado);
+    for (const a of porRevisar) ficha.append(renglon(a, recargar));
+    if (!porRevisar.length) ficha.append(elemento('p', 'Sin atrasos ni faltas este mes.'));
     return ficha;
 }
 
@@ -81,13 +119,13 @@ export function initAdminAsistencias() {
         const mes = selector.value;
         lista.textContent = 'Selecciona un mes válido.';
         if (!mes || !selector.validity.valid) return;
-        lista.textContent = 'Cargando asistencias…';
+        if (!lista.querySelector('article')) lista.textContent = 'Cargando asistencias…';
         try {
             const respuesta = await authFetch('/reportes/asistencias?mes=' + encodeURIComponent(mes));
             if (!respuesta.ok) throw new Error('Error al consultar asistencias');
             const { empleados } = await respuesta.json();
             if (mes !== selector.value) return;
-            lista.replaceChildren(...empleados.map((empleado) => ficha(empleado, mes)));
+            lista.replaceChildren(...empleados.map((empleado) => ficha(empleado, mes, cargar)));
             if (!empleados.length) lista.textContent = 'No hay empleados para este mes.';
         } catch {
             if (mes === selector.value)
