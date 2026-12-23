@@ -26,10 +26,20 @@
     gap: 15px;
 }
 
+.radio-filters,
+.date-filters {
+    flex-wrap: wrap;
+    min-width: 0;
+    color: var(--color-text-primary);
+}
+
+.radio-filters label {
+    white-space: nowrap;
+}
+
 .radio-filters {
     display: flex;
     gap: 15px;
-    color: var(--color-text-primary);
     align-items: center;
 }
 

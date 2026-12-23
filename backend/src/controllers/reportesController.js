@@ -63,7 +63,12 @@ async function obtenerDatosDashboard(req, res, next) {
                 include: [{ model: Juego, attributes: ['nombre'], paranoid: false }],
                 where: deLasCobradas
             }),
-            Reserva.count(rango ? { where: { createdAt: { [Op.between]: [rango.fechaInicio, rango.fechaFin] } } } : {})
+            Reserva.count({
+                where: {
+                    estado: { [Op.ne]: 'CANCELADA' },
+                    ...(rango && { createdAt: { [Op.between]: [rango.fechaInicio, rango.fechaFin] } })
+                }
+            })
         ]);
 
         // 1. Pagos: total, efectivo y QR, y lo pagado por cada orden

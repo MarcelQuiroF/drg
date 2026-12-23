@@ -26,6 +26,25 @@ beforeAll(async () => {
     admin = await comoRol('ADMIN');
 });
 
+test('las reservas se cuentan por creación y se excluyen las canceladas incluso en Todo (#332)', async () => {
+    const { Cliente, Reserva } = require('../../src/models');
+    const cliente = await Cliente.create({ nombre: 'Prueba panel', telefono: '70000332' });
+    const mesa = await mesaLibre();
+    const total = async () => (await admin.get('/reportes/dashboard').expect(200)).body.totales.reservas;
+    const antes = await total();
+    await Reserva.bulkCreate(
+        ['PENDIENTE', 'LLEGO', 'EXPIRADA', 'CANCELADA', 'PENDIENTE'].map((estado, i) => ({
+            cliente_id: cliente.id,
+            mesa_id: mesa.id,
+            hora: new Date(Date.now() + (i + 1) * 86400000),
+            createdAt: new Date(mediodia(i === 4 ? '2025-01-10' : '2025-01-09')),
+            estado
+        }))
+    );
+    expect((await dashboard('2025-01-09')).totales.reservas).toBe(3);
+    expect(await total()).toBe(antes + 4);
+});
+
 async function ordenDe61() {
     const mesa = await mesaLibre();
     const orden = (await mesero.post('/ordenes').send({ mesa_id: mesa.id })).body.orden;
