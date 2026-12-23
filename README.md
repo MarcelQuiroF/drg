@@ -9,7 +9,7 @@ Sistema de gestión diseñado para un café con juegos de mesa. Permite administ
 ## Características Principales
 
 * **Panel de Mesas:** Visualización distribuida por pisos. Control de estados síncronos (Disponible, En Uso, Reservado) con aviso de próximas reservas y actualización silenciosa automatizada.
-* **Módulo de Asistencia con Doble Verificación:** Registro de la llegada del personal según su horario de cada día. Calcula los minutos de atraso según el horario asignado y el descuento correspondiente. La aprobación requiere la firma (CI y contraseña) de un supervisor.
+* **Módulo de Asistencia con Doble Verificación:** El personal marca su llegada o permiso con un toque, y la confirmación requiere la firma (CI y contraseña) de quien autoriza. Calcula el atraso según el horario, registra las faltas al cerrar el día y aplica descuentos configurables.
 * **Dashboard Administrativo Interactivo:** Panel estadístico que procesa datos históricos o en rangos personalizados. Muestra indicadores clave de rendimiento (KPIs) como ingresos totales, pagos (Efectivo vs. QR), ingresos promedio, volumen de órdenes, flujo de reservas y un Top 5 de productos y juegos más solicitados.
 * **Arquitectura Single Page Application (SPA):** Interfaz que carga cada vista de forma dinámica en el navegador, sin recargar la página.
 * **Comandas por zona:** Impresión de los pedidos separados para cocina y cafetería.

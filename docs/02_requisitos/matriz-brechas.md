@@ -1,6 +1,6 @@
 # Matriz de brechas
 
-> **23/12/2026 · Versión 0.9.** Todas las filas se compararon con el código de `main` (commit `57f1af5`), no con evaluaciones anteriores; las de asistencia y reportes se actualizaron con `a40d9c7`. Lo que solo se ve con el local (impresora, PC de caja, servidor del negocio) no está probado.
+> **23/12/2026 · Versión 0.10.** Todas las filas se compararon con el código de `main` (commit `57f1af5`), no con evaluaciones anteriores; las de asistencia, reportes y PWA se actualizaron con `e902de3`. Lo que solo se ve con el local (impresora, PC de caja, servidor del negocio) no está probado.
 
 ## Leyenda
 
@@ -24,12 +24,12 @@
 | Productos | 5 | — | — | 1 | — |
 | Juegos | 3 | — | 1 | 1 | — |
 | Catálogo público y configuración | 4 | — | — | — | — |
-| Empleados y asistencia | 3 | — | 2 | — | — |
+| Empleados y asistencia | 5 | — | — | — | — |
 | Reportes | 3 | 1 | — | 2 | — |
 | Seguridad y auditoría | 2 | — | 2 | 2 | — |
 | Dragomonedas | 4 | — | 1 | — | — |
 | PWA del personal | 1 | — | 2 | — | — |
-| **Total (71 requisitos funcionales)** | **49** | **3** | **11** | **7** | **1** |
+| **Total (71 requisitos funcionales)** | **51** | **3** | **9** | **7** | **1** |
 
 De los 14 requisitos no funcionales, 6 están cumplidos y 8 a medias. RF-04, RF-05, RF-16 (reemplazado por RF-64) y RF-19 se descartaron y no se cuentan. No existe RF-75.
 
@@ -37,7 +37,6 @@ De los 14 requisitos no funcionales, 6 están cumplidos y 8 a medias. RF-04, RF-
 
 | Qué | Requisito | Toca dinero, concurrencia o migraciones |
 |-----|-----------|------------------------------------------|
-| Llegada con un toque, falta automática, permiso sin descuento y descuento configurable (en curso) | RF-43, RF-44, RN-01 | Sueldo (dinero) y migración probable |
 | Arqueo: monto inicial y final (#65) | RF-23 | Dinero y migración |
 | Respaldo diario y prueba de restauración (#75) | RF-54, RNF-07 | Probable migración |
 | Permisos editables desde el panel (#87) | RF-58, RF-22 | Migración y seguridad |
@@ -46,8 +45,8 @@ De los 14 requisitos no funcionales, 6 están cumplidos y 8 a medias. RF-04, RF-
 | Mesa que sigue "reservada" (#157), aviso al abrir (#49) y bloqueo 1 h antes (#51) | RF-28, RF-06, RN-12 | Concurrencia |
 | Cuenta en 0 Bs fuera del conteo del resumen | RF-21 | Cierre del día (dinero) |
 | Aviso al cerrar si quedó comida sin entregar | RF-64 | Cierre del día |
-| Panel: reservas por el día reservado, mesas ocupadas y atrasos | RF-47 | No |
-| Aviso de "Listo" con sonido y con la app minimizada | RF-65 | No |
+| Panel: reservas por el día reservado (PR #342, abierto), mesas ocupadas y atrasos | RF-47 | No |
+| Aviso de "Listo" con la app minimizada, y probar el sonido en celulares reales | RF-65 | No |
 | Enlace a las reglas, QR de mesa y retirar `catalogo.html` (#58) | RF-40, RN-13 | No |
 
 Además quedan el despliegue del negocio (RNF-01, RNF-02, datos base de #197) los de prioridad futura (RF-32, RF-39, RF-48, RF-53), lo que depende del dueño (RF-74 y el formato extranjero de RN-23) y los requisitos no funcionales a medias (#68, #73, #74).
@@ -146,8 +145,8 @@ Además quedan el despliegue del negocio (RNF-01, RNF-02, datos base de #197) lo
 |------|:------:|------------------|-----------|
 | RF-41 | ✅ | Alta, edición y desactivación con un rol, CI único y teléfono y correo validados (#60) | — |
 | RF-42 | ✅ | Horario por día con entrada y salida; lo anterior no se pierde (#61, #275) | — |
-| RF-43 | 🟡 | Una llegada por día, permiso de autorizar por empleado, "confirmar todas" con una firma y aviso al cerrar (#331). **Pendiente:** marcar con un toque (hoy pide CI y contraseña). ⚠ Quien confirma puede confirmar la suya (valor de prueba) | En curso |
-| RF-44 | 🟡 | El servidor calcula el descuento y el administrador lo quita o restaura (#29, #331). **Pendiente:** hoy FALTA y PERMISO descuentan 100 % y el permiso no debe descontar; la falta no se crea sola; minutos, porcentaje o monto fijo no se configuran. En un servidor sin seed la tabla de atrasos está vacía | En curso · #197 para los datos base |
+| RF-43 | ✅ | La llegada o el permiso se marcan con un toque y quedan pendientes hasta que alguien que autoriza confirma todos con una firma; una por empleado y por día, con aviso al cerrar (#331, #335). ⚠ Quien confirma puede confirmar la suya (valor de prueba) | — |
+| RF-44 | ✅ | El servidor calcula el atraso y registra las faltas al cerrar el día; el permiso no descuenta. El administrador configura tramos, falta y permiso en porcentaje o Bs, y quita o restaura un descuento (#29, #331, #335). ⚠ Cuándo se registra la falta y a quiénes, y que un día sin abrir no genere faltas: valores de prueba | — |
 | RF-45 | ✅ | Reporte mensual por empleado con porcentaje acumulado y ventana de sueldo neto que no guarda el sueldo (#62) | — |
 
 ### Reportes
@@ -155,7 +154,7 @@ Además quedan el despliegue del negocio (RNF-01, RNF-02, datos base de #197) lo
 | Req. | Estado | Situación actual | Pendiente |
 |------|:------:|------------------|-----------|
 | RF-46 | ✅ | Hoy, ayer, esta semana (desde el lunes), semana anterior, este mes, 7 y 30 días, todo y rango libre (#332) | — |
-| RF-47 | ⚠ | Ingresos por método, órdenes, más vendidos, entradas y reservas sin las canceladas (#332). **Pendiente:** las reservas se cuentan por la fecha en que se registraron y no por la reservada; faltan mesas ocupadas y atrasos en el panel | Sin issue |
+| RF-47 | ⚠ | Ingresos por método, órdenes, más vendidos, entradas y reservas sin las canceladas (#332). **Pendiente:** las reservas se cuentan por la fecha en que se registraron y no por la reservada; faltan mesas ocupadas y atrasos en el panel | Reservas: PR #342, abierto · el resto, sin issue |
 | RF-48 | ❌ | Sin costo no hay ganancia | #54 (futuro) |
 | RF-49 | ✅ | Todos los descuentos con fecha, orden, monto, motivo, autor, reserva, ítem y canje (#39, #250) | — |
 | RF-50 | ❌ | No hay vista de operaciones por empleado | #47, depende de #46 |
@@ -187,7 +186,7 @@ Además quedan el despliegue del negocio (RNF-01, RNF-02, datos base de #197) lo
 | Req. | Estado | Situación actual | Pendiente |
 |------|:------:|------------------|-----------|
 | RF-64 | 🟡 | Cocina y cafetería ven y preparan solo su zona, también de mesas pagadas. Al cerrar el día **no** se avisa si quedó comida sin entregar | Sin issue |
-| RF-65 | 🟡 | El mesero toma y envía pedidos, descuenta y sigue los estados. El aviso de "Listo" vibra y se ve en pantalla, pero no suena ni llega con la app minimizada | Sin issue |
+| RF-65 | 🟡 | El mesero toma y envía pedidos, descuenta y sigue los estados. El aviso de "Listo" se ve, vibra y suena (#338), pero no llega con la app minimizada. ⚠ Sonido sin probar en un Android y un iPhone reales | Sin issue |
 | RF-66 | ✅ | El alcance de la sesión impide en el servidor cobrar y abrir o cerrar el día | — |
 
 ### No funcionales
@@ -222,7 +221,7 @@ Además quedan el despliegue del negocio (RNF-01, RNF-02, datos base de #197) lo
 
 | Regla | Estado | Qué hace el sistema |
 |-------|:------:|---------------------|
-| RN-01 | 🟡 | El servidor aplica la tabla 10 / 20 / más de 25 min, que se carga con el seed (#197). **Pendiente:** configurarla desde el panel |
+| RN-01 | ✅ | El servidor aplica la tabla 10 / 20 / más de 25 min, que carga la migración, y el administrador la cambia en *Configuración* (#335) |
 | RN-02 | ✅ | Tolerancia de 30 min, configurable |
 | RN-03 | ✅ | Las reservas las registra el personal; la landing solo arma el mensaje |
 | RN-04 | ✅ | Por préstamo y por tamaño |
@@ -274,3 +273,4 @@ Los documentos del equipo se usan como fuente, pero tienen errores que no se deb
 | 0.7 | 23/12/2026 | RNF-11: hechos #302 (reintentar órdenes en conflicto) y la prueba de corte (#321); falta repetirla en el local |
 | 0.8 | 23/12/2026 | Todas las filas se comparan de nuevo con el código de `main` (#329); se agregan RF-59 a RF-66 y los RNF, y una lista de lo que falta |
 | 0.9 | 23/12/2026 | Asistencia y reportes al día con #331 y #332, y las respuestas del 23/12 marcadas como pendientes (#336) |
+| 0.10 | 23/12/2026 | RF-43, RF-44 y RN-01 cumplidos (#335) y sonido del aviso de "Listo" (#338) (#343) |
