@@ -60,6 +60,46 @@ export function calcularPago({ aCobrar, qr, recibido, tolerancia }) {
     };
 }
 
+const montoValido = (texto) => {
+    const limpio = String(texto ?? '')
+        .trim()
+        .replace(',', '.');
+    return limpio === '' || Number(limpio) >= 0;
+};
+
+/**
+ * Lo que muestran los campos de pago (#327, RF-71): el que la caja no tocó se llena con el resto.
+ * - Sin tocar nada, todo va en efectivo. Con el efectivo escrito, el resto va a QR, y al revés.
+ * - Un monto que escribió la caja nunca se cambia. Con los dos escritos no hay nada que sugerir.
+ * - Si lo escrito deja un resto dentro de la tolerancia, no se sugiere: es redondeo (RN-07), y anotarlo
+ *   como QR registraría dinero que nadie transfirió.
+ * - Con un monto mal escrito no se sugiere nada: "5O" no puede convertirse en todo por QR.
+ * @param {object} p
+ * @param {number|string} p.aCobrar     Bs que corresponden a esta persona
+ * @param {number|string} p.tolerancia  Bs de tolerancia
+ * @param {string|null} p.efectivo      lo escrito por la caja; null si no tocó el campo
+ * @param {string|null} p.qr            lo escrito por la caja; null si no tocó el campo
+ * @returns {{ efectivo: string, qr: string }} el texto de cada campo
+ */
+export function sugerirPago({ aCobrar, tolerancia, efectivo, qr }) {
+    if (efectivo !== null && qr !== null) return { efectivo, qr };
+    const escrito = efectivo ?? qr ?? '';
+    const escritoC = Math.max(0, aCentavos(escrito));
+    const restoC = aCentavos(aCobrar) - escritoC;
+    const esRedondeo = escritoC > 0 && restoC <= aCentavos(tolerancia);
+    const resto = !montoValido(escrito) || restoC <= 0 || esRedondeo ? '' : (restoC / 100).toFixed(2);
+    return efectivo === null ? { efectivo: resto, qr: qr ?? '' } : { efectivo, qr: resto };
+}
+
+/** El texto del botón: cómo se va a registrar el cobro, para verlo antes de confirmar con un toque (#327). */
+export function textoConfirmar({ puedeConfirmar, pagos }) {
+    if (!puedeConfirmar) return 'Confirmar pago';
+    const partes = [...pagos]
+        .sort((a, b) => a.tipo.localeCompare(b.tipo)) // EFECTIVO, QR: el orden de los campos
+        .map((p) => `${textoBs(aCentavos(p.monto))} ${p.tipo === 'QR' ? 'por QR' : 'en efectivo'}`);
+    return `Cobrar ${partes.join(' + ')}`;
+}
+
 // { productos: Map(id → unidades), juegos: Map } → "productos=31:1&juegos=7:1" (sin las de 0 unidades)
 export function seleccionComoQuery({ productos = new Map(), juegos = new Map() }) {
     const lista = (mapa) =>

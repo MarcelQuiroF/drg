@@ -20,7 +20,8 @@ import {
     quitar,
     quitarDescuento
 } from '../colaCaja.js';
-import { calcularPago } from '../cobro.js';
+import { textoConfirmar } from '../cobro.js';
+import { crearCamposDePago } from '../camposPago.js';
 import { ZONAS } from '../comanda.js';
 import { TOLERANCIA_CENTAVOS, aBs, aCentavos, textoBs } from '../compartido/dinero.js';
 import { generarClave } from '../puntos.js';
@@ -349,8 +350,9 @@ export function abrirModo({ alCambiar }) {
             {},
             campo('Cobrar', modo),
             filaMonto,
-            campo('Pagado por QR (Bs)', qr),
+            crear('p', { texto: 'Toque el efectivo para escribir lo recibido: el resto pasa a QR.' }),
             campo('Efectivo recibido (Bs)', efectivo),
+            campo('Pagado por QR (Bs)', qr),
             // ⚠ P-49 y P-52: valores de prueba, pendientes de definir con el dueño
             crear('p', { texto: 'QR: confirme la transferencia en un celular con datos antes de registrarla.' }),
             detalle
@@ -361,8 +363,8 @@ export function abrirModo({ alCambiar }) {
         function pintar() {
             falta.textContent = `Falta: ${textoBs(Math.max(0, cuenta.falta))}`;
             panel.hidden = cuenta.seCierraSinPago;
-            confirmar.textContent = cuenta.seCierraSinPago ? 'Cerrar cuenta sin pago' : 'Confirmar pago';
             if (cuenta.seCierraSinPago) {
+                confirmar.textContent = 'Cerrar cuenta sin pago';
                 pago = null;
                 confirmar.disabled = false;
                 return;
@@ -371,13 +373,12 @@ export function abrirModo({ alCambiar }) {
             filaMonto.hidden = !esMonto;
             const aCobrar = esMonto ? aCentavos(monto.value.replace(',', '.')) || 0 : cuenta.falta;
             // La misma cuenta del cobro con internet: "todo" acepta la tolerancia; un monto se paga entero
-            pago = calcularPago({
-                aCobrar: aBs(aCobrar),
-                qr: qr.value,
-                recibido: efectivo.value,
+            const supera = aCobrar > cuenta.falta;
+            pago = campos.calcular({
+                aCobrar: supera ? 0 : aBs(aCobrar),
                 tolerancia: esMonto ? 0 : aBs(TOLERANCIA_CENTAVOS)
             });
-            const supera = aCobrar > cuenta.falta;
+            confirmar.textContent = textoConfirmar(pago);
             confirmar.disabled = supera || aCobrar <= 0 || !pago.puedeConfirmar;
             if (supera) detalle.textContent = `El monto supera lo que falta (${textoBs(cuenta.falta)}).`;
             else if (pago.qrSupera)
@@ -387,7 +388,8 @@ export function abrirModo({ alCambiar }) {
             else
                 detalle.textContent = `Efectivo a registrar: ${textoBs(pago.efectivo)} · Vuelto: ${textoBs(pago.vuelto)}`;
         }
-        for (const control of [modo, monto, qr, efectivo]) control.addEventListener('input', pintar);
+        const campos = crearCamposDePago({ efectivo, qr, alCambiar: pintar });
+        for (const control of [modo, monto]) control.addEventListener('input', pintar);
         pintar();
 
         const { cerrar: cerrarDialogo, mostrarError } = abrirDialogo({
@@ -433,7 +435,8 @@ export function abrirModo({ alCambiar }) {
                     .join(' ');
             }
         });
-        (cuenta.seCierraSinPago ? confirmar : efectivo).focus();
+        // Con un cobro por hacer, el botón no recibe el foco: un Enter sostenido al abrir cobraría solo
+        if (cuenta.seCierraSinPago) confirmar.focus();
     }
 
     function abrirDescuento(inicial) {

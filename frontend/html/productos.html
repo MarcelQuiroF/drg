@@ -229,14 +229,16 @@
             <div id="payment-error-msg" class="error-text-hidden"></div>
 
             <div id="cobro-panel-pago">
-                <div class="modal-form-group">
-                    <label for="input-pago-qr"><i class="fa-solid fa-qrcode"></i> Pago QR (Bs)</label>
-                    <input type="number" id="input-pago-qr" placeholder="0.00" step="0.01" min="0">
-                </div>
+                <p class="cobro-ayuda">Toque el efectivo para escribir lo recibido: el resto pasa a QR.</p>
 
                 <div class="modal-form-group">
                     <label for="input-pago-efectivo"><i class="fa-solid fa-money-bill-1-wave"></i> Efectivo recibido (Bs)</label>
                     <input type="number" id="input-pago-efectivo" placeholder="0.00" step="0.01" min="0">
+                </div>
+
+                <div class="modal-form-group">
+                    <label for="input-pago-qr"><i class="fa-solid fa-qrcode"></i> Pago QR (Bs)</label>
+                    <input type="number" id="input-pago-qr" placeholder="0.00" step="0.01" min="0">
                 </div>
 
                 <div id="payment-info-box" class="cobro-info">

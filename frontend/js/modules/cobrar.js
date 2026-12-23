@@ -4,11 +4,13 @@
 //   cobros y la tolerancia. Nada de dinero sale del DOM.
 // - Tres formas de cobrar a una persona: todo lo que falta, un monto, o las unidades que consumió
 //   (el servidor calcula lo que paga esa selección: ?productos=…&juegos=…).
-// - El QR y el efectivo recibido se cuentan en js/cobro.js (centavos, sin DOM, con pruebas).
+// - El efectivo aparece con lo que corresponde pagar y el resto pasa solo a QR (RF-71, js/camposPago.js).
+//   Las cuentas están en js/cobro.js (centavos, sin DOM, con pruebas).
 // - Después de un cobro parcial el modal sigue abierto con la cuenta nueva (siguiente persona).
 import { authFetch } from '../api.js';
 import { horaLocal } from '../utils.js';
-import { aCentavos, calcularPago, cuerpoDelCobro, seleccionComoQuery, textoBs } from '../cobro.js';
+import { aCentavos, cuerpoDelCobro, seleccionComoQuery, textoBs, textoConfirmar } from '../cobro.js';
+import { crearCamposDePago } from '../camposPago.js';
 import { generarClave } from '../puntos.js';
 import { descuentosDeLinea, nombreDeLinea, textoDescuento } from '../descuento.js';
 import { abrirDialogoDescuento } from './descuento.js';
@@ -17,6 +19,7 @@ const ROLES_QUE_ANULAN = ['ADMIN', 'CAJERO']; // pagos.anular; la protección re
 const CODIGOS_QUE_RECARGAN = ['PAGO_SUPERA', 'ITEM_YA_PAGADO', 'PAGO_INSUFICIENTE', 'CLAVE_USADA'];
 
 let estado = null;
+let campos = null; // los campos Efectivo y QR
 
 const $ = (id) => document.getElementById(id);
 
@@ -76,8 +79,11 @@ function prepararEventos() {
         };
     });
     $('cobro-monto').oninput = () => actualizarACobrar();
-    $('input-pago-qr').oninput = recalcular;
-    $('input-pago-efectivo').oninput = recalcular;
+    campos = crearCamposDePago({
+        efectivo: $('input-pago-efectivo'),
+        qr: $('input-pago-qr'),
+        alCambiar: recalcular
+    });
     $('btn-confirm-payment').onclick = confirmar;
     // #251: el mismo diálogo del POS; al aplicar, cambió el total: se avisa al POS y se recarga la cuenta
     $('btn-cobro-descuento').onclick = () => {
@@ -96,9 +102,11 @@ function prepararEventos() {
 }
 
 function limpiarPago() {
-    $('input-pago-qr').value = '';
-    $('input-pago-efectivo').value = '';
+    campos.reiniciar();
     $('cobro-monto').value = '';
+    // Hasta que llegue la cuenta no hay nada que confirmar: el botón no muestra el monto anterior
+    $('btn-confirm-payment').textContent = 'Confirmar pago';
+    $('btn-confirm-payment').disabled = true;
 }
 
 function elegirModo(modo) {
@@ -229,6 +237,8 @@ function pintarCobros() {
 
 const sinFalta = () => aCentavos(estado.cuenta.falta) <= aCentavos(estado.cuenta.tolerancia);
 
+const montoSupera = () => estado.modo === 'monto' && aCentavos($('cobro-monto').value) > aCentavos(estado.cuenta.falta);
+
 // Lo que corresponde cobrar a esta persona según el modo. En "por ítems" lo calcula el servidor.
 async function actualizarACobrar() {
     if (!estado?.cuenta) return;
@@ -240,15 +250,13 @@ async function actualizarACobrar() {
         estado.aCobrar = cuenta.falta;
     } else if (modo === 'monto') {
         const monto = aCentavos($('cobro-monto').value);
-        estado.aCobrar = monto / 100;
-        if (monto > aCentavos(cuenta.falta)) {
-            mostrarError(`El monto supera lo que falta (${textoBs(aCentavos(cuenta.falta))}).`);
-            estado.aCobrar = 0;
-        }
+        estado.aCobrar = montoSupera() ? 0 : monto / 100;
     } else {
         const query = seleccionComoQuery(estado.seleccion);
         estado.aCobrar = 0;
         if (query) {
+            // Mientras el servidor calcula, el monto que se ve es el de la selección anterior
+            $('btn-confirm-payment').disabled = true;
             const res = await authFetch(`/ordenes/${estado.ordenId}/cuenta?${query}`);
             if (!estado || consulta !== estado.consulta) return; // llegó otra selección mientras tanto
             const cuerpo = await res.json().catch(() => ({}));
@@ -276,23 +284,21 @@ function recalcular() {
         return;
     }
     $('cobro-panel-pago').hidden = false;
-    boton.textContent = 'Confirmar pago';
 
     // Por ítems y "todo lo que falta" aceptan la tolerancia; un monto escrito se paga entero
     const tolerancia = estado.modo === 'monto' ? 0 : estado.cuenta.tolerancia;
-    const r = calcularPago({
-        aCobrar: estado.aCobrar,
-        qr: $('input-pago-qr').value,
-        recibido: $('input-pago-efectivo').value,
-        tolerancia
-    });
+    const r = campos.calcular({ aCobrar: estado.aCobrar, tolerancia });
     estado.pago = r;
+    boton.textContent = textoConfirmar(r);
     $('cobro-efectivo-registrar').textContent = textoBs(r.efectivo);
     $('payment-change-display').textContent = textoBs(r.vuelto);
     $('payment-change-display').classList.toggle('vuelto-positivo', r.vuelto > 0);
     $('payment-change-display').classList.toggle('vuelto-cero', r.vuelto <= 0);
 
-    if (r.qrSupera) {
+    if (montoSupera()) {
+        // Sin este mensaje, los campos quedarían vacíos sin decir por qué
+        mostrarError(`El monto supera lo que falta (${textoBs(aCentavos(estado.cuenta.falta))}).`);
+    } else if (r.qrSupera) {
         mostrarError(
             `El QR supera lo que corresponde: devuelva ${textoBs(r.devolverQR)} aparte y registre QR ` +
                 `${textoBs(aCentavos(estado.aCobrar))} (RN-14).`
@@ -329,8 +335,11 @@ async function confirmar() {
             // CLAVE_USADA: un intento anterior sin respuesta sí se registró, con otros datos. La cuenta
             // recargada lo muestra; el siguiente cobro va con otra clave
             if (datos.codigo === 'CLAVE_USADA') estado.clave = generarClave();
-            if (CODIGOS_QUE_RECARGAN.includes(datos.codigo)) await cargarCuenta();
-            else boton.disabled = false;
+            if (CODIGOS_QUE_RECARGAN.includes(datos.codigo)) {
+                await cargarCuenta();
+                // La recarga limpia el mensaje y sugiere el monto nuevo: hay que decir por qué cambió
+                mostrarError(datos.message || 'No se pudo registrar el cobro.');
+            } else boton.disabled = false;
             return;
         }
         estado.clave = generarClave(); // registrado (o ya lo estaba): el siguiente cobro es otro
