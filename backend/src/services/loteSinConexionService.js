@@ -219,6 +219,8 @@ function comoConflicto(error) {
 
 // ¿Otro dispositivo agregó, quitó, descontó o cobró algo en esta orden después de la foto (o de la última
 // subida de esta orden)? Solo es un aviso (decisión 11): "revisar que no se haya pedido dos veces".
+// Sumar a una línea que ya estaba no crea una fila: se ve en `cantidad_cambiada_en` (#322). No se usa
+// "updatedAt", que también cambia con el avance de cocina.
 async function cambioDuranteElCorte(orden, fotoEn, t) {
     const [fila] = await sequelize.query(
         `SELECT GREATEST(
@@ -231,9 +233,11 @@ async function cambioDuranteElCorte(orden, fotoEn, t) {
     const [{ cambios }] = await sequelize.query(
         `SELECT
              (SELECT COUNT(*) FROM contenedor_producto
-              WHERE orden_id = :ordenId AND ("createdAt" > :desde OR "deletedAt" > :desde))
+              WHERE orden_id = :ordenId
+                AND ("createdAt" > :desde OR "deletedAt" > :desde OR cantidad_cambiada_en > :desde))
            + (SELECT COUNT(*) FROM contenedor_juego
-              WHERE orden_id = :ordenId AND ("createdAt" > :desde OR "deletedAt" > :desde))
+              WHERE orden_id = :ordenId
+                AND ("createdAt" > :desde OR "deletedAt" > :desde OR cantidad_cambiada_en > :desde))
            + (SELECT COUNT(*) FROM orden_descuento
               WHERE orden_id = :ordenId AND ("createdAt" > :desde OR "deletedAt" > :desde))
            + (SELECT COUNT(*) FROM cobro

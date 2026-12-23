@@ -567,6 +567,116 @@ describe('conflictos: hechos, no órdenes', () => {
     });
 });
 
+// #322: sumar unidades a una línea que ya estaba no crea una fila (#124), así que el aviso tiene que mirar
+// cuándo cambió la cantidad, no solo cuándo se creó o se quitó la línea.
+describe('CAMBIO_DURANTE_EL_CORTE cuando cambia la cantidad de una línea que ya estaba (#322)', () => {
+    const pausa = () => new Promise((r) => setTimeout(r, 5));
+
+    // La hora de la foto: después de todo lo hecho hasta aquí y antes de lo que sigue
+    async function tomarFoto() {
+        await pausa();
+        const foto_en = new Date().toISOString();
+        await pausa();
+        return foto_en;
+    }
+
+    const cobrar = (ordenId) =>
+        op('COBRAR', ordenId, { cobro: randomUUID(), pagos: [{ tipo: 'EFECTIVO', monto: 5 }], cierra: false }, hace(0));
+
+    // Sube una operación de la caja sobre la orden y devuelve los códigos de sus avisos
+    async function avisosAlSubir(operacion, foto_en) {
+        const { body } = await subir(lote([operacion], { foto_en })).expect(200);
+        expect(body.operaciones[0]).toMatchObject({ estado: 'APLICADA' });
+        return body.operaciones[0].avisos.map((a) => a.codigo);
+    }
+
+    // Una orden con 2 cafés pedidos antes de la foto
+    async function ordenConDosCafes() {
+        const orden = await ordenEnLinea(await mesaLibre(), { productos: [[cafe, 2]] });
+        const linea = await ContenedorProducto.findOne({ where: { orden_id: orden.id } });
+        return { orden, linea, foto_en: await tomarFoto() };
+    }
+
+    async function ordenConEntrada(personas) {
+        const orden = await ordenEnLinea(await mesaLibre());
+        await Orden.update({ modo_juegos: 'ENTRADA', precio_entrada: 10 }, { where: { id: orden.id } });
+        await caja.put(`/ordenes/${orden.id}/entrada`).send({ personas }).expect(200);
+        return orden;
+    }
+
+    test('otro dispositivo suma un café a los que ya había: queda el aviso', async () => {
+        const { orden, linea, foto_en } = await ordenConDosCafes();
+        await caja
+            .post('/ordenes-productos')
+            .send({ orden_id: orden.id, producto_id: cafe.id, cantidad: 1 })
+            .expect(201);
+        expect(await ContenedorProducto.count({ where: { orden_id: orden.id } })).toBe(1);
+        expect((await linea.reload()).cantidad).toBe(3);
+
+        expect(await avisosAlSubir(cobrar(orden.id), foto_en)).toEqual(['CAMBIO_DURANTE_EL_CORTE']);
+        const { body: cuenta } = await caja.get(`/ordenes/${orden.id}/cuenta`).expect(200);
+        expect(cuenta).toMatchObject({ estado: 'PARCIAL', pagado: 5, falta: 25 });
+    });
+
+    test.each([3, 1])('otro dispositivo cambia la cantidad de 2 a %i: queda el aviso', async (cantidad) => {
+        const { orden, linea, foto_en } = await ordenConDosCafes();
+        await caja.put(`/ordenes-productos/${linea.id}`).send({ cantidad }).expect(200);
+        expect(await avisosAlSubir(cobrar(orden.id), foto_en)).toEqual(['CAMBIO_DURANTE_EL_CORTE']);
+    });
+
+    test('otro dispositivo suma personas a la entrada que ya estaba: queda el aviso', async () => {
+        const orden = await ordenConEntrada(2);
+        const foto_en = await tomarFoto();
+        await caja.put(`/ordenes/${orden.id}/entrada`).send({ personas: 3 }).expect(200);
+        expect(await ContenedorJuego.count({ where: { orden_id: orden.id } })).toBe(1);
+        expect(await avisosAlSubir(cobrar(orden.id), foto_en)).toEqual(['CAMBIO_DURANTE_EL_CORTE']);
+    });
+
+    // Lo que no es un pedido nuevo no avisa: un aviso que sale siempre se deja de leer
+    test('el avance de cocina y un cambio de comentario no son un cambio de la orden: sin aviso', async () => {
+        const { orden, linea, foto_en } = await ordenConDosCafes();
+        await caja.put(`/ordenes-productos/${linea.id}`).send({ cantidad: 2, comentario: 'Sin azúcar' }).expect(200);
+        await (
+            await comoRol('CAFETERIA')
+        )
+            .post(`/comandas/${linea.id}/preparar`)
+            .send({ desde: 'PENDIENTE', hacia: 'PREPARANDO', cantidad: 1 })
+            .expect(200);
+        await linea.reload();
+        expect(linea).toMatchObject({ cantidad: 2, cantidad_preparando: 1, comentario: 'Sin azúcar' });
+        expect(linea.updatedAt.getTime()).toBeGreaterThan(new Date(foto_en).getTime());
+        expect(await avisosAlSubir(cobrar(orden.id), foto_en)).toEqual([]);
+    });
+
+    test('devolver un juego no es un cambio de la orden: sin aviso', async () => {
+        const juego = await juegoConPrecio('Juego devuelto en el corte', 20);
+        const orden = await ordenEnLinea(await mesaLibre());
+        await caja.post('/ordenes-juegos').send({ orden_id: orden.id, juego_id: juego.id, cantidad: 1 }).expect(201);
+        const foto_en = await tomarFoto();
+        const { id } = await ContenedorJuego.findOne({ where: { orden_id: orden.id } });
+        await caja.patch(`/ordenes-juegos/${id}/terminar`).expect(200);
+        expect(await avisosAlSubir(cobrar(orden.id), foto_en)).toEqual([]);
+    });
+
+    test('unidades sumadas antes de la foto: sin aviso', async () => {
+        const orden = await ordenEnLinea(await mesaLibre(), {
+            productos: [
+                [cafe, 2],
+                [cafe, 1]
+            ]
+        });
+        expect(await avisosAlSubir(cobrar(orden.id), await tomarFoto())).toEqual([]);
+    });
+
+    test('lo que la propia caja quitó en un lote anterior no avisa en el siguiente', async () => {
+        const { orden, linea, foto_en } = await ordenConDosCafes();
+        const quitar = op('QUITAR', orden.id, { linea: { tipo: 'producto', id: linea.id }, cantidad: 1 }, hace(0));
+        expect(await avisosAlSubir(quitar, foto_en)).toEqual([]);
+        expect((await linea.reload()).cantidad).toBe(1);
+        expect(await avisosAlSubir(cobrar(orden.id), foto_en)).toEqual([]);
+    });
+});
+
 describe('IMPRIMIR sin internet (#311)', () => {
     test('suma id y UUID de un lote anterior, acota la hora y no duplica al reintentar', async () => {
         const { id } = await ordenEnLinea(await mesaLibre());
