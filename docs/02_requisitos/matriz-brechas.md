@@ -19,7 +19,7 @@
 | Mesas y espacio | 4 | — | 1 | — | — |
 | Órdenes | 7 | — | 1 | — | — |
 | Comandas | 2 | — | — | — | — |
-| Pagos y caja | 7 | 1 | 1 | — | 1 |
+| Pagos y caja | 8 | — | 1 | — | 1 |
 | Reservas y clientes | 5 | 1 | — | — | — |
 | Productos | 5 | — | — | 1 | — |
 | Juegos | 3 | — | 1 | 1 | — |
@@ -29,7 +29,7 @@
 | Seguridad y auditoría | 2 | — | 2 | 2 | — |
 | Dragomonedas | 4 | — | 1 | — | — |
 | PWA del personal | 1 | — | 2 | — | — |
-| **Total (71 requisitos funcionales)** | **52** | **3** | **9** | **6** | **1** |
+| **Total (71 requisitos funcionales)** | **53** | **2** | **9** | **6** | **1** |
 
 De los 14 requisitos no funcionales, 6 están cumplidos y 8 a medias. RF-04, RF-05, RF-16 (reemplazado por RF-64) y RF-19 se descartaron y no se cuentan. No existe RF-75.
 
@@ -42,7 +42,6 @@ De los 14 requisitos no funcionales, 6 están cumplidos y 8 a medias. RF-04, RF-
 | Quién abrió cada orden y operaciones por empleado (#46, #47) | RF-13, RF-50 | Migración |
 | El cajero también resta Dragomonedas | RF-61 | Saldo de puntos, con concurrencia |
 | Mesa que sigue "reservada" (#157), aviso al abrir (#49) y bloqueo 1 h antes (#51) | RF-28, RF-06, RN-12 | Concurrencia |
-| Cuenta en 0 Bs fuera del conteo del resumen | RF-21 | Cierre del día (dinero) |
 | Aviso al cerrar si quedó comida sin entregar | RF-64 | Cierre del día |
 | Panel: mesas ocupadas y atrasos | RF-47 | No |
 | Aviso de "Listo" con la app minimizada, y probar el sonido en celulares reales | RF-65 | No |
@@ -89,7 +88,7 @@ Además quedan el despliegue del negocio (RNF-01, RNF-02, datos base de #197) lo
 | RF-17 | ✅ | Efectivo, QR o ambos, en un solo flujo de cobro (#21, #36) | — |
 | RF-18 | ✅ | Cuenta por ítems o por monto, con pagos parciales. La cuenta por ítems todavía no funciona sin internet | — |
 | RF-20 | ✅ | Muestra lo que falta y el vuelto, y no registra un QR mayor al total | — |
-| RF-21 | ⚠ | La mesa se libera al cubrir el total (tolerancia 0.50 Bs). Una cuenta en 0 Bs no suma dinero, pero **sí cuenta** en el número de órdenes del resumen, y el requisito dice que no debe aparecer | Bug menor, sin issue |
+| RF-21 | ✅ | La mesa se libera al cubrir el total (tolerancia 0.50 Bs). Una cuenta en 0 Bs se cierra sin pagos y no cuenta como orden en el resumen ni en el panel; su descuento sí se suma (#345) | — |
 | RF-22 | 🟡 | Abrir y cerrar con CI y contraseña, resumen con efectivo y QR, sin órdenes fuera del día (#34) y aviso de llegadas sin confirmar al cerrar (#331). Falta cambiar desde el panel quién puede abrir (hoy: administrador, cajero y mesero) | RF-58 |
 | RF-56 | ✅ | Solo el administrador reabre el último día, con firma y motivo (#35) | — |
 | RF-23 | ✅ | Monto inicial al abrir, conteo a ciegas al cerrar y diferencia guardada con el resumen; avisa si no coincide y no impide cerrar (#65). ⚠ No se registran las entradas y salidas de dinero durante el día, y hay otros valores de prueba (P-54 a P-59) | — |

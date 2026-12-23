@@ -19,10 +19,14 @@ const redondear = (n) => Math.round(n * 100) / 100;
 // Una orden cuenta el momento en que quedó cobrada (orden.cobrada_en, #36), no el de su apertura.
 // Antes se usaba la fecha de su último pago: una orden de total 0 (descuento del 100 %) se cierra
 // sin pagos y no aparecía ni en el dashboard ni en el resumen del día.
+// `suma_orden` es false en una cuenta de total 0: no se cuenta como orden (RF-21, #345). La fila se
+// devuelve igual porque su descuento y lo que se consumió sí cuentan. Decide el total, no lo pagado:
+// una cuenta de 0.40 cerrada sin pago por la tolerancia (RN-07) es una orden. La regla está aquí, y no
+// en cada reporte, para que el cierre y el dashboard no puedan dar números distintos.
 async function ordenesCobradas(fechaInicio, fechaFin, { transaction } = {}) {
     const filtro = fechaInicio ? 'AND o.cobrada_en BETWEEN :fechaInicio AND :fechaFin' : '';
     return sequelize.query(
-        `SELECT o.id AS orden_id, o.cobrada_en AS fecha_cobro
+        `SELECT o.id AS orden_id, o.cobrada_en AS fecha_cobro, o.total > 0 AS suma_orden
          FROM orden o
          WHERE o.finalizado AND o."deletedAt" IS NULL
          ${filtro}`,
@@ -37,6 +41,8 @@ async function ordenesCobradas(fechaInicio, fechaFin, { transaction } = {}) {
 // total menos lo cobrado: lo que se aceptó por la tolerancia de 0.50 (RN-07). Así
 // valor de los ítems = cobrado + descuentos + redondeo. Antes los descuentos eran "ítems − cobrado"
 // y una orden de 61 cobrada con 60.60 sumaba 0.40 como descuento.
+// Una cuenta de total 0 no suma en `ordenes` (RF-21, #345), pero su descuento sí se suma: sin él, la
+// igualdad de arriba no se cumpliría.
 async function resumenDeCobros(fechaInicio, fechaFin, { transaction } = {}) {
     const cobradas = await ordenesCobradas(fechaInicio, fechaFin, { transaction });
     const ids = cobradas.map((c) => c.orden_id);
@@ -63,7 +69,7 @@ async function resumenDeCobros(fechaInicio, fechaFin, { transaction } = {}) {
     const totales = ordenes.reduce((s, o) => s + parseFloat(o.total), 0);
 
     return {
-        ordenes: ids.length,
+        ordenes: cobradas.filter((c) => c.suma_orden).length,
         ingresos: redondear(ingresos),
         efectivo: redondear(efectivo),
         qr: redondear(qr),

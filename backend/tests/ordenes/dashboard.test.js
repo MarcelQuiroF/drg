@@ -215,18 +215,30 @@ describe('Una sola fuente: las órdenes cobradas, el día de su cobro (#31)', ()
         expect(distribucion.comida).toBeCloseTo((50 * 36) / 61, 2);
     });
 
-    test('CB11 · una orden de total 0 (descuento del 100 %) cuenta como orden y suma 0 en ingresos (#36)', async () => {
-        const orden = await ordenDe61();
+    test('CB11 · una cuenta de total 0 (descuento del 100 %) no cuenta como orden, pero lo consumido sigue en los más vendidos (#345)', async () => {
+        const enCero = await ordenDe61();
         const descuento = await mesero
-            .post(`/ordenes/${orden.id}/descuento`)
-            .send({ porcentaje: 100, comentario: '#36' });
+            .post(`/ordenes/${enCero.id}/descuento`)
+            .send({ porcentaje: 100, comentario: '#345' });
         expect(descuento.status).toBe(200);
-        expect((await cobrarEnEfectivo(mesero, orden.id)).status).toBe(200); // se cierra sin pago
-        await fecharOrden(orden.id, mediodia('2025-11-12'));
-        const { totales, graficas, distribucion } = await dashboard('2025-11-12');
-        expect(totales).toMatchObject({ ingresos: 0, ordenes: 1 }); // antes ordenes: 0
-        expect(graficas).toMatchObject({ etiquetas: ['2025-11-12'], ingresos: [0], ordenes: [1] });
-        expect(distribucion).toEqual({ comida: 0, juegos: 0 });
+        expect((await cobrarEnEfectivo(mesero, enCero.id)).status).toBe(200); // se cierra sin pago
+        await fecharOrden(enCero.id, mediodia('2025-09-09'));
+        // Sola en su semana: ni una orden, ni un día en las gráficas
+        const sola = await dashboard('2025-09-09');
+        expect(sola.totales).toMatchObject({ ingresos: 0, ordenes: 0, ordenesPromedioDiario: 0 });
+        expect(sola.graficas).toEqual({ etiquetas: [], ingresos: [], ordenes: [] });
+        expect(sola.distribucion).toEqual({ comida: 0, juegos: 0 });
+
+        const cobrada = await ordenDe61();
+        expect((await cobrarEnEfectivo(mesero, cobrada.id)).status).toBe(201);
+        await fecharOrden(cobrada.id, mediodia('2025-09-10'));
+        const { totales, graficas, rankings } = await dashboard('2025-09-10');
+        expect(totales).toMatchObject({ ingresos: 61, ordenes: 1 }); // antes ordenes: 2
+        expect(totales.ordenesPromedioDiario).toBeCloseTo(1 / 7, 5);
+        expect(graficas).toEqual({ etiquetas: ['2025-09-10'], ingresos: [61], ordenes: [1] });
+        // Se consumieron en las dos cuentas
+        expect(rankings.comidas).toEqual([['Cappuccino', 4]]);
+        expect(rankings.juegos).toEqual([['Catan', 2]]);
     });
 
     test('una orden cobrada y después borrada no cuenta', async () => {

@@ -8,9 +8,10 @@ const { reporteMensual } = require('../services/reporteAsistenciasService');
 const { netoPorLinea } = require('../services/descuentoService');
 
 // Dashboard (#31). UNA sola fuente para todos los números: las órdenes COBRADAS y sus pagos.
-// - Una orden cuenta el día de su cobro: orden.cobrada_en (en hora de Bolivia, #27). Desde #36 una
-//   orden de total 0 (descuento del 100 %) también cuenta: suma en órdenes y 0 en ingresos.
-//   Las órdenes abiertas no cuentan, aunque ya tengan pagos parciales.
+// - Una orden cuenta el día de su cobro: orden.cobrada_en (en hora de Bolivia, #27). Las
+//   órdenes abiertas no cuentan, aunque ya tengan pagos parciales.
+// - Una cuenta de total 0 (descuento del 100 %) no suma en la cantidad de órdenes, ni en su gráfica
+//   ni en su promedio (RF-21, #345), pero lo que se consumió sí entra en los rankings.
 // - Ingresos, efectivo/QR y la gráfica suman los pagos (contenedor_transaccion) de esas órdenes.
 // - La cantidad de órdenes, la distribución comida/juegos y los rankings salen de las mismas
 //   órdenes. La distribución reparte lo PAGADO de cada orden en proporción a lo que valían sus
@@ -49,6 +50,7 @@ async function obtenerDatosDashboard(req, res, next) {
 
         const cobradas = await ordenesCobradas(rango?.fechaInicio, rango?.fechaFin);
         const ids = cobradas.map((c) => c.orden_id);
+        const contadas = cobradas.filter((c) => c.suma_orden);
         const deLasCobradas = { orden_id: { [Op.in]: ids } };
 
         const [transacciones, productosVendidos, juegosPrestados, reservas] = await Promise.all([
@@ -129,9 +131,10 @@ async function obtenerDatosDashboard(req, res, next) {
             ingresosEntradas += (pagado * (brutoEntradas[id] || 0)) / (comida + juegos);
         }
 
-        // 4. Gráficas por día de cobro
+        // 4. Gráficas por día de cobro. Una cuenta de total 0 no tiene pagos: no hay nada que sumar de
+        //    ella, y un día que solo tuvo cuentas en 0 no aparece
         const porDia = {};
-        cobradas.forEach((c) => {
+        contadas.forEach((c) => {
             const dia = fechaLocal(c.fecha_cobro); // YYYY-MM-DD en hora de Bolivia (#27)
             porDia[dia] ??= { ingresos: 0, ordenes: 0 };
             porDia[dia].ingresos += pagadoPorOrden[c.orden_id] || 0;
@@ -151,8 +154,8 @@ async function obtenerDatosDashboard(req, res, next) {
                 efectivo: redondear(totalEfectivo),
                 qr: redondear(totalQR),
                 ingresoPromedioDiario: totalIngresos / dias,
-                ordenes: ids.length,
-                ordenesPromedioDiario: ids.length / dias,
+                ordenes: contadas.length,
+                ordenesPromedioDiario: contadas.length / dias,
                 reservas,
                 dias
             },
