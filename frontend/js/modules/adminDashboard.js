@@ -49,32 +49,36 @@ const configurarFiltros = () => {
     });
 };
 
+export const calcularRango = (modo, fecha) => {
+    const hoy = fechaLocalISO(fecha);
+    if (modo === 'todos') return { inicio: '', fin: '' };
+    if (modo === 'ayer') {
+        const ayer = sumarDias(hoy, -1);
+        return { inicio: ayer, fin: ayer };
+    }
+    if (modo === 'estaSemana' || modo === 'semanaAnterior') {
+        // #332: lunes provisional hasta confirmar el inicio de semana con el dueño.
+        const diasDesdeLunes = (new Date(hoy).getUTCDay() + 6) % 7;
+        const lunes = sumarDias(hoy, -diasDesdeLunes);
+        if (modo === 'semanaAnterior') return { inicio: sumarDias(lunes, -7), fin: sumarDias(lunes, -1) };
+        return { inicio: lunes, fin: hoy };
+    }
+    if (modo === 'esteMes') return { inicio: hoy.slice(0, 8) + '01', fin: hoy };
+    if (modo === 'semana') return { inicio: sumarDias(hoy, -6), fin: hoy };
+    if (modo === 'mes') return { inicio: sumarDias(hoy, -29), fin: hoy };
+    return { inicio: hoy, fin: hoy };
+};
+
 const obtenerRangoFechas = () => {
     const modo = document.querySelector('input[name="rangoTiempo"]:checked').value;
-    let inicio = '';
-    let fin = '';
+    if (modo !== 'custom') return calcularRango(modo, new Date());
 
-    // Los días son de Bolivia (#27), igual que en el servidor
-    const hoyStr = fechaLocalISO();
-    fin = hoyStr;
-
-    // Hoy y los días anteriores: 7 días en total (antes -7, que eran 8) y 30 días (antes 31, #31)
-    if (modo === 'semana') {
-        inicio = sumarDias(hoyStr, -6);
-    } else if (modo === 'mes') {
-        inicio = sumarDias(hoyStr, -29);
-    } else if (modo === 'custom') {
-        inicio = document.getElementById('fecha-inicio').value;
-        fin = document.getElementById('fecha-fin').value;
-        if (!inicio || !fin) {
-            mostrarNotificacion('Aviso', 'Selecciona ambas fechas', true);
-            return null;
-        }
-    } else if (modo === 'todos') {
-        inicio = '';
-        fin = '';
+    const inicio = document.getElementById('fecha-inicio').value;
+    const fin = document.getElementById('fecha-fin').value;
+    if (!inicio || !fin) {
+        mostrarNotificacion('Aviso', 'Selecciona ambas fechas', true);
+        return null;
     }
-
     return { inicio, fin };
 };
 
