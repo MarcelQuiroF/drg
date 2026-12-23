@@ -4,7 +4,7 @@
 
 Sistema de gestión diseñado para un café con juegos de mesa. Permite administrar en tiempo real el estado del salón, tomar pedidos de comida, bebida y juegos, cobrar, gestionar reservas, controlar la asistencia del personal y consultar un panel de control financiero.
 
-> **Estado del proyecto (noviembre de 2026):** en continuación. El sistema funciona como demo, pero tiene errores conocidos que se están corrigiendo antes de entregarlo al negocio. El plan está en los [milestones](https://github.com/MarcelQuiroF/drg/milestones) y en las [issues](https://github.com/MarcelQuiroF/drg/issues) del repo.
+> **Estado del proyecto (diciembre de 2026):** en continuación. El sistema funciona como demo y todavía no está instalado para el negocio. Lo que está hecho y lo que falta se ve requisito por requisito en la [matriz de brechas](docs/02_requisitos/matriz-brechas.md). El plan está en los [milestones](https://github.com/MarcelQuiroF/drg/milestones) y en las [issues](https://github.com/MarcelQuiroF/drg/issues) del repo.
 
 ## Características Principales
 
