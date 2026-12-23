@@ -14,6 +14,7 @@ import {
 } from './logica.js';
 import { crearMesero } from './mesero.js';
 import { esMesero, esperaMesero } from './meseroLogica.js';
+import { crearSonidoListos } from './sonidoListos.js';
 
 const ingreso = document.getElementById('ingreso');
 const salir = document.getElementById('salir');
@@ -29,6 +30,10 @@ const actualizar = document.getElementById('actualizar');
 const meseroRaiz = document.getElementById('mesero');
 const avisoListos = document.getElementById('avisoListos');
 const mostrarAvisoListos = crearAviso((mensaje) => (avisoListos.textContent = mensaje));
+const sonidoListos = crearSonidoListos();
+for (const gesto of ['pointerdown', 'keydown', 'touchend']) {
+    document.addEventListener(gesto, sonidoListos.habilitar, { capture: true, passive: true });
+}
 const botonIngreso = ingreso.querySelector('button');
 const contrasenia = document.getElementById('contrasenia');
 
@@ -51,6 +56,7 @@ const mesero = crearMesero({
     avisar: (mensaje, duracion) => mostrarAviso(mensaje, duracion),
     avisarListos: (mensaje) => {
         mostrarAvisoListos(mensaje, 10_000);
+        sonidoListos.sonar();
         navigator.vibrate?.([200, 100, 200]);
     },
     manejarError: (error, actual) => manejarError(error, actual),
@@ -340,7 +346,10 @@ tarjetas.addEventListener('click', async (evento) => {
 
 document.addEventListener('visibilitychange', () => {
     if (document.hidden) consulta.pausar();
-    else reanudarConsulta();
+    else {
+        sonidoListos.reanudar();
+        reanudarConsulta();
+    }
 });
 
 window.addEventListener('offline', () => {
