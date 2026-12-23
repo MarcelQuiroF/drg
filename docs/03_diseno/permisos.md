@@ -1,6 +1,6 @@
 # Matriz de permisos por rol y endpoint
 
-> **17/12/2026 · Versión 0.12** · Issues #9, #25, #34, #38, #39, #200, #204, #230, #231, #249 y #298 · Requisitos RF-22, RF-52, RF-58, RF-72, RN-16 y RN-17 · ADR-008, ADR-014, ADR-015 y ADR-016.
+> **23/12/2026 · Versión 0.13** · Issues #9, #25, #34, #38, #39, #200, #204, #230, #231, #249, #298 y #302 · Requisitos RF-22, RF-52, RF-58, RF-72, RN-16 y RN-17 · ADR-008, ADR-014, ADR-015 y ADR-016.
 > Dice **qué puede hacer cada rol en cada endpoint** de la API (`/api/v1`). Es la especificación: las pruebas de `backend/tests/auth/` se generan desde este documento y fallan si el código no coincide (ver *Cómo se mantiene esta matriz*).
 
 ## Roles
@@ -45,7 +45,7 @@ Las rutas no se protegen por **rol**, sino por **permiso** (ADR-008): cada ruta 
 | `catalogo.gestionar` | Crear, editar y borrar productos, juegos y categorías, y crear, editar y desactivar tamaños de juego | ❌ | ❌ | ❌ | ❌ | ❌ |
 | `espacio.ver` | Ver pisos y mesas | ✅ | ✅ | ❌ | ❌ | ✅ |
 | `sin_conexion.usar` | Usar el modo sin internet | ✅ | ✅ | ❌ | ❌ | ❌ |
-| `sin_conexion.resolver` | Ver y resolver los conflictos y avisos del modo sin internet (solo ADMIN) | ❌ | ❌ | ❌ | ❌ | ❌ |
+| `sin_conexion.resolver` | Ver, reintentar y resolver los conflictos y avisos del modo sin internet (solo ADMIN) | ❌ | ❌ | ❌ | ❌ | ❌ |
 | `espacio.gestionar` | Crear, editar y borrar pisos y mesas | ❌ | ❌ | ❌ | ❌ | ❌ |
 | `ordenes.ver` | Ver órdenes, sus ítems y sus descuentos | ✅ | ✅ | ❌ | ❌ | ✅ |
 | `ordenes.tomar` | Abrir órdenes, agregar, cambiar y quitar productos y juegos, cargar las personas con entrada y cambiar cómo cobra los juegos la orden, editar notas | ✅ | ✅ | ❌ | ❌ | ✅ |
@@ -156,6 +156,7 @@ La columna **Permiso** dice qué permiso pide la ruta (ver el catálogo): `🌐 
 | POST | `/sin-conexion/lotes` | `sin_conexion.usar` | ✅ | ✅ | ✅ | ❌ | ❌ | Subir la cola de lo hecho sin internet; fuera del alcance `pedidos` (#288) |
 | GET | `/sin-conexion/revision` | `sin_conexion.resolver` | ✅ | ❌ | ❌ | ❌ | ❌ | Conflictos y avisos de lo subido sin internet (#298) |
 | POST | `/sin-conexion/revision/resolver` | `sin_conexion.resolver` | ✅ | ❌ | ❌ | ❌ | ❌ | Resolverlos con una nota (#298) |
+| POST | `/sin-conexion/revision/reintentar` | `sin_conexion.resolver` | ✅ | ❌ | ❌ | ❌ | ❌ | Volver a aplicar una orden en conflicto, o aplicarla en otra mesa u orden (#302). ⚠ Solo el ADMIN: valor de prueba (P-53) |
 
 ### Espacio (pisos y mesas)
 
@@ -354,3 +355,4 @@ Antes de #25 las rutas se protegían por rol con `authorize([...])` y algunas no
 | 0.10 | 16/12/2026 | #231 (ADR-014): `PUT /ordenes/:id/entrada` y `PUT /ordenes/:id/modo-juegos` con `ordenes.tomar` (se amplía su descripción) |
 | 0.11 | 16/12/2026 | #249 (ADR-015): permiso `puntos.canjear` (CAJERO y MESERO, fuera del alcance `pedidos`) y `POST /ordenes/:id/canjes`, la primera ruta con dos permisos. Quitar un descuento con canje o borrar su orden también lo pide |
 | 0.12 | 17/12/2026 | #298 (ADR-016): `GET /sin-conexion/revision` y `POST /sin-conexion/revision/resolver` con `sin_conexion.resolver` (solo ADMIN), que ya tiene ruta |
+| 0.13 | 23/12/2026 | #302 (ADR-016): `POST /sin-conexion/revision/reintentar` con `sin_conexion.resolver` (solo ADMIN, ⚠ P-53) |

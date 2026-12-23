@@ -28,7 +28,12 @@ module.exports = (sequelize, DataTypes) => {
             // La revisión de conflictos (tanda 3) completa estas tres
             resuelta_por: { type: DataTypes.INTEGER, allowNull: true },
             resuelta_en: { type: DataTypes.DATE, allowNull: true },
-            nota_resolucion: { type: DataTypes.STRING(255), allowNull: true }
+            nota_resolucion: { type: DataTypes.STRING(255), allowNull: true },
+            // El último reintento desde la revisión (#302): quién, cuándo y, si eligió, en qué orden o mesa
+            reintentada_por: { type: DataTypes.INTEGER, allowNull: true },
+            reintentada_en: { type: DataTypes.DATE, allowNull: true },
+            destino_orden_id: { type: DataTypes.INTEGER, allowNull: true },
+            destino_mesa_id: { type: DataTypes.INTEGER, allowNull: true }
         },
         {
             tableName: 'operacion_sin_conexion'

@@ -1,6 +1,7 @@
 const sinConexionService = require('../services/sinConexionService');
 const loteSinConexionService = require('../services/loteSinConexionService');
 const revisionSinConexionService = require('../services/revisionSinConexionService');
+const reintentoSinConexionService = require('../services/reintentoSinConexionService');
 
 async function salud(req, res, next) {
     res.set('Cache-Control', 'no-store');
@@ -49,4 +50,14 @@ async function resolver(req, res, next) {
     }
 }
 
-module.exports = { salud, foto, subirLote, revision, resolver };
+// POST /sin-conexion/revision/reintentar (#302): { orden, destino? }. 200 aunque siga en conflicto, como
+// la subida: la respuesta dice cómo quedó.
+async function reintentar(req, res, next) {
+    try {
+        res.json(await reintentoSinConexionService.reintentar(req.body, req.empleado));
+    } catch (error) {
+        next(error);
+    }
+}
+
+module.exports = { salud, foto, subirLote, revision, resolver, reintentar };

@@ -171,6 +171,10 @@ db.LoteSinConexion.belongsTo(db.Jornada, { foreignKey: 'jornada_id' });
 db.LoteSinConexion.belongsTo(db.Empleado, { as: 'sesion', foreignKey: 'sesion_empleado_id' });
 db.LoteSinConexion.belongsTo(db.Empleado, { as: 'subidor', foreignKey: 'subido_por' });
 db.OperacionSinConexion.belongsTo(db.Empleado, { as: 'resolvedor', foreignKey: 'resuelta_por' });
+// El reintento (#302): quién lo hizo y qué orden o mesa eligió
+db.OperacionSinConexion.belongsTo(db.Empleado, { as: 'reintentador', foreignKey: 'reintentada_por' });
+db.OperacionSinConexion.belongsTo(db.Orden, { as: 'ordenDestino', foreignKey: 'destino_orden_id' });
+db.OperacionSinConexion.belongsTo(db.Mesa, { as: 'mesaDestino', foreignKey: 'destino_mesa_id' });
 
 db.Cliente.hasMany(db.ContenedorTransaccion, { foreignKey: 'cliente_id' });
 db.ContenedorTransaccion.belongsTo(db.Cliente, { foreignKey: 'cliente_id' });

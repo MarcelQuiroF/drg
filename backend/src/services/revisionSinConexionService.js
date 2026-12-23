@@ -10,6 +10,8 @@
 // - una operación APLICADA con avisos queda APLICADA y se marca como revisada.
 // Las dos guardan quién, cuándo y la nota (resuelta_por, resuelta_en, nota_resolucion). Nada se borra.
 //
+// Volver a aplicar una orden en conflicto (reintentar, #302) está en reintentoSinConexionService.js.
+//
 // El candado del cierre (decisión 15) está en jornadaService.cerrar, con conflictosDeJornada().
 
 const { Op } = require('sequelize');
@@ -21,6 +23,7 @@ const {
     Empleado,
     Orden,
     Mesa,
+    Piso,
     Producto,
     Juego
 } = require('../models');
@@ -44,11 +47,45 @@ const conAvisosSinRevisar = () => ({
     ]
 });
 
+// Lo ya resuelto: con una nota, o aplicado al reintentar (#302) sin avisos que revisar
+const RESUELTAS = () => ({
+    [Op.or]: [
+        { resuelta_en: { [Op.ne]: null } },
+        {
+            [Op.and]: [
+                { estado: 'APLICADA' },
+                { reintentada_en: { [Op.ne]: null } },
+                sequelize.where(sequelize.fn('jsonb_array_length', sequelize.col('OperacionSinConexion.avisos')), 0)
+            ]
+        }
+    ]
+});
+
 const PENDIENTES = () => ({ [Op.or]: [{ estado: 'CONFLICTO' }, conAvisosSinRevisar()] });
 
 const empleado = (as) => ({ model: Empleado, as, attributes: ['id', 'nombre'], paranoid: false });
 
 const persona = (e) => (e ? { id: e.id, nombre: e.nombre } : null);
+
+const mesaComoJSON = (m) => (m ? { id: m.id, nombre: m.nombre, numero: m.numero } : null);
+
+// Qué eligió el administrador al reintentar (#302), o null si fue donde decía la caja
+function destinoComoJSON({ ordenDestino, mesaDestino }) {
+    if (ordenDestino) return { orden_id: ordenDestino.id, mesa: mesaComoJSON(ordenDestino.Mesa) };
+    if (mesaDestino) return { orden_id: null, mesa: mesaComoJSON(mesaDestino) };
+    return null;
+}
+
+// ¿Se puede aplicar lo de la caja en otra orden o mesa (#302)? Solo si la caja abrió la orden y no entró
+// porque su mesa estaba ocupada. Si ya se eligió un destino y ahí tampoco entró, el motivo es otro, pero
+// se puede elegir de nuevo.
+const puedeElegirDestino = (filas) => {
+    const enConflicto = filas.filter((f) => f.estado === 'CONFLICTO');
+    return (
+        enConflicto.some((f) => f.tipo === 'ABRIR_ORDEN') &&
+        enConflicto.some((f) => f.motivo === 'MESA_OCUPADA' || f.destino_orden_id || f.destino_mesa_id)
+    );
+};
 
 function operacionComoJSON(fila, abiertaId) {
     const { lote } = fila;
@@ -76,7 +113,10 @@ function operacionComoJSON(fila, abiertaId) {
         },
         resuelta_por: persona(fila.resolvedor),
         resuelta_en: fila.resuelta_en,
-        nota_resolucion: fila.nota_resolucion
+        nota_resolucion: fila.nota_resolucion,
+        reintentada_por: persona(fila.reintentador),
+        reintentada_en: fila.reintentada_en,
+        destino: destinoComoJSON(fila)
     };
 }
 
@@ -107,7 +147,7 @@ async function nombresDe(filas) {
     const mapa = (lista, valor) => Object.fromEntries(lista.map((x) => [x.id, valor(x)]));
     return {
         mesaDeOrden: new Map(ordenes.map((o) => [o.id, o.mesa_id])),
-        mesas: mapa(mesas, (m) => ({ id: m.id, nombre: m.nombre, numero: m.numero })),
+        mesas: mapa(mesas, mesaComoJSON),
         productos: mapa(productos, (p) => p.nombre),
         juegos: mapa(juegos, (j) => j.nombre)
     };
@@ -131,9 +171,37 @@ function agrupar(filas, abiertaId, nombres) {
             mesa: nombres.mesas[mesaId] ?? null,
             conflictos: operaciones.filter((o) => o.estado === 'CONFLICTO').length,
             bloquea_cierre: operaciones.some((o) => o.bloquea_cierre),
+            puede_elegir_destino: puedeElegirDestino(deLaOrden),
             operaciones
         };
     });
+}
+
+// Dónde se puede aplicar lo de la caja (#302): las órdenes abiertas y las mesas libres de ahora. Solo son
+// las opciones de la pantalla: al reintentar se vuelve a comprobar, con bloqueo.
+async function destinosPosibles() {
+    const [abiertas, mesas] = await Promise.all([
+        Orden.findAll({
+            where: { finalizado: false },
+            attributes: ['id', 'total', 'mesa_id'],
+            include: [{ model: Mesa, attributes: ['id', 'nombre', 'numero'], paranoid: false }],
+            order: [['id', 'ASC']]
+        }),
+        Mesa.findAll({
+            where: { activo: true, estado: 0 },
+            attributes: ['id', 'nombre', 'numero'],
+            include: [{ model: Piso, attributes: ['nombre'], where: { activo: true } }],
+            order: [
+                ['piso_id', 'ASC'],
+                ['numero', 'ASC']
+            ]
+        })
+    ]);
+    const ocupadas = new Set(abiertas.map((o) => o.mesa_id));
+    return {
+        ordenes: abiertas.map((o) => ({ id: o.id, total: Number(o.total), mesa: mesaComoJSON(o.Mesa) })),
+        mesas: mesas.filter((m) => !ocupadas.has(m.id)).map((m) => ({ ...mesaComoJSON(m), piso: m.Piso.nombre }))
+    };
 }
 
 function leerEstadoDeLista(estado) {
@@ -151,7 +219,7 @@ function leerEstadoDeLista(estado) {
 async function listar({ estado } = {}) {
     const lista = leerEstadoDeLista(estado);
     const resueltas = lista === 'resueltas';
-    const where = resueltas ? { resuelta_en: { [Op.ne]: null } } : PENDIENTES();
+    const where = resueltas ? RESUELTAS() : PENDIENTES();
     const [abierta, filas, conflictos, avisos] = await Promise.all([
         Jornada.findOne({ where: { cerrada_en: null }, attributes: ['id', 'fecha'] }),
         OperacionSinConexion.findAll({
@@ -162,11 +230,27 @@ async function listar({ estado } = {}) {
                     as: 'lote',
                     include: [{ model: Jornada, attributes: ['id', 'fecha'] }, empleado('sesion'), empleado('subidor')]
                 },
-                empleado('resolvedor')
+                empleado('resolvedor'),
+                empleado('reintentador'),
+                {
+                    model: Orden,
+                    as: 'ordenDestino',
+                    attributes: ['id'],
+                    paranoid: false,
+                    include: [{ model: Mesa, attributes: ['id', 'nombre', 'numero'], paranoid: false }]
+                },
+                { model: Mesa, as: 'mesaDestino', attributes: ['id', 'nombre', 'numero'], paranoid: false }
             ],
             order: resueltas
                 ? [
-                      ['resuelta_en', 'DESC'],
+                      [
+                          sequelize.fn(
+                              'COALESCE',
+                              sequelize.col('OperacionSinConexion.resuelta_en'),
+                              sequelize.col('OperacionSinConexion.reintentada_en')
+                          ),
+                          'DESC'
+                      ],
                       ['id', 'ASC']
                   ]
                 : [
@@ -192,6 +276,8 @@ async function listar({ estado } = {}) {
         pendientes: { conflictos, avisos },
         hay_mas: filas.length === MAX_LISTADAS,
         ordenes,
+        // Solo si alguna orden lo necesita: es la mayoría de las veces que no
+        destinos: ordenes.some((g) => g.puede_elegir_destino) ? await destinosPosibles() : null,
         nombres: { productos: nombres.productos, juegos: nombres.juegos }
     };
 }
@@ -291,4 +377,4 @@ async function conflictosDeJornada(jornadaId, transaction) {
     });
 }
 
-module.exports = { listar, resolver, conflictosDeJornada, LARGO_NOTA, MAX_POR_RESOLUCION };
+module.exports = { listar, resolver, conflictosDeJornada, puedeElegirDestino, LARGO_NOTA, MAX_POR_RESOLUCION };
