@@ -91,7 +91,7 @@ describe('Eventos del registro de accesos', () => {
     test('una firma con la contraseña mal queda como "firma", con el empleado que se quiso usar', async () => {
         const api = await comoRol('CAJERO');
         vaciar();
-        const res = await api.post('/asistencias').send({ ci: USUARIOS.MESERO.ci, contrasenia: MALA });
+        const res = await api.post('/asistencias/confirmar').send({ ci: USUARIOS.MESERO.ci, contrasenia: MALA });
         expect(res.status).toBe(403);
         expect(eventos()).toEqual([
             expect.objectContaining({
@@ -179,7 +179,7 @@ describe('Datos que nunca aparecen', () => {
         const { body } = await login(USUARIOS.CAJERO);
         await login({ ci, contrasenia: MALA });
         const api = await comoRol('CAJERO');
-        await api.post('/asistencias').send({ ci, contrasenia: MALA });
+        await api.post('/asistencias/confirmar').send({ ci, contrasenia: MALA });
         await api.post('/empleados').send({});
         for (let i = 0; i < LIMITES.POR_CI_Y_ORIGEN.maximo; i += 1) await login({ ci, contrasenia: MALA });
 

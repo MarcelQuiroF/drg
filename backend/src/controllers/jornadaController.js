@@ -34,8 +34,8 @@ async function abrir(req, res, next) {
 
 async function cerrar(req, res, next) {
     try {
-        const jornada = await jornadaService.cerrar(req.body, origenDe(req));
-        res.status(httpCodes.OK.code).json({ message: 'Día cerrado.', jornada });
+        const { jornada, faltas } = await jornadaService.cerrar(req.body, origenDe(req));
+        res.status(httpCodes.OK.code).json({ message: 'Día cerrado.', jornada, faltas });
     } catch (error) {
         next(error);
     }

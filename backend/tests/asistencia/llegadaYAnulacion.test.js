@@ -1,6 +1,6 @@
 'use strict';
 
-// #30: la llegada la registra el propio empleado (RF-43), una sola por día (RN-10, A1) y anular
+// #30 y #335: la llegada se registra con un toque (RF-43), una sola por día (RN-10, A1) y anular
 // una asistencia no la borra; si estaba aprobada, pide la firma de un supervisor (RN-09, A4).
 const { comoRol, USUARIOS } = require('../soporte/api');
 const { Asistencia, Empleado, Horario, sequelize } = require('../../src/models');
@@ -40,8 +40,6 @@ const llegada = (api, empleado, horario, extra = {}) =>
     api.post('/asistencias').send({
         empleado_id: empleado.id,
         horario_id: horario.id,
-        ci: empleado.ci,
-        contrasenia: CONTRASENIA,
         estado: 'PRESENTE',
         ...extra
     });
@@ -54,49 +52,21 @@ async function asistenciaAprobada() {
     return { asistencia: res.body.data, empleado, horario };
 }
 
-describe('RF-43 · la llegada se registra con las credenciales del propio empleado', () => {
-    test('sin CI o sin contraseña del empleado responde 400 y no registra nada', async () => {
+describe('RF-43 · la llegada se registra con un toque (#335)', () => {
+    test.each(['CAJERO', 'MESERO'])('la sesión de un %s alcanza, y queda pendiente de confirmar', async (rol) => {
         const { empleado, horario } = await empleadoConHorarioHoy();
-        const res = await cajero
-            .post('/asistencias')
-            .send({ empleado_id: empleado.id, horario_id: horario.id, estado: 'PRESENTE' });
-        expect(res.status).toBe(400);
-        expect(res.body.message).toMatch(/CI y su contraseña/);
-        expect(await Asistencia.count({ where: { empleado_id: empleado.id } })).toBe(0);
+        const res = await llegada(rol === 'CAJERO' ? cajero : mesero, empleado, horario);
+        expect(res.status).toBe(201);
+        expect(res.body.data).toMatchObject({ empleado_id: empleado.id, estado: 'PRESENTE', aprobado: false });
     });
 
-    test('con la contraseña incorrecta responde 403 (no 401: la sesión de la caja sigue)', async () => {
-        const { empleado, horario } = await empleadoConHorarioHoy();
-        const res = await llegada(cajero, empleado, horario, { contrasenia: 'otra' });
-        expect(res.status).toBe(403);
-        expect(await Asistencia.count({ where: { empleado_id: empleado.id } })).toBe(0);
-    });
-
-    test('un empleado inactivo no puede registrar su llegada (403)', async () => {
+    test('un empleado inactivo, sin empleado o con un id que no es un número responde 400', async () => {
         const { empleado, horario } = await empleadoConHorarioHoy();
         await empleado.update({ activo: false });
-        expect((await llegada(cajero, empleado, horario)).status).toBe(403);
-    });
-
-    test('con las credenciales de otro empleado que el elegido responde 400', async () => {
-        const elegido = await empleadoConHorarioHoy();
-        const otro = await empleadoConHorarioHoy();
-        const res = await llegada(cajero, elegido.empleado, elegido.horario, { ci: otro.empleado.ci });
-        expect(res.status).toBe(400);
-        expect(res.body.message).toMatch(otro.empleado.nombre);
-    });
-
-    test('el empleado registrado es el de las credenciales, aunque el body no traiga empleado_id', async () => {
-        const { empleado, horario } = await empleadoConHorarioHoy();
-        const res = await llegada(mesero, empleado, horario, { empleado_id: undefined });
-        expect(res.status).toBe(201);
-        expect(res.body.data.empleado_id).toBe(empleado.id);
-    });
-
-    test('la contraseña no queda guardada ni vuelve en la respuesta', async () => {
-        const { empleado, horario } = await empleadoConHorarioHoy();
-        const res = await llegada(cajero, empleado, horario);
-        expect(JSON.stringify(res.body)).not.toContain(CONTRASENIA);
+        for (const extra of [{}, { empleado_id: undefined }, { empleado_id: 'abc' }, { horario_id: 'abc' }]) {
+            expect((await llegada(cajero, empleado, horario, extra)).status).toBe(400);
+        }
+        expect(await Asistencia.count({ where: { empleado_id: empleado.id } })).toBe(0);
     });
 });
 

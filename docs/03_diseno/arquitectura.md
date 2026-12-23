@@ -69,7 +69,7 @@ flowchart LR
 | Rutas (`routes/`, un archivo por módulo) | Definen método, URL y middlewares | `configuracionRoutes.js` usa plural, a diferencia del resto |
 | Middlewares (`middlewares/`) | `authenticate` (token JWT), `requierePermiso(...)` (permiso por acción, #25), `errorHandler`, `notFoundHandler` | No hay validación de entrada: llega en la Etapa 5, con Zod |
 | Controladores (`controllers/`, 18) | Leen `req`, llaman al servicio y arman la respuesta | **Seis usan los modelos directamente**, sin servicio: `asistencia`, `configuracion`, `empleado`, `importacion`, `reportes` y, en parte, `juego` (`listar` no usa el servicio, por eso ignora el filtro de categoría) |
-| Servicios (`services/`, 13) | Reglas del negocio y transacciones (crear orden, finalizar, pagos, descuentos, comandas, importación) | Asistencia no tiene servicio: el cálculo del atraso en el servidor llega con #29 |
+| Servicios (`services/`, 13) | Reglas del negocio y transacciones (crear orden, finalizar, pagos, descuentos, comandas, importación) | Las faltas se registran dentro de la transacción del cierre del día (`jornadaService`, #335) |
 | Modelos (`models/`, 24) | Definición de tablas con `sequelize.define` | Todas las asociaciones están en `models/index.js`, no en `associate()` de cada modelo. Casi todos usan borrado lógico (`paranoid`) |
 
 ### 2.3 Módulos
@@ -78,7 +78,7 @@ flowchart LR
 |--------|------|------------------------|--------------------|
 | Autenticación | `/auth` | `authController` / `authService` | `empleado` |
 | Empleados y horarios | `/empleados` | `empleadoController` (sin servicio) | `empleado`, `horario` |
-| Asistencia | `/asistencias` | `asistenciaController` (sin servicio) | `asistencia`, `descuento_atraso`, `horario` |
+| Asistencia | `/asistencias` | `asistenciaController` / `asistenciaService` y `descuentosAsistenciaService` | `asistencia`, `descuento_atraso`, `horario` |
 | Catálogo | `/categorias`, `/productos`, `/juegos` | sus controladores y servicios | `categoria`, `producto`, `juego` y sus tablas intermedias |
 | Espacio | `/pisos`, `/mesas` | sus controladores y servicios | `piso`, `mesa` |
 | Órdenes | `/ordenes`, `/ordenes-productos`, `/ordenes-juegos` | `ordenService`, `contenedorProductoService`, `contenedorJuegoService` | `orden`, `contenedor_producto`, `contenedor_juego`, `descuento`, `orden_descuento` |
@@ -120,7 +120,7 @@ sequenceDiagram
 - **Estados de mesa:** la mesa pasa a ocupada (1) al abrir una orden y a libre (0) al cobrarla; las reservas próximas la marcan como reservada (3).
 - **Reservas:** la expiración (`EXPIRADA`) y el cambio de estado de las mesas se recalculan **en cada consulta** de mesas y de reservas. La lógica está repetida en `reservaService` y `mesaService` (#51).
 - **Comandas:** cada ítem de producto tiene contadores `cantidad_recibido`, `cantidad_preparando`, `cantidad_terminado` y `cantidad_enviado`; desde #204 la API los llama Pendiente, En preparación, Listo y Entregado (`config/estadosComanda.js`). `POST /comandas/:id/preparar` (cocina y cafetería, solo su zona) y `POST /comandas/:id/entregar` (mesero, cajero y admin) mueven unidades dentro de una transacción, con la orden bloqueada y una precondición de desde dónde y cuántas (*compare-and-set*). **Hoy ningún módulo del frontend llama a `/comandas`** (la usará la PWA del personal, ADR-012): la vista de impresión lee los ítems con `/ordenes-productos`.
-- **Asistencia:** el atraso y el descuento los calcula el **servidor** (RN-01, #29). Confirmar las llegadas pide el CI y la contraseña de alguien con el permiso `asistencia.aprobar`, que el administrador da por empleado (#331, ADR-017).
+- **Asistencia:** la llegada se registra con un toque y el atraso y el descuento los calcula el **servidor** (RN-01, #29, #335). Confirmar las llegadas pide el CI y la contraseña de alguien con el permiso `asistencia.aprobar`, que el administrador da por empleado (#331, ADR-017).
 - **Apertura y cierre del día (#34):** tabla `jornada`, una abierta a la vez (índice único parcial). Abrir una orden, agregar ítems y cobrar llaman a `utils/jornada.bloquearDiaAbierto(t)` al empezar su transacción (`SELECT … FOR SHARE` sobre la jornada abierta); el cierre la lee con `FOR UPDATE`. Así un cierre espera a las operaciones en curso y las que llegan durante el cierre reciben 409. Orden de los bloqueos: jornada → orden → mesa. El resumen del cierre usa la misma consulta que el dashboard (`services/cobrosService.js`).
 - **Zona horaria (#27):** todo trabaja en `America/La_Paz`. `config/env.js` fija `TZ` al arrancar (para `new Date()`, `setHours`, etc.) y Sequelize usa la misma zona en la conexión (`timezone` en `config/config.js`, para `now()`, `LOCALTIME` y la conversión de un `Date` a `time`). Los días se arman con `utils/fechas.js` (`fechaLocal`, `inicioDelDia`, `finDelDia`), nunca con `toISOString()`. En el frontend, `fechaLocalISO` y `horaLocal` de `utils.js` usan `Intl` con la zona fija, sin depender de la configuración del navegador. Las columnas `timestamptz` guardan instantes y no cambian; las `time` guardan la hora del reloj de Bolivia.
 

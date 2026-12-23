@@ -1,6 +1,6 @@
 # Matriz de permisos por rol y endpoint
 
-> **23/12/2026 · Versión 0.14** · Issues #9, #25, #34, #38, #39, #200, #204, #230, #231, #249, #298, #302 y #331 · Requisitos RF-22, RF-43, RF-44, RF-52, RF-58, RF-72, RN-10, RN-16 y RN-17 · ADR-008, ADR-014, ADR-015, ADR-016 y ADR-017.
+> **23/12/2026 · Versión 0.15** · Issues #9, #25, #34, #38, #39, #200, #204, #230, #231, #249, #298, #302, #331 y #335 · Requisitos RF-22, RF-43, RF-44, RF-52, RF-58, RF-72, RN-10, RN-16 y RN-17 · ADR-008, ADR-014, ADR-015, ADR-016 y ADR-017.
 > Dice **qué puede hacer cada rol en cada endpoint** de la API (`/api/v1`). Es la especificación: las pruebas de `backend/tests/auth/` se generan desde este documento y fallan si el código no coincide (ver *Cómo se mantiene esta matriz*).
 
 ## Roles
@@ -67,6 +67,7 @@ Las rutas no se protegen por **rol**, sino por **permiso** (ADR-008): cada ruta 
 | `reportes.ver` | Ver el dashboard y el reporte mensual de asistencias | ❌ | ❌ | ❌ | ❌ | ❌ |
 | `configuracion.editar` | Cambiar los tiempos de reserva y otros valores | ✅ | ✅ | ❌ | ❌ | ❌ |
 | `configuracion.cobro` | Cambiar cómo se cobran los juegos y el precio de la entrada, y ver el historial de la configuración | ❌ | ❌ | ❌ | ❌ | ❌ |
+| `configuracion.asistencias` | Cambiar cuánto descuentan los atrasos, las faltas y los permisos | ❌ | ❌ | ❌ | ❌ | ❌ |
 | `importacion.usar` | Importar desde Excel y descargar las plantillas | ❌ | ❌ | ❌ | ❌ | ❌ |
 | `dia.ver` | Saber si el día está abierto, sin montos ni quién lo abrió | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `dia.abrir_cerrar` | Ver el estado del día, abrirlo y cerrarlo (con CI y contraseña) | ✅ | ✅ | ❌ | ❌ | ❌ |
@@ -87,7 +88,7 @@ Los cuatro permisos `puntos.*` (Dragomonedas) entraron juntos en #164, aunque `p
 
 `puntos.canjear` (#249, D7 del plan de #244, ADR-015) es aparte de `puntos.asignar` para que el dueño pueda separar quién da y quién descuenta monedas cuando se haga #87. Lo tienen el cajero y el mesero, porque los dos cobran (RN-16), pero **no entra al alcance `pedidos`**: desde la PWA del mesero no se canjea, porque se cobra en la caja (P-31). `POST /ordenes/:id/canjes` pide `ordenes.descontar` **y** `puntos.canjear` (es un descuento y resta monedas). Quitar un descuento con canje (o borrar la orden que lo tiene) devuelve las monedas, así que también lo pide: lo revisa el servicio, porque depende del descuento, y responde 403 `CANJE_REQUIERE_PERMISO`.
 
-`asistencia.quitar_descuento` (#331, RF-44) es solo del ADMIN: cambia cuánto se le paga a una persona, así que es otra acción que confirmar llegadas (ADR-008).
+`asistencia.quitar_descuento` (#331, RF-44) es solo del ADMIN: cambia cuánto se le paga a una persona, así que es otra acción que confirmar llegadas (ADR-008). Lo mismo `configuracion.asistencias` (#335): cambia lo que se les descuenta a todos.
 
 **Permisos previstos** por el backlog (se agregan al catálogo cuando se implementen): `permisos.gestionar` (solo ADMIN, fijo, #87).
 
@@ -265,7 +266,7 @@ Desde #36 no existe el módulo `/pagos` (`GET`, `POST /pagos` y `DELETE /pagos/:
 | Método | Ruta | Permiso | ADMIN | CAJERO | MESERO | COCINA | CAFETERIA | Notas |
 |--------|------|---------|:-----:|:------:|:------:|:------:|:---------:|-------|
 | GET | `/asistencias/hoy` | `asistencia.registrar` | ✅ | ✅ | ✅ | ❌ | ❌ | RN-16: si el cajero se atrasa, el mesero abre y registra las llegadas (#63) |
-| POST | `/asistencias` | `asistencia.registrar` | ✅ | ✅ | ✅ | ❌ | ❌ | Se registra con el CI y la contraseña **del propio empleado** (RF-43, #30) |
+| POST | `/asistencias` | `asistencia.registrar` | ✅ | ✅ | ✅ | ❌ | ❌ | RF-43: llegada o permiso con un toque, sin credenciales. Queda pendiente hasta que la confirma alguien que autoriza (#335; de #30 a #335 pedía el CI y la contraseña del empleado) |
 | POST | `/asistencias/confirmar` | `asistencia.registrar` | ✅ | ✅ | ✅ | ❌ | ❌ | RF-43: confirma todas las pendientes. La sesión solo presta la pantalla: quien **firma** (CI y contraseña) tiene que tener `asistencia.aprobar`, por su rol o por su excepción (ADR-017, #331) |
 | PUT | `/asistencias/:id/descuento` | `asistencia.quitar_descuento` | ✅ | ❌ | ❌ | ❌ | ❌ | RF-44: quitar o restaurar un descuento (#331) |
 | DELETE | `/asistencias/:id` | `asistencia.aprobar` | ✅ | ✅ ⚠ | ❌ | ❌ | ❌ | Tiene que anular con firma, no borrar (#30) |
@@ -288,10 +289,11 @@ Desde #36 no existe el módulo `/pagos` (`GET`, `POST /pagos` y `DELETE /pagos/:
 | GET | `/reportes/dashboard` | `reportes.ver` | ✅ | ❌ | ❌ | ❌ | ❌ | RF-51 |
 | GET | `/descuentos` | `descuentos.controlar` | ✅ | ❌ | ❌ | ❌ | ❌ | RF-49: control de los descuentos, que no tienen tope ni autorización (RN-06, #39) |
 | GET | `/configuracion` | solo sesión | ✅ | ✅ | ✅ | ✅ | ✅ | Reservas lee los tiempos. El panel del ADMIN usa el catálogo en Configuración (#232) para editar reservas y cobro, consultar el historial y enlazar a Dragomonedas |
-| GET | `/configuracion/descuentos-atraso` | `asistencia.registrar` | ✅ | ✅ | ✅ | ❌ | ❌ | Lo usa la pantalla de asistencia |
 | PUT | `/configuracion` | `configuracion.editar` | ✅ | ✅ | ✅ | ❌ | ❌ | RN-16: el cajero y el mesero ajustan los tiempos de reserva desde su pantalla. **T2 deja de ser un bug.** Desde #25 valida los valores: enteros ≥ 0 y solo claves que existen (400). Solo las claves de reservas: las `puntos_*` (#164) y las del cobro (#230) responden 400 aunque las mande el ADMIN, porque tienen su propia ruta |
 | PUT | `/configuracion/cobro` | `configuracion.cobro` | ✅ | ❌ | ❌ | ❌ | ❌ | #230 (ADR-014): el modo de cobro de los juegos y el precio de la entrada |
 | GET | `/configuracion/cambios` | `configuracion.cobro` | ✅ | ❌ | ❌ | ❌ | ❌ | #230: historial de la configuración, con quién cambió cada valor |
+| GET | `/configuracion/asistencias` | `configuracion.asistencias` | ✅ | ❌ | ❌ | ❌ | ❌ | #335 (RN-01, RF-44): los tramos de atraso y el descuento de una falta y de un permiso. Reemplaza a `GET /configuracion/descuentos-atraso`, que ninguna pantalla usaba |
+| PUT | `/configuracion/asistencias` | `configuracion.asistencias` | ✅ | ❌ | ❌ | ❌ | ❌ | #335: los cambia. Los registros anteriores conservan el suyo |
 | POST | `/importacion/productos` | `importacion.usar` | ✅ | ❌ | ❌ | ❌ | ❌ | |
 | POST | `/importacion/juegos` | `importacion.usar` | ✅ | ❌ | ❌ | ❌ | ❌ | |
 | GET | `/importacion/plantillas/productos` | `importacion.usar` | ✅ | ❌ | ❌ | ❌ | ❌ | T17 |
@@ -369,3 +371,4 @@ Antes de #25 las rutas se protegían por rol con `authorize([...])` y algunas no
 | 0.12 | 17/12/2026 | #298 (ADR-016): `GET /sin-conexion/revision` y `POST /sin-conexion/revision/resolver` con `sin_conexion.resolver` (solo ADMIN), que ya tiene ruta |
 | 0.13 | 23/12/2026 | #302 (ADR-016): `POST /sin-conexion/revision/reintentar` con `sin_conexion.resolver` (solo ADMIN, ⚠ P-53) |
 | 0.14 | 23/12/2026 | #331 (ADR-017): excepción por empleado de `asistencia.aprobar`, permiso `asistencia.quitar_descuento` (solo ADMIN), `POST /asistencias/confirmar` (reemplaza a `PUT /asistencias/:id/aprobar`) y `PUT /asistencias/:id/descuento` |
+| 0.15 | 23/12/2026 | #335: permiso `configuracion.asistencias` (solo ADMIN) con `GET` y `PUT /configuracion/asistencias`, que reemplazan a `GET /configuracion/descuentos-atraso`; `POST /asistencias` ya no pide las credenciales del empleado |

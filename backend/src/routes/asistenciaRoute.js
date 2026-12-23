@@ -3,20 +3,14 @@ const router = express.Router();
 const asistenciaController = require('../controllers/asistenciaController');
 const { authenticate } = require('../middlewares/authMiddleware');
 const { requierePermiso } = require('../middlewares/permisoMiddleware');
-const { identificarEmpleado } = require('../middlewares/identificarEmpleado');
 
 router.use(authenticate);
 
 // Obtener las asistencias registradas hoy
 router.get('/hoy', requierePermiso('asistencia.registrar'), asistenciaController.listarHoy);
 
-// Registrar una nueva asistencia: con el CI y la contraseña del propio empleado (RF-43, #30)
-router.post(
-    '/',
-    requierePermiso('asistencia.registrar'),
-    identificarEmpleado,
-    asistenciaController.registrarAsistencia
-);
+// Registrar una llegada o un permiso con un toque, sin credenciales (RF-43, #335)
+router.post('/', requierePermiso('asistencia.registrar'), asistenciaController.registrarAsistencia);
 
 // Confirmar todas las llegadas pendientes (RF-43, #331). La sesión solo presta la pantalla, como al abrir el
 // día: el permiso asistencia.aprobar lo tiene que tener quien firma, y lo revisa el servicio

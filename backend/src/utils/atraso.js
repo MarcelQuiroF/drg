@@ -42,14 +42,14 @@ function segundosDeAtraso(llegada, horaEntrada) {
     return Math.max(0, Math.floor((llegadaFecha - entrada) / 1000));
 }
 
-// Descuento que corresponde a un atraso según la tabla descuento_atraso. Cada fila dice desde qué
-// atraso (cantidad_tiempo, INCLUSIVE) se aplica; gana la de mayor umbral alcanzado. Con la tabla
-// del seed: desde 00:10:00 → 10 %, desde 00:20:00 → 20 %, desde 00:25:01 (más de 25 min) → 100 %.
+// El tramo que corresponde a un atraso, de la tabla descuento_atraso. Cada tramo dice desde qué atraso
+// (cantidad_tiempo, INCLUSIVE) se aplica; gana el de mayor umbral alcanzado. Con los de RN-01:
+// desde 00:10:00 → 10 %, desde 00:20:00 → 20 %, desde 00:25:01 (más de 25 min) → 100 %.
 // Sin ningún umbral alcanzado, null (sin descuento).
 function descuentoQueCorresponde(segundos, tabla) {
     let elegido = null;
     for (const fila of tabla) {
-        if (fila.cantidad_tiempo == null) continue;
+        if (fila.cantidad_tiempo == null) continue; // FALTA y PERMISO no son un tramo
         const umbral = segundosDelDia(fila.cantidad_tiempo);
         if (segundos >= umbral && (!elegido || umbral > segundosDelDia(elegido.cantidad_tiempo))) {
             elegido = fila;
@@ -58,17 +58,21 @@ function descuentoQueCorresponde(segundos, tabla) {
     return elegido;
 }
 
-// Descuento (% del pago del día) de un registro sin llegada (RF-44). ⚠ Valores de prueba (#62): cuánto
-// descuenta una falta o un permiso está pendiente de definir con el dueño (P-07).
-const DESCUENTO_SIN_LLEGADA = Object.freeze({ FALTA: 100, PERMISO: 100 });
+// El descuento de un registro (RF-44, #335): el tramo de su atraso o, si no hubo llegada, el de su estado
+// (FALTA o PERMISO). Si está configurado en 0, no hay descuento: null.
+function descuentoDelRegistro(estado, segundos, tabla) {
+    const fila =
+        estado === 'PRESENTE' ? descuentoQueCorresponde(segundos, tabla) : tabla.find((f) => f.motivo === estado);
+    return fila && Number(fila.descuento_porcentual ?? fila.descuento_monto) > 0 ? fila : null;
+}
 
 module.exports = {
-    DESCUENTO_SIN_LLEGADA,
     DIAS_SEMANA,
     normalizarDia,
     diaDeLaSemana,
     esDelDia,
     segundosDelDia,
     segundosDeAtraso,
-    descuentoQueCorresponde
+    descuentoQueCorresponde,
+    descuentoDelRegistro
 };

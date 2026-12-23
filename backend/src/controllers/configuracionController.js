@@ -1,6 +1,6 @@
-const { DescuentoAtraso } = require('../models');
 const httpCodes = require('../utils/httpCodes');
 const configuracionService = require('../services/configuracionService');
+const descuentosAsistenciaService = require('../services/descuentosAsistenciaService');
 
 async function listar(req, res, next) {
     try {
@@ -35,12 +35,17 @@ async function listarCambios(req, res, next) {
     }
 }
 
-async function listarDescuentosAtraso(req, res, next) {
+async function obtenerDescuentos(req, res, next) {
     try {
-        const descuentos = await DescuentoAtraso.findAll({
-            order: [['cantidad_tiempo', 'ASC']]
-        });
-        res.status(httpCodes.OK.code).json(descuentos);
+        res.status(httpCodes.OK.code).json(await descuentosAsistenciaService.obtener());
+    } catch (error) {
+        next(error);
+    }
+}
+
+async function actualizarDescuentos(req, res, next) {
+    try {
+        res.status(httpCodes.OK.code).json(await descuentosAsistenciaService.actualizar(req.body, req.empleado.id));
     } catch (error) {
         next(error);
     }
@@ -51,5 +56,6 @@ module.exports = {
     actualizarMasivo,
     actualizarCobro,
     listarCambios,
-    listarDescuentosAtraso
+    obtenerDescuentos,
+    actualizarDescuentos
 };

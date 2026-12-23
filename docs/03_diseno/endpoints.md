@@ -448,14 +448,13 @@ Monitoreo de asistencia diaria y control de penalizaciones por atrasos. Requiere
 
 * **Ruta:** `POST /api/v1/asistencias`
 * **Acceso:** `ADMIN`, `CAJERO`, `MESERO` (permiso `asistencia.registrar`; el mesero, desde #25 por RN-16)
-* **Credenciales del empleado (RF-43, #30):** la llegada la registra **el propio empleado** con su `ci` y su `contrasenia` (quien tiene la sesión solo presta la pantalla). El servidor registra al empleado de esas credenciales: `empleado_id` es opcional y, si viene, tiene que ser el mismo. Faltan → `400`; incorrectas o empleado inactivo → **`403`** (no 401: la sesión de la caja sigue valiendo, #26); de otro empleado que el `empleado_id` enviado → `400`. La contraseña no se guarda.
+* **Con un toque (RF-43, #335):** alcanza la sesión de la pantalla; no se piden el CI ni la contraseña del empleado (de #30 a #335, sí). El control es la confirmación: queda pendiente hasta que firma alguien con `asistencia.aprobar`.
+* **`estado`:** `PRESENTE` (llegó) o `PERMISO`. Una `FALTA` no se registra a mano (400): la pone el sistema al [cerrar el día](#cerrar-el-día).
 * **Una por día (RN-10, A1):** una segunda llegada del mismo empleado el mismo día (en hora de Bolivia) responde **`409`** *"El empleado ya registró su llegada hoy."*. Lo garantiza un índice único en la base, también con pedidos simultáneos. Las anuladas no cuentan.
 * **Cuerpo de la Solicitud (JSON):**
 ```json
 {
   "empleado_id": 3,
-  "ci": "8888888",
-  "contrasenia": "contraseña_del_empleado",
   "horario_id": 2,
   "estado": "PRESENTE"
 }
@@ -476,13 +475,13 @@ Monitoreo de asistencia diaria y control de penalizaciones por atrasos. Requiere
     "descuento_id": 1,
     "aprobado": false
   },
-  "atraso": { "minutos": 12, "segundos": 750, "descuento_porcentual": 10 }
+  "atraso": { "minutos": 12, "segundos": 750, "descuento_porcentual": 10, "descuento_monto": 0 }
 }
 
 ```
 
-* **Errores:** `400` si falta `empleado_id` o `estado`, si falta `horario_id` (*"El empleado no tiene un horario para hoy…"*; antes 500, T11), si el horario no existe o es de otro empleado (#28) o si el horario es de otro día de la semana (*"El horario indicado es del LUNES, no de hoy."*, #29). Una llegada sin horario se rechaza porque sin la hora de entrada no se puede calcular el atraso (RN-01).
-* **Atraso y descuento (RN-01, #29):** los calcula el **servidor**. La hora de llegada es la del servidor, en hora de Bolivia; el atraso se mide contra `hora_entrada` del horario de hoy y se trunca al segundo (llegar antes o a la hora es 0). El descuento es la fila de `descuento_atraso` con el mayor `cantidad_tiempo` alcanzado (umbral **inclusive**): con el seed, desde 10:00 min −10 %, desde 20:00 min −20 % y desde 25:01 min (más de 25) −100 %. Solo se calcula para `PRESENTE`: `FALTA` y `PERMISO` llevan su propio descuento, que se ve en el [reporte mensual](#reporte-mensual-de-asistencias-rf-45-62) (#331). Si el body trae `descuento_id`, **se ignora** (antes se guardaba el que mandaba el navegador, A6). `atraso` devuelve el resultado para que el frontend lo muestre.
+* **Errores:** `400` si falta `empleado_id` o `estado`, si el estado no es uno de esos dos, si el empleado está inactivo, si falta `horario_id` (*"El empleado no tiene un horario para hoy…"*; antes 500, T11), si el horario no existe o es de otro empleado (#28) o si el horario es de otro día de la semana (*"El horario indicado es del LUNES, no de hoy."*, #29). Una llegada sin horario se rechaza porque sin la hora de entrada no se puede calcular el atraso (RN-01).
+* **Atraso y descuento (RN-01, #29):** los calcula el **servidor**. La hora de llegada es la del servidor, en hora de Bolivia; el atraso se mide contra `hora_entrada` del horario de hoy y se trunca al segundo (llegar antes o a la hora es 0). El descuento es el tramo vigente con el mayor umbral alcanzado (**inclusive**), y puede ser un porcentaje del pago del día (`descuento_porcentual`) o un monto fijo en Bs (`descuento_monto`); el otro queda en 0. Un `PERMISO` no se mide como atraso y lleva el descuento configurado para los permisos (0). Los valores se cambian en [Descuentos de Asistencia](#descuentos-de-asistencia-335) y cada registro conserva el suyo. Si el body trae `descuento_id`, **se ignora** (antes se guardaba el que mandaba el navegador, A6). `atraso` devuelve el resultado para que el frontend lo muestre.
 
 ### Confirmar las Llegadas
 
@@ -1628,9 +1627,9 @@ Procesamiento de datos estadísticos agregados para auditoría del negocio. Requ
 
 `GET /api/v1/reportes/asistencias?mes=AAAA-MM` requiere `reportes.ver` (solo ADMIN). Solo lectura. Devuelve 400 si falta el mes o es inválido.
 
-La respuesta 200 incluye `mes` y `empleados`. Cada empleado activo o con registros del mes trae `empleado_id`, `nombre`, `dias_de_trabajo_del_mes` (fechas con horario vigente), `porcentaje_acumulado` y `asistencias`. También trae `sin_confirmar`, cuántas llegadas del mes nadie confirmó (RF-43). Cada registro incluye `id`, `fecha` de Bolivia, `estado` (PRESENTE, FALTA o PERMISO), `aprobado`, `minutos` de atraso y `descuento_porcentual`, lo que se aplica: el de la tabla si es un atraso (RN-01) o el valor de prueba si es `FALTA` o `PERMISO` (⚠ 100 %, P-07). Si el administrador lo quitó (RF-44), `descuento_porcentual` es 0, `descuento_quitado` es `true` y `descuento_original` dice cuánto era. El acumulado suma los porcentajes de los **atrasos** del mes, incluso pendientes de confirmación, sin los quitados, y excluye anulaciones (RN-11).
+La respuesta 200 incluye `mes` y `empleados`. Cada empleado activo o con registros del mes trae `empleado_id`, `nombre`, `dias_de_trabajo_del_mes` (fechas con horario vigente), `porcentaje_acumulado`, `monto_acumulado` y `asistencias`. También trae `sin_confirmar`, cuántas llegadas del mes nadie confirmó (RF-43). Cada registro incluye `id`, `fecha` de Bolivia, `estado` (PRESENTE, FALTA o PERMISO), `aprobado`, `minutos` de atraso y lo que se le descuenta: `descuento_porcentual` (del pago del día) o `descuento_monto` (Bs fijos, #335); el otro es 0. Es el descuento con el que se registró, aunque después se haya cambiado la configuración. Si el administrador lo quitó (RF-44), los dos son 0, `descuento_quitado` es `true` y `descuento_original` (%) y `monto_original` (Bs) dicen cuánto era. Los acumulados suman los porcentajes y los montos de los **atrasos** del mes, incluso pendientes de confirmación, sin los quitados, y excluye anulaciones (RN-11).
 
-⚠ Valores de prueba pendientes de confirmar con el dueño. La ventana divide el sueldo entre los días con horario y aplica a ese pago diario el porcentaje de cada registro. Solo se aplican las líneas aceptadas. Inicialmente se aceptan atrasos y faltas confirmados. Permisos y registros sin confirmar quedan sin marcar. El neto se redondea a dos decimales en Bs. El sueldo y las casillas se descartan al cerrar y nunca se envían al servidor.
+⚠ Valores de prueba pendientes de confirmar con el dueño. La ventana divide el sueldo entre los días con horario, aplica a ese pago diario el porcentaje de cada registro y después resta los montos fijos. El neto nunca es menor que 0. Solo se aplican las líneas aceptadas. Inicialmente se aceptan las confirmadas; las que están sin confirmar quedan sin marcar. El neto se redondea a dos decimales en Bs. El sueldo y las casillas se descartan al cerrar y nunca se envían al servidor.
 
 ### Control de Descuentos (solo el administrador)
 
@@ -1675,17 +1674,29 @@ La respuesta 200 incluye `mes` y `empleados`. Cada empleado activo o con registr
 
 Ajustes operativos globales del negocio y parámetros de penalizaciones. Requiere token JWT en la cabecera (`Authorization: Bearer <token>`).
 
-### Listar Parámetros de Descuentos por Atraso
-* **Ruta:** `GET /api/v1/configuracion/descuentos-atraso`
-* **Acceso:** `ADMIN`, `CAJERO`, `MESERO` (permiso `asistencia.registrar`)
-* **Respuesta Exitosa (200 OK):** la tabla de RN-01, ordenada por `cantidad_tiempo` (el atraso **mínimo**, inclusive, desde el que se aplica cada fila; "más de 25 min" se guarda como `00:25:01`). `POST /asistencias` la usa para calcular el descuento (#29).
-  ```json
-  [
-    { "id": 1, "cantidad_tiempo": "00:10:00", "descuento": 0, "descuento_porcentual": 10 },
-    { "id": 2, "cantidad_tiempo": "00:20:00", "descuento": 0, "descuento_porcentual": 20 },
-    { "id": 3, "cantidad_tiempo": "00:25:01", "descuento": 0, "descuento_porcentual": 100 }
-  ]
+### Descuentos de Asistencia (#335)
 
+Cuánto descuentan los atrasos, una falta y un permiso (RN-01, RF-44). Reemplaza a `GET /configuracion/descuentos-atraso`, que ninguna pantalla usaba.
+
+* **Rutas:** `GET /api/v1/configuracion/asistencias` y `PUT /api/v1/configuracion/asistencias`
+* **Acceso:** `ADMIN` (permiso `configuracion.asistencias`)
+* **Cuerpo del `PUT`:** todos los descuentos; reemplaza los anteriores.
+```json
+{
+  "falta": { "tipo": "PORCENTAJE", "valor": 100 },
+  "permiso": { "tipo": "PORCENTAJE", "valor": 0 },
+  "atrasos": [
+    { "condicion": "DESDE", "minutos": 10, "tipo": "MONTO", "valor": 12.5 },
+    { "condicion": "DESDE", "minutos": 20, "tipo": "PORCENTAJE", "valor": 20 },
+    { "condicion": "MAS_DE", "minutos": 25, "tipo": "PORCENTAJE", "valor": 100 }
+  ]
+}
+```
+* **`tipo`:** `PORCENTAJE` del pago del día (entero, hasta 100) o `MONTO` fijo en Bs (hasta dos decimales). `falta` y `permiso` pueden valer 0; un tramo de atraso, no.
+* **`condicion`:** `DESDE` incluye el minuto exacto (10:00); `MAS_DE` empieza un segundo después (25:01). RN-01 usa las dos. Se aplica solo el tramo más alto que se alcanzó. Con `atrasos` vacío, ningún atraso descuenta.
+* **Respuesta Exitosa (200 OK), en las dos:** la misma forma, con los tramos ordenados y `ultimo_cambio` (`{ "fecha": "…", "empleado": { "id": 1, "nombre": "…" } }`, o `null` si siguen los valores iniciales).
+* **Los registros anteriores no cambian:** cada asistencia conserva el descuento con el que se registró.
+* **Errores:** `400` con un valor fuera de rango, un tipo o una condición que no existe, más de 20 tramos o dos tramos con los mismos minutos. No se guarda nada.
 
 ### Listar Todas las Configuraciones Globales
 
@@ -2421,7 +2432,8 @@ El día de trabajo (jornada) se abre, se cierra y se reabre en el servidor (#34,
 
 * **Ruta:** `POST /api/v1/jornadas/actual/cerrar`
 * **Cuerpo de la Solicitud (JSON):** `{ "ci": "2345678LP", "contrasenia": "..." }` (de quien cierra; puede ser otra persona que la que abrió)
-* **Respuesta Exitosa (200 OK):** `{ "message": "Día cerrado.", "jornada": { … } }` con `cerrada_por`, `cerrada_en` y el `resumen` guardado.
+* **Respuesta Exitosa (200 OK):** `{ "message": "Día cerrado.", "jornada": { … } }` con `cerrada_por`, `cerrada_en` y el `resumen` guardado. También trae `faltas`, las que registró este cierre: `[{ "id": 5, "nombre": "Ana Pérez" }]` (vacía si no hubo).
+* **Faltas (RF-43, #335):** en la misma transacción, cada empleado activo que tenía turno el día que se cierra y no marcó llegada ni permiso queda con una `FALTA`, ya confirmada y sin `aprobada_por` (la puso el sistema), con el descuento vigente. ⚠ Valor de prueba: el momento (al cerrar) y a quiénes. No hay falta si el turno todavía no empezó al cerrar, si se agregó a la agenda después de su hora de entrada, ni en un día que no se abrió. Reabrir y volver a cerrar no la duplica ni repone una que se anuló. Si alguien marca su llegada en ese mismo momento, vale la llegada.
 * **Resumen** (valor de prueba hasta que el dueño responda P-09): órdenes cobradas, total, efectivo, QR y descuentos (cantidad y Bs) de lo cobrado **entre la apertura y el cierre**. Sale de la misma consulta que el dashboard (#31: órdenes cobradas, por `orden.cobrada_en` desde #36), así que coinciden; una orden de total 0 cuenta. Desde #36, los descuentos en Bs son lo que valían los ítems menos el **total** de las órdenes, y `redondeo` es el total menos lo cobrado (lo aceptado por la tolerancia de 0.50, RN-07): ítems = cobrado + descuentos + redondeo. Antes los descuentos eran "ítems − cobrado" y una orden de 61 cobrada con 60.60 sumaba 0.40 como descuento. Los resúmenes ya congelados no cambian (no tienen `redondeo`).
 * **Volver a cerrar un día reabierto** (#35) es la misma ruta: el resumen se calcula otra vez desde la primera apertura, así que incluye lo de antes y lo de después de la reapertura. El resumen anterior queda en la reapertura (`resumen_anterior`).
 * **Errores:**

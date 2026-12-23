@@ -9,7 +9,7 @@ const { errorConEstado } = require('../utils/orderUtils');
 const { fechaLocal } = require('../utils/fechas');
 const { resumenDeCobros } = require('./cobrosService');
 const { conflictosDeJornada } = require('./revisionSinConexionService');
-const { pendientesDesde, resumenDe } = require('./asistenciaService');
+const { pendientesDesde, registrarFaltas, resumenDe } = require('./asistenciaService');
 const { registrarAcceso } = require('../utils/registroDeAccesos');
 const reloj = require('../utils/reloj');
 
@@ -99,7 +99,7 @@ async function abrir(credenciales, origen) {
 async function cerrar({ cerrar_sin_confirmar: aceptaAviso, ...credenciales } = {}, origen) {
     const empleado = await identificar(credenciales, 'cerrar', PERMISO, origen);
 
-    const jornada = await sequelize.transaction(async (t) => {
+    const { id, faltas } = await sequelize.transaction(async (t) => {
         // FOR UPDATE: espera a las operaciones que tienen el día "en uso" (FOR SHARE, utils/jornada.js)
         // y deja esperando a las que llegan. Dos cierres a la vez: el segundo, al obtener el bloqueo,
         // ya no encuentra la fila abierta.
@@ -163,14 +163,15 @@ async function cerrar({ cerrar_sin_confirmar: aceptaAviso, ...credenciales } = {
         }
 
         const cierre = reloj.ahora();
+        const faltas = await registrarFaltas(abierta.fecha, cierre, t);
         // Lo cobrado entre la apertura y el cierre: una venta pasada la medianoche cuenta en su jornada.
         // Un día reabierto (#35) se vuelve a calcular entero: abierta_en es el de la primera apertura y,
         // como solo se reabre el último día, entre su primer cierre y la reapertura no hubo cobros.
         const resumen = await resumenDeCobros(abierta.abierta_en, cierre, { transaction: t });
         await abierta.update({ cerrada_por: empleado.id, cerrada_en: cierre, resumen }, { transaction: t });
-        return abierta;
+        return { id: abierta.id, faltas };
     });
-    return Jornada.findByPk(jornada.id, { include: conDetalle });
+    return { jornada: await Jornada.findByPk(id, { include: conDetalle }), faltas };
 }
 
 // Reabrir un día cerrado (#35, RF-56): la misma fila vuelve a abierta y el cierre que se deshace

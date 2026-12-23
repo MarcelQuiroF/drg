@@ -141,7 +141,6 @@ describe('Un borrado físico no se lleva el historial (ON DELETE RESTRICT)', () 
         const h = await Horario.create({ dia: 'LUNES', hora_entrada: '08:00:00', empleado_id: e.id });
         const d = await DescuentoAtraso.create({
             cantidad_tiempo: '01:00:00',
-            descuento: 0,
             descuento_porcentual: 5
         });
         const a = await Asistencia.create({
