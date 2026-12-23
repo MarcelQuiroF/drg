@@ -519,6 +519,21 @@ describe('conflictos: hechos, no órdenes', () => {
         expect(cuenta).toMatchObject({ estado: 'PARCIAL', pagado: 10, falta: 15 });
     });
 
+    // #322 (encontrado en la prueba de corte, #321): las unidades se suman a la línea que ya existe, así
+    // que no hay una fila nueva y el aviso no se entera.
+    test.failing('#322: sumar a una línea que ya estaba también deja CAMBIO_DURANTE_EL_CORTE', async () => {
+        const orden = await ordenEnLinea(await mesaLibre(), { productos: [[cafe, 2]] });
+        const foto_en = new Date().toISOString();
+        await new Promise((r) => setTimeout(r, 5));
+        await caja
+            .post('/ordenes-productos')
+            .send({ orden_id: orden.id, producto_id: cafe.id, cantidad: 1 })
+            .expect(201);
+        const cobro = { cobro: randomUUID(), pagos: [{ tipo: 'EFECTIVO', monto: 10 }], cierra: false };
+        const { body } = await subir(lote([op('COBRAR', orden.id, cobro, hace(0.01))], { foto_en })).expect(200);
+        expect(body.operaciones[0].avisos.map((a) => a.codigo)).toContain('CAMBIO_DURANTE_EL_CORTE');
+    });
+
     test('una hora fuera del día se corrige al borde, con aviso', async () => {
         const mesa = await mesaLibre();
         const orden = randomUUID();
