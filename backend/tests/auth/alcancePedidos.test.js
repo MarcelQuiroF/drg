@@ -195,7 +195,7 @@ describe('El dinero y el día no se tocan desde la PWA', () => {
         esperarFueraDeLaAplicacion(await cajeroPwa.post('/jornadas/actual/cerrar').send(firma), 'dia.abrir_cerrar');
         expect((await meseroPwa.get('/jornadas/estado')).body).toEqual({ abierto: true });
 
-        expect((await cajero.post('/jornadas/actual/cerrar').send(firma)).status).toBe(200);
+        expect((await cajero.post('/jornadas/actual/cerrar').send({ ...firma, monto_contado: 0 })).status).toBe(200);
         expect((await meseroPwa.get('/jornadas/estado')).body).toEqual({ abierto: false });
 
         esperarFueraDeLaAplicacion(await cajeroPwa.post('/jornadas').send(firma), 'dia.abrir_cerrar');

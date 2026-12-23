@@ -609,14 +609,17 @@ describe('carreras', () => {
             const { orden } = await listaParaReintentar();
             const [reintento, cierre] = await Promise.all([
                 reintentar(orden),
-                caja.post('/jornadas/actual/cerrar').send(USUARIOS.CAJERO)
+                caja.post('/jornadas/actual/cerrar').send({ ...USUARIOS.CAJERO, monto_contado: 0 })
             ]);
             // El conflicto no deja cerrar: el cierre nunca le gana a un reintento que se puede aplicar
             expect(reintento.body).toMatchObject({ estado: 'APLICADA' });
             await comprobarUnaVez(orden);
             if (cierre.status !== 200) {
                 expect(cierre.body.codigo).toBe('CONFLICTOS_SIN_RESOLVER');
-                await caja.post('/jornadas/actual/cerrar').send(USUARIOS.CAJERO).expect(200);
+                await caja
+                    .post('/jornadas/actual/cerrar')
+                    .send({ ...USUARIOS.CAJERO, monto_contado: 0 })
+                    .expect(200);
             }
             const { resumen } = await Jornada.findByPk(jornada.id);
             expect(resumen.ingresos).toBe(Number(await ContenedorTransaccion.sum('cantidad')));

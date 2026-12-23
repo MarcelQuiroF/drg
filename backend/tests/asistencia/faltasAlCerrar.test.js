@@ -60,7 +60,7 @@ const marcar = ({ empleado, horario }, datos = {}) =>
 
 function cerrar(hora = '23:00:00') {
     jest.spyOn(reloj, 'ahora').mockReturnValue(ayerALas(hora));
-    return cajero.post('/jornadas/actual/cerrar').send(USUARIOS.CAJERO);
+    return cajero.post('/jornadas/actual/cerrar').send({ ...USUARIOS.CAJERO, monto_contado: 0 });
 }
 const faltasDe = ({ empleado }, opciones = {}) =>
     Asistencia.findAll({ where: { empleado_id: empleado.id, estado: 'FALTA' }, ...opciones });
@@ -105,7 +105,10 @@ test('no hay falta para un inactivo, sin turno ese día, con el turno por empeza
 test('cerrar pasada la medianoche pone la falta en el día abierto, no en el siguiente', async () => {
     const ausente = await conTurnoAyer();
     jest.spyOn(reloj, 'ahora').mockReturnValue(new Date(`${fechaLocal()}T00:40:00`));
-    await cajero.post('/jornadas/actual/cerrar').send(USUARIOS.CAJERO).expect(200);
+    await cajero
+        .post('/jornadas/actual/cerrar')
+        .send({ ...USUARIOS.CAJERO, monto_contado: 0 })
+        .expect(200);
     expect((await faltasDe(ausente)).map((f) => fechaLocal(f.fecha_hora_llegada))).toEqual([AYER]);
 });
 

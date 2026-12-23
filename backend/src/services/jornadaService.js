@@ -1,6 +1,7 @@
 'use strict';
 
-// Apertura, cierre, reapertura y estado del día (#34, #35, RF-22, RF-56, RN-16).
+// Apertura, cierre, reapertura y estado del día (#34, #35, RF-22, RF-56, RN-16), con el arqueo de la
+// caja (#65, RF-23).
 const { Op } = require('sequelize');
 const { Jornada, JornadaReapertura, Empleado, Orden, Mesa, sequelize } = require('../models');
 const { verificarCredenciales } = require('../utils/credenciales');
@@ -11,6 +12,7 @@ const { resumenDeCobros } = require('./cobrosService');
 const { conflictosDeJornada } = require('./revisionSinConexionService');
 const { pendientesDesde, registrarFaltas, resumenDe } = require('./asistenciaService');
 const { registrarAcceso } = require('../utils/registroDeAccesos');
+const { aBs, aCentavos, montoDesdeCeroEnCentavos } = require('../utils/dinero');
 const reloj = require('../utils/reloj');
 
 const PERMISO = 'dia.abrir_cerrar';
@@ -18,6 +20,9 @@ const PERMISO = 'dia.abrir_cerrar';
 const PERMISO_REABRIR = 'dia.reabrir';
 // Largo de jornada_reapertura.motivo en la base (varchar(255))
 const LARGO_MOTIVO = 255;
+// Lo más que entra en jornada.monto_inicial (numeric(10,2)): 99 999 999.99 Bs
+const MONTO_MAXIMO_CENTAVOS = 9_999_999_999;
+const LARGO_NOTA_ARQUEO = 255;
 
 const empleado = (as) => ({ model: Empleado, as, attributes: ['id', 'nombre'] });
 
@@ -53,6 +58,41 @@ async function identificar({ ci, contrasenia } = {}, accion, permiso = PERMISO, 
     return empleado;
 }
 
+// El dinero de la caja que escribe quien abre o cierra (#65): obligatorio, y puede ser 0
+function dineroEnCaja(monto, momento) {
+    const centavos = montoDesdeCeroEnCentavos(monto);
+    if (centavos === null || centavos > MONTO_MAXIMO_CENTAVOS) {
+        throw errorConEstado(
+            400,
+            `Para ${momento} el día hay que escribir el dinero que hay en la caja: un monto de 0 o más, con hasta 2 decimales.`
+        );
+    }
+    return centavos;
+}
+
+function notaDelArqueo(nota) {
+    if (nota === undefined || nota === null) return null;
+    if (typeof nota !== 'string') throw errorConEstado(400, 'La nota del arqueo tiene que ser un texto.');
+    const texto = nota.trim();
+    if (texto.length > LARGO_NOTA_ARQUEO) {
+        throw errorConEstado(400, `La nota del arqueo no puede tener más de ${LARGO_NOTA_ARQUEO} caracteres.`);
+    }
+    return texto || null;
+}
+
+// Arqueo (#65, RF-23), en centavos enteros: debería haber = monto inicial + cobrado en efectivo. Se guarda
+// el resultado y no solo lo contado: si más adelante la cuenta suma retiros (P-54), los cierres viejos no
+// cambian. Sin monto inicial (días anteriores a #65) no hay con qué comparar: queda en null, no en 0.
+function calcularArqueo({ montoInicial, efectivo, contado, nota }) {
+    const esperado = montoInicial === null ? null : aCentavos(montoInicial) + aCentavos(efectivo);
+    return {
+        esperado: esperado === null ? null : aBs(esperado),
+        contado: aBs(contado),
+        diferencia: esperado === null ? null : aBs(contado - esperado),
+        nota
+    };
+}
+
 const fechaCorta = (fecha) => fecha.split('-').reverse().join('/');
 
 // La jornada abierta o, si no hay, la última cerrada (con su resumen). Sin ninguna, null.
@@ -71,7 +111,9 @@ async function estado() {
     return { abierto: abiertas > 0 };
 }
 
-async function abrir(credenciales, origen) {
+// `monto_inicial`: el dinero que hay en la caja al abrir (#65)
+async function abrir({ monto_inicial: monto, ...credenciales } = {}, origen) {
+    const montoInicial = dineroEnCaja(monto, 'abrir');
     const empleado = await identificar(credenciales, 'abrir', PERMISO, origen);
     const ahora = reloj.ahora();
     const fecha = fechaLocal(ahora); // día de Bolivia (#27)
@@ -90,13 +132,29 @@ async function abrir(credenciales, origen) {
             );
         }
 
-        return Jornada.create({ fecha, abierta_por: empleado.id, abierta_en: ahora }, { transaction: t });
+        return Jornada.create(
+            { fecha, abierta_por: empleado.id, abierta_en: ahora, monto_inicial: aBs(montoInicial) },
+            { transaction: t }
+        );
     });
     return Jornada.findByPk(jornada.id, { include: conDetalle });
 }
 
-// `cerrar_sin_confirmar: true` acepta el aviso de las llegadas sin confirmar (RF-43)
-async function cerrar({ cerrar_sin_confirmar: aceptaAviso, ...credenciales } = {}, origen) {
+// `monto_contado`: el dinero que se contó en la caja (#65). Dos avisos se aceptan repitiendo la petición:
+// `cerrar_sin_confirmar: true`, las llegadas sin confirmar (RF-43), y `aceptar_diferencia: true`, que lo
+// contado no coincida con lo que debería haber (RF-23).
+async function cerrar(
+    {
+        cerrar_sin_confirmar: aceptaAviso,
+        monto_contado: monto,
+        aceptar_diferencia: aceptaDiferencia,
+        nota_arqueo: notaArqueo,
+        ...credenciales
+    } = {},
+    origen
+) {
+    const contado = dineroEnCaja(monto, 'cerrar');
+    const nota = notaDelArqueo(notaArqueo);
     const empleado = await identificar(credenciales, 'cerrar', PERMISO, origen);
 
     const { id, faltas } = await sequelize.transaction(async (t) => {
@@ -150,7 +208,7 @@ async function cerrar({ cerrar_sin_confirmar: aceptaAviso, ...credenciales } = {
             throw error;
         }
 
-        // RF-43 (#331): avisa, no impide. Va al final: lo de arriba hay que resolverlo igual. Se aceptan
+        // RF-43 (#331): avisa, no impide. Va después de lo de arriba, que hay que resolver igual. Se aceptan
         // quedando "sin confirmar", y el administrador las ve en su panel.
         const sinConfirmar = await pendientesDesde(abierta.fecha, { transaction: t });
         if (sinConfirmar.length > 0 && aceptaAviso !== true) {
@@ -163,12 +221,35 @@ async function cerrar({ cerrar_sin_confirmar: aceptaAviso, ...credenciales } = {
         }
 
         const cierre = reloj.ahora();
-        const faltas = await registrarFaltas(abierta.fecha, cierre, t);
         // Lo cobrado entre la apertura y el cierre: una venta pasada la medianoche cuenta en su jornada.
         // Un día reabierto (#35) se vuelve a calcular entero: abierta_en es el de la primera apertura y,
         // como solo se reabre el último día, entre su primer cierre y la reapertura no hubo cobros.
         const resumen = await resumenDeCobros(abierta.abierta_en, cierre, { transaction: t });
-        await abierta.update({ cerrada_por: empleado.id, cerrada_en: cierre, resumen }, { transaction: t });
+
+        // RF-23 (#65): también avisa y no impide (⚠ P-58). Si faltaran 5 Bs y eso bloqueara el cierre, al día
+        // siguiente no se podría abrir. La cuenta se hace aquí, con la jornada bloqueada FOR UPDATE: un cobro
+        // o una anulación tienen el día FOR SHARE, así que ninguno cambia el efectivo entre esta cuenta y el
+        // cierre. El aviso no dice montos ni si falta o sobra: quien cierra cuenta a ciegas (⚠ P-57).
+        const caja = calcularArqueo({
+            montoInicial: abierta.monto_inicial,
+            efectivo: resumen.efectivo,
+            contado,
+            nota
+        });
+        if (caja.diferencia && aceptaDiferencia !== true) {
+            const error = errorConEstado(
+                409,
+                'El dinero contado no coincide con lo que debería haber en la caja. Cuéntelo otra vez.'
+            );
+            error.datos = { codigo: 'ARQUEO_NO_CUADRA' };
+            throw error;
+        }
+
+        const faltas = await registrarFaltas(abierta.fecha, cierre, t);
+        await abierta.update(
+            { cerrada_por: empleado.id, cerrada_en: cierre, resumen: { ...resumen, caja } },
+            { transaction: t }
+        );
         return { id: abierta.id, faltas };
     });
     return { jornada: await Jornada.findByPk(id, { include: conDetalle }), faltas };

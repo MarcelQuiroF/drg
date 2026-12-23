@@ -1,6 +1,6 @@
 # Guía de papel: cuando el modo sin internet no alcanza
 
-> **Versión 0.2 · 23/12/2026 · Issues #286 y #329 ([ADR-016](../03_diseno/adr/016-modo-sin-internet.md), decisión 22).** Los puntos con ⚠ están **pendientes de definir con el dueño**; mientras tanto rige el valor de prueba indicado ([`preguntas-dueno.md`](../02_requisitos/preguntas-dueno.md#j-modo-sin-internet)).
+> **Versión 0.3 · 23/12/2026 · Issues #286, #329 y #65 ([ADR-016](../03_diseno/adr/016-modo-sin-internet.md), decisión 22).** Los puntos con ⚠ están **pendientes de definir con el dueño**; mientras tanto rige el valor de prueba indicado ([`preguntas-dueno.md`](../02_requisitos/preguntas-dueno.md#j-modo-sin-internet)).
 
 Esta guía es para quien atiende en el local. Si se corta el internet, **lo primero es la caja**, no el papel: la PC de caja sigue trabajando sin conexión. El papel es para lo que ese modo no cubre.
 
@@ -38,9 +38,9 @@ Anotar en una hoja: fecha y hora, mesa, número del cliente y cuántos puntos. *
 1. Iniciar sesión si la caja lo pide y **esperar a que suba todo**. No cargar a mano lo que se hizo en la caja: se duplicaría.
 2. Si aparecen **conflictos** (por ejemplo, un mesero abrió la misma mesa), los resuelve el administrador en **Administración → Sin internet**.
 3. Cargar lo anotado en papel (Dragomonedas, anulaciones, movimientos de mesa).
-4. Cerrar el día. El sistema no deja hacerlo con conflictos sin resolver.
+4. Cerrar el día, con el dinero que se contó en la caja. El sistema no deja hacerlo con conflictos sin resolver.
 
-⚠ **P-50:** si el corte sigue a la hora de cerrar, se cuenta el dinero, se anota con la hora y quién contó, y el día se cierra al volver internet.
+⚠ **P-50:** si el corte sigue a la hora de cerrar, se cuenta el dinero, se anota con la hora y quién contó, y el día se cierra al volver internet escribiendo **ese monto**. Si el corte es a la hora de abrir, se anota igual el dinero con que empezó la caja: es el monto inicial que pide el sistema.
 
 ## 5. Solo si la caja no sirve: todo en papel
 
@@ -82,7 +82,7 @@ La cuenta se cierra cuando falta **0.50 Bs o menos** (RN-07). No se registra de 
 1. Revisar primero las órdenes abiertas: si la mesa ya tiene una, se agrega a esa y no se abre otra.
 2. Una cuenta por vez: primero las cobradas, después las abiertas. Agregar lo pedido, aplicar los descuentos con su motivo y cobrar con los mismos pagos de la hoja. El precio de la hoja manda.
 3. Marcar cada hoja como **cargada**, con la hora, apenas se carga. No reimprimir comandas de lo ya servido.
-4. Cerrar el día solo cuando todo esté cargado y el dinero cuadre. Si no cuadra, se anota la diferencia y se avisa al administrador.
+4. Cerrar el día solo cuando todo esté cargado y el dinero cuadre. Si no cuadra, el sistema avisa: se cuenta otra vez y, si sigue igual, se cierra con la diferencia y una nota, y se avisa al administrador.
 
 El sistema guarda como hora de estos cobros la de la carga; la hora real queda en la hoja.
 

@@ -53,7 +53,7 @@ describe('Un dispositivo conocido no depende de lo que hagan los demás', () => 
             const peticion = request(app).post(`${API}/jornadas`).set('X-Forwarded-For', LOCAL);
             peticion.set('Authorization', `Bearer ${token}`);
             if (conCookie) peticion.set('Cookie', cookie);
-            return peticion.send({ ...USUARIOS.CAJERO, contrasenia: MALA });
+            return peticion.send({ ...USUARIOS.CAJERO, contrasenia: MALA, monto_inicial: 0 });
         };
         await bloquearLaIp();
         expect((await abrirElDia(false)).status).toBe(429);

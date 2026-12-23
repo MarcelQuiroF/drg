@@ -1,6 +1,6 @@
 # Prueba de corte de internet
 
-> Versión 0.2 · 23/12/2026 · Issues #321 y #302 · [ADR-016](../03_diseno/adr/016-modo-sin-internet.md) · RNF-11
+> Versión 0.3 · 23/12/2026 · Issues #321, #302 y #65 · [ADR-016](../03_diseno/adr/016-modo-sin-internet.md) · RNF-11
 
 Recorre un corte completo: la caja trabaja sin internet, vuelve la conexión, sube lo hecho y se cierra el día. Las pruebas automáticas cubren la ruta de lotes y las cuentas; esta mira que las piezas funcionen juntas en un navegador y que el dinero del cierre sea el de la caja. **Se repite antes de cada entrega** y cuando cambien las reglas de tomar órdenes, cobrar o descontar.
 
@@ -27,7 +27,7 @@ Recorre un corte completo: la caja trabaja sin internet, vuelve la conexión, su
 | 9 | Iniciar sesión y cortar mientras sube, de modo que la respuesta no llegue; reconectar | Sube todo **una sola vez** |
 | 10 | Intentar cerrar el día | No deja: hay conflictos (mesa C ocupada) |
 | 11 | Administración → Sin internet: aplicar lo de la mesa C en la orden abierta de esa mesa y marcar los avisos revisados | Lo de la caja entra en líneas nuevas, como entregado, y no queda nada pendiente |
-| 12 | Cobrar las órdenes abiertas y cerrar el día | El resumen coincide con la suma de lo cobrado, por efectivo y por QR |
+| 12 | Cobrar las órdenes abiertas y cerrar el día, contando el monto inicial más el efectivo cobrado | El resumen coincide con la suma de lo cobrado, por efectivo y por QR, y el arqueo sale sin diferencia |
 
 ## 3. Resultado del 22/12/2026
 

@@ -2394,6 +2394,7 @@ El día de trabajo (jornada) se abre, se cierra y se reabre en el servidor (#34,
       "fecha": "2026-11-25",
       "abierta_por": 3,
       "abierta_en": "2026-11-25T13:02:11.000Z",
+      "monto_inicial": "200.00",
       "cerrada_por": 2,
       "cerrada_en": "2026-11-26T02:40:05.000Z",
       "resumen": {
@@ -2401,7 +2402,9 @@ El día de trabajo (jornada) se abre, se cierra y se reabre en el servidor (#34,
         "ingresos": 68,
         "efectivo": 38,
         "qr": 30,
-        "descuentos": { "cantidad": 1, "monto": 11 }
+        "descuentos": { "cantidad": 1, "monto": 11 },
+        "redondeo": 0,
+        "caja": { "esperado": 238, "contado": 233, "diferencia": -5, "nota": "Se compró hielo" }
       },
       "abridor": { "id": 3, "nombre": "Mesero de Prueba" },
       "cerrador": { "id": 2, "nombre": "Cajero de Prueba" },
@@ -2410,6 +2413,8 @@ El día de trabajo (jornada) se abre, se cierra y se reabre en el servidor (#34,
   }
   ```
 * `reaperturas` (#35): cada vez que se reabrió el día, en orden. Ver *Reabrir un Día Cerrado*.
+* `monto_inicial` (#65): el dinero que había en la caja al abrir. `null` = no se anotó (días anteriores a #65), que no es lo mismo que `"0.00"`.
+* `resumen.caja` (#65): el arqueo, ver *Cerrar el Día*. Los cierres anteriores a #65 no lo tienen.
 
 ### Saber si el Día está Abierto
 
@@ -2421,23 +2426,27 @@ El día de trabajo (jornada) se abre, se cierra y se reabre en el servidor (#34,
 ### Abrir el Día
 
 * **Ruta:** `POST /api/v1/jornadas`
-* **Cuerpo de la Solicitud (JSON):** `{ "ci": "3456789LP", "contrasenia": "..." }` (de quien abre)
+* **Cuerpo de la Solicitud (JSON):** `{ "ci": "3456789LP", "contrasenia": "...", "monto_inicial": 200 }` (credenciales de quien abre). `monto_inicial` es obligatorio desde #65 (**BREAKING CHANGE**): el dinero que hay en la caja, de 0 o más y con hasta 2 decimales.
 * **Respuesta Exitosa (201 Created):** `{ "message": "Día abierto.", "jornada": { … } }` con `abierta_por` = el empleado de esas credenciales.
 * **Errores:**
-  * `400`: falta el CI o la contraseña.
+  * `400`: falta el CI o la contraseña, o `monto_inicial` falta o no es válido.
   * `403`: CI o contraseña incorrectos, empleado inactivo o sin el permiso (no `401`: la sesión de quien presta la pantalla sigue siendo válida, #26).
   * `409`: ya hay un día abierto (`"El día 24/11/2026 sigue abierto: ciérrelo primero."`), o el día de hoy ya se cerró (el administrador lo reabre: ver *Reabrir un Día Cerrado*).
 
 ### Cerrar el Día
 
 * **Ruta:** `POST /api/v1/jornadas/actual/cerrar`
-* **Cuerpo de la Solicitud (JSON):** `{ "ci": "2345678LP", "contrasenia": "..." }` (de quien cierra; puede ser otra persona que la que abrió)
+* **Cuerpo de la Solicitud (JSON):** `{ "ci": "2345678LP", "contrasenia": "...", "monto_contado": 233 }` (credenciales de quien cierra; puede ser otra persona que la que abrió).
+  * `monto_contado`: obligatorio desde #65 (**BREAKING CHANGE**). El dinero que se contó en la caja, de 0 o más y con hasta 2 decimales.
+  * `cerrar_sin_confirmar` y `aceptar_diferencia` (opcionales): solo `true` acepta el aviso `ASISTENCIAS_SIN_CONFIRMAR` o `ARQUEO_NO_CUADRA`. Cada uno acepta el suyo; si salen los dos, se mandan los dos.
+  * `nota_arqueo` (opcional): texto de hasta 255 caracteres.
 * **Respuesta Exitosa (200 OK):** `{ "message": "Día cerrado.", "jornada": { … } }` con `cerrada_por`, `cerrada_en` y el `resumen` guardado. También trae `faltas`, las que registró este cierre: `[{ "id": 5, "nombre": "Ana Pérez" }]` (vacía si no hubo).
 * **Faltas (RF-43, #335):** en la misma transacción, cada empleado activo que tenía turno el día que se cierra y no marcó llegada ni permiso queda con una `FALTA`, ya confirmada y sin `aprobada_por` (la puso el sistema), con el descuento vigente. ⚠ Valor de prueba: el momento (al cerrar) y a quiénes. No hay falta si el turno todavía no empezó al cerrar, si se agregó a la agenda después de su hora de entrada, ni en un día que no se abrió. Reabrir y volver a cerrar no la duplica ni repone una que se anuló. Si alguien marca su llegada en ese mismo momento, vale la llegada.
 * **Resumen** (valor de prueba hasta que el dueño responda P-09): órdenes cobradas, total, efectivo, QR y descuentos (cantidad y Bs) de lo cobrado **entre la apertura y el cierre**. Sale de la misma consulta que el dashboard (#31: órdenes cobradas, por `orden.cobrada_en` desde #36), así que coinciden; una orden de total 0 cuenta. Desde #36, los descuentos en Bs son lo que valían los ítems menos el **total** de las órdenes, y `redondeo` es el total menos lo cobrado (lo aceptado por la tolerancia de 0.50, RN-07): ítems = cobrado + descuentos + redondeo. Antes los descuentos eran "ítems − cobrado" y una orden de 61 cobrada con 60.60 sumaba 0.40 como descuento. Los resúmenes ya congelados no cambian (no tienen `redondeo`).
-* **Volver a cerrar un día reabierto** (#35) es la misma ruta: el resumen se calcula otra vez desde la primera apertura, así que incluye lo de antes y lo de después de la reapertura. El resumen anterior queda en la reapertura (`resumen_anterior`).
+* **Arqueo** (RF-23, #65), en `resumen.caja`: `esperado` = `monto_inicial` + `efectivo` del resumen, `contado`, `diferencia` = contado − esperado (negativa si falta) y `nota`. El QR no entra. Se calcula en centavos, con la jornada bloqueada (`FOR UPDATE`): un cobro o una anulación a la vez esperan al cierre o el cierre los espera, así que ninguno queda fuera de la cuenta. Se guarda el resultado y no se recalcula después. En un día sin `monto_inicial`, `esperado` y `diferencia` son `null` y no hay aviso.
+* **Volver a cerrar un día reabierto** (#35) es la misma ruta: el resumen se calcula otra vez desde la primera apertura, así que incluye lo de antes y lo de después de la reapertura. También se cuenta otra vez todo el dinero, con el mismo `monto_inicial`. El resumen anterior, con su arqueo, queda en la reapertura (`resumen_anterior`).
 * **Errores:**
-  * `400` y `403`: como al abrir.
+  * `400` y `403`: como al abrir. También `400` si `monto_contado` falta o no es válido, o si `nota_arqueo` no es un texto o pasa de 255 caracteres.
   * `409` `CONFLICTOS_SIN_RESOLVER` (#298, ADR-016 decisión 15): hay operaciones del modo sin internet en conflicto en lotes de este día. Se resuelven en la [revisión](#revisión-de-conflictos-y-avisos-298) antes de cerrar. Se comprueba antes que las órdenes abiertas:
     ```json
     {
@@ -2455,12 +2464,19 @@ El día de trabajo (jornada) se abre, se cierra y se reabre en el servidor (#34,
       "ordenesAbiertas": [{ "id": 51, "total": 36, "mesa": { "id": 1, "nombre": "Mesa 1 (Ventana)", "numero": 1 } }]
     }
     ```
-  * `409` `ASISTENCIAS_SIN_CONFIRMAR` (#331, RF-43): es un **aviso**. Se comprueba al final, cuando nada más impide cerrar. Para cerrar igual, se repite la petición con `"cerrar_sin_confirmar": true`; las llegadas quedan sin confirmar y el administrador las ve en su reporte. Los elementos tienen la misma forma que en [Confirmar las Llegadas](#confirmar-las-llegadas):
+  * `409` `ASISTENCIAS_SIN_CONFIRMAR` (#331, RF-43): es un **aviso**. Se comprueba cuando nada más impide cerrar. Para cerrar igual, se repite la petición con `"cerrar_sin_confirmar": true`; las llegadas quedan sin confirmar y el administrador las ve en su reporte. Los elementos tienen la misma forma que en [Confirmar las Llegadas](#confirmar-las-llegadas):
     ```json
     {
       "message": "Hay 1 llegada(s) sin confirmar.",
       "codigo": "ASISTENCIAS_SIN_CONFIRMAR",
       "asistenciasSinConfirmar": [{ "id": 15, "estado": "PRESENTE", "fecha_hora_llegada": "2026-12-23T18:05:23.000Z", "empleado": { "id": 3, "nombre": "Juan Pérez" } }]
+    }
+    ```
+  * `409` `ARQUEO_NO_CUADRA` (#65, RF-23): lo contado no coincide con lo esperado. También es un **aviso**, el último que se comprueba: se corrige `monto_contado`, o se cierra igual con `"aceptar_diferencia": true` (⚠ P-58). No dice montos ni si falta o sobra, porque quien cierra cuenta a ciegas (⚠ P-57):
+    ```json
+    {
+      "message": "El dinero contado no coincide con lo que debería haber en la caja. Cuéntelo otra vez.",
+      "codigo": "ARQUEO_NO_CUADRA"
     }
     ```
 
@@ -2473,7 +2489,7 @@ Para registrar lo que faltó después del cierre, por ejemplo un cliente que lle
 * **Cuerpo de la Solicitud (JSON):** `{ "ci": "1234567LP", "contrasenia": "...", "motivo": "Llegó un cliente después del cierre" }`. El motivo es obligatorio, de hasta 255 caracteres (se quitan los espacios de los lados).
 * **Reglas:**
   * Solo el **último día cerrado**, y solo si no hay otro día abierto (⚠ valor de prueba, P-09; también si hay un plazo para reabrir). La ruta lleva el id para no reabrir un día distinto del que se ve en pantalla.
-  * La jornada vuelve a abierta en la misma fila: `cerrada_por`, `cerrada_en` y `resumen` vuelven a `null`. Se vuelven a aceptar órdenes y cobros.
+  * La jornada vuelve a abierta en la misma fila: `cerrada_por`, `cerrada_en` y `resumen` vuelven a `null`; `monto_inicial` no cambia (#65). Se vuelven a aceptar órdenes y cobros.
   * El cierre que se deshace queda en la reapertura: quién y cuándo había cerrado y el resumen de ese cierre.
 * **Respuesta Exitosa (200 OK):**
   ```json

@@ -37,8 +37,11 @@ beforeEach(async () => {
 });
 
 const credenciales = (rol) => ({ ...USUARIOS[rol] });
-const cerrar = (api, rol = 'CAJERO') => api.post('/jornadas/actual/cerrar').send(credenciales(rol));
-const abrir = (api, rol = 'CAJERO') => api.post('/jornadas').send(credenciales(rol));
+// El día de prueba no tiene monto inicial: se cierra con cualquier monto contado (arqueo.test.js prueba el arqueo)
+const cerrar = (api, rol = 'CAJERO') =>
+    api.post('/jornadas/actual/cerrar').send({ ...credenciales(rol), monto_contado: 0 });
+const abrir = (api, rol = 'CAJERO') => api.post('/jornadas').send({ ...credenciales(rol), monto_inicial: 0 });
+const CAJA_SIN_ARQUEO = { esperado: null, contado: 0, diferencia: null, nota: null };
 
 async function ordenCon(api, { productos = [], juegos = [] } = {}) {
     const mesa = await mesaLibre();
@@ -94,13 +97,15 @@ describe('D1 · estado del día', () => {
 
 describe('D2 · credenciales de quien abre o cierra (RF-22, RN-16)', () => {
     test('sin CI o sin contraseña: 400 y el día sigue abierto', async () => {
-        const res = await mesero.post('/jornadas/actual/cerrar').send({ ci: USUARIOS.MESERO.ci });
+        const res = await mesero.post('/jornadas/actual/cerrar').send({ ci: USUARIOS.MESERO.ci, monto_contado: 0 });
         expect(res.status).toBe(400);
         expect((await mesero.get('/jornadas/actual')).body.abierta).toBe(true);
     });
 
     test('con la contraseña incorrecta: 403 (no 401: la sesión de quien presta la pantalla sigue)', async () => {
-        const res = await mesero.post('/jornadas/actual/cerrar').send({ ci: USUARIOS.MESERO.ci, contrasenia: 'mal' });
+        const res = await mesero
+            .post('/jornadas/actual/cerrar')
+            .send({ ci: USUARIOS.MESERO.ci, contrasenia: 'mal', monto_contado: 0 });
         expect(res.status).toBe(403);
         expect((await mesero.get('/jornadas/actual')).body.abierta).toBe(true);
     });
@@ -110,7 +115,7 @@ describe('D2 · credenciales de quien abre o cierra (RF-22, RN-16)', () => {
             replacements: { id: idMesero }
         });
         try {
-            const res = await cajero.post('/jornadas/actual/cerrar').send(credenciales('MESERO'));
+            const res = await cerrar(cajero, 'MESERO');
             expect(res.status).toBe(403);
             expect(res.body.message).toMatch(/dia\.abrir_cerrar/);
         } finally {
@@ -122,11 +127,11 @@ describe('D2 · credenciales de quien abre o cierra (RF-22, RN-16)', () => {
 
     test('abre uno y cierra otro: queda registrado quién y cuándo (no el dueño de la sesión)', async () => {
         await sequelize.query('DELETE FROM jornada');
-        const apertura = await cajero.post('/jornadas').send(credenciales('MESERO'));
+        const apertura = await abrir(cajero, 'MESERO');
         expect(apertura.status).toBe(201);
         expect(apertura.body.jornada.abierta_por).toBe(idMesero);
 
-        const cierre = await mesero.post('/jornadas/actual/cerrar').send(credenciales('CAJERO'));
+        const cierre = await cerrar(mesero, 'CAJERO');
         expect(cierre.status).toBe(200);
         expect(cierre.body.jornada.cerrada_por).toBe(idCajero);
         expect(cierre.body.jornada.cerrador.nombre).toBeTruthy();
@@ -161,7 +166,8 @@ describe('D3 · resumen del día al cerrar (P-09, valor de prueba)', () => {
             efectivo: 38,
             qr: 30,
             descuentos: { cantidad: 1, monto: 11 },
-            redondeo: 0
+            redondeo: 0,
+            caja: CAJA_SIN_ARQUEO
         });
         // Queda guardado: GET /jornadas/actual devuelve el mismo resumen
         expect((await admin.get('/jornadas/actual')).body.jornada.resumen).toEqual(res.body.jornada.resumen);
@@ -214,7 +220,8 @@ describe('D3 · resumen del día al cerrar (P-09, valor de prueba)', () => {
             efectivo: 30.6,
             qr: 30,
             descuentos: { cantidad: 1, monto: 25 },
-            redondeo: 0.4
+            redondeo: 0.4,
+            caja: CAJA_SIN_ARQUEO
         });
     });
 

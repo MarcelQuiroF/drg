@@ -137,7 +137,8 @@ async function reiniciarDatos(sequelize) {
 
 // Desde #34 no se toman órdenes ni se cobra con el día cerrado. Cada archivo empieza con el día de
 // hoy (en Bolivia) abierto por el cajero del seed, como en el local después de abrir. Las pruebas de
-// la apertura y el cierre (tests/jornada/) lo cierran o lo borran ellas mismas.
+// la apertura y el cierre (tests/jornada/) lo cierran o lo borran ellas mismas. Sin monto inicial (NULL, como
+// los días de antes de #65): se cierra con cualquier monto contado. El arqueo se prueba en arqueo.test.js.
 async function abrirDiaDePrueba(sequelize) {
     await sequelize.query(
         `INSERT INTO jornada (fecha, abierta_por, abierta_en, "createdAt", "updatedAt")
