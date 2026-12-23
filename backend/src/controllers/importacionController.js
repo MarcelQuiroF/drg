@@ -18,11 +18,7 @@ function exigirTipo(categoria, tipo, filaReal) {
 async function importarProductos(req, res, next) {
     const t = await sequelize.transaction();
     try {
-        if (!req.file) throw new Error('No se subió ningún archivo Excel.');
-
-        const workbook = xlsx.read(req.file.buffer, { type: 'buffer' });
-        const sheetName = workbook.SheetNames[0];
-        const rows = xlsx.utils.sheet_to_json(workbook.Sheets[sheetName]);
+        const rows = req.filasExcel;
 
         // Todos los nombres de la planilla se bloquean al empezar (#273): un alta o una importación
         // simultánea con el mismo nombre y zona espera a que esta termine
@@ -73,11 +69,7 @@ async function importarProductos(req, res, next) {
 async function importarJuegos(req, res, next) {
     const t = await sequelize.transaction();
     try {
-        if (!req.file) throw new Error('No se subió ningún archivo Excel.');
-
-        const workbook = xlsx.read(req.file.buffer, { type: 'buffer' });
-        const sheetName = workbook.SheetNames[0];
-        const rows = xlsx.utils.sheet_to_json(workbook.Sheets[sheetName]);
+        const rows = req.filasExcel;
 
         for (const [index, row] of rows.entries()) {
             const filaReal = index + 2;

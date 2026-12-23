@@ -109,7 +109,7 @@
 | RF-33 | ⚠ | Solo el ADMIN puede cambiar el estado (con `PUT`); el CAJERO no puede marcar agotado. La función `toggleEstado` existe pero no tiene ruta (§10.3). El producto tiene dos booleanos (`activado` y `estado`) sin un propósito claro (§3) | Bug + mejora |
 | RF-34 | ❌ | No se validan duplicados **[verificar]** | Mejora |
 | RF-35 | 🟡 | Se crean y borran categorías; no hay ruta para editarlas (§10.3) | Mejora |
-| RF-36 | ✅ | Importación por Excel con plantillas; falta permiso ADMIN en las plantillas (T17) y límites de archivo (§5); `xlsx@0.18.5` tiene vulnerabilidades | Seguridad, Etapa 6 |
+| RF-36 | ✅ | Importación con plantillas protegidas por `importacion.usar` (#25), un solo archivo .xlsx de hasta 2 MB y SheetJS oficial (#57) | Seguridad, Etapa 6 |
 
 ### Juegos
 

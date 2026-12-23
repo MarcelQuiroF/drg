@@ -2585,7 +2585,12 @@ Control y agendamiento de mesas para asegurar la disponibilidad del espacio a lo
 
 Carga masiva de productos y juegos desde un archivo Excel (`.xlsx`), y descarga de las plantillas. Requiere token JWT en la cabecera (`Authorization: Bearer <token>`).
 
-Cada importación corre dentro de una **transacción**: si una fila tiene un error, no se guarda ninguna. Lee solo la primera hoja del archivo y la primera fila son los encabezados. No revisa duplicados: un producto o juego que ya existe se crea de nuevo.
+Cada importación corre dentro de una **transacción**: si una fila tiene un error, no se guarda ninguna. Lee solo la primera hoja del archivo y la primera fila son los encabezados.
+
+En ambos POST se comprueba el permiso `importacion.usar` antes de leer el archivo. Se admite un solo archivo `.xlsx` de hasta **2 MB (2 097 152 bytes)** en el campo `archivoExcel` (#57).
+
+* **413** si supera el límite. El mensaje es *"El archivo supera el límite de 2 MB."*
+* **400** si falta el archivo, se envía en otro campo, hay varios archivos, la extensión es incorrecta o el contenido no es un libro .xlsx válido. El campo `message` explica el motivo.
 
 ### Importar Productos
 
@@ -2600,7 +2605,7 @@ Cada importación corre dentro de una **transacción**: si una fila tiene un err
   "message": "Productos importados con éxito."
 }
 ```
-* **Error (400 Bad Request):** cualquier error responde 400 con la fila en el mensaje, por ejemplo:
+* **Error (400 Bad Request):** los errores de datos indican la fila, por ejemplo:
 ```json
 {
   "message": "La categoría con ID 9 no existe (Fila 4)."

@@ -880,7 +880,7 @@ npm audit                     # todo, con las herramientas de pruebas
 ```
 
 - [ ] Se revisó **cada** vulnerabilidad alta y crítica: ¿está en lo que corre en producción (`--omit=dev`) o solo en herramientas de desarrollo (Jest, nodemon, sequelize-cli)? Las de desarrollo no ponen en riesgo al servidor, pero el servidor las instala con `npm ci` (sección 4.4): por eso se anota cuáles son.
-- [ ] Para las de producción: se actualizó, se reemplazó el paquete o se **documentó por escrito** por qué no es explotable aquí (qué ruta lo usa y quién puede alcanzarla). Ejemplo ya documentado: `xlsx` (alta, sin arreglo), que solo usa la importación de Excel, que es de ADMIN, y cuyo cambio está en #57.
+- [ ] Para las de producción: se actualizó, se reemplazó el paquete o se **documentó por escrito** por qué no es explotable aquí (qué ruta lo usa y quién puede alcanzarla). Ejemplo ya documentado: `uuid` dentro de `sequelize` (moderada), que solo se llama sin el argumento que dispara la falla.
 - [ ] **No se usó `npm audit fix --force`.** Sube dependencias a versiones con cambios incompatibles sin revisarlas, y a veces el «arreglo» es una versión *más vieja*. Se usa `npm audit fix` (sin `--force`), que respeta los rangos de `package.json`, en una issue y PR aparte (`chore`), con las pruebas en verde.
 - [ ] Las que queden sin arreglar están escritas en `dependencias.md` con el motivo.
 
