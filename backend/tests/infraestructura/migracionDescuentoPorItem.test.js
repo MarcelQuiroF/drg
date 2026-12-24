@@ -76,15 +76,21 @@ describe('Reglas en la base', () => {
     });
 
     test('una línea con un descuento propio no se borra a mano (FK RESTRICT)', async () => {
-        const [[{ id }]] = await sequelize.query(
-            `INSERT INTO descuento (porcentaje, monto, comentario, contenedor_juego_id, "createdAt", "updatedAt")
-             VALUES (0, 1, 'x', :juego, now(), now()) RETURNING id`,
-            { replacements: { juego: lineas.catan } }
-        );
-        await expect(
-            sequelize.query('DELETE FROM contenedor_juego WHERE id = :id', { replacements: { id: lineas.catan } })
-        ).rejects.toThrow(/foreign key/);
-        await sequelize.query('DELETE FROM descuento WHERE id = :id', { replacements: { id } });
+        const transaction = await sequelize.transaction();
+        try {
+            const opciones = { replacements: { juego: lineas.catan }, transaction };
+            await sequelize.query(
+                `INSERT INTO descuento (porcentaje, monto, comentario, contenedor_juego_id, "createdAt", "updatedAt")
+                 VALUES (0, 1, 'x', :juego, now(), now())`,
+                opciones
+            );
+            // RESTRICT devuelve 23503 o, desde PostgreSQL 18, 23001.
+            await expect(
+                sequelize.query('DELETE FROM contenedor_juego WHERE id = :juego', opciones)
+            ).rejects.toMatchObject({ parent: { code: expect.stringMatching(/^(23503|23001)$/) } });
+        } finally {
+            await transaction.rollback();
+        }
     });
 });
 
