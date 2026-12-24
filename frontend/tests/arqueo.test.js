@@ -1,7 +1,7 @@
 // Arqueo de la caja en la pantalla del día (#65): el resultado que se muestra y qué avisos se aceptan.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { crearAvisos, filasDelCierre, textoConteoAnterior, textoDiferencia } from '../js/arqueo.js';
+import { crearAvisos, filasDelCierre, textoConteoAnterior, textoDiferencia, textoSinEntregar } from '../js/arqueo.js';
 import { montoDesdeCeroEnCentavos, montoEnCentavos } from '../js/compartido/dinero.js';
 
 const RESUMEN = {
@@ -55,25 +55,37 @@ test('un día reabierto recuerda lo contado en el último cierre', () => {
     assert.equal(textoConteoAnterior([]), '');
 });
 
-test('con dos avisos seguidos, aceptar el segundo no olvida el primero', () => {
+test('con tres avisos seguidos, aceptar uno no olvida los anteriores (#346)', () => {
     const avisos = crearAvisos();
     assert.deepEqual(avisos.cuerpo(), {});
     avisos.aceptarSinConfirmar();
     assert.deepEqual(avisos.cuerpo(), { cerrar_sin_confirmar: true });
+    avisos.aceptarSinEntregar();
+    assert.deepEqual(avisos.cuerpo(), { cerrar_sin_confirmar: true, cerrar_sin_entregar: true });
     avisos.aceptarDiferencia();
     assert.deepEqual(avisos.cuerpo(' Hielo '), {
         cerrar_sin_confirmar: true,
+        cerrar_sin_entregar: true,
         aceptar_diferencia: true,
         nota_arqueo: 'Hielo'
     });
+    avisos.olvidar();
+    assert.deepEqual(avisos.cuerpo(), {});
 });
 
-test('cambiar el monto olvida la diferencia aceptada, pero no las llegadas', () => {
+test('la comida sin entregar dice cuántas unidades, qué plato y de qué mesa (#346)', () => {
+    const fila = { cantidad: 2, producto: { nombre: 'Nachos' }, mesa: { nombre: 'Mesa 1' }, orden_id: 51 };
+    assert.equal(textoSinEntregar(fila), '2 × Nachos · Mesa 1 · orden 51');
+    assert.equal(textoSinEntregar({ ...fila, mesa: null }), '2 × Nachos · Sin mesa · orden 51');
+});
+
+test('cambiar el monto olvida la diferencia aceptada, pero no las llegadas ni la comida', () => {
     const avisos = crearAvisos();
     avisos.aceptarSinConfirmar();
+    avisos.aceptarSinEntregar();
     avisos.aceptarDiferencia();
     avisos.olvidarDiferencia();
-    assert.deepEqual(avisos.cuerpo('Hielo'), { cerrar_sin_confirmar: true });
+    assert.deepEqual(avisos.cuerpo('Hielo'), { cerrar_sin_confirmar: true, cerrar_sin_entregar: true });
 });
 
 test('el dinero de la caja acepta 0 y un cobro no; vacío no es 0 en ninguno', () => {

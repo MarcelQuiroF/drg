@@ -5,7 +5,7 @@
 // dinero de la caja y al cerrar se cuenta otra vez (#65, RF-23).
 import { authFetch, cerrarSesion } from './api.js';
 import { leerCaja } from './almacenCaja.js';
-import { crearAvisos, filasDelCierre, textoConteoAnterior } from './arqueo.js';
+import { crearAvisos, filasDelCierre, textoConteoAnterior, textoSinEntregar } from './arqueo.js';
 import { escaparHTML, ZONA_HORARIA } from './utils.js';
 
 const $ = (id) => document.getElementById(id);
@@ -44,23 +44,47 @@ function mostrarOrdenesAbiertas(ordenes = []) {
     contenedor.hidden = false;
 }
 
-// RF-43 (#331): el servidor avisa de las llegadas sin confirmar. Se confirman en Asistencia, o se cierra
-// igual con el botón que aparece aquí.
-function mostrarSinConfirmar(asistencias = []) {
+// Un aviso del servidor con su lista y el botón para cerrar igual. El servidor manda uno por vez; con el
+// aviso a la vista hay un solo botón: cerrar es aceptarlo. Vacío, lo oculta.
+function mostrarAviso(nombre, texto, filas) {
     const aviso = document.createElement('p');
-    aviso.textContent =
-        'Hay llegadas sin confirmar. Puede volver y confirmarlas en Asistencia, o cerrar así: el administrador las verá sin confirmar.';
+    aviso.textContent = texto;
     const lista = document.createElement('ul');
-    for (const { empleado, estado, fecha_hora_llegada } of asistencias) {
+    for (const fila of filas) {
         const li = document.createElement('li');
-        li.textContent = `${empleado.nombre} · ${estado === 'PRESENTE' ? hora(fecha_hora_llegada) : estado}`;
+        li.textContent = fila;
         lista.append(li);
     }
-    $('sin-confirmar').replaceChildren(aviso, lista);
-    $('sin-confirmar').hidden = asistencias.length === 0;
-    // Un solo botón a la vez: con el aviso a la vista, cerrar es cerrar sin confirmar
-    $('btn-sin-confirmar').hidden = asistencias.length === 0;
-    $('btn-dia').hidden = asistencias.length > 0;
+    $(nombre).replaceChildren(aviso, lista);
+    $(nombre).hidden = $(`btn-${nombre}`).hidden = filas.length === 0;
+    $('btn-dia').hidden = !$('sin-confirmar').hidden || !$('sin-entregar').hidden;
+}
+
+// RF-43 (#331): las llegadas sin confirmar. Se confirman en Asistencia, o se cierra igual.
+function mostrarSinConfirmar(asistencias = []) {
+    mostrarAviso(
+        'sin-confirmar',
+        'Hay llegadas sin confirmar. Puede volver y confirmarlas en Asistencia, o cerrar así: el administrador las verá sin confirmar.',
+        asistencias.map(
+            ({ empleado, estado, fecha_hora_llegada }) =>
+                `${empleado.nombre} · ${estado === 'PRESENTE' ? hora(fecha_hora_llegada) : estado}`
+        )
+    );
+}
+
+// RF-64 (#346): la comida sin entregar, también de mesas que ya pagaron
+function mostrarSinEntregar(comida = []) {
+    const unidades = comida.reduce((suma, { cantidad }) => suma + cantidad, 0);
+    mostrarAviso(
+        'sin-entregar',
+        `Quedó comida sin entregar (${unidades} en total). Puede volver y marcarla como entregada en la aplicación del personal, o cerrar así.`,
+        comida.map(textoSinEntregar)
+    );
+    // Como en el arqueo: en una pantalla baja, el aviso y su botón quedarían fuera de la vista
+    if (comida.length > 0) {
+        $('sin-entregar').scrollIntoView({ block: 'nearest' });
+        $('btn-sin-entregar').scrollIntoView({ block: 'nearest' });
+    }
 }
 
 // RF-23 (#65): lo contado no coincide. El servidor no dice cuánto falta o sobra: quien cierra cuenta otra vez
@@ -111,6 +135,7 @@ function pintar({ abierta, jornada }) {
     mostrarError('', 'error-reabrir');
     mostrarOrdenesAbiertas([]);
     mostrarSinConfirmar([]);
+    mostrarSinEntregar([]);
     mostrarNoCuadra('');
     avisos.olvidar();
     mostrarError('', 'faltas-dia');
@@ -170,6 +195,7 @@ async function enviar(e) {
     const abrir = !estadoActual;
     // El botón que se pulsó acepta su aviso; con Enter se envía sin aceptar nada nuevo
     if (e.submitter === $('btn-sin-confirmar')) avisos.aceptarSinConfirmar();
+    if (e.submitter === $('btn-sin-entregar')) avisos.aceptarSinEntregar();
     if (e.submitter === $('btn-con-diferencia')) avisos.aceptarDiferencia();
     const datos = {
         ci: $('dia-ci').value.trim(),
@@ -186,19 +212,20 @@ async function enviar(e) {
         return;
     }
 
-    const botones = [$('btn-dia'), $('btn-sin-confirmar'), $('btn-con-diferencia')];
+    const botones = [$('btn-dia'), $('btn-sin-confirmar'), $('btn-sin-entregar'), $('btn-con-diferencia')];
     botones.forEach((boton) => (boton.disabled = true));
     try {
         const res = await authFetch(ruta, { method: 'POST', body: JSON.stringify(datos) });
         const cuerpo = await res.json().catch(() => ({}));
         if (!res.ok) {
             const noCuadra = cuerpo.codigo === 'ARQUEO_NO_CUADRA';
-            if (!cuerpo.asistenciasSinConfirmar && !noCuadra) {
+            if (!cuerpo.asistenciasSinConfirmar && !cuerpo.comidaSinEntregar && !noCuadra) {
                 mostrarError(cuerpo.message || 'No se pudo completar la operación.');
             }
             mostrarNoCuadra(noCuadra && cuerpo.message);
             mostrarOrdenesAbiertas(cuerpo.ordenesAbiertas);
             mostrarSinConfirmar(cuerpo.asistenciasSinConfirmar);
+            mostrarSinEntregar(cuerpo.comidaSinEntregar);
             return;
         }
         if (abrir) {

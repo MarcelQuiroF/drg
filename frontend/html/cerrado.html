@@ -53,6 +53,9 @@
                 <p class="error-dia" id="error-dia" hidden></p>
                 <button type="submit" class="btn btn-editar" id="btn-dia">…</button>
                 <button type="submit" class="btn btn-editar" id="btn-sin-confirmar" hidden>CERRAR SIN CONFIRMAR</button>
+                <!-- Comida sin entregar (#346, RF-64): avisa antes de cerrar, no lo impide -->
+                <div id="sin-entregar" class="aviso-ordenes" role="alert" hidden></div>
+                <button type="submit" class="btn btn-editar" id="btn-sin-entregar" hidden>CERRAR SIN ENTREGAR</button>
                 <!-- Lo contado no coincide (#65): el aviso no dice cuánto falta o sobra (⚠ P-57) -->
                 <div id="no-cuadra" class="no-cuadra" hidden>
                     <p id="texto-no-cuadra" role="alert"></p>

@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
     armarReservas,
+    armarCierre,
     armarCobro,
     armarDescuento,
     mostrarValor,
@@ -38,6 +39,12 @@ test('cobro conserva los decimales y no incluye claves de reservas', () => {
             precio_entrada: '7.50'
         });
     }
+});
+
+test('el cierre manda solo su interruptor (#346)', () => {
+    assert.deepEqual(armarCierre({ avisar_comida_sin_entregar: 'NO', ventana_llegada: '1' }), {
+        avisar_comida_sin_entregar: 'NO'
+    });
 });
 
 test('el historial muestra opciones y unidades del catálogo y conserva valores desconocidos', () => {
