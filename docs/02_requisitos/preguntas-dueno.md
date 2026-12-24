@@ -416,16 +416,16 @@ Mostrarle la lista de requisitos marcados como **I** (imprescindibles) y pedirle
 | P-21 Quién borra órdenes | Cualquier rol puede borrar una orden, sin motivo ni registro; no se borra si algo se pagó o cocina ya empezó | Dueño | RF-76 |
 | P-22 Editar permisos desde el panel | El dueño quería configurar quién abre la caja y quién autoriza asistencias. Marcelo: se puede omitir, así que queda fuera de la primera entrega (#87). Autorizar asistencias ya se configura (ADR-017) | Dueño · M 24/12, por el dueño ⚠ | RF-58, RF-22, RF-43 |
 | P-23 Juegos con precio distinto al de su etiqueta | Pendiente. Mientras tanto, sin excepciones (ADR-007) | Prueba | RF-57, RN-04 |
-| P-24 Topes de las Dragomonedas | 10 números por cobro. Por número, el dueño dijo 100; con una Dragomoneda de 20 Bs (P-43), Marcelo lo bajó a **5**, al cobrar y en la carga masiva del cajero. Los topes se cambian desde el panel del administrador | Dueño · tope de 5: M 24/12, por el dueño ⚠ | RN-19, RF-61 |
+| P-24 Topes de las Dragomonedas | 10 números por cobro. Por número, el dueño dijo 100; con una Dragomoneda de 20 Bs (P-43), Marcelo lo bajó a **5**, al cobrar y en la carga masiva del cajero. El 5 queda como valor de prueba hasta consultarlo. Los topes se cambian desde el panel del administrador | Dueño · tope de 5: M 24/12, por el dueño ⚠ | RN-19, RF-61 |
 | P-25 Carga masiva: ¿el cajero resta? | El cajero **suma y resta**. Se usa para premios, torneos, una hazaña en un juego o pasar puntos de papel a digital. ⚠ Tope al restar: pendiente; mientras tanto, el mismo que al sumar (#364) | Dueño · tope al restar: pendiente | RF-61 |
 | P-26 Privacidad: ¿número o PIN? | Basta el número de celular y la PWA no lo pide otra vez. El dueño aprobó el aviso de qué se guarda (respuesta "sí") | Dueño | RF-63, RN-23 |
-| P-27 Números extranjeros | El dueño dijo que sí (turistas), sin definir el formato. Marcelo: **no** se aceptan para las Dragomonedas. Las reservas sí los aceptan | Dueño · M 24/12, por el dueño ⚠ | RN-23 |
+| P-27 Números extranjeros | Sí se aceptan (turistas). ⚠ Falta definir qué países y cómo se escriben. Todavía sin programar: hoy las Dragomonedas solo aceptan celulares bolivianos; las reservas ya aceptan extranjeros | Dueño · M 24/12 | RN-23 |
 | P-28 Puntos que ya existen | Se pasan a digital con la carga masiva | Dueño | RF-61 |
 | P-29 Pantalla en cocina y cafetería | Sí a la pantalla en tablet o celular; se puede volver a la impresión si hace falta. Hay una impresora (tipo y modelo pendientes) | Dueño · impresora: pendiente | RF-64, RF-15, RNF-04 |
 | P-30 Quién prepara las bebidas | Las bebidas las prepara cafetería; nadie trabaja en las dos zonas por ahora | Dueño | RF-64 |
 | P-31 ¿El mesero cobra desde el celular? | El mesero cobra solo en la caja | Dueño | RF-66, RN-16 |
 | P-32 Celulares de los meseros | Cada empleado usa su propio celular, Android o iPhone | Dueño | RF-65 |
-| P-33 Aviso de "Listo" con el celular bloqueado | Preferiblemente el aviso suena también con la aplicación minimizada. Hecho con notificaciones del sistema (#386). ⚠ Falta probarlo en celulares reales y definir si se avisa a todos los meseros (como hoy) o solo a quien tomó el pedido | Dueño · viabilidad: a probar | RF-65, RNF-04 |
+| P-33 Aviso de "Listo" con el celular bloqueado | Preferiblemente el aviso suena también con la aplicación minimizada. Hecho con notificaciones del sistema (#386). Se avisa a todos los meseros (Marcelo 24/12). ⚠ Falta probarlo en celulares reales | Dueño · M 24/12 · viabilidad: a probar | RF-65, RNF-04 |
 | P-34 Comida pendiente de una mesa pagada | Sí: cocina sigue viendo la comida de una mesa pagada hasta entregarla, y al cerrar el día se avisa si quedó sin entregar | Dueño | RF-64 |
 | P-35 Pase libre de 10 Bs | Pendiente. Mientras tanto, conviven por configuración; al desplegar, modo por tamaño y entrada en 10 Bs (ADR-014) | Prueba | RF-57, RN-04, RF-69, RF-70, RN-24 |
 | P-36 Tamaño de cada juego | Tamaños: **7.50, 12.50 y 15 Bs**, con etiqueta de celeste a azul oscuro. ⚠ Qué tamaño tiene cada juego, y qué color tiene cada tamaño: sin respuesta | Dueño · por juego: pendiente | RF-37, RF-57 |
@@ -487,7 +487,7 @@ Lo que sigue sin respuesta del dueño. Mientras tanto rige el valor de prueba de
 
 | Tema | Preguntas |
 |------|-----------|
-| **Confirmar lo que Marcelo respondió por el dueño el 24/12/2026:** una Dragomoneda vale 20 Bs (y no se da vuelto si vale más que lo que queda); 5 por número como máximo (el dueño había dicho 100); con entrada por persona no se dan ni se canjean; sin números extranjeros (el dueño había dicho que sí); el dinero se pone en la caja solo al abrir; la sesión dura 8 h; una mesa reservada no se da a otra persona sin cancelar antes la reserva; no se cambian permisos desde el panel (el dueño quería elegir quién abre la caja) | P-43, P-24, P-45, P-27, P-54, RF-74, RF-06, P-22 |
+| **Confirmar lo que Marcelo respondió por el dueño el 24/12/2026:** una Dragomoneda vale 20 Bs (y no se da vuelto si vale más que lo que queda); 5 por número como máximo (el dueño había dicho 100); con entrada por persona no se dan ni se canjean; el dinero se pone en la caja solo al abrir; la sesión dura 8 h; una mesa reservada no se da a otra persona sin cancelar antes la reserva; no se cambian permisos desde el panel (el dueño quería elegir quién abre la caja) | P-43, P-24, P-45, P-54, RF-74, RF-06, P-22 |
 | Cortes de internet: a nombre de quién queda lo cargado, y qué hacer si la caja y un mesero abrieron la misma mesa | **P-51**, **P-53** |
 | Cortes de internet: respaldo con datos móviles, cada cuánto se corta, abrir o cerrar el día | P-47, P-48, P-50 |
 | Dragomonedas: topes del canje, anular un cobro con canje, cuántas puede restar el cajero de una vez en la carga masiva | P-44, P-46, P-25 |
@@ -496,7 +496,7 @@ Lo que sigue sin respuesta del dueño. Mientras tanto rige el valor de prueba de
 | Menú: zona de cada categoría | P-38 |
 | Arqueo: QR pagado de más, el dinero después de cerrar, contar a ciegas, cerrar con diferencia, corregir el monto inicial | P-55 a P-59 |
 | Cocina: si se marca "Entregado" cuando se trabaja con la comanda impresa | P-60 |
-| Aviso de "Listo": si les llega a todos los que toman pedidos, como hoy, o solo a quien tomó el pedido | P-33 |
+| Dragomonedas con número extranjero: de qué países vienen los turistas y cómo se anota el número | P-27 |
 | Caja y cobro: si se escribe un motivo al anular un cobro | RN-25 |
 | Sesión: si además se cierra sola al terminar el turno | RF-74 |
 | Local: impresora, PC de la caja y quién prueba primero | P-10, P-13, P-20 |
