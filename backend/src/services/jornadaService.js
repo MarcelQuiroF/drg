@@ -13,6 +13,7 @@ const { conflictosDeJornada } = require('./revisionSinConexionService');
 const { pendientesDesde, registrarFaltas, resumenDe } = require('./asistenciaService');
 const { sinEntregarDesde } = require('./comandaService');
 const configuracionService = require('./configuracionService');
+const { respaldarAlCerrar } = require('./respaldoService');
 const { registrarAcceso } = require('../utils/registroDeAccesos');
 const { aBs, aCentavos, montoDesdeCeroEnCentavos } = require('../utils/dinero');
 const reloj = require('../utils/reloj');
@@ -291,6 +292,7 @@ async function cerrar(
         );
         return { id: abierta.id, faltas };
     });
+    respaldarAlCerrar(); // con la transacción ya confirmada, para que el respaldo tenga el cierre (ADR-004)
     return { jornada: await Jornada.findByPk(id, { include: conDetalle }), faltas };
 }
 

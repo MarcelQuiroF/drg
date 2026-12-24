@@ -263,5 +263,5 @@ El resto (`node -e …`, `npm install`, `npm run db:preparar`, `npm start`, `npm
 
 - **Servidor en la nube con HTTPS** (ADR-010): [guía de despliegue en la nube](despliegue-nube.md).
 - **Docker Compose:** el ADR-003 lo planteaba para la PC del local y quedó reemplazado; la guía de la nube instala Node, PostgreSQL y Nginx directamente. `backend/docker-compose.yml` sigue vacío.
-- **Respaldos** de la base: ADR-004 y #75 (Etapa 7).
+- **Respaldos** de la base: se activan en el servidor ([despliegue-nube.md](despliegue-nube.md#9-respaldos-de-postgresql), secciones 9 y 10). En desarrollo están apagados; para probarlos, pon en `backend/.env` una ruta completa en `RESPALDOS_DIR` y corre `npm run respaldo:crear`. Usa `pg_dump` y `pg_restore`, que tienen que ser de la misma versión que el servidor: un `pg_restore` más nuevo no restaura en uno viejo. Los busca en la carpeta de esa versión (en Windows, `C:\Program Files\PostgreSQL\16\bin`) o en `PG_BIN_DIR`.
 - El **manual de usuario** (mesero, cajero, administrador): Etapa 7, en `docs/06_proyecto/`.

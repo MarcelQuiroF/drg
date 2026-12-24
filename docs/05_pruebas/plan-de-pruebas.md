@@ -119,7 +119,8 @@ backend/
     ├── ordenes/                 ← órdenes, ítems, descuentos, pagos, comandas, dashboard
     ├── reservas/
     ├── asistencia/
-    └── catalogo/                ← productos, juegos, categorías, pisos y mesas
+    ├── catalogo/                ← productos, juegos, categorías, pisos y mesas
+    └── respaldos/               ← respaldar y restaurar con pg_dump y pg_restore de verdad (#75)
 ```
 
 **Navegador contra servidor (#316):** `sinConexionCuenta.test.js` arma colas del modo sin internet con el código real de la caja (`frontend/js/colaCaja.js`), con acciones al azar de semilla fija, las sube y compara el total, lo pagado y cada descuento en centavos. Si una regla de dinero cambia en un solo lado, falla.

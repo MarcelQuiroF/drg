@@ -46,6 +46,8 @@ const CATALOGO = Object.freeze({
     'configuracion.asistencias': 'Cambiar cuánto descuentan los atrasos, las faltas y los permisos',
     // #346: solo el ADMIN, para que no lo apague quien cierra el día
     'configuracion.cierre': 'Cambiar qué se avisa al cerrar el día',
+    // #75 (RF-54): solo el ADMIN
+    'respaldos.gestionar': 'Ver cuándo fue el último respaldo de la base y hacer uno a mano',
     'importacion.usar': 'Importar desde Excel y descargar las plantillas',
     'dia.ver': 'Saber si el día está abierto, sin montos ni quién lo abrió',
     'dia.abrir_cerrar': 'Ver el estado del día, abrirlo y cerrarlo (con CI y contraseña)',

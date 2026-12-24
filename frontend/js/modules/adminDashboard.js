@@ -1,5 +1,6 @@
 import { authFetch } from '../api.js';
 import { mostrarNotificacion, escaparHTML, fechaLocalISO, sumarDias } from '../utils.js';
+import { avisarRespaldos } from './adminRespaldos.js';
 
 let chartIngresosInst = null;
 let chartDistribucionInst = null;
@@ -9,6 +10,7 @@ export const initAdminDashboard = () => {
     establecerFechasPredeterminadas();
     configurarFiltros();
     cargarDatosDashboard();
+    avisarRespaldos(document.getElementById('aviso-respaldos'));
 };
 
 // Nueva función para establecer por defecto la fecha de hoy en ambos inputs

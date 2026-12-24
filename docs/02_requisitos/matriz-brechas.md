@@ -37,7 +37,7 @@ De los 14 requisitos no funcionales, 6 están cumplidos y 8 a medias. RF-04, RF-
 
 | Qué | Requisito | Toca dinero, concurrencia o migraciones |
 |-----|-----------|------------------------------------------|
-| Respaldo diario y prueba de restauración (#75) | RF-54, RNF-07 | Probable migración |
+| Copia de los respaldos fuera del servidor (⚠ destino por decidir, P-14) y prueba de restauración en el servidor real | RF-54, RNF-07 | No |
 | Permisos editables desde el panel (#87) | RF-58, RF-22 | Migración y seguridad |
 | Operaciones por empleado (#47) | RF-50 | No |
 | El cajero también resta Dragomonedas | RF-61 | Saldo de puntos, con concurrencia |
@@ -162,7 +162,7 @@ Además quedan el despliegue del negocio (RNF-01, RNF-02, datos base de #197) lo
 |------|:------:|------------------|-----------|
 | RF-52 | ✅ | Sesión con CI y contraseña; cada ruta pide un permiso (ADR-008) y hay límite de intentos | Validar tipo y largo de CI y contraseña: #193 |
 | RF-53 | ❌ | No hay bitácora general; sí historial de configuración y de Dragomonedas | #66 (futuro) |
-| RF-54 | ❌ | No hay respaldo automático ni fecha del último en el panel. La guía de despliegue explica el respaldo manual con `pg_dump` | #75 |
+| RF-54 | 🟡 | Respaldo cada madrugada, al cerrar el día y a mano, con la fecha del último y avisos en el panel (`respaldoService.js`). Falta activarlo en el servidor real y elegir dónde va la copia de afuera (⚠ P-14) | #75 |
 | RF-58 | 🟡 | Solo autorizar asistencias se cambia desde el panel, por empleado (ADR-017). El resto del mapa de permisos, incluido abrir caja, está en el código | #87 |
 | RF-73 | ✅ | Mínimo 8 caracteres y solo el administrador las cambia (#190) | — |
 | RF-74 | 🟡 | Cada petición comprueba que el empleado siga activo y salir cierra la sesión (#60, #191). Vence por tiempo (8 h), sin relación con el turno | ⚠ Definir la duración con el dueño |
@@ -195,7 +195,7 @@ Además quedan el despliegue del negocio (RNF-01, RNF-02, datos base de #197) lo
 | RNF-04 | 🟡 | La PWA consulta cada 4 s en cocina y 6 s en el mesero: no garantiza menos de 2 s | ⚠ Confirmar con el dueño si alcanza |
 | RNF-05 | ✅ | Hora de Bolivia en todo el sistema (#27) | — |
 | RNF-06 | ✅ | Contraseñas con hash; no se muestran ni se registran | — |
-| RNF-07 | 🟡 | La guía explica cómo restaurar. Falta hacer y anotar una prueba de restauración antes de la entrega | Con #75 |
+| RNF-07 | 🟡 | `npm run respaldo:restaurar` compara tabla por tabla, y una prueba automática restaura en cada corrida. Probado el 24/12/2026 con la guía en Ubuntu 24.04. Falta repetirlo en el servidor real antes de la entrega | #75 |
 | RNF-08 | 🟡 | La API sirve a la caja y a la PWA y está documentada; las respuestas y errores no son del todo uniformes | #68 |
 | RNF-09 | 🟡 | Interfaz en español y pantallas oscuras pedidas; falta la accesibilidad básica | #74 |
 | RNF-10 | ✅ | Guías de instalación y despliegue. Nadie más que el equipo las ha seguido | — |

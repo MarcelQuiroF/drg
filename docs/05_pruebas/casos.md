@@ -197,6 +197,20 @@ Las pruebas leen `ventana_bloqueo`, `ventana_llegada` y `minutos_tolerancia` de 
 | CI1 | Lista de cierres anteriores (RF-22, RF-23, `cierres.test.js`) | ✅ | Días cerrados del más nuevo al más viejo, de a 20, con el resumen y el monto inicial tal como se guardaron (`null` en los anteriores al arqueo) y las reaperturas con su cierre anterior. El día abierto no sale. Una página inválida: 400 | #347 | ✔ |
 | CI2 | Quién ve los cierres | ✅ | CAJERO y MESERO: 403 | #347 | ✔ |
 
+## Respaldos (`tests/respaldos/`)
+
+Usan `pg_dump` y `pg_restore` de verdad: hacen falta los programas de PostgreSQL en la PC (vienen con el instalador).
+
+| Código | Caso | Cat. | Resultado esperado | Issue | Estado |
+|--------|------|:----:|--------------------|-------|:------:|
+| RE1 | Restaurar un respaldo en otra base (RNF-07) | ✅ | Todas las filas, las secuencias y las restricciones iguales; lo escrito después del respaldo no está | #75 | ✔ |
+| RE2 | Restaurar donde no se debe | ✅ | Una base con tablas no se toca; un archivo dañado falla y deja la base vacía; si faltan filas, dice en qué tabla | #75 | ✔ |
+| RE3 | Respaldar a mano (RF-54) | ✅ | 201 con el estado; dos a la vez: uno se hace y el otro 409; sin configurar, 409; CAJERO y MESERO, 403 (matriz) | #75 | ✔ |
+| RE4 | Un respaldo que falla | ✅ | 500, queda anotado para el panel, los anteriores siguen y el siguiente bueno borra el error. La contraseña de la base no aparece en los argumentos | #75 | ✔ |
+| RE5 | Al cerrar el día (ADR-004) | ✅ | Se respalda solo, con el cierre adentro; si falla, el día se cierra igual | #75 | ✔ |
+| RE6 | Copia fuera del servidor | ✅ | Sale solo el archivo cifrado y no queda en el servidor; si no se puede subir, el respaldo local queda y se avisa | #75 | ✔ |
+| RE7 | Cuáles se conservan (⚠ 14 días y 12 meses) | ✅ | Todos los de 14 días y el primero de 12 meses. Un hueco largo no borra los anteriores, y no se toca otro archivo de la carpeta | #75 | ✔ |
+
 ## Solo del navegador (pruebas manuales)
 
 | Código | Caso | Resultado esperado | Issue |

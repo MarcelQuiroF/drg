@@ -61,7 +61,8 @@ jobs:
 
   pruebas:
     name: Pruebas
-    runs-on: ubuntu-latest
+    # Fija y no ubuntu-latest: trae pg_dump y pg_restore 16, los del servicio de abajo. Uno más nuevo no restaura en 16.
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
 
     # La misma versión mayor de PostgreSQL que el ADR-003. Solo existe mientras dura el job.
