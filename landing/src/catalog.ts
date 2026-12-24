@@ -3,6 +3,7 @@ export type Difficulty = "Fácil" | "Medio" | "Medio-difícil" | "Difícil" | "[
 export type Game = {
   name: string;
   image: string;
+  rulesUrl: string | null;
   minPlayers: number | null;
   maxPlayers: number | null;
   players: string;
@@ -34,6 +35,7 @@ export type CatalogLoadResult = {
 type ApiGame = {
   nombre: string;
   imagen: string | null;
+  enlace: string | null;
   jugadores_min: number | null;
   jugadores_max: number | null;
   tiempo_min: number | null;
@@ -78,9 +80,19 @@ function formatPrice(value: string): string {
   return `${Number.isInteger(amount) ? amount : amount.toFixed(2)} Bs.`;
 }
 
+function safeRulesUrl(value: unknown): string | null {
+  if (typeof value !== "string" || !/^https?:\/\/[^/\s]/i.test(value) || /[\s\\]/.test(value)) return null;
+  try {
+    return new URL(value).href;
+  } catch {
+    return null;
+  }
+}
+
 export function mapGame(game: ApiGame): Game {
   return {
     name: game.nombre,
+    rulesUrl: safeRulesUrl(game.enlace),
     image: game.imagen ?? "",
     minPlayers: game.jugadores_min,
     maxPlayers: game.jugadores_max,

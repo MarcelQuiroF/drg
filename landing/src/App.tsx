@@ -221,6 +221,14 @@ function App() {
   }, []);
 
   useEffect(() => {
+    // La lista de juegos cambia la posición del menú cuando llega la respuesta.
+    const { hash } = window.location;
+    if (hash === "#menu" || hash === "#juegos") {
+      document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: "instant" });
+    }
+  }, [catalogLoading]);
+
+  useEffect(() => {
     const handleScroll = () => {
       const header = document.querySelector('.header');
       if (!header) return;
@@ -501,6 +509,7 @@ function GameSheet({ game, onClose, onBook }: { game: Game; onClose: () => void;
     </div>
     <span className="detailLabel">Géneros</span><div className="genreChips">{game.genres.map((item) => <span key={item}>{item}</span>)}</div>
     <span className="detailLabel">La aventura</span><p className="gameDescription">{game.description}</p>
+    {game.rulesUrl && <a className="rulesLink" href={game.rulesUrl} target="_blank" rel="noopener noreferrer">Ver reglas</a>}
     <Button onClick={onBook} analyticsEvent="clic_reserva_desde_juego" analyticsLabel="Reserva desde ficha de juego">Reservar mesa con este juego</Button>
   </ModalFrame>;
 }
