@@ -90,60 +90,17 @@ body[data-vista="pedidos"] .pedidosDialogo select {
     margin-inline: auto;
 }
 
-.pedidosTarjetas {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 23rem), 1fr));
-    align-items: start;
-    gap: 1rem;
-    margin-top: 1rem;
-}
-
-.pedidosTarjeta {
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: 0.75rem;
-    overflow: hidden;
-}
-
-.pedidosTarjeta header {
-    background: var(--gris-3);
-    color: var(--blanco);
-    padding: 0.75rem 1rem;
-}
-
-.pedidosLinea {
-    display: grid;
-    gap: 0.65rem;
-    padding: 1rem;
-}
-
-.pedidosLinea + .pedidosLinea {
-    border-top: 1px solid var(--color-border);
-}
-
-.pedidosComentario {
-    background: var(--amarillo-suave);
-    color: var(--color-texto-estado);
-    padding: 0.5rem;
-    white-space: pre-wrap;
-}
-
 .pedidosAcciones {
     display: flex;
     flex-wrap: wrap;
     gap: 0.5rem;
 }
 
-.pedidosAcciones [aria-pressed="true"] {
-    background: var(--gris-3);
-    color: var(--blanco);
-}
-
 .pedidosAcciones .btn-primary {
     width: auto;
 }
 
-#zonas:not([hidden]) + h2 {
+#zonas {
     margin-top: 0.75rem;
 }
 
@@ -192,9 +149,10 @@ body[data-vista="pedidos"] .pedidosDialogo select {
 
 /*
  * Pantallas del mesero (#405, Figma: "v2 · Mesero"). Se usan con una mano: lo que más se toca va abajo, en la barra de
- * pestañas o en el pie, y los dos quedan siempre a la vista.
+ * pestañas o en el pie, y los dos quedan siempre a la vista. Cocina y cafetería usan las mismas piezas (#406); lo que
+ * es solo de ellas está al final.
  */
-.pedidosPrincipal.conMesero {
+.pedidosPrincipal.conPestanas {
     --alto-pestanas: 4.5rem;
 
     max-width: 44rem;
@@ -205,13 +163,14 @@ body[data-vista="pedidos"] .pedidosDialogo select {
     flex-direction: column;
 }
 
-.conMesero .pedidosMensajes {
+.conPestanas .pedidosMensajes {
     position: sticky;
     top: 0.5rem;
     z-index: 2;
 }
 
-#mesero:not([hidden]) {
+#mesero:not([hidden]),
+#cocina:not([hidden]) {
     flex: 1;
     display: flex;
     flex-direction: column;
@@ -219,11 +178,11 @@ body[data-vista="pedidos"] .pedidosDialogo select {
     margin-top: 0;
 }
 
-.conMesero .pedidosMensajes:has(p:not(:empty)) ~ #mesero {
+.conPestanas .pedidosMensajes:has(p:not(:empty)) ~ :is(#mesero, #cocina) {
     margin-top: 0.75rem;
 }
 
-.conMesero:has(~ .meseroPestanas:not([hidden])) {
+.conPestanas:has(~ .meseroPestanas:not([hidden])) {
     padding-bottom: calc(var(--alto-pestanas) + 1rem);
 }
 
@@ -292,12 +251,14 @@ body[data-vista="pedidos"] .pedidosDialogo select {
 }
 
 #mesero .btn-secondary,
+#cocina .btn-secondary,
 .meseroHoja .btn-secondary {
     margin: 0;
     background: var(--color-panel);
 }
 
 #mesero .btn-primary,
+#cocina .btn-primary,
 .meseroHoja .btn-primary {
     min-height: 50px;
 }
@@ -313,7 +274,8 @@ body[data-vista="pedidos"] .pedidosDialogo select {
     inset: auto 0 0;
     z-index: 3;
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
     height: 4.5rem;
     max-width: 44rem;
     margin-inline: auto;
@@ -363,7 +325,7 @@ body[data-vista="pedidos"] .pedidosDialogo select {
     background: var(--color-bg);
 }
 
-.conMesero:has(~ .meseroPestanas:not([hidden])) .meseroPie {
+.conPestanas:has(~ .meseroPestanas:not([hidden])) .meseroPie {
     bottom: var(--alto-pestanas);
 }
 
@@ -413,6 +375,7 @@ body[data-vista="pedidos"] .pedidosDialogo select {
 }
 
 .meseroDeshacer button {
+    flex-shrink: 0;
     padding: 0 1rem;
     border: none;
     border-radius: var(--radio-campo);
@@ -422,7 +385,8 @@ body[data-vista="pedidos"] .pedidosDialogo select {
     cursor: pointer;
 }
 
-#mesero > .meseroDeshacer {
+#mesero > .meseroDeshacer,
+#cocina > .meseroDeshacer {
     position: sticky;
     bottom: calc(var(--alto-pestanas) + 0.5rem);
     margin-top: auto;
@@ -932,4 +896,190 @@ body[data-vista="pedidos"] .pedidosDialogo select {
 
 .meseroSalir {
     margin-top: auto;
+}
+
+/*
+ * Pantallas de cocina y cafetería (#406, Figma: "v2 · Cocina"). Se miran de lejos y se tocan con las manos ocupadas:
+ * letra más grande que en las del mesero y un solo botón por comanda, de todo el ancho.
+ */
+
+/* En una tablet las comandas van en varias columnas */
+.conPestanas:has(#cocina:not([hidden])),
+#pestanasCocina {
+    max-width: 80rem;
+}
+
+[data-vista="pedidos"] #pestanasCocina button {
+    padding: 0.5rem 0 0;
+}
+
+/* Cuatro pestañas en un celular angosto */
+@media (max-width: 22.5rem) {
+    [data-vista="pedidos"] #pestanasCocina button {
+        font-size: 0.75rem;
+    }
+}
+
+[data-vista="pedidos"] .cocinaTotales {
+    color: var(--color-info-texto);
+}
+
+.cocinaComandas,
+.cocinaSumas {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+    align-items: start;
+    gap: 0.75rem;
+}
+
+.cocinaComanda {
+    display: grid;
+    gap: 0.75rem;
+    padding: 1rem;
+    border-radius: var(--radio-ventana);
+    background: var(--color-surface);
+}
+
+.cocinaComanda header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.cocinaComanda h3 {
+    font-size: 1.25rem;
+}
+
+.cocinaComanda ul {
+    display: grid;
+    gap: 0.5rem;
+    list-style: none;
+    font-weight: 600;
+}
+
+.cocinaComanda small,
+#cocina .meseroEntrega small,
+.cocinaSumas em {
+    color: var(--color-aviso-texto);
+    font-style: normal;
+    font-weight: 600;
+}
+
+.cocinaComanda small {
+    display: block;
+    font-size: 0.875rem;
+    white-space: pre-wrap;
+}
+
+.cocinaEspera {
+    flex-shrink: 0;
+    min-width: 4.6rem;
+    padding: 0.3rem 0.75rem;
+    border-radius: 1rem;
+    background: var(--color-panel);
+    color: var(--color-texto-tenue);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    text-align: center;
+}
+
+.cocinaEspera[data-nivel="aviso"] {
+    background: var(--color-aviso-suave);
+    color: var(--color-aviso-texto);
+}
+
+.cocinaEspera[data-nivel="atraso"] {
+    background: var(--color-error-suave);
+    color: var(--color-error-texto);
+}
+
+/* Se toca el renglón entero, no una casilla */
+[data-vista="pedidos"] .cocinaPlato {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    width: 100%;
+    min-height: 52px;
+    padding: 0.5rem 0.9rem;
+    border: none;
+    border-radius: var(--radio-boton);
+    background: var(--color-panel);
+    color: var(--color-text-primary);
+    font-weight: 600;
+    text-align: left;
+    transition: var(--transicion-boton);
+}
+
+button.cocinaPlato {
+    cursor: pointer;
+}
+
+.cocinaPlato > span {
+    width: 1.1rem;
+    font-size: 1.15rem;
+    line-height: 1;
+    text-align: center;
+}
+
+/* Un círculo dibujado: el carácter "○" sale muy chico en algunos celulares */
+button.cocinaPlato > span {
+    height: 1.1rem;
+    border: 2px solid currentcolor;
+    border-radius: 50%;
+}
+
+[data-vista="pedidos"] .cocinaPlato[data-listo] {
+    background: var(--color-exito-suave);
+    color: var(--color-exito-texto);
+}
+
+#cocina .cocinaListo {
+    background: var(--color-exito-texto);
+    color: var(--color-bg);
+}
+
+.cocinaPie {
+    margin-top: auto;
+    text-align: center;
+}
+
+.cocinaSumas {
+    list-style: none;
+}
+
+.cocinaSumas li {
+    display: grid;
+    grid-template-columns: minmax(3.25rem, auto) 1fr;
+    align-items: center;
+    gap: 0.9rem;
+    min-height: 78px;
+    padding: 0.75rem 1rem;
+    border-radius: var(--radio-tarjeta);
+    background: var(--color-surface);
+}
+
+.cocinaSumas strong {
+    color: var(--color-elegido-texto);
+    font-size: 1.75rem;
+}
+
+.cocinaSumas h3 {
+    font-size: 0.9375rem;
+    font-weight: 600;
+}
+
+.cocinaSumas p {
+    color: var(--color-texto-tenue);
+    font-size: 0.8125rem;
+}
+
+/* Lo que se ve por el color o el símbolo, escrito para el lector de pantalla */
+.cocinaSoloLector {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
 }

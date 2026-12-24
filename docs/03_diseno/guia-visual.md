@@ -75,9 +75,27 @@ La app de pedidos sigue el modo claro u oscuro del celular (`frontend/pedidos/te
 | Error | `--color-error-suave` | `--color-error-texto` | *Quitar de la orden*, *Liberar mesa*, *Cerrar sesión* |
 | Opción elegida | `--color-elegido-suave` | `--color-elegido-texto` | Categorías del menú y notas rápidas |
 
-Se usa con una mano: las tres pestañas y los botones principales quedan abajo y siempre a la vista, y todo lo que se toca mide 44 px o más. El tiempo de *Por entregar* cuenta desde el pedido, porque el sistema no guarda cuándo quedó listo cada plato, y no cambia de color: ⚠ desde cuántos minutos una entrega está atrasada queda pendiente de definir con el dueño. La pantalla de cocina y cafetería tiene su propia issue (#406).
+Se usa con una mano: las tres pestañas y los botones principales quedan abajo y siempre a la vista, y todo lo que se toca mide 44 px o más. El tiempo de *Por entregar* cuenta desde el pedido, porque el sistema no guarda cuándo quedó listo cada plato, y no cambia de color: ⚠ desde cuántos minutos una entrega está atrasada queda pendiente de definir con el dueño.
 
 ![Por entregar, mesas y pedido, en oscuro y claro](img/guia-visual/app-mesero.png)
+
+### App del personal: cocina y cafetería (#406)
+
+Usan las mismas piezas que el mesero (cabecera, pestañas abajo, *Cuenta*, *Deshacer*) y siguen también el modo del celular. Cada pestaña es un estado y tiene un solo botón grande por comanda: *Empezar* en **Por hacer**, *Todo listo* en **Haciendo** (o tocar un producto suelto) y *Volver a Haciendo* en **Listos**. **Totales** se abre desde *Por hacer* y suma lo que falta hacer de cada producto entre todas las mesas; lo que tiene comentario sale aparte. En una tablet las comandas van en varias columnas.
+
+| Elemento | Colores |
+|----------|---------|
+| Espera normal | `--color-panel` con `--color-texto-tenue` |
+| Espera larga (⚠ desde 5 minutos) | `--color-aviso-suave` con `--color-aviso-texto` |
+| Espera muy larga (⚠ desde 10 minutos) | `--color-error-suave` con `--color-error-texto` |
+| Producto que ya salió | `--color-exito-suave` con `--color-exito-texto` |
+| *Todo listo* | `--color-exito-texto` con `--color-bg` |
+| Comentario del cliente | `--color-aviso-texto` |
+| Cantidad en *Totales* | `--color-elegido-texto` |
+
+⚠ Los 5 y 10 minutos son valores de prueba, pendientes de definir con el dueño (`MINUTOS_COLOR`, en `frontend/pedidos/logica.js`). Cuentan desde el pedido. En **Listos** el tiempo no cambia de color, igual que en *Por entregar*: el sistema no guarda cuándo quedó listo cada producto.
+
+![Por hacer, haciendo, listos y totales, en oscuro y claro](img/guia-visual/app-cocina.png)
 
 ## Tipografía
 

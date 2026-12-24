@@ -1,0 +1,349 @@
+// Pantallas de cocina y cafetería (RF-64, #406): pestañas por estado, totales y "Todo listo" con líneas que fallan o
+// que otra persona ya movió. La lógica va sin DOM; el servidor de las pruebas repite las reglas de
+// POST /comandas/:id/preparar (backend/src/services/comandaService.js).
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+    comandasDe,
+    conContadores,
+    lineasParaMover,
+    MINUTOS_COLOR,
+    moverComanda,
+    nivelEspera,
+    PASOS,
+    pasoInverso,
+    textoHecho,
+    textoMinutos,
+    textoResultado,
+    totalesPorProducto,
+    yaSeMovio
+} from '../pedidos/logica.js';
+import { PASOS_DE_PREPARACION } from '../../backend/src/config/estadosComanda.js';
+
+const HORA = Date.UTC(2026, 11, 24, 20, 0);
+const linea = (id, nombre, contadores = {}, otros = {}) => {
+    const unidades = { pendiente: 0, preparando: 0, listo: 0, entregado: 0, ...contadores };
+    return {
+        id,
+        orden_id: 1,
+        mesa: { id: 1, nombre: 'Mesa 1' },
+        producto: { id: 100 + id, nombre, zona: 'COCINA' },
+        comentario: null,
+        cantidad: Object.values(unidades).reduce((a, b) => a + b, 0),
+        ...unidades,
+        pedido_en: new Date(HORA).toISOString(),
+        orden_pagada: false,
+        ...otros
+    };
+};
+
+// ---- Pestañas y tiempos ----
+
+test('cada comanda sale en la pestaña de sus unidades, lo más antiguo arriba', () => {
+    const despues = {
+        orden_id: 2,
+        mesa: { id: 2, nombre: 'Mesa 2' },
+        pedido_en: new Date(HORA + 60_000).toISOString()
+    };
+    const lineas = [
+        linea(9, 'Sandwich', { pendiente: 1 }, despues),
+        linea(1, 'Pizza', { pendiente: 1, preparando: 1 }),
+        linea(2, 'Tostada', { preparando: 1 }),
+        linea(3, 'Tiamat', { listo: 1 }),
+        linea(4, 'Sopa', { entregado: 1 })
+    ];
+    const ids = (pestana) => comandasDe(lineas, pestana).map((comanda) => comanda.lineas.map(({ id }) => id));
+    assert.deepEqual(ids('hacer'), [[1], [9]]);
+    // Lo que ya salió sigue a la vista mientras falte algo de esa comanda
+    assert.deepEqual(ids('haciendo'), [[1, 2, 3]]);
+    assert.deepEqual(ids('listos'), [[3]]);
+    assert.deepEqual(comandasDe([linea(3, 'Tiamat', { listo: 1 })], 'haciendo'), []);
+    // La lista de la consulta no se toca: la usan las otras pestañas
+    assert.equal(lineas[0].id, 9);
+});
+
+test('dos pedidos de la misma mesa son dos tarjetas, y cada botón mueve solo la suya', () => {
+    const lineas = [
+        linea(1, 'Pizza', { pendiente: 1 }),
+        linea(2, 'Pizza', { pendiente: 2 }, { pedido_en: new Date(HORA + 300_000).toISOString(), orden_pagada: true })
+    ];
+    const comandas = comandasDe(lineas, 'hacer');
+    assert.deepEqual(
+        comandas.map(({ id, pagada }) => [id, pagada]),
+        [
+            [1, false],
+            [2, true]
+        ]
+    );
+    assert.deepEqual(
+        lineasParaMover(comandas[1].lineas, PASOS.empezar).map(({ id, cantidad }) => [id, cantidad]),
+        [[2, 2]]
+    );
+});
+
+test('la espera cambia de color con los minutos de prueba, y pasa a horas después de 60', () => {
+    const { aviso, atraso } = MINUTOS_COLOR;
+    assert.ok(aviso < atraso);
+    assert.deepEqual([0, aviso - 1, aviso, atraso - 1, atraso, 90].map(nivelEspera), [
+        'normal',
+        'normal',
+        'aviso',
+        'aviso',
+        'atraso',
+        'atraso'
+    ]);
+    assert.deepEqual([0, 59, 60, 125].map(textoMinutos), ['0 min', '59 min', '1 h 00 min', '2 h 05 min']);
+});
+
+// ---- Totales ----
+
+test('los totales juntan el mismo producto de varias mesas y separan lo que tiene comentario', () => {
+    const draco = { id: 7, nombre: 'Draco clásica', zona: 'COCINA' };
+    const en = (numero) => ({ orden_id: numero, mesa: { id: numero, nombre: `Mesa ${numero}` } });
+    const lineas = [
+        linea(1, 'Sandwich', { pendiente: 1 }, en(4)),
+        linea(2, '', { pendiente: 2 }, { ...en(3), producto: draco }),
+        linea(3, '', { preparando: 2 }, { ...en(6), producto: draco }),
+        linea(4, '', { pendiente: 1 }, { ...en(6), producto: draco, comentario: 'Sin cebolla' }),
+        // Lo que ya salió no se vuelve a hacer
+        linea(5, '', { listo: 3, entregado: 1 }, { ...en(1), producto: draco }),
+        linea(6, 'Sopa', { listo: 1 }, en(1))
+    ];
+    const totales = totalesPorProducto(lineas);
+    assert.deepEqual(
+        totales.map(({ nombre, cantidad }) => [nombre, cantidad]),
+        [
+            ['Draco clásica', 5],
+            ['Sandwich', 1]
+        ]
+    );
+    assert.deepEqual(totales[0].mesas, [
+        { mesa: 'Mesa 3', comentario: '', cantidad: 2 },
+        { mesa: 'Mesa 6', comentario: '', cantidad: 2 },
+        { mesa: 'Mesa 6', comentario: 'Sin cebolla', cantidad: 1 }
+    ]);
+    assert.deepEqual(totalesPorProducto([]), []);
+});
+
+test('dos productos distintos con el mismo nombre no se suman, y dos órdenes de una mesa sí', () => {
+    const agua = (id) => ({ id, nombre: 'Agua', zona: 'CAFETERIA' });
+    const totales = totalesPorProducto([
+        linea(1, '', { pendiente: 1 }, { producto: agua(1) }),
+        linea(2, '', { pendiente: 1 }, { producto: agua(1), orden_id: 2 }),
+        linea(3, '', { pendiente: 1 }, { producto: agua(2) })
+    ]);
+    assert.deepEqual(
+        totales.map(({ id, cantidad, mesas }) => [id, cantidad, mesas.length]),
+        [
+            [1, 2, 1],
+            [2, 1, 1]
+        ]
+    );
+});
+
+// ---- Mover una comanda ----
+
+test('la pantalla y su Deshacer solo piden pasos que el servidor acepta', () => {
+    for (const paso of Object.values(PASOS)) {
+        for (const { desde, hacia } of [paso, pasoInverso(paso)]) {
+            assert.ok(
+                PASOS_DE_PREPARACION.some(([de, a]) => de === desde && a === hacia),
+                `${desde} → ${hacia}`
+            );
+        }
+    }
+});
+
+// Como POST /comandas/:id/preparar: mueve las unidades solo si alcanzan; si no, 409 con los contadores de ahora
+function servidorFalso(lineas) {
+    const estado = new Map(lineas.map((fila) => [fila.id, { ...fila }]));
+    const fallas = new Map();
+    const pedidas = [];
+    const mover = (paso) =>
+        async function moverUna({ id, cantidad }) {
+            pedidas.push(id);
+            await null;
+            if (fallas.has(id)) throw Object.assign(new Error('Falla'), fallas.get(id));
+            const fila = estado.get(id);
+            if (!fila) throw Object.assign(new Error('No existe'), { estado: 404, codigo: 'COMANDA_NO_EXISTE' });
+            const [de, a] = [paso.desde.toLowerCase(), paso.hacia.toLowerCase()];
+            if (fila[de] < cantidad) {
+                const { pendiente, preparando, listo, entregado } = fila;
+                throw Object.assign(new Error('La comanda cambió'), {
+                    estado: 409,
+                    codigo: 'COMANDA_CAMBIO',
+                    comanda: { cantidad: fila.cantidad, pendiente, preparando, listo, entregado }
+                });
+            }
+            fila[de] -= cantidad;
+            fila[a] += cantidad;
+            return { comanda: { ...fila } };
+        };
+    return {
+        estado,
+        fallas,
+        pedidas,
+        tocar: (vistas, paso, seguir) => moverComanda(vistas, paso, mover(paso), seguir)
+    };
+}
+
+const comanda = () => [
+    linea(1, 'Tiamat', { preparando: 2 }),
+    linea(2, 'Tostada', { preparando: 1 }),
+    linea(3, 'Draco', { preparando: 1 })
+];
+const nombres = (lineas) => lineas.map(({ nombre }) => nombre);
+const texto = (resultado, paso = PASOS.listo) => textoResultado('Mesa 1', resultado, paso.textos);
+
+test('"Todo listo" marca la comanda entera, de a una línea, y se puede deshacer', async () => {
+    const servidor = servidorFalso(comanda());
+    const vistas = lineasParaMover(comanda(), PASOS.listo);
+    const resultado = await servidor.tocar(vistas, PASOS.listo);
+    assert.deepEqual(servidor.pedidas, [1, 2, 3]);
+    assert.equal(texto(resultado), '');
+    assert.equal(textoHecho('Mesa 1', PASOS.listo, resultado.hechas), 'Mesa 1: 4 productos marcados listos');
+    assert.equal(
+        textoHecho('Mesa 1', PASOS.empezar, resultado.hechas.slice(1, 2)),
+        'Mesa 1: 1 producto pasó a Haciendo'
+    );
+    const alDia = conContadores(comanda(), resultado.contadores);
+    assert.deepEqual(comandasDe(alDia, 'haciendo'), []);
+    assert.equal(comandasDe(alDia, 'listos')[0].lineas.length, 3);
+
+    const vuelta = resultado.hechas.map((item) => ({ ...item, antes: resultado.contadores.get(item.id) }));
+    const deshecho = await servidor.tocar(vuelta, pasoInverso(PASOS.listo));
+    assert.equal(deshecho.hechas.length, 3);
+    assert.deepEqual([servidor.estado.get(1).preparando, servidor.estado.get(1).listo], [2, 0]);
+});
+
+test('"Todo listo" no toca lo que ya salió ni lo que nadie empezó', () => {
+    const mezcla = [linea(1, 'Tiamat', { pendiente: 1, preparando: 2, listo: 1 }), linea(2, 'Tostada', { listo: 1 })];
+    assert.deepEqual(
+        lineasParaMover(mezcla, PASOS.listo).map(({ id, cantidad }) => [id, cantidad]),
+        [[1, 2]]
+    );
+});
+
+test('si una línea falla, las demás quedan marcadas y se avisa cuál falló', async () => {
+    const servidor = servidorFalso(comanda());
+    // El mesero quitó una línea y otra se devolvió a "Por hacer" mientras tanto
+    servidor.estado.delete(2);
+    Object.assign(servidor.estado.get(3), { pendiente: 1, preparando: 0 });
+    const resultado = await servidor.tocar(lineasParaMover(comanda(), PASOS.listo), PASOS.listo);
+    assert.deepEqual(servidor.pedidas, [1, 2, 3]);
+    assert.equal(servidor.estado.get(1).listo, 2);
+    assert.equal(
+        texto(resultado),
+        'Mesa 1. No se marcó listo: Tostada (ya no está en la orden), Draco (cambió mientras tanto). Lo demás quedó listo.'
+    );
+    // La tarjeta queda con los contadores del servidor: la línea devuelta ya no figura en preparación
+    const alDia = conContadores(comanda(), resultado.contadores);
+    assert.deepEqual([alDia[2].pendiente, alDia[2].preparando], [1, 0]);
+});
+
+test('dos personas tocan "Todo listo" a la vez: cada unidad se marca una sola vez y nadie ve un error falso', async () => {
+    const servidor = servidorFalso(comanda());
+    const vistas = lineasParaMover(comanda(), PASOS.listo);
+    const [una, otra] = await Promise.all([
+        servidor.tocar(vistas, PASOS.listo),
+        servidor.tocar([...vistas].reverse(), PASOS.listo)
+    ]);
+    for (const { id, cantidad, preparando, listo } of servidor.estado.values()) {
+        assert.deepEqual([preparando, listo], [0, cantidad]);
+        const quienes = [una, otra].filter(({ hechas }) => hechas.some((item) => item.id === id));
+        assert.equal(quienes.length, 1, `la línea ${id} la marcó una sola persona`);
+    }
+    for (const { hechas, adelantadas, fallidas } of [una, otra]) {
+        assert.equal(hechas.length + adelantadas.length, 3);
+        assert.deepEqual(fallidas, []);
+    }
+    const tarde = await servidor.tocar(vistas, PASOS.listo);
+    assert.equal(texto(tarde), 'Mesa 1. Otra persona ya marcó listo: Tiamat, Tostada, Draco.');
+});
+
+test('uno marca un plato suelto mientras otro toca "Todo listo": se marca una vez y sigue con los demás', async () => {
+    const servidor = servidorFalso(comanda());
+    const vistas = lineasParaMover(comanda(), PASOS.listo);
+    const [suelto, todo] = await Promise.all([
+        servidor.tocar(vistas.slice(0, 1), PASOS.listo),
+        servidor.tocar(vistas, PASOS.listo)
+    ]);
+    assert.deepEqual(nombres(suelto.hechas), ['Tiamat']);
+    assert.deepEqual(nombres(todo.adelantadas), ['Tiamat']);
+    assert.equal(servidor.estado.get(1).listo, 2);
+    assert.equal(texto(todo), 'Mesa 1. Otra persona ya marcó listo: Tiamat. Lo demás quedó listo.');
+});
+
+test('si además el mesero ya entregó lo que marcó la otra persona, tampoco es un error', () => {
+    const [vista] = lineasParaMover([linea(1, 'Tiamat', { preparando: 2 })], PASOS.listo);
+    const ahora = (contadores) => ({ pendiente: 0, preparando: 0, listo: 0, entregado: 0, ...contadores });
+    assert.equal(yaSeMovio(PASOS.listo, vista, ahora({ entregado: 2 })), true);
+    assert.equal(yaSeMovio(PASOS.listo, vista, ahora({ listo: 1, entregado: 1 })), true);
+    // Solo una parte: la línea sigue pendiente y hay que decirlo
+    assert.equal(yaSeMovio(PASOS.listo, vista, ahora({ preparando: 1, listo: 1 })), false);
+    // El mesero bajó la cantidad: no la hizo nadie
+    const [porHacer] = lineasParaMover([linea(1, 'Tiamat', { pendiente: 2 })], PASOS.empezar);
+    assert.equal(yaSeMovio(PASOS.empezar, porHacer, ahora({ pendiente: 1 })), false);
+    assert.equal(yaSeMovio(PASOS.empezar, porHacer, ahora({ listo: 2 })), true);
+});
+
+test('dos personas empiezan la misma comanda: a la segunda se le dice quién quedó con cada plato', async () => {
+    const pendientes = [linea(1, 'Tiamat', { pendiente: 2 }), linea(2, 'Tostada', { pendiente: 1 })];
+    const servidor = servidorFalso(pendientes);
+    const vistas = lineasParaMover(pendientes, PASOS.empezar);
+    await servidor.tocar(vistas.slice(0, 1), PASOS.empezar);
+    const segunda = await servidor.tocar(vistas, PASOS.empezar);
+    assert.equal(texto(segunda, PASOS.empezar), 'Mesa 1. Otra persona ya empezó: Tiamat. Lo demás pasó a Haciendo.');
+    assert.equal(servidor.estado.get(1).preparando, 2);
+});
+
+test('"Volver a Haciendo" no recupera lo que el mesero ya se llevó', async () => {
+    const listas = [linea(1, 'Tiamat', { listo: 2 }), linea(2, 'Tostada', { listo: 1 })];
+    const servidor = servidorFalso(listas);
+    Object.assign(servidor.estado.get(1), { listo: 0, entregado: 2 });
+    const vistas = lineasParaMover(listas, PASOS.volver);
+    const resultado = await servidor.tocar(vistas, PASOS.volver);
+    assert.equal(
+        texto(resultado, PASOS.volver),
+        'Mesa 1. No volvió a Haciendo: Tiamat (ya se entregó). Lo demás volvió a Haciendo.'
+    );
+    assert.deepEqual([servidor.estado.get(1).entregado, servidor.estado.get(2).preparando], [2, 1]);
+
+    // Dos personas la devuelven: la segunda no ve un error por la que ya volvió
+    const otra = await servidor.tocar(vistas.slice(1), PASOS.volver);
+    assert.equal(texto(otra, PASOS.volver), 'Mesa 1. Otra persona ya lo devolvió: Tostada.');
+    assert.equal(servidor.estado.get(2).preparando, 1);
+});
+
+test('si se corta la señal, para y dice qué quedó sin confirmar', async () => {
+    const servidor = servidorFalso(comanda());
+    servidor.fallas.set(2, { sinConexion: true });
+    const resultado = await servidor.tocar(lineasParaMover(comanda(), PASOS.listo), PASOS.listo);
+    assert.deepEqual(servidor.pedidas, [1, 2]);
+    assert.ok(resultado.corte.sinConexion);
+    assert.equal(
+        texto(resultado),
+        'Mesa 1. Sin confirmar: Tostada, Draco. Revisa la lista antes de repetir. Lo demás quedó listo.'
+    );
+});
+
+test('con el día cerrado o la sesión vencida no insiste; con un error del servidor sigue y no afirma que falló', async () => {
+    for (const falla of [{ estado: 409, codigo: 'DIA_CERRADO' }, { estado: 401 }]) {
+        const servidor = servidorFalso(comanda());
+        servidor.fallas.set(1, falla);
+        const resultado = await servidor.tocar(lineasParaMover(comanda(), PASOS.listo), PASOS.listo);
+        assert.deepEqual(servidor.pedidas, [1]);
+        assert.equal(resultado.sinConfirmar.length, 3);
+    }
+    const servidor = servidorFalso(comanda());
+    servidor.fallas.set(1, { estado: 502 });
+    const resultado = await servidor.tocar(lineasParaMover(comanda(), PASOS.listo), PASOS.listo);
+    assert.equal(resultado.corte, null);
+    assert.match(texto(resultado), /Sin confirmar: Tiamat\. .* Lo demás quedó listo\./);
+});
+
+test('si se cierra la sesión a mitad, no sigue marcando a nombre de quien salió', async () => {
+    const servidor = servidorFalso(comanda());
+    await servidor.tocar(lineasParaMover(comanda(), PASOS.listo), PASOS.listo, () => servidor.pedidas.length < 1);
+    assert.deepEqual(servidor.pedidas, [1]);
+});

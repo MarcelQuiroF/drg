@@ -245,6 +245,11 @@ test('el texto de cada tema se lee sobre el fondo, los paneles, las tarjetas y l
         }
         const elegido = contraste(c['--color-elegido-texto'], c['--color-elegido-suave']);
         if (!(elegido >= 4.5)) flojos.push(`${tema}: opción elegida = ${elegido.toFixed(2)}`);
+        // "Todo listo" en cocina (#406) y los totales por producto
+        const listo = contraste(c['--color-bg'], c['--color-exito-texto']);
+        if (!(listo >= 4.5)) flojos.push(`${tema}: "Todo listo" = ${listo.toFixed(2)}`);
+        const total = contraste(c['--color-elegido-texto'], c['--color-surface']);
+        if (!(total >= 4.5)) flojos.push(`${tema}: totales = ${total.toFixed(2)}`);
         const boton = contraste(c['--blanco'], c['--color-primario']);
         if (boton < 4.5) flojos.push(`${tema}: blanco sobre el rojo = ${boton.toFixed(2)}`);
     }
