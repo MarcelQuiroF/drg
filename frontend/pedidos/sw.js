@@ -1,6 +1,6 @@
 const PREFIJO_CACHE = 'drg-pedidos-';
 // Versionar el almacenamiento cuando cambie su estructura.
-const CACHE = `${PREFIJO_CACHE}v2`;
+const CACHE = `${PREFIJO_CACHE}v3`;
 const alcance = new URL(self.registration.scope);
 const cascara = [
     'index.html',

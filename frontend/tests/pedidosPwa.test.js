@@ -269,7 +269,7 @@ test('el worker actualiza la cáscara desde la red, la recupera sin conexión y 
                     put: async (url, respuesta) => recursos.set(url, respuesta)
                 };
             },
-            keys: async () => ['drg-pedidos-v2', 'drg-pedidos-v1', 'drg-puntos-v1'],
+            keys: async () => ['drg-pedidos-v3', 'drg-pedidos-v1', 'drg-puntos-v1'],
             delete: async (nombre) => eliminadas.push(nombre)
         }
     });
