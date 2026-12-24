@@ -1,6 +1,6 @@
 <div class="dashboard-wrapper">
     <div class="dashboard-header">
-        <h2>Dashboard Principal</h2>
+        <h1>Panel financiero</h1>
         
         <div class="dashboard-filters">
             <div class="radio-filters">
@@ -26,54 +26,51 @@
     <p id="aviso-respaldos" class="aviso-respaldos" role="status" hidden></p>
 
     <div class="kpi-grid">
-        <div class="kpi-card">
-            <h3>Ingresos Totales</h3>
-            <h1 id="kpi-ingresos">Bs 0.00</h1>
-            <div class="kpi-split">
-                <span class="qr-tag">QR: <b id="kpi-qr">0%</b></span>
-                <span class="cash-tag">Efectivo: <b id="kpi-efectivo">0%</b></span>
-            </div>
+        <div class="kpi-card destacado">
+            <h2>Ingresos totales</h2>
+            <p class="kpi-valor" id="kpi-ingresos">Bs 0.00</p>
+            <p class="kpi-detalle">QR <b id="kpi-qr">0%</b> · Efectivo <b id="kpi-efectivo">0%</b></p>
         </div>
         <div class="kpi-card">
-            <h3>Ingreso Promedio Diario</h3>
-            <h1 id="kpi-promedio-ingreso">Bs 0.00</h1>
+            <h2>Ingreso Promedio Diario</h2>
+            <p class="kpi-valor" id="kpi-promedio-ingreso">Bs 0.00</p>
         </div>
         <div class="kpi-card">
-            <h3>Total Órdenes</h3>
-            <h1 id="kpi-ordenes">0</h1>
+            <h2>Total Órdenes</h2>
+            <p class="kpi-valor" id="kpi-ordenes">0</p>
             <p class="kpi-detalle">Promedio: <b id="kpi-promedio-ordenes">0</b> por día</p>
         </div>
         <div class="kpi-card">
-            <h3>Reservas Totales</h3>
-            <h1 id="kpi-reservas">0</h1>
+            <h2>Reservas Totales</h2>
+            <p class="kpi-valor" id="kpi-reservas">0</p>
         </div>
         <div class="kpi-card">
-            <h3>Mesas ocupadas</h3>
-            <h1 id="kpi-mesas">—</h1>
+            <h2>Mesas ocupadas</h2>
+            <p class="kpi-valor" id="kpi-mesas">—</p>
             <p class="kpi-detalle">Estado actual · Independiente del rango</p>
         </div>
         <div class="kpi-card">
-            <h3>Entradas</h3>
-            <h1 id="kpi-entradas-personas">0 personas</h1>
+            <h2>Entradas</h2>
+            <p class="kpi-valor" id="kpi-entradas-personas">0 personas</p>
             <p class="kpi-detalle">Cobrado: <b id="kpi-entradas-monto">Bs 0.00</b></p>
         </div>
     </div>
 
     <div class="charts-grid">
         <div class="chart-card">
-            <h3>Evolución de Ingresos</h3>
+            <h2>Evolución de Ingresos</h2>
             <div class="chart-container">
                 <canvas id="chart-ingresos"></canvas>
             </div>
         </div>
         <div class="chart-card">
-            <h3>Ingresos: Comida vs Juegos</h3>
+            <h2>Ingresos: Comida vs Juegos</h2>
             <div class="chart-container">
                 <canvas id="chart-distribucion"></canvas>
             </div>
         </div>
         <div class="chart-card">
-            <h3>Volumen de Órdenes</h3>
+            <h2>Volumen de Órdenes</h2>
             <div class="chart-container">
                 <canvas id="chart-ordenes"></canvas>
             </div>
@@ -82,15 +79,15 @@
 
     <div class="rankings-grid">
         <div class="ranking-card">
-            <h3>Top 5: Comidas más vendidas</h3>
+            <h2>Top 5: Comidas más vendidas</h2>
             <ul id="lista-top-comidas" class="ranking-list"></ul>
         </div>
         <div class="ranking-card">
-            <h3>Top 5: Juegos más populares</h3>
+            <h2>Top 5: Juegos más populares</h2>
             <ul id="lista-top-juegos" class="ranking-list"></ul>
         </div>
         <div class="ranking-card">
-            <h3>Atrasos del personal (<span id="total-atrasos">0</span>)</h3>
+            <h2>Atrasos del personal (<span id="total-atrasos">0</span>)</h2>
             <ul id="lista-atrasos" class="ranking-list"></ul>
         </div>
     </div>

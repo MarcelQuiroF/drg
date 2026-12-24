@@ -6,14 +6,15 @@ import {
     mostrarNotificacion,
     cerrarNotificacion,
     rutaImagen,
-    productoDisponible
+    productoDisponible,
+    trabajando
 } from '../utils.js';
 import { initMesas } from './mesas.js';
 import { abrirMoverOrden } from './moverOrden.js';
 import { abrirModalCobro, cerrarModalCobro } from './cobrar.js';
 import { abrirDialogoDescuento } from './descuento.js';
 import { descuentosDeLinea, descuentosGenerales, textoDescuento, tipoDeItem } from '../descuento.js';
-import { pintarEtiquetaTamano } from '../tamanos.js';
+import { pintarEtiquetaTamano, textoPrecioCarta } from '../tamanos.js';
 import { generarClave } from '../puntos.js';
 import { abrirConfirmandoReserva } from '../reservaMesa.js';
 import { preguntarReserva } from './preguntarReserva.js';
@@ -59,7 +60,7 @@ export const cargarProductosPage = async (mesaId) => {
 
         sessionStorage.setItem('mesaSeleccionada', mesaId);
 
-        const tituloMesa = document.querySelector('.barra-principal .titulo');
+        const tituloMesa = document.querySelector('.titulo-mesa');
         if (tituloMesa) tituloMesa.textContent = `Mesa (ID: ${mesaId})`;
 
         ORDEN_ACTUAL_ID = null;
@@ -114,6 +115,7 @@ const cargarProductos = async (tipo) => {
     CATEGORIA_ACTUAL = tipo;
 
     document.querySelectorAll('.btn-categoria').forEach((btn) => btn.classList.remove('active'));
+    document.getElementById(`btn-cat-${tipo}`)?.classList.add('active');
 
     try {
         let items = [];
@@ -250,7 +252,7 @@ const renderizarEntrada = (contenedor, precioEntrada) => {
     };
     btnGuardar.onclick = async () => {
         btnGuardar.disabled = true;
-        const guardado = await guardarEntrada(personas);
+        const guardado = await trabajando(btnGuardar, () => guardarEntrada(personas));
         if (!guardado) pintar();
     };
 
@@ -326,7 +328,7 @@ const renderizarCatalogo = (contenedor, items, esJuego) => {
 
         clon.querySelector('.nombre-producto').textContent = p.nombre;
         // En un juego, `precio` es el de su tamaño (#37): lo que se cobra al prestarlo ahora
-        clon.querySelector('.precio-producto').textContent = `Bs ${p.precio}`;
+        clon.querySelector('.precio-producto').textContent = textoPrecioCarta(p, esJuego);
         pintarEtiquetaTamano(clon.querySelector('.etiqueta-tamano'), esJuego ? p.tamano : null);
 
         const img = clon.querySelector('.img-producto');
@@ -442,6 +444,8 @@ const filaDeDescuento = (template, ordenId, desc) => {
     texto.textContent = textoDescuento(desc);
     texto.classList.add('item-descuento-texto');
     clon.querySelector('.item-subtotal').classList.add('item-descuento-precio');
+    clon.querySelector('.item-orden').classList.add('item-descuento');
+    if (desc.canje) clon.querySelector('.item-orden').classList.add('item-canje');
 
     clon.querySelector('.btn-restar').style.display = 'none';
     clon.querySelector('.btn-comentario').style.display = 'none';
@@ -783,7 +787,8 @@ const inicializarEventosProductos = () => {
     initNotepadLogic();
 
     const btnCambiarModo = document.getElementById('btn-cambiar-modo');
-    if (btnCambiarModo) btnCambiarModo.onclick = () => cambiarModoOrden(btnCambiarModo.dataset.modo);
+    if (btnCambiarModo)
+        btnCambiarModo.onclick = () => trabajando(btnCambiarModo, () => cambiarModoOrden(btnCambiarModo.dataset.modo));
 
     // MODAL DE COMENTARIO
     const btnSaveComment = document.getElementById('btn-save-comment');
@@ -791,7 +796,9 @@ const inicializarEventosProductos = () => {
         btnSaveComment.onclick = async () => {
             if (ITEM_PARA_COMENTAR) {
                 const nuevoComentario = document.getElementById('comment-textarea').value;
-                await guardarComentario(ITEM_PARA_COMENTAR.id, ITEM_PARA_COMENTAR.tipo, nuevoComentario);
+                await trabajando(btnSaveComment, () =>
+                    guardarComentario(ITEM_PARA_COMENTAR.id, ITEM_PARA_COMENTAR.tipo, nuevoComentario)
+                );
                 cerrarModalComentario();
             }
         };
@@ -844,6 +851,7 @@ const inicializarEventosProductos = () => {
     if (btnConfirmDelete)
         btnConfirmDelete.onclick = async () => {
             if (ITEM_PARA_ELIMINAR) {
+                btnConfirmDelete.setAttribute('aria-busy', 'true');
                 try {
                     let res;
                     if (ITEM_PARA_ELIMINAR.tipo === 'descuento') {
@@ -867,6 +875,7 @@ const inicializarEventosProductos = () => {
                 } catch (error) {
                     console.error('Error al eliminar:', error);
                 } finally {
+                    btnConfirmDelete.removeAttribute('aria-busy');
                     cerrarModalEliminar();
                 }
             }
@@ -877,7 +886,9 @@ const inicializarEventosProductos = () => {
     if (btnLiberar)
         btnLiberar.onclick = async () => {
             if (!ORDEN_ACTUAL_ID) return;
-            const res = await authFetch(`/ordenes/${ORDEN_ACTUAL_ID}`, { method: 'DELETE' });
+            const res = await trabajando(btnLiberar, () =>
+                authFetch(`/ordenes/${ORDEN_ACTUAL_ID}`, { method: 'DELETE' })
+            );
             if (!res) return;
             if (res.ok) {
                 ORDEN_ACTUAL_ID = null;

@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#d11d22">
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f1ebe3">
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000">
     <title>Pedidos · Mesa Dragón</title>
     <link rel="manifest" href="/pedidos/manifest.webmanifest">
     <link rel="icon" href="/puntos/img/icono-192.png">
@@ -15,17 +16,23 @@
     <link rel="stylesheet" href="/css/componentes/formularios.css">
     <link rel="stylesheet" href="/css/componentes/modales.css">
     <link rel="stylesheet" href="/pedidos/estilos.css">
+    <link rel="stylesheet" href="/css/componentes/accesibilidad.css">
     <script type="module" src="/pedidos/pedidos.js"></script>
 </head>
 <body data-vista="pedidos">
+    <script src="/pedidos/tema.js"></script>
     <header class="pedidosCabecera">
         <h1>Pedidos · Mesa Dragón</h1>
         <button type="button" class="btn-secondary" id="salir" hidden>Cerrar sesión</button>
     </header>
     <main class="pedidosPrincipal">
-        <p id="estado" role="status"></p>
-        <p id="aviso" class="mensaje-modal" role="status"></p>
+        <div class="pedidosMensajes">
+            <p id="estado" role="status"></p>
+            <p id="aviso" role="status"></p>
+            <p id="avisoListos" class="pedidosAviso" role="status"></p>
+        </div>
         <form id="ingreso" class="formulario-reserva pedidosPanel" method="post" hidden>
+            <img src="/puntos/img/logo.webp" alt="Mesa Dragón Café Lúdico" class="pedidosLogo">
             <h2>Iniciar sesión</h2>
             <div class="form-group">
                 <label for="ci">CI</label>
@@ -38,23 +45,16 @@
             <button class="btn-primary">Ingresar</button>
         </form>
         <button type="button" class="btn-primary" id="reintentar" hidden>Reintentar</button>
-        <nav id="zonas" class="pedidosAcciones" aria-label="Pantalla" hidden>
-            <button type="button" class="btn-secondary" data-zona="MESAS">Mesas</button>
-            <button type="button" class="btn-secondary" data-zona="COCINA">Cocina</button>
-            <button type="button" class="btn-secondary" data-zona="CAFETERIA">Cafetería</button>
-        </nav>
-        <p id="avisoListos" class="pedidosAviso" role="status"></p>
-        <section id="tablero" aria-labelledby="tituloZona" hidden>
-            <h2 id="tituloZona"></h2>
-            <div id="tarjetas" class="pedidosTarjetas"></div>
-        </section>
-        <section id="avisosCelular" class="pedidosTarjeta pedidosLinea" aria-label="Avisos en este celular" hidden>
-            <p id="avisosTexto"></p>
-            <div class="pedidosAcciones">
-                <button type="button" class="btn-primary" id="avisosActivar">Activar avisos</button>
-            </div>
+        <section id="eleccion" aria-labelledby="tituloEleccion" hidden>
+            <h2 id="tituloEleccion">Elige una pantalla</h2>
+            <nav id="zonas" class="pedidosAcciones" aria-label="Pantalla">
+                <button type="button" class="btn-secondary" data-zona="MESAS">Mesas</button>
+                <button type="button" class="btn-secondary" data-zona="COCINA">Cocina</button>
+                <button type="button" class="btn-secondary" data-zona="CAFETERIA">Cafetería</button>
+            </nav>
         </section>
         <section id="mesero" aria-label="Mesas y pedidos" hidden></section>
+        <section id="cocina" aria-label="Comandas" hidden></section>
         <button type="button" class="btn-secondary" id="actualizar" hidden>Hay una versión nueva: tocar para actualizar</button>
         <dialog id="dialogoDescuento" class="pedidosDialogo" aria-labelledby="tituloDescuento">
             <form method="dialog" class="formulario-reserva">
@@ -76,11 +76,23 @@
                 </div>
                 <p class="mensaje-modal" data-error role="alert"></p>
                 <div class="pedidosAcciones">
-                    <button type="submit" class="btn-primary" data-aplicar>Aplicar</button>
                     <button type="button" class="btn-secondary" data-cancelar>Cancelar</button>
+                    <button type="submit" class="btn-primary" data-aplicar>Aplicar</button>
                 </div>
             </form>
         </dialog>
+        <dialog id="dialogoLinea" class="meseroHoja" aria-labelledby="tituloLinea"></dialog>
     </main>
+    <nav id="pestanas" class="meseroPestanas" aria-label="Pantallas del mesero" hidden>
+        <button type="button" data-accion="entregar" data-id="entregar"><span>Por entregar</span></button>
+        <button type="button" data-accion="mesas" data-id="mesas"><span>Mesas</span></button>
+        <button type="button" data-accion="cuenta" data-id="cuenta"><span>Cuenta</span><i role="img" aria-label="Hay una novedad" hidden></i></button>
+    </nav>
+    <nav id="pestanasCocina" class="meseroPestanas" aria-label="Pantallas de comandas" hidden>
+        <button type="button" data-accion="hacer" data-id="hacer"><span>Por hacer</span></button>
+        <button type="button" data-accion="haciendo" data-id="haciendo"><span>Haciendo</span></button>
+        <button type="button" data-accion="listos" data-id="listos"><span>Listos</span></button>
+        <button type="button" data-accion="cuenta" data-id="cuenta"><span>Cuenta</span><i role="img" aria-label="Hay una novedad" hidden></i></button>
+    </nav>
 </body>
 </html>

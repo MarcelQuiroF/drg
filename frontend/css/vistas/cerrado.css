@@ -1,8 +1,10 @@
-
+/* Abrir, cerrar y reabrir el día (rediseño, #400): logo a la izquierda y formulario a la derecha. */
 body.pagina-cerrado {
+    box-sizing: border-box;
     margin: 0;
-    padding: 0;
-    background-color: var(--negro);
+    padding: 24px;
+    background-color: var(--color-bg);
+    color: var(--color-text-primary);
     font-family: var(--fuente-base);
     display: flex;
     justify-content: center;
@@ -12,154 +14,152 @@ body.pagina-cerrado {
 
 .card {
     display: flex;
-    flex-direction: row;
-    width: 80vw;
-    height: 90vh;
-    max-width: 90%;
-    background-color: var(--negro);
-    border: 3px solid var(--blanco);
-    border-radius: 15px;
-    padding: 20px;
+    width: 100%;
+    max-width: 1400px;
+    height: calc(100vh - 48px);
+    max-height: 940px;
     box-sizing: border-box;
-    align-items: center;
-    overflow: visible;
+    padding: 20px;
+    border: 2px solid var(--color-border);
+    border-radius: 24px;
+    background-color: var(--color-surface);
+    box-shadow: 0 10px 30px var(--negro-a10);
 }
 
 .card-image {
     flex: 1;
-    padding-right: 10px;
     display: flex;
+    justify-content: center;
     align-items: center;
-    position: relative;
-    height: 100%;
-    min-width: 35%;
-    overflow: visible;
 }
 
 .card-image img {
-    position: absolute;
-    top: 50%;
-    left: 0;
-    transform: translate(-15%, -50%);
-
-    width: 130%;
-    max-width: none;
+    width: min(100%, 460px);
     height: auto;
-    display: block;
-    filter: brightness(0.8) contrast(1.1);
 }
 
+/* Con el formulario de reapertura desplegado, el contenido puede pasar el alto fijo de la tarjeta */
 .card-content {
-    flex: 1.5;
-    text-align: center;
-    color: var(--blanco);
+    flex: 1;
+    max-height: 100%;
+    overflow-y: auto;
+    box-sizing: border-box;
     padding: 20px;
-    z-index: 10;
+    text-align: center;
 }
 
 .title-container {
-    margin-bottom: 20px;
+    margin-bottom: 12px;
 }
 
 .title-small {
     display: block;
-    font-size: 3rem;
-    font-weight: 900;
-    line-height: 0.9;
-    color: var(--gris-20);
+    font-size: 2rem;
+    font-weight: 600;
+    line-height: 1;
 }
 
 .title-large {
     display: block;
-    font-size: 4rem;
+    font-size: 3.5rem;
     font-weight: 900;
-    color: var(--gris-18);
-    line-height: 1;
+    color: var(--color-primario);
+    line-height: 1.1;
     text-transform: uppercase;
 }
 
 .card-text {
-    font-size: 0.95rem;
-    color: var(--gris-15);
+    max-width: 380px;
+    margin: 0 auto 20px;
+    font-size: 0.9rem;
+    color: var(--color-text-secondary);
     line-height: 1.5;
-    margin-bottom: 30px;
 }
 
 .buttons-container {
     display: flex;
     justify-content: center;
-    gap: 20px;
+    gap: 12px;
 }
 
 .btn {
-    padding: 10px 30px;
-    font-size: 1.1rem;
-    font-weight: 800;
-    border-radius: 8px;
+    padding: 12px 28px;
+    border: 0;
+    border-radius: var(--radio-boton);
+    background-color: var(--color-neutro);
+    color: var(--color-text-primary);
+    font: inherit;
+    font-size: 0.9rem;
+    font-weight: 700;
     cursor: pointer;
-    text-transform: uppercase;
-    transition: transform 0.2s ease;
+    transition: var(--transicion-boton);
 }
 
 .btn:hover {
-    transform: scale(1.05);
+    background-color: var(--color-neutro-hover);
 }
 
-.btn-salir {
-    background: linear-gradient(to bottom, var(--gris-20), var(--gris-12));
-    border: none;
-    color: var(--negro);
-    box-shadow: 0 2px 5px var(--blanco-a20);
+.btn:active:not(:disabled) {
+    transform: scale(var(--escala-pulsado));
 }
 
-.btn-editar {
-    background: transparent;
-    border: 2px solid var(--blanco);
+.btn:disabled {
+    opacity: 0.55;
+    cursor: default;
+}
+
+/* La acción principal de la pantalla. "Cerrar sin confirmar", "sin entregar" y "reabrir" quedan neutros */
+#btn-dia,
+#btn-con-diferencia {
+    background-color: var(--color-primario);
     color: var(--blanco);
-    text-decoration: none;
-    display: flex;
-    justify-content: center;
-    align-items: center;
+}
+
+#btn-dia:hover,
+#btn-con-diferencia:hover {
+    background-color: var(--color-primario-hover);
 }
 
 @media (max-width: 768px) {
+    body.pagina-cerrado {
+        padding: 12px;
+    }
+
     .card {
         flex-direction: column;
-        text-align: center;
         height: auto;
+        max-height: none;
+        padding: 12px;
     }
-    .card-image {
-        padding-right: 0;
-        padding-bottom: 20px;
-        max-width: 100%;
-        height: auto;
-        position: static;
-    }
+
     .card-image img {
-        position: static;
-        transform: none;
-        width: 100%;
-        max-width: 100%;
-        filter: none;
+        width: min(100%, 200px);
     }
-    .title-small {
-        font-size: 2rem;
+
+    .card-content {
+        max-height: none;
+        padding: 12px 0;
     }
+
     .title-large {
-        font-size: 2.8rem;
+        font-size: 2.6rem;
     }
 }
+
 /* Apertura y cierre del día en el servidor (#34) */
-/* `hidden` tiene que ganarle a los display de .btn (flex) y de los bloques */
+/* `hidden` tiene que ganarle a los display de los bloques */
 [hidden] {
     display: none !important;
 }
 
 .resumen {
+    max-width: 380px;
     margin: 0 auto 20px;
-    max-width: 360px;
+    padding: 6px 16px;
+    border-radius: var(--radio-tarjeta);
+    background-color: var(--color-panel);
     text-align: left;
-    color: var(--gris-20);
+    font-size: 0.9rem;
 }
 
 .resumen table {
@@ -168,8 +168,7 @@ body.pagina-cerrado {
 }
 
 .resumen td {
-    padding: 4px 0;
-    border-bottom: 1px solid var(--gris-7);
+    padding: 6px 0;
 }
 
 .resumen td:last-child {
@@ -177,51 +176,90 @@ body.pagina-cerrado {
     font-weight: 700;
 }
 
-.aviso-ordenes {
+/* Avisos que no impiden cerrar, en ámbar */
+.aviso-ordenes,
+#faltas-dia {
+    max-width: 380px;
     margin: 0 auto 20px;
-    max-width: 360px;
-    color: var(--color-primario-suave);
+    padding: 12px 16px;
+    border-radius: var(--radio-tarjeta);
+    background-color: color-mix(in srgb, var(--color-aviso-texto) 14%, transparent);
+    color: var(--color-aviso-texto);
     text-align: left;
+    font-size: 0.85rem;
+}
+
+.aviso-ordenes p {
+    margin: 0 0 8px;
+}
+
+.aviso-ordenes ul {
+    margin: 0;
+    padding-left: 18px;
+}
+
+/* Las órdenes abiertas sí impiden cerrar */
+#ordenes-abiertas {
+    background-color: color-mix(in srgb, var(--color-error-texto) 14%, transparent);
+    color: var(--color-error-texto);
 }
 
 .form-dia {
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    max-width: 280px;
-    margin: 0 auto 25px;
+    gap: 8px;
+    max-width: 380px;
+    margin: 0 auto 20px;
 }
 
-.form-dia input {
-    padding: 10px;
-    border-radius: 8px;
-    border: 1px solid var(--gris-12);
-    background: var(--gris-1);
-    color: var(--blanco);
+.form-dia input,
+.no-cuadra input {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 12px 14px;
+    border: 1px solid transparent;
+    border-radius: var(--radio-campo);
+    background-color: var(--color-panel);
+    color: var(--color-text-primary);
+    font: inherit;
     font-size: 1rem;
 }
 
+.form-dia input::placeholder {
+    color: var(--color-text-secondary);
+}
+
+body.dark-mode .form-dia input {
+    border-color: var(--color-border);
+}
+
 .form-dia .card-text {
-    margin-bottom: 5px;
+    margin-bottom: 4px;
 }
 
 .form-dia label {
     text-align: left;
-    font-size: 0.9rem;
-    color: var(--gris-15);
+    font-size: 0.8rem;
+    color: var(--color-text-secondary);
 }
 
 /* Lo contado no coincide con lo que debería haber (#65) */
 .no-cuadra {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 8px;
     text-align: left;
 }
 
-.no-cuadra p {
+.no-cuadra p,
+.error-dia {
     margin: 0;
-    color: var(--color-primario-suave);
+    padding: 12px 16px;
+    border-radius: var(--radio-tarjeta);
+    background-color: color-mix(in srgb, var(--color-error-texto) 14%, transparent);
+    color: var(--color-error-texto);
+    font-size: 0.85rem;
+    font-weight: 600;
 }
 
 /* Comida sin entregar (#346): si la lista es larga se desplaza sola y no empuja el botón fuera de la vista */
@@ -229,50 +267,31 @@ body.pagina-cerrado {
     margin: 0;
 }
 
-#sin-entregar p {
-    margin: 0 0 10px;
-}
-
 #sin-entregar ul {
     max-height: 165px;
-    margin: 0;
-    padding-left: 18px;
     overflow-y: auto;
-}
-
-.error-dia {
-    color: var(--color-primario);
-    margin: 0;
-    font-size: 0.9rem;
 }
 
 /* Reapertura del día (#35) */
-/* Con el formulario de reapertura desplegado, el contenido puede pasar el alto fijo de la tarjeta */
-.card-content {
-    max-height: 100%;
-    overflow-y: auto;
-    box-sizing: border-box;
-}
-
 .reaperturas {
+    max-width: 380px;
     margin: 0 auto 20px;
-    max-width: 360px;
     padding-left: 18px;
     text-align: left;
-    color: var(--amarillo-suave);
-    font-size: 0.9rem;
+    color: var(--color-aviso-texto);
+    font-size: 0.85rem;
 }
 
 .reabrir {
-    max-width: 280px;
-    margin: 0 auto 25px;
-    text-align: left;
-    color: var(--gris-15);
+    max-width: 380px;
+    margin: 0 auto 20px;
+    font-size: 0.9rem;
 }
 
 .reabrir summary {
     cursor: pointer;
     margin-bottom: 10px;
+    color: var(--color-info-texto);
 }
 
 .reabrir .form-dia {

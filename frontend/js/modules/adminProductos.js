@@ -1,6 +1,6 @@
 import { authFetch } from '../api.js';
 import { escaparHTML, rutaImagen, mostrarNotificacion } from '../utils.js';
-import { pintarEtiquetaTamano, textoOpcionTamano, textoPrecio, colorSeguro } from '../tamanos.js';
+import { pintarEtiquetaTamano, textoOpcionTamano, textoPrecio, textoPrecioCatalogo, colorSeguro } from '../tamanos.js';
 import {
     DIFICULTADES,
     tipoDeCategoria,
@@ -199,7 +199,7 @@ const renderInventory = () => {
 
         card.classList.add(item.activado ? 'activo' : 'inactivo');
         clon.querySelector('.prod-name').textContent = item.nombre;
-        clon.querySelector('.val-price').textContent = textoPrecio(item.precio);
+        clon.querySelector('.val-price').textContent = textoPrecioCatalogo(item);
         // Etiqueta de color del tamaño, como la del juego en el local (#37)
         pintarEtiquetaTamano(clon.querySelector('.etiqueta-tamano'), item.type === 'juego' ? item.tamano : null);
 
@@ -224,6 +224,7 @@ const renderInventory = () => {
         if (item.type === 'producto') {
             const agotado = item.estado === false;
             boton.hidden = false;
+            boton.classList.toggle('agotado', agotado);
             boton.textContent = agotado ? 'Agotado · Reponer' : 'Marcar agotado';
             boton.onclick = async (evento) => {
                 evento.stopPropagation();
@@ -417,7 +418,7 @@ const openModal = (item = null) => {
     }
 
     const formTitle = document.getElementById('form-title');
-    if (formTitle) formTitle.textContent = item ? 'Editar Producto' : 'Nuevo Producto';
+    if (formTitle) formTitle.textContent = item ? 'Editar producto' : 'Nuevo producto';
 
     setVal('prod-nombre', item ? item.nombre : '');
     setVal('prod-descripcion', item?.descripcion ?? '');

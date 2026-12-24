@@ -78,35 +78,19 @@
 }
 
 .btn-primary.btn-azul-gris {
-    background-color: var(--pizarra-azulada);
+    background-color: var(--color-neutro);
+    color: var(--color-text-primary);
 }
 
 .btn-primary.btn-celeste {
     background-color: var(--color-exito);
 }
 
-.btn-primary.btn-azul {
-    background-color: var(--pizarra-azulada);
-}
-
-.btn-redondo-completo {
-    width: 100%;
-    border-radius: 25px;
-}
-
-.modal-header.modal-cabecera-azul-gris {
-    background-color: var(--pizarra-azulada);
-}
-
-.modal-header.modal-cabecera-celeste {
-    background-color: var(--color-exito);
-}
-
-.modal-header.modal-cabecera-azul-gris h3,
-.modal-header.modal-cabecera-azul-gris .close-btn {
-    color: var(--blanco);
-}
-
 .icono-negro {
     color: var(--negro);
+}
+
+/* Los botones que llevan esos íconos (menú y modo oscuro) tienen fondo oscuro en ese modo (#398) */
+body.dark-mode .icono-negro {
+    color: var(--color-text-primary);
 }

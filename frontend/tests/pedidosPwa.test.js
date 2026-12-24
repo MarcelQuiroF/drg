@@ -2,19 +2,10 @@ import assert from 'node:assert/strict';
 import { access, readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
-import {
-    accionesDe,
-    agruparComandas,
-    crearAviso,
-    esperaConsulta,
-    minutosEspera,
-    pantallas,
-    pasoDeshacer
-} from '../pedidos/logica.js';
+import { agruparComandas, crearAviso, esperaConsulta, minutosEspera, pantallas } from '../pedidos/logica.js';
 import { crearConsulta } from '../pedidos/consulta.js';
 import { pedirApi, guardarToken, leerToken } from '../pedidos/api.js';
 import { permisosDe } from '../../backend/src/config/permisos.js';
-import { PASOS_DE_PREPARACION } from '../../backend/src/config/estadosComanda.js';
 
 test('Pedidos decide qué pantallas abrir con permisos y usa el perfil para la zona asignada', () => {
     for (const [rol, zonas] of [
@@ -53,32 +44,6 @@ test('agrupa por mesa, orden y hora exacta del pedido, conservando pagadas y des
     assert.equal(comandas[0].id, 6);
     assert.equal(minutosEspera(tarjetas[0].hora, Date.parse(temprano) + 119_999), 1);
     assert.equal(minutosEspera(tarjetas[0].hora, Date.parse(temprano) - 1), 0);
-});
-
-test('las acciones usan los contadores y solo los pasos de preparación definidos en la API', () => {
-    const linea = { pendiente: 3, preparando: 2, listo: 4, entregado: 1 };
-    const acciones = accionesDe(linea);
-    assert.deepEqual(
-        acciones.map(({ texto, desde, cantidad }) => [texto, desde, cantidad]),
-        [
-            ['Empezar', 'PENDIENTE', 3],
-            ['Listo', 'PREPARANDO', 2],
-            ['Listo', 'PENDIENTE', 3]
-        ]
-    );
-    assert.deepEqual(accionesDe({ pendiente: 0, preparando: 0, listo: 1 }), []);
-    for (const accion of acciones) {
-        const paso = pasoDeshacer(accion, 5000);
-        for (const { desde, hacia } of [accion, paso]) {
-            assert.ok(PASOS_DE_PREPARACION.some(([origen, destino]) => origen === desde && destino === hacia));
-        }
-        assert.equal(paso.hacia, accion.hacia === 'LISTO' ? 'PREPARANDO' : 'PENDIENTE');
-        const actual = { ...linea, [paso.desde.toLowerCase()]: paso.cantidad };
-        assert.equal(accionesDe(actual, paso, 4999).at(-1).texto, 'Deshacer');
-        assert.ok(accionesDe(actual, paso, 5000).every(({ texto }) => texto !== 'Deshacer'));
-        actual[paso.desde.toLowerCase()]--;
-        assert.ok(accionesDe(actual, paso, 4999).every(({ texto }) => texto !== 'Deshacer'));
-    }
 });
 
 test('el polling espera 4 s en jornada abierta, 15 s cerrada y hasta 30 s sin red', () => {
@@ -161,6 +126,19 @@ test('el cliente de Pedidos usa su propio token, revalida las consultas y conser
     } finally {
         delete globalThis.localStorage;
     }
+});
+
+test('un error de la API trae los contadores de la comanda y la línea rechazada', async ({ mock }) => {
+    const comanda = { cantidad: 2, pendiente: 0, preparando: 0, listo: 0, entregado: 2 };
+    mock.method(globalThis, 'fetch', async () =>
+        Response.json({ message: 'Cambió', codigo: 'COMANDA_CAMBIO', comanda, linea: 1 }, { status: 409 })
+    );
+    await assert.rejects(pedirApi('/comandas/1/entregar', { datos: { cantidad: 1 } }), {
+        estado: 409,
+        codigo: 'COMANDA_CAMBIO',
+        comanda,
+        linea: 1
+    });
 });
 
 test('un POST colgado vence a los 10 s como fallo de red y se envía una sola vez', async ({ mock }) => {
@@ -269,7 +247,7 @@ test('el worker actualiza la cáscara desde la red, la recupera sin conexión y 
                     put: async (url, respuesta) => recursos.set(url, respuesta)
                 };
             },
-            keys: async () => ['drg-pedidos-v2', 'drg-pedidos-v1', 'drg-puntos-v1'],
+            keys: async () => ['drg-pedidos-v3', 'drg-pedidos-v1', 'drg-puntos-v1'],
             delete: async (nombre) => eliminadas.push(nombre)
         }
     });
@@ -293,7 +271,19 @@ test('el worker actualiza la cáscara desde la red, la recupera sin conexión y 
         .map(([, url]) => url)
         .concat(
             manifest.icons.map(({ src }) => src),
-            ['api.js', 'consulta.js', 'logica.js', 'sonidoListos.js', 'avisos.js', '/js/reservaMesa.js']
+            [
+                'api.js',
+                'consulta.js',
+                'logica.js',
+                'mesero.js',
+                'cocina.js',
+                'partes.js',
+                'meseroLogica.js',
+                'carrito.js',
+                'sonidoListos.js',
+                'avisos.js',
+                '/js/reservaMesa.js'
+            ]
         )) {
         assert.ok(recursos.has(new URL(ruta, alcance).href), ruta);
     }

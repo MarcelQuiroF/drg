@@ -1,59 +1,64 @@
+/* Asistencia (rediseño, #400): reloj y confirmación en una tarjeta a la izquierda, tablas a la derecha. */
 .asistencia-wrapper {
+    box-sizing: border-box;
     width: 100%;
-    max-width: 1200px;
-    margin: 0 auto;
-    padding: 20px;
-    display: flex;
-    flex-direction: column;
-    gap: 15px;
-    height: calc(100vh - 40px);
+    padding: 16px 0;
+    display: grid;
+    grid-template-columns: minmax(240px, 1fr) minmax(0, 2.4fr);
+    grid-template-rows: auto auto;
+    align-content: start;
+    gap: 16px;
+    height: 100vh;
+    overflow-y: auto;
 }
 
 .asistencia-header {
+    grid-row: 1 / span 2;
     display: flex;
-    justify-content: space-between;
+    flex-direction: column;
+    justify-content: center;
     align-items: center;
+    gap: 16px;
+    padding: 24px 16px;
+    border-radius: var(--radio-ventana);
     background-color: var(--color-surface);
-    padding: 10px 15px;
-    border-radius: 8px;
-    box-shadow: 0 2px 4px var(--negro-a05);
+    text-align: center;
 }
 
 .header-info h2 {
     margin: 0;
-    color: var(--color-text-primary);
-    font-size: 1.5rem;
-}
-
-.header-info p {
-    margin: 5px 0 0 0;
-    color: var(--gris-10);
+    color: var(--color-text-secondary);
+    font-size: 1rem;
+    font-weight: 600;
 }
 
 .reloj-container h1 {
-    font-size: 2rem;
     margin: 0;
-    font-family: var(--fuente-monoespaciada);
-    color: var(--color-primario);
+    color: var(--color-text-primary);
+    font-size: clamp(2rem, 3.6vw, 3.5rem);
+    font-variant-numeric: tabular-nums;
 }
 
 .turnos-section {
-    background-color: var(--color-surface);
+    min-width: 0;
     padding: 20px;
-    border-radius: 8px;
-    box-shadow: 0 2px 4px var(--negro-a05);
+    border-radius: var(--radio-ventana);
+    background-color: var(--color-surface);
+    color: var(--color-text-primary);
 }
 
 .section-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 20px;
+    margin-bottom: 12px;
 }
 
-#btn-confirmar-llegadas,
+.section-header h3 {
+    margin: 0;
+    font-size: 1.05rem;
+}
+
 .acciones-turno button {
     width: auto;
+    padding: 8px 18px;
 }
 
 .acciones-turno {
@@ -62,11 +67,8 @@
 }
 
 .table-container {
-    overflow-x: auto;
-    max-height: 280px;
-    overflow-y: auto;
-    border: 1px solid var(--color-border, var(--gris-21));
-    border-radius: 6px;
+    overflow: auto;
+    max-height: 320px;
 }
 
 .turnos-table {
@@ -76,45 +78,49 @@
 
 .turnos-table th,
 .turnos-table td {
-    padding: 15px;
+    padding: 12px 10px;
     text-align: left;
-    border-bottom: 1px solid var(--gris-21);
+    border-bottom: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent);
+    color: var(--color-text-primary);
 }
 
 .turnos-table th {
-    background-color: var(--gris-25);
-    color: var(--gris-8);
-    font-weight: 600;
     position: sticky;
     top: 0;
     z-index: 10;
+    background-color: var(--color-surface);
+    color: var(--color-text-secondary);
+    font-size: 0.8rem;
+    font-weight: 600;
 }
 
-.turnos-table tr:hover {
-    background-color: var(--gris-23);
+.turnos-table tr:hover td {
+    background-color: var(--color-panel);
 }
 
-.status-badge {
-    padding: 6px 12px;
-    border-radius: 20px;
-    font-size: 0.85rem;
-    font-weight: bold;
+.status-badge,
+.estado-asistencia {
     display: inline-block;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 0.8rem;
+    font-weight: 600;
 }
 
 .status-ontime {
-    background-color: var(--color-exito-fondo);
-    color: var(--color-exito-oscuro);
+    background-color: color-mix(in srgb, var(--color-exito-texto) 14%, transparent);
+    color: var(--color-exito-texto);
+}
+
+/* En la tabla de turnos, "Pendiente" todavía no es una llegada: va en azul */
+[data-label='Estado actual'] .status-badge {
+    background-color: color-mix(in srgb, var(--color-info-texto) 14%, transparent);
+    color: var(--color-info-texto);
 }
 
 .status-late {
-    background-color: var(--color-error-fondo);
-    color: var(--color-error);
-}
-
-.status-registered {
-    background-color: var(--indigo-fondo);
-    color: var(--indigo-oscuro);
+    background-color: color-mix(in srgb, var(--color-error-texto) 14%, transparent);
+    color: var(--color-error-texto);
 }
 
 .alerta-atraso {
@@ -136,26 +142,26 @@
 }
 
 .status-pendiente {
-    color: var(--ambar);
+    color: var(--color-aviso-texto);
     font-size: 1.2rem;
 }
 
 .status-aprobado {
-    color: var(--color-exito);
+    color: var(--color-exito-texto);
     font-size: 1.2rem;
 }
 
 [data-vista="asistencia"] .btn-eliminar {
-    background-color: var(--color-error);
-    color: var(--blanco);
+    background-color: color-mix(in srgb, var(--color-error-texto) 14%, transparent);
+    color: var(--color-error-texto);
     border: none;
-    padding: 6px 10px;
-    border-radius: 4px;
+    padding: 6px 12px;
+    border-radius: var(--radio-campo);
     cursor: pointer;
 }
 
 [data-vista="asistencia"] .btn-eliminar:hover {
-    background-color: var(--color-error);
+    background-color: color-mix(in srgb, var(--color-error-texto) 26%, transparent);
 }
 
 #modal-aprobar {
@@ -195,45 +201,25 @@
     color: var(--color-text-primary);
 }
 
-body.dark-mode .turnos-section {
-    background-color: var(--color-surface);
-    border: 1px solid var(--color-border);
-}
-
-body.dark-mode .turnos-table th {
-    background-color: var(--color-bg);
-    color: var(--color-text-primary);
-}
-
-body.dark-mode .turnos-table td {
-    border-bottom: 1px solid var(--color-border);
-    color: var(--color-text-primary);
-}
-
-body.dark-mode .turnos-table tr:hover {
-    background-color: var(--blanco-a05);
-}
-
 .celda-vacia {
     text-align: center;
     padding: 20px;
-    color: var(--gris-12);
-}
-
-.estado-asistencia {
-    font-weight: bold;
+    color: var(--color-text-secondary);
 }
 
 .estado-asistencia-normal {
-    color: var(--indigo-oscuro);
+    background-color: color-mix(in srgb, var(--color-exito-texto) 14%, transparent);
+    color: var(--color-exito-texto);
 }
 
 .estado-asistencia-falta {
-    color: var(--color-error);
+    background-color: color-mix(in srgb, var(--color-error-texto) 14%, transparent);
+    color: var(--color-error-texto);
 }
 
 .estado-asistencia-permiso {
-    color: var(--ambar);
+    background-color: color-mix(in srgb, var(--color-aviso-texto) 14%, transparent);
+    color: var(--color-aviso-texto);
 }
 
 .form-actions-modal {
@@ -243,16 +229,26 @@ body.dark-mode .turnos-table tr:hover {
     margin-top: 10px;
 }
 
+/* Con poco ancho, el reloj pasa arriba para que las tablas no se aprieten */
+@media screen and (max-width: 1200px) {
+    .asistencia-wrapper {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .asistencia-header {
+        grid-row: auto;
+        flex-direction: row;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        padding: 12px 16px;
+    }
+}
+
 @media screen and (max-width: 900px) {
     .asistencia-wrapper {
         padding: 0;
         height: auto;
-    }
-
-    .asistencia-header,
-    .section-header {
-        flex-wrap: wrap;
-        gap: 8px;
+        overflow: visible;
     }
 
     .turnos-section {
@@ -268,7 +264,6 @@ body.dark-mode .turnos-table tr:hover {
 @media screen and (max-width: 600px) {
     .table-container {
         max-height: none;
-        border: 0;
     }
 
     .acciones-turno {

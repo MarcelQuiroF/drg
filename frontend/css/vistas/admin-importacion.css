@@ -6,91 +6,103 @@
     flex-wrap: wrap;
 }
 
-.kpi-card.importacion-referencia {
+.importacion-panel {
+    border-radius: var(--radio-ventana);
+    padding: 24px;
+    background-color: var(--color-panel);
+    color: var(--color-text-primary);
+}
+
+.importacion-panel h3 {
+    font-size: 1.4rem;
+}
+
+.importacion-panel.importacion-referencia {
     flex: 1;
-    min-width: 300px;
-    max-height: 500px;
-    overflow-y: auto;
+    min-width: 260px;
+    background-color: var(--color-surface);
 }
 
-.kpi-card .importacion-titulo {
-    color: var(--color-text-primary);
-}
-
-.kpi-card .importacion-titulo-referencia {
-    color: var(--color-text-primary);
-    margin-bottom: 10px;
+.importacion-referencia h3 {
+    font-size: 1.05rem;
 }
 
 .importacion-ayuda {
-    font-size: 0.85em;
-    color: var(--text-grey);
+    font-size: 0.85rem;
+    color: var(--color-text-secondary);
+}
+
+.importacion-ayuda b {
+    color: var(--color-text-primary);
 }
 
 .importacion-ayuda.importacion-ayuda-referencia {
-    margin-bottom: 15px;
+    margin: 8px 0 16px;
 }
 
 .importacion-ayuda.importacion-ayuda-formato {
-    margin: 5px 0 10px 0;
+    margin: 14px 0 18px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+
+.importacion-ayuda code {
+    font-family: inherit;
 }
 
 .importacion-lista-referencia {
+    display: grid;
+    gap: 8px;
     list-style: none;
     padding: 0;
 }
 
 .importacion-columna {
-    flex: 2;
+    flex: 2.4;
     display: flex;
     flex-direction: column;
-    gap: 20px;
-    min-width: 350px;
-}
-
-.kpi-card.importacion-tarjeta-productos {
-    border-top: 4px solid var(--color-primario);
-}
-
-.kpi-card.importacion-tarjeta-juegos {
-    border-top: 4px solid var(--azul-medio);
+    gap: 14px;
+    min-width: min(100%, 340px);
 }
 
 .btn-secondary.importacion-btn-plantilla {
-    margin-bottom: 15px;
-    font-size: 0.85em;
-    padding: 5px 10px;
+    margin-bottom: 18px;
+    font-size: 0.85rem;
 }
 
 .importacion-formulario {
     display: flex;
-    gap: 10px;
-    align-items: center;
+    flex-direction: column;
+    gap: 18px;
 }
 
 .importacion-formulario .importacion-archivo {
-    flex: 1;
-    padding: 8px;
-    border: 1px dashed var(--text-grey);
-    border-radius: 5px;
+    width: 100%;
+    padding: 28px 20px;
+    border-radius: var(--radio-boton);
+    background-color: var(--color-surface);
+    color: var(--color-text-secondary);
+    cursor: pointer;
 }
 
 .importacion-categoria {
-    padding: 8px 0;
-    border-bottom: 1px solid var(--gris-21);
     display: flex;
     justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: var(--radio-campo);
+    background-color: var(--color-panel);
 }
 
 .importacion-categoria .importacion-categoria-nombre {
     color: var(--color-text-primary);
-    font-weight: bold;
+    font-weight: 700;
 }
 
 .importacion-categoria .importacion-categoria-id {
-    background: var(--gris-21);
-    color: var(--gris-7);
-    padding: 2px 8px;
-    border-radius: 12px;
-    font-size: 0.8em;
+    color: var(--color-aviso-texto);
+    font-weight: 700;
+    font-size: 0.85rem;
+    white-space: nowrap;
 }

@@ -16,6 +16,7 @@ function simular({
     clave = CLAVE,
     sabe = true,
     usada = null,
+    apagados = false,
     ...otros
 } = {}) {
     const pasos = [];
@@ -67,8 +68,14 @@ function simular({
         ...otros
     };
     const dibujados = [];
+    const guardado = new Map(apagados ? [['drg_pedidos_avisos_apagados', '1']] : []);
     const avisos = crearAvisos({
         entorno,
+        almacen: {
+            getItem: (nombre) => guardado.get(nombre) ?? null,
+            setItem: (nombre, valor) => guardado.set(nombre, valor),
+            removeItem: (nombre) => guardado.delete(nombre)
+        },
         alCambiar: () => dibujados.push(avisos.estado()),
         pedir: async (ruta, datos) => {
             if (fallo) throw fallo;
@@ -79,7 +86,7 @@ function simular({
             return {};
         }
     });
-    return { avisos, pasos, enviadas, dibujados, fallar: (error) => (fallo = error) };
+    return { avisos, pasos, enviadas, dibujados, guardado, fallar: (error) => (fallo = error) };
 }
 
 test('sin el permiso, ofrece el botón y no pregunta nada hasta el toque', async () => {
@@ -95,7 +102,7 @@ test('sin el permiso, ofrece el botón y no pregunta nada hasta el toque', async
     assert.deepEqual(pasos, ['permiso', 'suscribir', 'guardar']);
     assert.deepEqual(enviadas, [{ endpoint: 'https://fcm.googleapis.com/1', keys: { p256dh: 'p', auth: 'a' } }]);
     assert.deepEqual(dibujados, ['ofrecer', 'activo']);
-    assert.equal(TEXTOS.activo, undefined);
+    assert.match(TEXTOS.activo, /^Activados/);
 });
 
 test('con el permiso ya dado, cada inicio de sesión registra el celular solo', async () => {
@@ -177,6 +184,29 @@ test('al cerrar sesión se da de baja, y el que entra enseguida espera a que ter
     await avisos.preparar();
     assert.deepEqual(pasos, ['cerrar', 'borrar', 'suscribir', 'guardar']);
     assert.equal(avisos.estado(), 'activo');
+});
+
+test('apagar los avisos los corta de verdad y siguen apagados al volver a entrar', async () => {
+    const { avisos, pasos, guardado } = simular({ permiso: 'granted', usada: CLAVE });
+    await avisos.preparar();
+    assert.equal(await avisos.desactivar(), 'Avisos apagados en este celular.');
+    assert.equal(avisos.estado(), 'apagado');
+    assert.deepEqual(pasos, ['guardar', 'cerrar', 'borrar']);
+
+    // Otro inicio de sesión en el mismo celular: no se vuelve a suscribir solo
+    avisos.olvidar();
+    await avisos.preparar();
+    assert.equal(avisos.estado(), 'apagado');
+    assert.ok(!pasos.includes('suscribir'));
+
+    await avisos.activar();
+    assert.equal(avisos.estado(), 'activo');
+    assert.equal(guardado.size, 0);
+
+    const luego = simular({ permiso: 'granted', apagados: true });
+    await luego.avisos.preparar();
+    assert.equal(luego.avisos.estado(), 'apagado');
+    assert.deepEqual(luego.pasos, []);
 });
 
 test('avisa a los mismos que ven el aviso con la app abierta', () => {

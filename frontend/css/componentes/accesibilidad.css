@@ -30,6 +30,46 @@ button.search-option-item {
 body.dark-mode input:not([type='radio'], [type='checkbox'], [type='file']),
 body.dark-mode select,
 body.dark-mode textarea {
-    background-color: var(--color-surface);
+    background-color: var(--color-campo);
     color: var(--color-text-primary);
+}
+
+/*
+ * "Trabajando" (#398): al guardar o cobrar, el botón pone aria-busy="true" y muestra un giro. No admite
+ * otro clic y el lector de pantalla lo anuncia. Cada pantalla lo conecta en su issue del rediseño.
+ */
+button[aria-busy='true'] {
+    pointer-events: none;
+    opacity: 0.8;
+}
+
+button[aria-busy='true']::after {
+    content: '';
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    margin-inline-start: 0.5em;
+    vertical-align: -0.15em;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: girar var(--duracion-giro) linear infinite;
+}
+
+@keyframes girar {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* Quien pide menos movimiento en su equipo no ve animaciones. El giro queda quieto, pero se sigue viendo. */
+@media (prefers-reduced-motion: reduce) {
+    body *,
+    body *::before,
+    body *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
 }

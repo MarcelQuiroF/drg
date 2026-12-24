@@ -1,5 +1,5 @@
 const AppError = require('../utils/AppError');
-const { Mesa, Piso, Reserva, Orden, sequelize } = require('../models');
+const { Mesa, Piso, Reserva, Cliente, Orden, sequelize } = require('../models');
 const { leerVentanas } = require('./vencimientoReservasService');
 const { errorConEstado } = require('../utils/orderUtils');
 const { Op } = require('sequelize');
@@ -26,8 +26,15 @@ async function crearMesa(datos) {
 }
 
 // Solo lee: apartar la mesa de una reserva próxima y liberarla si vence lo hace vencimientoReservasService (#51).
+//
+// #403: cada mesa trae lo que muestra la pantalla de Mesas:
+// - `orden_abierta`: el total es el que guardó la orden, el mismo que devuelve GET /ordenes/:id/cuenta. Lo calcula
+//   actualizarTotalOrden con el precio de cada ítem y los descuentos; aquí no se vuelve a calcular. No resta lo cobrado.
+// - `Reservas`: las pendientes que todavía pueden llegar, también las atrasadas dentro de la tolerancia (RN-02): su
+//   mesa sigue reservada y hay que saber a quién se espera. Del cliente va solo el nombre, nunca su teléfono ni su CI,
+//   porque esta ruta la usan todos los que atienden (decisión de Marcelo, 24/12/2026).
 async function listarMesas(pisoId = null, soloActivos = false) {
-    const ahora = new Date();
+    const { vence } = await leerVentanas();
 
     const queryOptions = {
         where: {},
@@ -37,22 +44,45 @@ async function listarMesas(pisoId = null, soloActivos = false) {
                 model: Reserva,
                 where: {
                     estado: 'PENDIENTE',
-                    hora: { [Op.gt]: ahora }
+                    hora: { [Op.gte]: vence }
                 },
                 required: false,
-                attributes: ['hora']
+                attributes: ['id', 'hora', 'cantidad_personas'],
+                include: [{ model: Cliente, attributes: ['nombre'], paranoid: false }]
+            },
+            {
+                model: Orden,
+                where: { finalizado: false },
+                required: false,
+                attributes: ['id', 'total', 'createdAt']
             }
         ],
         order: [
             ['numero', 'ASC'],
-            [Reserva, 'hora', 'ASC']
+            [Reserva, 'hora', 'ASC'],
+            [Orden, 'createdAt', 'DESC']
         ]
     };
 
     if (pisoId) queryOptions.where.piso_id = pisoId;
     if (soloActivos) queryOptions.where.activo = true;
 
-    return await Mesa.findAll(queryOptions);
+    const mesas = await Mesa.findAll(queryOptions);
+    return mesas.map(mesaComoJSON);
+}
+
+function mesaComoJSON(mesa) {
+    const { Reservas: reservas, Ordens: ordenes, ...datos } = mesa.get({ plain: true });
+    const [abierta] = ordenes;
+    return {
+        ...datos,
+        Reservas: reservas.map((r) => ({
+            hora: r.hora,
+            cantidad_personas: r.cantidad_personas,
+            cliente: r.Cliente?.nombre ?? null
+        })),
+        orden_abierta: abierta ? { id: abierta.id, total: Number(abierta.total), abierta_en: abierta.createdAt } : null
+    };
 }
 
 async function actualizarMesa(id, datos) {

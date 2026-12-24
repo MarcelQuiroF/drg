@@ -3,21 +3,33 @@
     bottom: 0;
     right: 0;
     max-width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.75rem;
     z-index: 1500;
-    padding: .4rem .8rem;
-    font-size: .8rem;
-    background: var(--gris-1);
-    color: var(--blanco);
-    border-radius: .5rem 0 0;
+    padding: 0.4rem 0.8rem;
+    font-size: 0.8rem;
+    background: var(--color-panel);
+    color: var(--color-text-secondary);
+    border-top: 2px solid var(--color-aviso-texto);
+    border-radius: var(--radio-campo) 0 0;
 }
-.estado-caja span:not(:empty) {
-    margin-right: .6rem;
+/* El display de arriba le gana al atributo hidden, con el que caja.js la oculta (#412) */
+.estado-caja[hidden] {
+    display: none;
 }
-.estado-caja button, .foto-caja button {
+.estado-caja span:empty {
+    display: none;
+}
+.estado-caja button,
+.foto-caja button {
     background: var(--color-primario);
     color: var(--blanco);
     border: 0;
-    padding: .6rem;
+    border-radius: var(--radio-campo);
+    padding: 0.6rem 0.8rem;
+    font-weight: 600;
     cursor: pointer;
 }
 .foto-caja {
@@ -26,16 +38,18 @@
     max-height: 85vh;
     padding: 1.5rem;
     border: 0;
-    border-radius: .6rem;
+    border-radius: var(--radio-ventana);
+    background: var(--color-panel);
+    color: var(--color-text-primary);
 }
 .foto-caja summary {
     cursor: pointer;
-    padding: .6rem 0;
-    border-bottom: 1px solid var(--gris-2);
+    padding: 0.6rem 0;
+    border-bottom: 1px solid var(--color-border);
 }
 .foto-caja li {
     list-style: none;
-    padding: .45rem 0;
+    padding: 0.45rem 0;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
 }
@@ -52,58 +66,101 @@
     z-index: 1400;
     display: flex;
     flex-direction: column;
-    background: var(--blanco);
-    color: var(--negro);
+    background: var(--color-bg);
+    color: var(--color-text-primary);
     overflow: auto;
-    padding: 1rem 1rem 3rem;
+    padding: 0 1rem 4rem;
 }
+/* El encabezado en ámbar avisa que no es la caja de siempre */
 .sin-internet header {
     display: flex;
     flex-wrap: wrap;
-    gap: .5rem 1rem;
+    gap: 0.25rem 1rem;
     align-items: center;
+    margin: 0 -1rem;
+    padding: 0.75rem 1rem;
+    background: color-mix(in srgb, var(--color-aviso-texto) 16%, transparent);
+    color: var(--color-aviso-texto);
+}
+.sin-internet header h2 {
+    margin: 0;
+    width: 100%;
+    color: var(--color-text-primary);
+}
+.sin-internet header p {
+    flex: 1;
+    margin: 0;
+    font-size: 0.85rem;
 }
 .sin-internet main {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
     gap: 1rem;
     align-items: start;
+    margin-top: 1rem;
+}
+.sin-internet main > section:not([hidden]) {
+    padding: 1rem;
+    border-radius: var(--radio-ventana);
+    background: var(--color-surface);
+}
+.sin-internet h3 {
+    margin: 0 0 0.75rem;
 }
 .sin-internet button {
-    padding: .6rem .8rem;
-    border: 1px solid var(--gris-2);
-    border-radius: .4rem;
-    background: var(--blanco);
-    color: var(--negro);
+    padding: 0.6rem 0.8rem;
+    border: 0;
+    border-radius: var(--radio-campo);
+    background: var(--color-panel);
+    color: var(--color-text-primary);
+    font: inherit;
+    font-weight: 600;
     cursor: pointer;
+    transition: var(--transicion-boton);
+}
+.sin-internet button:hover:not(:disabled) {
+    background: var(--color-neutro);
+}
+.sin-internet button:active:not(:disabled) {
+    transform: scale(var(--escala-pulsado));
+}
+.sin-internet header button {
+    background: var(--color-neutro);
 }
 .sin-internet .fila button {
     white-space: nowrap;
 }
 .sin-internet-orden > button {
-    margin: .5rem .5rem 0 0;
+    margin: 0.5rem 0.5rem 0 0;
 }
 .sin-internet button:disabled {
-    opacity: .5;
+    opacity: 0.5;
 }
 .sin-internet button.ocupada {
-    background: var(--gris-1);
+    background: color-mix(in srgb, var(--color-aviso-texto) 16%, transparent);
+    color: var(--color-aviso-texto);
+}
+.sin-internet button.elegida,
+.sin-internet button.principal {
+    background: var(--color-primario);
     color: var(--blanco);
 }
-.sin-internet button.elegida {
-    outline: 3px solid var(--color-primario);
+.sin-internet button.elegida:hover,
+.sin-internet button.principal:hover:not(:disabled) {
+    background: var(--color-primario-hover);
 }
 .sin-internet-aviso:not(:empty) {
-    padding: .6rem;
-    border: 2px solid var(--color-primario);
-    border-radius: .4rem;
+    padding: 0.6rem 0.8rem;
+    border-radius: var(--radio-campo);
+    background: color-mix(in srgb, var(--color-error-texto) 14%, transparent);
+    color: var(--color-error-texto);
 }
 .sin-internet .rejilla,
 .sin-internet-catalogo,
 .sin-internet-pestanias {
     display: flex;
     flex-wrap: wrap;
-    gap: .5rem;
+    gap: 0.5rem;
 }
 .sin-internet-catalogo {
     max-height: 55vh;
@@ -113,10 +170,17 @@
 .sin-internet-agregar label,
 .sin-internet-agregar input[type='search'] {
     display: block;
-    margin: .5rem 0;
+    margin: 0.5rem 0;
 }
-.sin-internet-agregar input {
-    padding: .4rem;
+.sin-internet input,
+.sin-internet select {
+    box-sizing: border-box;
+    padding: 0.5rem 0.6rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radio-campo);
+    background: var(--color-campo);
+    color: var(--color-text-primary);
+    font: inherit;
 }
 .sin-internet ul {
     list-style: none;
@@ -124,16 +188,12 @@
 }
 .sin-internet .fila {
     display: flex;
-    gap: .5rem;
+    gap: 0.5rem;
     align-items: center;
     justify-content: space-between;
-    padding: .3rem 0;
-    border-bottom: 1px solid var(--gris-2);
+    padding: 0.4rem 0;
+    border-bottom: 1px solid var(--color-border);
     overflow-wrap: anywhere;
-}
-.sin-internet button.principal {
-    background: var(--color-primario);
-    color: var(--blanco);
 }
 .sin-internet-cuenta .fila span:first-child {
     flex: 1;
@@ -147,11 +207,17 @@
     max-height: 90vh;
     padding: 1.2rem;
     border: 0;
-    border-radius: .6rem;
+    border-radius: var(--radio-ventana);
+    background: var(--color-panel);
+    color: var(--color-text-primary);
+}
+/* Sobre una ventana (panel), los botones secundarios necesitan el tono neutro para verse */
+.sin-internet dialog button:not(.principal) {
+    background: var(--color-neutro);
 }
 .sin-internet dialog label {
     display: block;
-    margin: .6rem 0;
+    margin: 0.6rem 0;
 }
 .sin-internet dialog label[hidden] {
     display: none;
@@ -160,16 +226,15 @@
 .sin-internet dialog select {
     display: block;
     width: 100%;
-    box-sizing: border-box;
-    padding: .5rem;
 }
 .sin-internet dialog button {
-    margin: .8rem .5rem 0 0;
+    margin: 0.8rem 0.5rem 0 0;
 }
 .sin-internet-hecho:not(:empty) {
-    padding: .6rem;
-    border: 2px solid var(--gris-1);
-    border-radius: .4rem;
+    padding: 0.6rem 0.8rem;
+    border-radius: var(--radio-campo);
+    background: color-mix(in srgb, var(--color-exito-texto) 14%, transparent);
+    color: var(--color-exito-texto);
     font-weight: 600;
 }
 .sin-internet-falta {

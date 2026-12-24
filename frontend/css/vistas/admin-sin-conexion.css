@@ -1,5 +1,13 @@
 /* Revisión del modo sin internet (#298) */
+.contenido.contenido-sin-conexion {
+    flex-direction: column;
+    min-width: 0;
+    padding: 8px 20px 32px;
+}
+
 .barra-sin-conexion {
+    /* Sobre la tarjeta, el campo va en color de panel también en oscuro */
+    --color-campo: var(--color-panel);
     display: flex;
     flex-wrap: wrap;
     align-items: flex-end;
@@ -10,20 +18,25 @@
 .barra-sin-conexion label {
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    font-size: 0.85rem;
-    font-weight: 600;
+    gap: 6px;
+    font-size: 0.8rem;
+    color: var(--color-texto-tenue);
 }
 
 .barra-sin-conexion select {
-    padding: 8px 10px;
-    border: 1px solid var(--color-border);
-    border-radius: 8px;
-    font-size: 0.95rem;
+    min-height: 44px;
+    padding: 8px 14px;
+    border: 1px solid transparent;
+    border-radius: var(--radio-campo);
+    background: var(--color-panel);
+    color: var(--color-text-primary);
+    font: inherit;
+    font-size: 0.9rem;
 }
 
 .resumen-sin-conexion {
     font-weight: 600;
+    color: var(--color-aviso-texto);
     margin: 0 0 6px;
 }
 
@@ -34,24 +47,25 @@
 }
 
 .error-sin-conexion {
-    color: var(--color-error);
+    color: var(--color-error-texto);
     font-weight: 600;
 }
 
 .hecho-sin-conexion {
-    color: var(--color-exito);
+    color: var(--color-exito-texto);
     font-weight: 600;
 }
 
 .lista-sin-conexion {
     display: grid;
+    grid-template-columns: minmax(0, 1fr); /* la tabla se desplaza dentro de la tarjeta, no la ensancha */
     gap: 16px;
 }
 
 .orden-sin-conexion {
-    padding: 16px;
-    border: 1px solid var(--color-border);
-    border-radius: 12px;
+    padding: 16px 20px;
+    border-left: 4px solid var(--color-aviso-texto);
+    border-radius: var(--radio-tarjeta);
     background: var(--color-surface);
 }
 
@@ -69,16 +83,17 @@
 }
 
 .etiqueta-sin-conexion {
-    padding: 2px 8px;
+    padding: 3px 12px;
     border-radius: 999px;
     font-size: 0.75rem;
     font-weight: 700;
-    color: var(--blanco);
-    background: var(--ambar-oscuro);
+    color: var(--color-aviso-texto);
+    background: var(--color-aviso-suave);
 }
 
 .etiqueta-sin-conexion.bloquea {
-    background: var(--color-error);
+    background: var(--color-error-suave);
+    color: var(--color-error-texto);
 }
 
 .tabla-sin-conexion-contenedor {
@@ -104,12 +119,14 @@
 }
 
 .aviso-sin-conexion {
-    color: var(--ambar-oscuro);
+    color: var(--color-aviso-texto);
     font-weight: 600;
 }
 
 .form-resolver,
 .form-reintentar {
+    /* Sobre la tarjeta, el campo va en color de panel también en oscuro */
+    --color-campo: var(--color-panel);
     display: flex;
     flex-wrap: wrap;
     align-items: flex-end;
@@ -120,9 +137,11 @@
 .form-resolver textarea {
     flex: 1 1 320px;
     min-height: 60px;
-    padding: 8px 10px;
+    padding: 10px 14px;
     border: 1px solid var(--color-border);
-    border-radius: 8px;
+    border-radius: var(--radio-campo);
+    background: var(--color-campo);
+    color: var(--color-text-primary);
     font-size: 0.95rem;
     font-family: inherit;
 }
@@ -137,10 +156,12 @@
 
 .form-reintentar select {
     max-width: 100%;
-    padding: 8px 10px;
-    border: 1px solid var(--color-border);
-    border-radius: 8px;
-    font-size: 0.95rem;
+    min-height: 44px;
+    padding: 8px 14px;
+    border: 1px solid transparent;
+    border-radius: var(--radio-campo);
+    background: var(--color-panel);
+    color: var(--color-text-primary);
 }
 
 .form-reintentar .ayuda-sin-conexion {
@@ -151,4 +172,11 @@
 .resolucion-sin-conexion {
     margin-top: 10px;
     color: var(--color-text-secondary);
+}
+
+/* Con conflicto, la acción principal es reintentar: resolver sin aplicar y elegir otro lugar van en neutro */
+.orden-sin-conexion:has(.form-reintentar) .form-resolver .btn-add,
+.form-reintentar .btn-add[value="destino"] {
+    background: var(--color-neutro);
+    color: var(--color-text-primary);
 }

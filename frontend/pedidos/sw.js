@@ -1,10 +1,11 @@
 const PREFIJO_CACHE = 'drg-pedidos-';
 // Versionar el almacenamiento cuando cambie su estructura.
-const CACHE = `${PREFIJO_CACHE}v2`;
+const CACHE = `${PREFIJO_CACHE}v3`;
 const alcance = new URL(self.registration.scope);
 const cascara = [
     'index.html',
     'estilos.css',
+    'tema.js',
     'pedidos.js',
     'sonidoListos.js',
     'avisos.js',
@@ -14,6 +15,8 @@ const cascara = [
     'carrito.js',
     'meseroLogica.js',
     'mesero.js',
+    'cocina.js',
+    'partes.js',
     'manifest.webmanifest',
     '/css/base/variables.css',
     '/css/base/reset.css',
@@ -21,8 +24,10 @@ const cascara = [
     '/css/componentes/botones.css',
     '/css/componentes/formularios.css',
     '/css/componentes/modales.css',
+    '/css/componentes/accesibilidad.css',
     '/js/utils.js',
     '/js/reservaMesa.js',
+    '/puntos/img/logo.webp',
     '/puntos/img/icono-192.png',
     '/puntos/img/icono-512.png',
     '/puntos/img/icono-maskable-512.png',

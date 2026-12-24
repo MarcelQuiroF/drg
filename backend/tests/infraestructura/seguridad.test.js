@@ -108,8 +108,8 @@ describe('cabeceras de seguridad', () => {
     test.each([
         '/vendor/fontawesome/css/all.min.css',
         '/vendor/fontawesome/webfonts/fa-solid-900.woff2',
-        '/vendor/poppins/latin-400.css',
-        '/vendor/poppins/files/poppins-latin-400-normal.woff2',
+        '/vendor/inter/latin-400.css',
+        '/vendor/inter/files/inter-latin-400-normal.woff2',
         '/vendor/chartjs/chart.umd.min.js'
     ])('sirve el recurso de caja %s desde el propio origen', async (ruta) => {
         await request(app).get(ruta).expect(200);

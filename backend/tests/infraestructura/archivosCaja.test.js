@@ -26,7 +26,7 @@ test('la lista que recibe el worker cubre la caja y excluye el login y los worke
     }
     expect(archivos).toContain('/assets/iconos/caja-192.png');
     expect(archivos).toContain('/vendor/fontawesome/css/all.min.css');
-    expect(archivos).toContain('/vendor/poppins/latin-400.css');
+    expect(archivos).toContain('/vendor/inter/latin-400.css');
     expect(archivos).toContain('/vendor/chartjs/chart.umd.min.js');
     // De la PWA de puntos, solo la regla de los celulares, que es la misma para las dos (#392)
     expect(archivos).toContain('/puntos/telefono.js');

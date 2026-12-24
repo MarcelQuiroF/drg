@@ -2,7 +2,7 @@
 // decide de verdad (libre, activa y sin una reserva próxima, RN-15) y su mensaje se muestra tal cual.
 // El diálogo tiene su propio fondo para no depender del overlay compartido de la vista.
 import { authFetch } from '../api.js';
-import { escaparHTML, mostrarNotificacion } from '../utils.js';
+import { escaparHTML, mostrarNotificacion, trabajando } from '../utils.js';
 
 const ID = 'dialogo-mover-orden';
 
@@ -58,10 +58,9 @@ export async function abrirMoverOrden(ordenId, mesaActualId, alMover) {
         const destino = Number(document.getElementById('mover-orden-mesa').value);
         const boton = document.getElementById('mover-orden-confirmar');
         boton.disabled = true;
-        const r = await authFetch(`/ordenes/${ordenId}/mover`, {
-            method: 'POST',
-            body: JSON.stringify({ mesa_id: destino })
-        });
+        const r = await trabajando(boton, () =>
+            authFetch(`/ordenes/${ordenId}/mover`, { method: 'POST', body: JSON.stringify({ mesa_id: destino }) })
+        );
         const cuerpo = await r.json().catch(() => ({}));
         if (!r.ok) {
             const error = document.getElementById('mover-orden-error');

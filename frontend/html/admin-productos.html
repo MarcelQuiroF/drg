@@ -6,11 +6,11 @@
             <input aria-label="Buscar producto" type="text" id="admin-search-input" placeholder="Buscar producto...">
         </div>
         <!-- Tamaños de juego con su precio y su color (#37, RF-57) -->
-        <button class="btn-add" id="btn-tamanos">
+        <button class="btn-add btn-neutro" id="btn-tamanos">
             <i class='fa-solid fa-tag'></i> Tamaños
         </button>
         <button class="btn-add" id="btn-nuevo-producto">
-            <i class='fa-solid fa-plus'></i> Agregar Producto
+            <i class='fa-solid fa-plus'></i> Agregar producto
         </button>
     </div>
 </header>
@@ -42,7 +42,7 @@
 <div id="product-modal" class="custom-modal-hidden">
     <div class="modal-content">
         <div class="modal-header">
-            <h2 id="form-title">Nuevo Producto</h2>
+            <h2 id="form-title">Nuevo producto</h2>
             <button type="button" id="close-modal" class="close-btn boton-plano" aria-label="Cerrar">&times;</button>
         </div>
         
@@ -55,40 +55,36 @@
                     </div>
                     <input aria-label="Foto" type="file" id="file-input" accept="image/*" style="display: none;">
                     <button class="btn-upload" id="btn-upload-img">
-                        <i class='fa-solid fa-upload'></i> Subir Imagen
+                        <i class='fa-solid fa-upload'></i> Subir imagen
                     </button>
-                    
-                    <div id="category-tags" class="tags-container">
-                        <!-- Tags de categorías seleccionadas -->
-                    </div>
                 </div>
 
                 <!-- Columna Derecha: Campos de texto -->
                 <div class="fields-section">
                     <div class="admin-form-group">
-                        <label for="prod-nombre">Nombre del Producto:</label>
+                        <label for="prod-nombre">Nombre del producto</label>
                         <input type="text" id="prod-nombre" placeholder="Ej: Pizza Napolitana">
                     </div>
 
                     <div class="admin-form-group">
-                        <label for="prod-descripcion">Descripción (opcional):</label>
+                        <label for="prod-descripcion">Descripción (opcional)</label>
                         <textarea id="prod-descripcion" rows="3" maxlength="1000" placeholder="Ej: Ingredientes de una pizza, o de qué trata el juego"></textarea>
                     </div>
 
                     <div class="admin-form-group" id="grupo-precio">
-                        <label for="prod-precio">Precio (Bs):</label>
+                        <label for="prod-precio">Precio (Bs)</label>
                         <input type="number" id="prod-precio" placeholder="0.00" step="0.01">
                     </div>
 
                     <!-- Un juego no tiene precio propio: sale de su tamaño (#37) -->
                     <div class="admin-form-group" id="grupo-tamano" style="display: none;">
-                        <label for="prod-tamano">Tamaño (de ahí sale el precio):</label>
+                        <label for="prod-tamano">Tamaño (de ahí sale el precio)</label>
                         <select id="prod-tamano"></select>
                     </div>
 
                     <div class="admin-form-row">
                         <div class="admin-form-group">
-                            <label for="prod-zona">Zona / Tipo:</label>
+                            <label for="prod-zona">Zona / Tipo</label>
                             <select id="prod-zona">
                                 <option value="COCINA">Cocina</option>
                                 <option value="CAFETERIA">Cafetería</option>
@@ -96,7 +92,7 @@
                             </select>
                         </div>
                         <div class="admin-form-group">
-                            <label for="prod-activado">Estado:</label>
+                            <label for="prod-activado">Estado</label>
                             <select id="prod-activado">
                                 <option value="true">Activo</option>
                                 <option value="false">Inactivo</option>
@@ -107,15 +103,15 @@
                     <!-- Campos exclusivos para Juegos -->
                     <div id="game-only-fields" style="display: none;" class="admin-form-row">
                         <div class="admin-form-group">
-                            <label for="prod-jug-min">Jugadores Mín:</label>
+                            <label for="prod-jug-min">Jugadores mín.</label>
                             <input type="number" id="prod-jug-min" min="1" value="1">
                         </div>
                         <div class="admin-form-group">
-                            <label for="prod-jug-max">Jugadores Máx:</label>
+                            <label for="prod-jug-max">Jugadores máx.</label>
                             <input type="number" id="prod-jug-max" min="1" value="4">
                         </div>
                         <div class="admin-form-group">
-                            <label for="prod-tiempo">Tiempo de partida (min):</label>
+                            <label for="prod-tiempo">Tiempo de partida (min)</label>
                             <input type="number" id="prod-tiempo" min="1" step="1" value="30" required>
                         </div>
                     </div>
@@ -128,21 +124,23 @@
                     <!-- Campos de la landing, solo para Juegos (#220, RF-37). Todos opcionales -->
                     <div id="game-only-fields-extra" style="display: none;" class="admin-form-row">
                         <div class="admin-form-group">
-                            <label for="prod-dificultad">Dificultad:</label>
+                            <label for="prod-dificultad">Dificultad</label>
                             <select id="prod-dificultad"></select>
                         </div>
                         <div class="admin-form-group">
-                            <label for="prod-edad-minima">Edad mínima:</label>
+                            <label for="prod-edad-minima">Edad mínima</label>
                             <input type="number" id="prod-edad-minima" min="0" max="99" step="1" placeholder="Ej: 8">
                         </div>
                         <div class="admin-form-group">
-                            <label for="prod-tiempo-min">Tiempo mínimo (min):</label>
+                            <label for="prod-tiempo-min">Tiempo mínimo (min)</label>
                             <input type="number" id="prod-tiempo-min" min="1" step="1" placeholder="Ej: 20">
                         </div>
                     </div>
 
                     <div class="admin-form-group">
-                        <label for="category-search-input">Categorías:</label>
+                        <label for="category-search-input">Categorías</label>
+                        <!-- Etiquetas de las categorías elegidas -->
+                        <div id="category-tags" class="tags-container"></div>
                         <div class="category-search-container">
                             <input type="text" id="category-search-input" placeholder="Buscar categoría...">
                             <div id="category-results" class="search-results-dropdown hidden"></div>
@@ -156,7 +154,7 @@
 
         <div class="modal-footer">
             <button class="btn-secondary" id="btn-cancelar">Cancelar</button>
-            <button class="btn-primary" id="btn-guardar">Guardar Cambios</button>
+            <button class="btn-primary" id="btn-guardar">Guardar cambios</button>
         </div>
     </div>
 </div>
@@ -192,15 +190,15 @@
             <h3 id="tamano-form-titulo">Nuevo tamaño</h3>
             <div class="admin-form-row">
                 <div class="admin-form-group">
-                    <label for="tamano-nombre">Nombre:</label>
+                    <label for="tamano-nombre">Nombre</label>
                     <input type="text" id="tamano-nombre" maxlength="50" placeholder="Ej: Mediano">
                 </div>
                 <div class="admin-form-group">
-                    <label for="tamano-precio">Precio (Bs):</label>
+                    <label for="tamano-precio">Precio (Bs)</label>
                     <input type="number" id="tamano-precio" min="0" step="0.01" placeholder="0.00">
                 </div>
                 <div class="admin-form-group">
-                    <label for="tamano-color">Color de la etiqueta:</label>
+                    <label for="tamano-color">Color de la etiqueta</label>
                     <input type="color" id="tamano-color" value="#9e9e9e">
                 </div>
             </div>
@@ -231,14 +229,12 @@
         <div class="prod-info">
             <div class="prod-name"></div>
             <div class="prod-cat"></div>
+            <span class="val-price"></span>
             <span class="etiqueta-tamano" style="display: none;"></span>
         </div>
-        <button type="button" class="btn-secondary btn-disponibilidad" hidden></button>
         <div class="prod-footer">
-            <div class="price-box">
-                <span class="val-price"></span>
-            </div>
-            <button class="btn-toggle-status">Toggle</button>
+            <button type="button" class="btn-secondary btn-disponibilidad" hidden></button>
+            <button type="button" class="btn-toggle-status btn-anular">Anular</button>
         </div>
     </div>
 </template>

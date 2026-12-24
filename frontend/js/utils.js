@@ -156,3 +156,14 @@ export function rutaImagen(imagen, porDefecto) {
     // Un nombre de archivo: va a la carpeta de fotos (codificado por si tiene espacios)
     return CARPETA_IMAGENES + encodeURIComponent(valor);
 }
+
+// Mientras dura la tarea, el botón muestra que está trabajando (rediseño, accesibilidad.css). Solo es aspecto:
+// no cambia qué hace la tarea ni sus errores.
+export const trabajando = async (boton, tarea) => {
+    boton?.setAttribute('aria-busy', 'true');
+    try {
+        return await tarea();
+    } finally {
+        boton?.removeAttribute('aria-busy');
+    }
+};

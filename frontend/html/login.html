@@ -8,36 +8,35 @@
     <link rel="stylesheet" href="../css/base/fuentes.css">
     <link rel="stylesheet" href="../css/vistas/login.css">
     <link rel="stylesheet" href="../css/componentes/accesibilidad.css">
+    <script src="../js/tema.js"></script>
 </head>
 <body class="pagina-login">
-    <div class="contenedorLogin">
+    <main class="contenedorLogin">
+        <div class="branding-section">
+            <img src="../assets/imagenes/dragon-entrada.jpg" alt="Dragón en la entrada de Mesa Dragón" class="foto-entrada">
+        </div>
         <div class="seccionFormulario">
-            <h1 class="title">Inicio de sesión</h1>
+            <img src="../assets/imagenes/MesaDragonLogoTransparente.png" alt="Mesa Dragón Café Lúdico" class="dragon-logo">
+            <h1 class="title">Bienvenido, <strong>inicia sesión.</strong></h1>
             <p class="subtitle">Gestiona los empleados o gestiona las órdenes y pedidos de los clientes de Mesa Dragón.</p>
 
             <p id="aviso-login" class="aviso-login" role="alert" hidden></p>
 
             <form id="loginForm">
                 <div class="input-group">
-                    <input aria-label="Cédula de identidad" type="text" id="ci" placeholder="Cédula de Identidad" required>
+                    <label for="ci">CI</label>
+                    <input type="text" id="ci" placeholder="Escribe tu CI…" autocomplete="username" required>
                 </div>
                 <div class="input-group">
-                    <input aria-label="Contraseña" type="password" id="password" placeholder="Contraseña" required>
-                </div>
-                
-                <div class="options">
-                    <a href="#" class="forgot-password"></a>
+                    <label for="password">Contraseña</label>
+                    <input type="password" id="password" placeholder="Escribe tu contraseña…" autocomplete="current-password" required>
                 </div>
 
                 <button type="submit" class="btn primary-btn">Iniciar sesión</button>
-
             </form>
         </div>
-        <div class="branding-section">
-            <img src="../assets/imagenes/MesaDragonLogoTransparente.png" alt="Mesa Dragón Logo" class="dragon-logo">
-        </div>
-    </div>
-    
+    </main>
+
     <script type="module" src="../js/login.js"></script>
 </body>
 </html>

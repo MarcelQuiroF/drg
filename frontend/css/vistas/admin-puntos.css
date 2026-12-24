@@ -1,53 +1,145 @@
+/* Dragomonedas del administrador (#164, rediseño #402) */
 [data-vista="admin-puntos"] .contenido-puntos {
     flex-direction: column;
     gap: 16px;
     min-width: 0;
+    padding: 8px 20px 32px;
+}
+
+[data-vista="admin-puntos"] section[aria-labelledby="puntos-titulo-configuracion"] {
+    padding: 20px;
+    background: var(--color-surface);
+    border-radius: var(--radio-tarjeta);
+}
+
+[data-vista="admin-puntos"] section h2 {
+    font-size: 1.1rem;
 }
 
 [data-vista="admin-puntos"] .acciones-puntos {
     display: flex;
+    justify-content: center;
     align-items: center;
     flex-wrap: wrap;
     gap: 8px;
     margin: 12px 0;
 }
 
+/* Clientes y Control son pestañas */
+[data-vista="admin-puntos"] nav[aria-label="Secciones de Dragomonedas"] {
+    justify-content: flex-start;
+    gap: 24px;
+    margin: 0;
+}
+
+[data-vista="admin-puntos"] [aria-pressed] {
+    min-height: 0;
+    padding: 6px 0;
+    border-bottom: 3px solid transparent;
+    border-radius: 0;
+    background: none;
+    color: var(--color-text-secondary);
+    font-weight: 400;
+}
+
+[data-vista="admin-puntos"] [aria-pressed="true"] {
+    border-bottom-color: var(--color-primario);
+    color: var(--color-text-primary);
+    font-weight: 700;
+}
+
 [data-vista="admin-puntos"] #puntos-configuracion fieldset {
     border: 0;
-    margin: 12px 0;
+    margin: 12px 0 0;
 }
 
 [data-vista="admin-puntos"] #puntos-configuracion label:has([role="switch"]) {
     flex-direction: row;
     align-items: center;
-    align-self: center;
+    gap: 10px;
+    color: var(--color-text-primary);
 }
 
-[data-vista="admin-puntos"] [aria-pressed="true"] {
-    border-color: var(--color-primario);
-    color: var(--color-primario);
-    font-weight: 600;
+/* Los dos interruptores van en su propia fila, arriba de los campos */
+[data-vista="admin-puntos"] #puntos-configuracion label:has([name="canje_modo_entrada"]) {
+    margin-right: 30%;
+}
+
+[data-vista="admin-puntos"] [role="switch"] {
+    appearance: none;
+    position: relative;
+    flex-shrink: 0;
+    width: 36px;
+    height: 20px;
+    border-radius: 999px;
+    background: var(--color-neutro);
+    cursor: pointer;
+    transition: var(--transicion-boton);
+}
+
+[data-vista="admin-puntos"] [role="switch"]::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--blanco);
+    transition: transform var(--duracion-boton) var(--curva-animacion);
+}
+
+[data-vista="admin-puntos"] [role="switch"]:checked {
+    background: var(--color-primario);
+}
+
+[data-vista="admin-puntos"] [role="switch"]:checked::after {
+    transform: translateX(16px);
+}
+
+/* El número abre el historial: se ve como texto de la tabla, subrayado para que se note que se pulsa */
+[data-vista="admin-puntos"] #puntos-filas-clientes button {
+    min-height: 0;
+    padding: 0;
+    background: none;
+    font-weight: 400;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+[data-vista="admin-puntos"] #puntos-filas-clientes td:nth-child(3) {
+    color: var(--color-aviso-texto);
+    font-weight: 700;
 }
 
 [data-vista="admin-puntos"] .dialogo-puntos {
     margin: auto;
     width: min(420px, calc(100% - 24px));
-    padding: 20px;
-    border: 1px solid var(--gris-17);
-    border-radius: 12px;
+    padding: 24px;
+    border: none;
+    border-radius: var(--radio-ventana);
+    background: var(--color-panel);
+    color: var(--color-text-primary);
+}
+
+[data-vista="admin-puntos"] .dialogo-puntos::backdrop {
+    background: var(--negro-a50);
 }
 
 [data-vista="admin-puntos"] .dialogo-puntos label {
     display: grid;
-    gap: 4px;
+    gap: 6px;
     margin: 12px 0;
 }
 
 [data-vista="admin-puntos"] .dialogo-puntos input,
 [data-vista="admin-puntos"] .dialogo-puntos textarea {
-    padding: 8px 10px;
-    border: 1px solid var(--gris-17);
-    border-radius: 8px;
+    padding: 10px 14px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radio-campo);
+    background: var(--color-campo);
+    color: var(--color-text-primary);
+    font: inherit;
 }
 
 [data-vista="admin-puntos"] .dialogo-puntos fieldset {

@@ -155,6 +155,7 @@ export async function abrirDialogoDescuento({ ordenId, alAplicar }) {
         mostrarError('');
         campos.disabled = aplicar.disabled = cerrar.disabled = true;
         let reabrir = true;
+        aplicar.setAttribute('aria-busy', 'true');
         try {
             const res = await authFetch(pedido.ruta, { method: 'POST', body: JSON.stringify(pedido.cuerpo) });
             const datos = await res.json().catch(() => ({}));
@@ -182,6 +183,7 @@ export async function abrirDialogoDescuento({ ordenId, alAplicar }) {
         } catch {
             mostrarError('Error de conexión con el servidor.');
         } finally {
+            aplicar.removeAttribute('aria-busy');
             campos.disabled = aplicar.disabled = !reabrir;
             cerrar.disabled = false;
         }

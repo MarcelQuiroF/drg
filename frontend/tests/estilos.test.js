@@ -65,6 +65,11 @@ test('el fondo de anular asistencia no se aplica a la papelera de reservas (#379
     }
 });
 
+test('la barra de estado de la caja no se ve mientras está oculta (#412)', () => {
+    const caja = hojas.find((h) => h.nombre === 'componentes/caja.css');
+    assert.match(caja.texto, /\.estado-caja\[hidden\]\s*\{\s*display:\s*none;/);
+});
+
 // Los valores de las declaraciones (lo que va después de "propiedad:"), sin las URL de los url(...)
 function valoresDe(texto) {
     const valores = [];
@@ -192,10 +197,69 @@ test('toda variable que se usa está definida (en variables.css o en la misma ho
     assert.deepEqual(sinDefinir, []);
 });
 
-test('la única fuente de texto es Poppins; las otras son la del ticket y la monoespaciada', () => {
+test('la única fuente de texto es Inter; las otras son la del ticket y la monoespaciada', () => {
     const vars = readFileSync(join(CSS, 'base/variables.css'), 'utf8');
     const familias = [...vars.matchAll(/--fuente-[a-z-]+\s*:\s*([^;]+);/g)].map((m) => m[1]);
     assert.equal(familias.length, 3);
-    assert.ok(familias.some((f) => f.includes('Poppins')));
-    for (const nombre of ['Roboto', 'Montserrat', 'Arial']) assert.ok(!vars.includes(nombre), `sobra ${nombre}`);
+    assert.ok(familias.some((f) => f.includes('Inter')));
+    for (const nombre of ['Poppins', 'Roboto', 'Montserrat', 'Arial'])
+        assert.ok(!vars.includes(nombre), `sobra ${nombre}`);
+});
+
+// Contraste WCAG 2.1 de la paleta (#398): si alguien cambia un color y el texto deja de leerse, esto falla.
+const luminancia = (hex) => {
+    const [r, g, b] = [1, 3, 5].map((i) => {
+        const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contraste = (a, b) => {
+    const [claro, oscuro] = [luminancia(a), luminancia(b)].sort((x, y) => y - x);
+    return (claro + 0.05) / (oscuro + 0.05);
+};
+const coloresDe = (texto) =>
+    Object.fromEntries([...texto.matchAll(/(--[a-z0-9-]+)\s*:\s*(#[0-9a-f]{6})\s*;/gi)].map((m) => [m[1], m[2]]));
+
+test('el texto de cada tema se lee sobre el fondo, los paneles, las tarjetas y los campos (AA 4.5:1)', () => {
+    const [claro, oscuro] = readFileSync(join(CSS, 'base/variables.css'), 'utf8').split(/body\.dark-mode\s*\{/);
+    const temas = { claro: coloresDe(claro), oscuro: { ...coloresDe(claro), ...coloresDe(oscuro) } };
+    const textos = ['--color-text-primary', '--color-text-secondary', '--color-texto-tenue'];
+    const fondos = ['--color-bg', '--color-panel', '--color-surface', '--color-campo'];
+    const estados = ['--color-aviso-texto', '--color-info-texto', '--color-exito-texto', '--color-error-texto'];
+    const flojos = [];
+    for (const [tema, c] of Object.entries(temas)) {
+        for (const texto of [...textos, ...estados]) {
+            for (const fondo of fondos) {
+                const valor = contraste(c[texto], c[fondo]);
+                if (valor < 4.5) flojos.push(`${tema}: ${texto} sobre ${fondo} = ${valor.toFixed(2)}`);
+            }
+        }
+        // Etiquetas, avisos y tarjetas de mesa de la app del personal (#405): cada estado sobre su fondo suave
+        for (const estado of ['aviso', 'info', 'exito', 'error']) {
+            const fondo = `--color-${estado}-suave`;
+            for (const texto of [`--color-${estado}-texto`, '--color-text-primary']) {
+                const valor = contraste(c[texto], c[fondo]);
+                if (!(valor >= 4.5)) flojos.push(`${tema}: ${texto} sobre ${fondo} = ${valor.toFixed(2)}`);
+            }
+        }
+        const elegido = contraste(c['--color-elegido-texto'], c['--color-elegido-suave']);
+        if (!(elegido >= 4.5)) flojos.push(`${tema}: opción elegida = ${elegido.toFixed(2)}`);
+        // "Todo listo" en cocina (#406) y los totales por producto
+        const listo = contraste(c['--color-bg'], c['--color-exito-texto']);
+        if (!(listo >= 4.5)) flojos.push(`${tema}: "Todo listo" = ${listo.toFixed(2)}`);
+        const total = contraste(c['--color-elegido-texto'], c['--color-surface']);
+        if (!(total >= 4.5)) flojos.push(`${tema}: totales = ${total.toFixed(2)}`);
+        const boton = contraste(c['--blanco'], c['--color-primario']);
+        if (boton < 4.5) flojos.push(`${tema}: blanco sobre el rojo = ${boton.toFixed(2)}`);
+    }
+    assert.deepEqual(flojos, []);
+});
+
+test('las animaciones se apagan si la persona pide menos movimiento (#398)', () => {
+    const texto = hojas.find((h) => h.nombre === 'componentes/accesibilidad.css').texto;
+    const bloque = texto.slice(texto.indexOf('prefers-reduced-motion: reduce'));
+    for (const regla of ['animation-duration', 'animation-iteration-count', 'transition-duration']) {
+        assert.match(bloque, new RegExp(`${regla}:[^;]+!important`));
+    }
 });
