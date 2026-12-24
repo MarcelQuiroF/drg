@@ -187,6 +187,8 @@ Las pruebas leen `ventana_bloqueo`, `ventana_llegada` y `minutos_tolerancia` de 
 | AR5 | Efectivo cobrado sin internet | ✅ | Entra en la cuenta después de subir el lote | #65 | ✔ |
 | AR6 | Un cobro o una anulación mientras se cierra (carrera) | ✅ | 6 rondas de un cobro y un cierre a la vez: si el día se cierra, el cobro está en la cuenta. Una anulación en medio del cierre espera y recibe 409 `DIA_CERRADO`: **sin el `FOR UPDATE` esta prueba falla** (comprobado) | #65 | ✔ |
 | AR7 | Migración del monto inicial (`migracionMontoInicial.test.js`) | ✅ | `down` y `up` conservan días, resúmenes y reaperturas; los días que ya existían quedan en `NULL`, no en 0 | #65 | ✔ |
+| CI1 | Lista de cierres anteriores (RF-22, RF-23, `cierres.test.js`) | ✅ | Días cerrados del más nuevo al más viejo, de a 20, con el resumen y el monto inicial tal como se guardaron (`null` en los anteriores al arqueo) y las reaperturas con su cierre anterior. El día abierto no sale. Una página inválida: 400 | #347 | ✔ |
+| CI2 | Quién ve los cierres | ✅ | CAJERO y MESERO: 403 | #347 | ✔ |
 
 ## Solo del navegador (pruebas manuales)
 

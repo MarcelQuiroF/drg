@@ -64,7 +64,7 @@ Las rutas no se protegen por **rol**, sino por **permiso** (ADR-008): cada ruta 
 | `asistencia.aprobar` | Confirmar o anular asistencias (con firma) | ✅ | ❌ ⚠ | ❌ | ❌ | ❌ |
 | `asistencia.quitar_descuento` | Quitar y restaurar el descuento de un atraso, una falta o un permiso | ❌ | ❌ | ❌ | ❌ | ❌ |
 | `empleados.gestionar` | Crear y editar empleados y horarios | ❌ | ❌ | ❌ | ❌ | ❌ |
-| `reportes.ver` | Ver el dashboard y el reporte mensual de asistencias | ❌ | ❌ | ❌ | ❌ | ❌ |
+| `reportes.ver` | Ver el dashboard, el reporte mensual de asistencias y los cierres de caja anteriores | ❌ | ❌ | ❌ | ❌ | ❌ |
 | `configuracion.editar` | Cambiar los tiempos de reserva y otros valores | ✅ | ✅ | ❌ | ❌ | ❌ |
 | `configuracion.cobro` | Cambiar cómo se cobran los juegos y el precio de la entrada, y ver el historial de la configuración | ❌ | ❌ | ❌ | ❌ | ❌ |
 | `configuracion.asistencias` | Cambiar cuánto descuentan los atrasos, las faltas y los permisos | ❌ | ❌ | ❌ | ❌ | ❌ |
@@ -276,6 +276,7 @@ Desde #36 no existe el módulo `/pagos` (`GET`, `POST /pagos` y `DELETE /pagos/:
 | Método | Ruta | Permiso | ADMIN | CAJERO | MESERO | COCINA | CAFETERIA | Notas |
 |--------|------|---------|:-----:|:------:|:------:|:------:|:---------:|-------|
 | GET | `/jornadas/actual` | `dia.abrir_cerrar` | ✅ | ✅ | ✅ | ❌ | ❌ | La pantalla principal pregunta si el día está abierto (#34) |
+| GET | `/jornadas/cierres` | `reportes.ver` | ✅ | ❌ | ❌ | ❌ | ❌ | RF-22, RF-23 (#347): historial de cierres con su arqueo, solo lectura |
 | GET | `/jornadas/estado` | `dia.ver` | ✅ | ✅ | ✅ | ✅ | ✅ | Solo `{ abierto }`, sin montos ni quién abrió: la usan la PWA del personal, la cocina y la cafetería (#200) |
 | POST | `/jornadas` | `dia.abrir_cerrar` | ✅ | ✅ | ✅ | ❌ | ❌ | RF-22, RN-16: además pide el CI y la contraseña de quien abre, que también tiene que tener el permiso (#34) |
 | POST | `/jornadas/actual/cerrar` | `dia.abrir_cerrar` | ✅ | ✅ | ✅ | ❌ | ❌ | Igual que abrir. Con órdenes abiertas responde 409 (⚠ decisión de Marcelo, confirmar con el dueño). Aceptar una diferencia en el arqueo no pide otro permiso (⚠ P-58, #65) |
@@ -372,3 +373,4 @@ Antes de #25 las rutas se protegían por rol con `authorize([...])` y algunas no
 | 0.13 | 23/12/2026 | #302 (ADR-016): `POST /sin-conexion/revision/reintentar` con `sin_conexion.resolver` (solo ADMIN, ⚠ P-53) |
 | 0.14 | 23/12/2026 | #331 (ADR-017): excepción por empleado de `asistencia.aprobar`, permiso `asistencia.quitar_descuento` (solo ADMIN), `POST /asistencias/confirmar` (reemplaza a `PUT /asistencias/:id/aprobar`) y `PUT /asistencias/:id/descuento` |
 | 0.15 | 23/12/2026 | #335: permiso `configuracion.asistencias` (solo ADMIN) con `GET` y `PUT /configuracion/asistencias`, que reemplazan a `GET /configuracion/descuentos-atraso`; `POST /asistencias` ya no pide las credenciales del empleado |
+| 0.16 | 23/12/2026 | #347: `GET /jornadas/cierres` con `reportes.ver` (solo ADMIN; se amplía su descripción) |
