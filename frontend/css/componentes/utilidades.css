@@ -77,19 +77,13 @@
     background-color: var(--color-exito);
 }
 
-.btn-primary.btn-azul-gris,
-.btn-primary.btn-azul {
+.btn-primary.btn-azul-gris {
     background-color: var(--color-neutro);
     color: var(--color-text-primary);
 }
 
 .btn-primary.btn-celeste {
     background-color: var(--color-exito);
-}
-
-.btn-redondo-completo {
-    width: 100%;
-    border-radius: 25px;
 }
 
 .icono-negro {

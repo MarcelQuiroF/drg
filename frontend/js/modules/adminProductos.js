@@ -224,6 +224,7 @@ const renderInventory = () => {
         if (item.type === 'producto') {
             const agotado = item.estado === false;
             boton.hidden = false;
+            boton.classList.toggle('agotado', agotado);
             boton.textContent = agotado ? 'Agotado · Reponer' : 'Marcar agotado';
             boton.onclick = async (evento) => {
                 evento.stopPropagation();
@@ -417,7 +418,7 @@ const openModal = (item = null) => {
     }
 
     const formTitle = document.getElementById('form-title');
-    if (formTitle) formTitle.textContent = item ? 'Editar Producto' : 'Nuevo Producto';
+    if (formTitle) formTitle.textContent = item ? 'Editar producto' : 'Nuevo producto';
 
     setVal('prod-nombre', item ? item.nombre : '');
     setVal('prod-descripcion', item?.descripcion ?? '');

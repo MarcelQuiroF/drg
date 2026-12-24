@@ -5,7 +5,7 @@
             <i class='fa-solid fa-magnifying-glass'></i>
             <input aria-label="Buscar piso o mesa" type="text" id="admin-search-input" placeholder="Buscar piso o mesa...">
         </div>
-        <button class="btn-add btn-secondary btn-pildora" id="btn-nuevo-piso">
+        <button class="btn-add btn-neutro" id="btn-nuevo-piso">
             <i class='fa-solid fa-plus'></i> Piso
         </button>
         <button class="btn-add" id="btn-nueva-mesa">
@@ -39,23 +39,23 @@
 <div id="piso-modal" class="custom-modal-hidden modal-piso">
     <div class="modal-content">
         <div class="modal-header">
-            <h2 id="form-piso-title">Nuevo Piso</h2>
+            <h2 id="form-piso-title">Nuevo piso</h2>
             <button type="button" id="close-piso-modal" class="close-btn boton-plano" aria-label="Cerrar">&times;</button>
         </div>
         
         <div class="modal-body-scroll">
             <div class="fields-section flex-1">
                 <div class="admin-form-group">
-                    <label for="piso-nombre">Nombre del Piso:</label>
+                    <label for="piso-nombre">Nombre del piso</label>
                     <input type="text" id="piso-nombre" placeholder="Ej: Planta Baja">
                 </div>
                 <div class="admin-form-row">
                     <div class="admin-form-group">
-                        <label for="piso-numero">Número de Piso (Nivel):</label>
+                        <label for="piso-numero">Número de piso (nivel)</label>
                         <input type="number" id="piso-numero" placeholder="Ej: 1">
                     </div>
                     <div class="admin-form-group">
-                        <label for="piso-activo">Estado:</label>
+                        <label for="piso-activo">Estado</label>
                         <select id="piso-activo">
                             <option value="true">Activo</option>
                             <option value="false">Inactivo</option>
@@ -68,7 +68,7 @@
 
         <div class="modal-footer">
             <button class="btn-secondary" id="btn-cancelar-piso">Cancelar</button>
-            <button class="btn-primary" id="btn-guardar-piso">Guardar Piso</button>
+            <button class="btn-primary" id="btn-guardar-piso">Guardar piso</button>
         </div>
     </div>
 </div>
@@ -76,24 +76,24 @@
 <div id="mesa-modal" class="custom-modal-hidden">
     <div class="modal-content">
         <div class="modal-header">
-            <h2 id="form-mesa-title">Nueva Mesa</h2>
+            <h2 id="form-mesa-title">Nueva mesa</h2>
             <button type="button" id="close-mesa-modal" class="close-btn boton-plano" aria-label="Cerrar">&times;</button>
         </div>
         
         <div class="modal-body-scroll">
             <div class="fields-section flex-1">
                 <div class="admin-form-group">
-                    <label for="mesa-nombre">Nombre/Identificador:</label>
+                    <label for="mesa-nombre">Nombre o identificador</label>
                     <input type="text" id="mesa-nombre" placeholder="Ej: Mesa Ventana 1">
                 </div>
                 
                 <div class="admin-form-row">
                     <div class="admin-form-group">
-                        <label for="mesa-numero">Número de Mesa:</label>
+                        <label for="mesa-numero">Número de mesa</label>
                         <input type="number" id="mesa-numero" placeholder="Ej: 5">
                     </div>
                     <div class="admin-form-group">
-                        <label for="mesa-piso-id">Pertenece al Piso:</label>
+                        <label for="mesa-piso-id">Pertenece al piso</label>
                         <select id="mesa-piso-id">
                             <option value="" disabled selected>Cargando pisos...</option>
                         </select>
@@ -102,17 +102,17 @@
 
                 <div class="admin-form-row">
                     <div class="admin-form-group">
-                        <label for="mesa-cap-min">Capacidad Mínima:</label>
+                        <label for="mesa-cap-min">Capacidad mínima</label>
                         <input type="number" id="mesa-cap-min" min="1" value="1">
                     </div>
                     <div class="admin-form-group">
-                        <label for="mesa-cap-max">Capacidad Máxima:</label>
+                        <label for="mesa-cap-max">Capacidad máxima</label>
                         <input type="number" id="mesa-cap-max" min="1" value="4">
                     </div>
                 </div>
 
                 <div class="admin-form-group mitad">
-                    <label for="mesa-activo">Estado Sistema:</label>
+                    <label for="mesa-activo">Estado en el sistema</label>
                     <select id="mesa-activo">
                         <option value="true">Activa</option>
                         <option value="false">Inactiva (Oculta)</option>
@@ -125,7 +125,7 @@
 
         <div class="modal-footer">
             <button class="btn-secondary" id="btn-cancelar-mesa">Cancelar</button>
-            <button class="btn-primary" id="btn-guardar-mesa">Guardar Mesa</button>
+            <button class="btn-primary" id="btn-guardar-mesa">Guardar mesa</button>
         </div>
     </div>
 </div>
@@ -149,13 +149,11 @@
 <template id="template-piso-card">
     <div class="contenedor-producto">
         <button type="button" class="btn-edit-float boton-plano" aria-label="Editar"><i class="fa-solid fa-pencil"></i></button>
-        <div class="espacio-icon-card">
-            <i class='fa-solid fa-building'></i>
-        </div>
+        <div class="espacio-icon-card" aria-hidden="true"></div>
         <div class="status-bar"></div>
         <div class="prod-info">
             <div class="prod-name"></div>
-            <div class="prod-cat prod-cat-destacado">PISO</div>
+            <div class="prod-cat">Piso</div>
             <div class="espacio-extra-text detalle-tarjeta"></div>
         </div>
         <div class="prod-footer">
@@ -167,13 +165,11 @@
 <template id="template-mesa-card">
     <div class="contenedor-producto">
         <button type="button" class="btn-edit-float boton-plano" aria-label="Editar"><i class="fa-solid fa-pencil"></i></button>
-        <div class="espacio-icon-card espacio-icon-card-mesa">
-            <img src="../assets/imagenes/imagenMesaBeige.png" class="espacio-icon-mesa">
-        </div>
+        <div class="espacio-icon-card" aria-hidden="true"></div>
         <div class="status-bar"></div>
         <div class="prod-info">
             <div class="prod-name"></div>
-            <div class="prod-cat prod-cat-destacado-texto"></div>
+            <div class="prod-cat"></div>
             <div class="espacio-extra-text detalle-tarjeta"></div>
         </div>
         <div class="prod-footer">

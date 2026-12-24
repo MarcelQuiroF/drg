@@ -6,7 +6,7 @@
             <input aria-label="Buscar por nombre o CI" type="text" id="admin-search-input" placeholder="Buscar por nombre o CI...">
         </div>
         <button class="btn-add" id="btn-nuevo-empleado">
-            <i class='fa-solid fa-plus'></i> Agregar Empleado
+            <i class='fa-solid fa-plus'></i> Agregar empleado
         </button>
     </div>
 </header>
@@ -22,7 +22,7 @@
         <div class="filter-group">
             <div class="select-wrapper-filter">
                 <select aria-label="Día de la semana" id="filter-dia-semana" class="dropdown-filter-btn">
-                    <option value="all">Filtrar por Día: Todos</option>
+                    <option value="all">Filtrar por día: Todos</option>
                     <option value="LUNES">Lunes</option>
                     <option value="MARTES">Martes</option>
                     <option value="MIERCOLES">Miércoles</option>
@@ -47,57 +47,43 @@
 <div id="employee-modal" class="custom-modal-hidden">
     <div class="modal-content">
         <div class="modal-header">
-            <h2 id="form-title">Nuevo Empleado</h2>
+            <h2 id="form-title">Nuevo empleado</h2>
             <button type="button" id="close-modal" class="close-btn boton-plano" aria-label="Cerrar">&times;</button>
         </div>
         
         <div class="modal-body-scroll">
             <div class="form-content-flex">
-                <div class="image-upload-section">
-                    <div class="avatar-placeholder">
-                        <i class='fa-solid fa-id-badge empleado-sin-foto'></i>
-                    </div>
-                    
-                    <button class="btn-upload mt-15" id="btn-abrir-horarios">
-                        <i class='fa-solid fa-calendar-days'></i> Asignar Horario
-                    </button>
-                    
-                    <div class="schedule-summary-title">Horarios:</div>
-                    <div id="employee-schedule-tags" class="tags-container">
-                        </div>
-                </div>
-
                 <div class="fields-section">
                     <div class="admin-form-group">
-                        <label for="emp-nombre">Nombre Completo:</label>
+                        <label for="emp-nombre">Nombre completo</label>
                         <input type="text" id="emp-nombre" placeholder="Ej: Juan Pérez">
                     </div>
 
                     <div class="admin-form-row">
                         <div class="admin-form-group">
-                            <label for="emp-ci">Cédula de Identidad (CI):</label>
+                            <label for="emp-ci">Cédula de identidad (CI)</label>
                             <input type="text" id="emp-ci" placeholder="Ej: 1234567">
                         </div>
                         <div class="admin-form-group">
-                            <label for="emp-telefono">Teléfono:</label>
+                            <label for="emp-telefono">Teléfono</label>
                             <input type="text" id="emp-telefono" placeholder="Ej: 71234567">
                         </div>
                     </div>
 
                     <div class="admin-form-group">
-                        <label for="emp-correo">Correo Electrónico (Opcional):</label>
+                        <label for="emp-correo">Correo electrónico (opcional)</label>
                         <input type="email" id="emp-correo" placeholder="ejemplo@drg.com">
                     </div>
 
                     <div class="admin-form-group">
-                        <label for="emp-contrasenia">Contraseña:</label>
+                        <label for="emp-contrasenia">Contraseña</label>
                         <input type="password" id="emp-contrasenia" placeholder="Al menos 8 caracteres" autocomplete="new-password">
                         <small id="pass-help-text" class="ayuda-clave" style="display: none;">Dejar en blanco para no modificar.</small>
                     </div>
 
                     <div class="admin-form-row">
                         <div class="admin-form-group">
-                            <label for="emp-rol">Rol del Empleado:</label>
+                            <label for="emp-rol">Rol del empleado</label>
                             <select id="emp-rol">
                                 <option value="MESERO">Mesero</option>
                                 <option value="CAJERO">Cajero</option>
@@ -107,7 +93,7 @@
                             </select>
                         </div>
                         <div class="admin-form-group">
-                            <label for="emp-activo">Estado Inicial:</label>
+                            <label for="emp-activo">Estado inicial</label>
                             <select id="emp-activo">
                                 <option value="true">Activo</option>
                                 <option value="false">Inactivo</option>
@@ -116,13 +102,20 @@
                     </div>
 
                     <div class="admin-form-group">
-                        <label for="emp-autoriza">Autoriza asistencias:</label>
+                        <label for="emp-autoriza">Autoriza asistencias</label>
                         <select id="emp-autoriza">
                             <option value="">Según su rol (cajero y administrador, sí)</option>
                             <option value="true">Sí</option>
                             <option value="false">No</option>
                         </select>
                         <small class="ayuda-clave">Confirma las llegadas con su CI y contraseña. El administrador siempre puede.</small>
+                    </div>
+
+                    <div class="horarios-empleado">
+                        <button class="btn-upload" id="btn-abrir-horarios">
+                            <i class='fa-solid fa-calendar-days'></i> Asignar horario
+                        </button>
+                        <div id="employee-schedule-tags" class="tags-container"></div>
                     </div>
 
                     <p id="form-error-msg" class="error-text-hidden texto-centrado mt-10"></p>
@@ -132,15 +125,15 @@
 
         <div class="modal-footer">
             <button class="btn-secondary" id="btn-cancelar">Cancelar</button>
-            <button class="btn-primary" id="btn-guardar">Guardar Empleado</button>
+            <button class="btn-primary" id="btn-guardar">Guardar empleado</button>
         </div>
     </div>
 </div>
 
-<div id="schedule-modal" class="custom-modal-hidden sub-modal ancho-450">
-    <div class="modal-content ancho-450">
-        <div class="modal-header modal-header-linea">
-            <h2>Planificar Horarios</h2>
+<div id="schedule-modal" class="custom-modal-hidden sub-modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2>Planificar horarios</h2>
             <button type="button" id="close-schedule-modal" class="close-btn boton-plano" aria-label="Cerrar">&times;</button>
         </div>
         
@@ -202,9 +195,9 @@
             </div>
         </div>
         
-        <div class="modal-footer modal-footer-linea">
-            <button class="btn-primary btn-redondo-completo" id="btn-guardar-horarios">
-                Confirmar Agenda
+        <div class="modal-footer">
+            <button class="btn-primary" id="btn-guardar-horarios">
+                Confirmar agenda
             </button>
         </div>
     </div>
@@ -234,7 +227,7 @@
         <div class="status-bar"></div>
         <div class="prod-info">
             <div class="prod-name"></div>
-            <div class="prod-cat prod-cat-destacado"></div>
+            <div class="prod-cat"></div>
             <div class="employee-ci-text detalle-tarjeta"></div>
         </div>
         <div class="prod-footer">
