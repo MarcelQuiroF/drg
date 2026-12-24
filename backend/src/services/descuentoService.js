@@ -209,4 +209,4 @@ async function listar(filtros = {}) {
     };
 }
 
-module.exports = { listar, descontadoPorDescuento, netoPorLinea };
+module.exports = { filtrosDelPedido, listar, descontadoPorDescuento, netoPorLinea };

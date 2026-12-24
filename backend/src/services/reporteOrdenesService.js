@@ -6,6 +6,11 @@ const { Orden, Mesa, Empleado, Cobro, ContenedorTransaccion } = require('../mode
 const { Op } = require('sequelize');
 const { fechaLocal, inicioDelDia, finDelDia } = require('../utils/fechas');
 const { aCentavos, aBs } = require('../utils/dinero');
+const { filtrosDelPedido } = require('./descuentoService');
+const { errorConEstado } = require('../utils/orderUtils');
+
+const mesa = () => ({ model: Mesa, attributes: ['id', 'nombre', 'numero'], paranoid: false });
+const pagos = () => ({ model: ContenedorTransaccion, as: 'pagos', attributes: ['id', 'tipo', 'cantidad'] });
 
 // paranoid: false, el historial sigue nombrando a quien ya no trabaja en el local
 const empleado = (as) => ({ model: Empleado, as, attributes: ['id', 'nombre'], paranoid: false });
@@ -35,25 +40,17 @@ function estadoDe(orden) {
  */
 async function ordenesDelDia({ fecha } = {}) {
     const dia = fecha || fechaLocal();
-    const inicio = inicioDelDia(dia);
-    if (Number.isNaN(inicio.getTime()) || fechaLocal(inicio) !== dia) {
-        const error = new Error(`Fecha inválida: "${dia}". Ese día no existe.`);
-        error.status = 400;
-        throw error;
-    }
+    const inicio = inicioValido(dia);
     const ordenes = await Orden.findAll({
         attributes: ['id', 'total', 'finalizado', 'cobrada_en', 'createdAt'],
         where: { createdAt: { [Op.between]: [inicio, finDelDia(dia)] } },
         include: [
-            { model: Mesa, attributes: ['id', 'nombre', 'numero'], paranoid: false },
+            mesa(),
             empleado('abridor'),
             {
                 model: Cobro,
                 attributes: ['id', 'fecha'],
-                include: [
-                    { model: ContenedorTransaccion, as: 'pagos', attributes: ['id', 'tipo', 'cantidad'] },
-                    empleado('registrador')
-                ]
+                include: [pagos(), empleado('registrador')]
             }
         ],
         order: [
@@ -80,4 +77,92 @@ async function ordenesDelDia({ fecha } = {}) {
     };
 }
 
-module.exports = { ordenesDelDia };
+function inicioValido(dia) {
+    const inicio = inicioDelDia(dia);
+    if (Number.isNaN(inicio.getTime()) || fechaLocal(inicio) !== dia) {
+        throw errorConEstado(400, `Fecha inválida: "${dia}". Ese día no existe.`);
+    }
+    return inicio;
+}
+
+async function empleadosDeOperaciones() {
+    const empleados = await Empleado.findAll({
+        attributes: ['id', 'nombre', 'deletedAt'],
+        paranoid: false,
+        order: [
+            ['nombre', 'ASC'],
+            ['id', 'ASC']
+        ]
+    });
+    return empleados.map((e) => ({ ...persona(e), baja: Boolean(e.deletedAt) }));
+}
+
+async function operacionesPorEmpleado({ empleado_id: id, desde, hasta }) {
+    if (typeof id !== 'string' || !/^\d+$/.test(id) || !Number.isSafeInteger(Number(id)) || Number(id) < 1)
+        throw errorConEstado(400, 'empleado_id debe ser un entero positivo.');
+    if (desde === undefined && hasta === undefined) {
+        desde = fechaLocal();
+        hasta = desde;
+    }
+    if (!desde || !hasta) throw errorConEstado(400, 'Indique desde y hasta.');
+    inicioValido(desde);
+    inicioValido(hasta);
+    const { empleado_id: empleadoId, createdAt: rango } = filtrosDelPedido({ empleado_id: id, desde, hasta });
+    if (!(await Empleado.findByPk(empleadoId, { attributes: ['id'], paranoid: false })))
+        throw errorConEstado(404, 'Empleado no encontrado.');
+
+    const abiertas = await Orden.findAll({
+        attributes: ['id', 'createdAt', 'finalizado', 'total'],
+        where: { abierta_por: empleadoId, createdAt: rango },
+        include: [mesa(), { model: Cobro, attributes: ['id'] }],
+        order: [
+            ['createdAt', 'DESC'],
+            ['id', 'DESC']
+        ]
+    });
+    // El INNER JOIN excluye también los cobros de órdenes borradas.
+    const registrados = await Cobro.findAll({
+        attributes: ['id', 'orden_id', 'fecha'],
+        where: { registrado_por: empleadoId, fecha: rango },
+        include: [{ model: Orden, required: true, attributes: ['id'], include: [mesa()] }, pagos()],
+        order: [
+            ['fecha', 'DESC'],
+            ['id', 'DESC'],
+            [{ model: ContenedorTransaccion, as: 'pagos' }, 'id', 'ASC']
+        ]
+    });
+    let efectivo = 0;
+    let qr = 0;
+    const cobros = registrados.map((c) => {
+        const cobro = cobroComoJSON(c);
+        for (const pago of cobro.pagos) {
+            if (pago.tipo.toUpperCase() === 'EFECTIVO') efectivo += aCentavos(pago.monto);
+            else qr += aCentavos(pago.monto);
+        }
+        const { id: cobroId, fecha, monto, pagos: lineas } = cobro;
+        return { id: cobroId, orden_id: c.orden_id, mesa: c.Orden.Mesa, fecha, monto, pagos: lineas };
+    });
+    return {
+        desde,
+        hasta,
+        empleado_id: empleadoId,
+        ordenes: abiertas.map((o) => ({
+            id: o.id,
+            mesa: o.Mesa,
+            abierta_en: o.createdAt,
+            estado: estadoDe(o),
+            total: Number(o.total)
+        })),
+        cobros,
+        totales: {
+            ordenes_abiertas: abiertas.length,
+            ordenes_cobradas: new Set(cobros.map((c) => c.orden_id)).size,
+            cobros: cobros.length,
+            efectivo: aBs(efectivo),
+            qr: aBs(qr),
+            total: aBs(efectivo + qr)
+        }
+    };
+}
+
+module.exports = { ordenesDelDia, empleadosDeOperaciones, operacionesPorEmpleado };

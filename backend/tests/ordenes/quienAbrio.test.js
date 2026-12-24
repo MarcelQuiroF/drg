@@ -3,9 +3,9 @@
 // Quién abrió y quién cobró cada orden (#46, RF-13). Casos QA1 y QA2 de casos.md. Lo abierto sin internet se prueba en
 // sinConexionLotes.test.js y sinConexionReintento.test.js.
 const { randomUUID } = require('crypto');
-const { comoRol, comoRolEnPedidos, cobrarEnEfectivo, USUARIOS } = require('../soporte/api');
+const { anonimo, comoRol, comoRolEnPedidos, cobrarEnEfectivo, USUARIOS } = require('../soporte/api');
 const { juego, mesaLibre, fecharOrden } = require('../soporte/datos');
-const { Empleado, Orden, sequelize } = require('../../src/models');
+const { Cobro, Empleado, Orden, sequelize } = require('../../src/models');
 
 let admin;
 let cajero;
@@ -172,6 +172,108 @@ describe('QA2 · GET /reportes/ordenes: las órdenes de un día', () => {
 
     test.each(['05/10/2026', '2026-02-31', '2026-13-01', 'ayer'])('fecha "%s": 400', async (fecha) => {
         await admin.get(`/reportes/ordenes?fecha=${encodeURIComponent(fecha)}`).expect(400);
+    });
+});
+
+describe('Operaciones por empleado (#47)', () => {
+    const ruta = '/reportes/operaciones';
+    const rango = { desde: '2026-09-01', hasta: '2026-09-02' };
+    test.each([ruta, ruta + '/empleados'])('solo ADMIN en %s', async (url) => {
+        await anonimo.get(url).expect(401);
+        await cajero.get(url).expect(403);
+        await mesero.get(url).expect(403);
+    });
+
+    test.each([
+        {},
+        ...['', '0', '-1', '2.5', 'abc'].map((empleado_id) => ({ empleado_id })),
+        { empleado_id: 1, desde: rango.desde },
+        { empleado_id: 1, hasta: rango.hasta },
+        { empleado_id: 1, ...rango, desde: '2026-02-30' },
+        { empleado_id: 1, ...rango, hasta: '2026-09-31' },
+        { empleado_id: 1, ...rango, hasta: '2026-08-31' }
+    ])('400 para %j', async (filtros) => {
+        await admin.get(ruta).query(filtros).expect(400);
+    });
+
+    test('empleado inexistente', async () => {
+        const { body } = await admin.get(ruta).query({ empleado_id: 2147483647 }).expect(404);
+        expect(body.message).toContain('Empleado');
+    });
+
+    test('conserva las aperturas de hoy de quien se dio de baja sin exponer datos privados', async () => {
+        const ex = await Empleado.create({
+            nombre: 'Prueba baja',
+            ci: '7654322LP',
+            contrasenia: 'clave-de-prueba',
+            rol: 'MESERO'
+        });
+        const orden = await abrir(mesero);
+        await Orden.update({ abierta_por: ex.id }, { where: { id: orden.id } });
+        await ex.destroy();
+        const lista = await admin.get(ruta + '/empleados').expect(200);
+        expect(lista.body).toContainEqual({ id: ex.id, nombre: ex.nombre, baja: true });
+        expect(lista.body).toContainEqual({ ...persona('ADMIN'), baja: false });
+        const { body } = await admin.get(ruta).query({ empleado_id: ex.id }).expect(200);
+        expect(body.ordenes).toMatchObject([{ id: orden.id, estado: 'ABIERTA' }]);
+    });
+
+    test('separa aperturas y cobros por empleado y día boliviano, incluidos parciales mixtos', async () => {
+        const propia = await conCatan(cajero);
+        const ajena = await conCatan(mesero);
+        const borrada = await conCatan(cajero);
+        const cobrar = async (orden, pagos) =>
+            (
+                await cajero
+                    .post('/ordenes/' + orden.id + '/cobros')
+                    .send({ pagos })
+                    .expect(201)
+            ).body.cobro;
+        const qr = [{ tipo: 'QR', monto: 1.2 }];
+        const anulado = await cobrar(propia, qr);
+        await cajero.delete('/ordenes/' + propia.id + '/cobros/' + anulado.id).expect(200);
+        await cobrar(borrada, qr);
+        await Orden.destroy({ where: { id: borrada.id } });
+        for (const o of [propia, borrada]) await fecharOrden(o.id, '2026-09-01T04:00:00Z');
+        const mixto = await cobrar(ajena, [
+            { tipo: 'EFECTIVO', monto: 2.35 },
+            { tipo: 'QR', monto: 0.1 }
+        ]);
+        const segundo = await cobrar(ajena, qr);
+        const fuera = await cobrar(ajena, qr);
+        await fecharOrden(ajena.id, '2026-09-01T03:59:59Z');
+        for (const [id, fecha] of [
+            [mixto.id, '2026-09-01T04:00:00Z'],
+            [segundo.id, '2026-09-03T03:59:59Z'],
+            [fuera.id, '2026-09-03T04:00:00Z']
+        ]) {
+            await Cobro.update({ fecha }, { where: { id } });
+        }
+        const { body } = await admin
+            .get(ruta)
+            .query({ ...rango, empleado_id: filas.CAJERO.id })
+            .expect(200);
+        expect(body.ordenes).toMatchObject([{ id: propia.id, total: 25, estado: 'ABIERTA' }]);
+        expect(body.cobros).toMatchObject([
+            { id: segundo.id, orden_id: ajena.id, monto: 1.2 },
+            {
+                id: mixto.id,
+                orden_id: ajena.id,
+                monto: 2.45,
+                pagos: [
+                    { tipo: 'EFECTIVO', monto: 2.35 },
+                    { tipo: 'QR', monto: 0.1 }
+                ]
+            }
+        ]);
+        expect(body.totales).toEqual({
+            ordenes_abiertas: 1,
+            ordenes_cobradas: 1,
+            cobros: 2,
+            efectivo: 2.35,
+            qr: 1.3,
+            total: 3.65
+        });
     });
 });
 

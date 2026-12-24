@@ -10,6 +10,9 @@ router.get('/asistencias', requierePermiso('reportes.ver'), reportesController.o
 // Órdenes de un día, con quién abrió y quién cobró cada una (#46, RF-13)
 router.get('/ordenes', requierePermiso('reportes.ver'), reportesController.obtenerOrdenes);
 
+router.get('/operaciones/empleados', requierePermiso('reportes.ver'), reportesController.obtenerEmpleados);
+router.get('/operaciones', requierePermiso('reportes.ver'), reportesController.obtenerOperaciones);
+
 router.get('/dashboard', requierePermiso('reportes.ver'), reportesController.obtenerDatosDashboard);
 
 module.exports = router;

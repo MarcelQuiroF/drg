@@ -1,0 +1,30 @@
+<header class="main-header">
+    <h1>Operaciones por empleado</h1>
+</header>
+<div class="contenido contenido-ordenes-dia operaciones">
+    <div class="filtros-descuentos">
+        <label>Empleado <select id="op-empleado" disabled><option value="">Elige un empleado</option></select></label>
+        <label>Desde <input type="date" id="op-desde"></label>
+        <label>Hasta <input type="date" id="op-hasta"></label>
+    </div>
+    <p id="op-estado" role="status">Cargando empleados…</p>
+    <div id="op-resultado" hidden>
+        <p class="resumen-descuentos" id="op-resumen"></p>
+        <p class="resumen-descuentos" id="op-montos"></p>
+        <h2>Órdenes que abrió</h2>
+        <div class="tabla-descuentos-contenedor">
+            <table class="tabla-descuentos" aria-label="Órdenes que abrió">
+                <thead><tr><th>Orden</th><th>Mesa</th><th>Apertura</th><th>Estado actual</th><th>Total</th></tr></thead>
+                <tbody id="op-ordenes"></tbody>
+            </table>
+        </div>
+        <h2>Cobros que registró</h2>
+        <p class="ayuda-cierres">Se incluyen pagos parciales y cobros de órdenes abiertas por otras personas o en días anteriores.</p>
+        <div class="tabla-descuentos-contenedor">
+            <table class="tabla-descuentos" aria-label="Cobros que registró">
+                <thead><tr><th>Cobro</th><th>Orden</th><th>Mesa</th><th>Fecha</th><th>Monto</th><th>Pagos</th></tr></thead>
+                <tbody id="op-cobros"></tbody>
+            </table>
+        </div>
+    </div>
+</div>

@@ -5,15 +5,19 @@ import { authFetch } from '../api.js';
 import { fechaLocalISO } from '../utils.js';
 import { quienYCuando } from './adminCierres.js';
 
-const ESTADOS = { ABIERTA: 'Abierta', PARCIAL: 'Pago parcial', COBRADA: 'Cobrada' };
+export const ESTADOS = { ABIERTA: 'Abierta', PARCIAL: 'Pago parcial', COBRADA: 'Cobrada' };
 const TIPOS = { EFECTIVO: 'efectivo', QR: 'QR' };
 const SIN_REGISTRO = { nombre: 'Sin registro' };
 
-const bs = (n) => `Bs ${Number(n).toFixed(2)}`;
+export const bs = (n) => `Bs ${Number(n).toFixed(2)}`;
 
 // "Beto · 21:40 · Bs 30.00 efectivo + Bs 5.00 QR"
+export function textoPagos(cobro) {
+    return cobro.pagos.map((p) => `${bs(p.monto)} ${TIPOS[p.tipo] ?? p.tipo}`).join(' + ');
+}
+
 function textoDelCobro(cobro, fecha) {
-    const pagos = cobro.pagos.map((p) => `${bs(p.monto)} ${TIPOS[p.tipo] ?? p.tipo}`).join(' + ');
+    const pagos = textoPagos(cobro);
     return `${quienYCuando(cobro.registrado_por ?? SIN_REGISTRO, cobro.fecha, fecha)} · ${pagos}`;
 }
 

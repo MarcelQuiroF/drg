@@ -28,3 +28,26 @@
 .contenido-ordenes-dia tbody td:nth-child(5) {
     white-space: nowrap;
 }
+
+/* Operaciones por empleado (#47) */
+.operaciones .filtros-descuentos label,
+.operaciones select {
+    min-width: 0;
+    max-width: 100%;
+}
+
+#op-resultado {
+    min-width: 0;
+    flex-shrink: 0;
+}
+
+#op-resultado h2 {
+    font-size: 1.15rem;
+    margin: 20px 0 8px;
+}
+
+@media (max-width: 600px) {
+    .contenido.contenido-ordenes-dia.operaciones {
+        padding: 16px;
+    }
+}

@@ -294,6 +294,8 @@ Desde #36 no existe el módulo `/pagos` (`GET`, `POST /pagos` y `DELETE /pagos/:
 |--------|------|---------|:-----:|:------:|:------:|:------:|:---------:|-------|
 | GET | `/reportes/asistencias` | `reportes.ver` | ✅ | ❌ | ❌ | ❌ | ❌ | RF-45 |
 | GET | `/reportes/dashboard` | `reportes.ver` | ✅ | ❌ | ❌ | ❌ | ❌ | RF-51 |
+| GET | `/reportes/operaciones/empleados` | `reportes.ver` | ✅ | ❌ | ❌ | ❌ | ❌ | RF-50 (#47): selector con empleados dados de baja |
+| GET | `/reportes/operaciones` | `reportes.ver` | ✅ | ❌ | ❌ | ❌ | ❌ | RF-50 (#47): aperturas y cobros por empleado |
 | GET | `/reportes/ordenes` | `reportes.ver` | ✅ | ❌ | ❌ | ❌ | ❌ | RF-13 (#46): órdenes de un día con quién abrió y quién cobró cada una, solo lectura |
 | GET | `/descuentos` | `descuentos.controlar` | ✅ | ❌ | ❌ | ❌ | ❌ | RF-49: control de los descuentos, que no tienen tope ni autorización (RN-06, #39) |
 | GET | `/configuracion` | solo sesión | ✅ | ✅ | ✅ | ✅ | ✅ | Reservas lee los tiempos. El panel del ADMIN usa el catálogo en Configuración (#232) para editar reservas y cobro, consultar el historial y enlazar a Dragomonedas |
