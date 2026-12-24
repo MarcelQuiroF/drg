@@ -5,7 +5,7 @@
 // Lo que se sabe de cada respaldo va en un .json al lado del archivo y no en una tabla: si se pierde la base,
 // esa información tiene que seguir ahí, y una tabla volvería al pasado al restaurar.
 const logger = require('../config/logger');
-const { detalleError } = require('../utils/detalleError');
+const { detalleError, errorDeRespaldo } = require('../utils/detalleError');
 const fs = require('fs');
 const path = require('path');
 const { Client } = require('pg');
@@ -211,7 +211,12 @@ async function crear(origen) {
     } catch (error) {
         if (error.status === 409) throw error;
         anotarError(configuracion.carpeta, origen, error);
-        throw new Error(`No se pudo hacer el respaldo. ${error.message}`, { cause: error });
+        // El detalle del programa va en la causa, sin su salida; aquí solo el aviso
+        const fallo = errorDeRespaldo(
+            `No se pudo hacer el respaldo. ${error.message}`,
+            'No se pudo hacer el respaldo.'
+        );
+        throw Object.assign(fallo, { cause: error });
     } finally {
         if (conCandado) await cliente.query('SELECT pg_advisory_unlock($1)', [CANDADO]).catch(() => {});
         await cliente.end().catch(() => {});

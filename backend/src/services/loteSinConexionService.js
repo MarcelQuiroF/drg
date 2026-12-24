@@ -33,6 +33,7 @@ const { firmanteDeSesion } = require('../utils/jwt');
 const { tienePermiso } = require('../config/permisos');
 const { errorClaveUsada } = require('../utils/idempotencia');
 const reloj = require('../utils/reloj');
+const { errorConEstado } = require('../utils/orderUtils');
 const { Conflicto, errorDeLote, leerOperacion, APLICAR, esObjeto } = require('./operacionesSinConexion');
 
 // Límites técnicos, no del negocio: la caja parte la cola en lotes de este tamaño
@@ -526,7 +527,7 @@ async function aplicarGrupo(grupo) {
             }
         }
     }
-    throw new Error('No se pudo aplicar una orden del lote: otra subida la está aplicando. Reintente.');
+    throw errorConEstado(500, 'No se pudo aplicar una orden del lote: otra subida la está aplicando. Reintente.');
 }
 
 // ---------------------------------------------------------------------------------------------

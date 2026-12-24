@@ -77,6 +77,12 @@ test('registra solo metadatos de PostgreSQL, también como causa de un 503', () 
     expect(JSON.stringify(logger.error.mock.calls)).not.toMatch(/Persona|12345678|76543210|parameters|detail/);
 });
 
+test('un 500 puesto a propósito conserva el mensaje en el registro, no en la respuesta', () => {
+    const aviso = 'Falta la clave de configuración en la base. Corra las migraciones.';
+    expect(responder(Object.assign(new Error(aviso), { status: 500 })).message).toBe('Error interno del servidor.');
+    expect(logger.error.mock.calls[0][0].error.mensaje).toBe(aviso);
+});
+
 test('no registra un 409 como error', () => {
     expect(responder(Object.assign(new Error('Conflicto'), { status: 409 })).message).toBe('Conflicto');
     expect(logger.error).not.toHaveBeenCalled();
