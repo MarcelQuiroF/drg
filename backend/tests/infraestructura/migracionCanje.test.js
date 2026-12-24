@@ -55,7 +55,6 @@ const canjear = (ordenId, telefono, puntos) =>
     cajero.post(`/ordenes/${ordenId}/canjes`).send({
         clave: randomUUID(),
         comentario: 'Canje de Dragomonedas',
-        monto: 1,
         telefono,
         puntos
     });
@@ -74,8 +73,10 @@ beforeAll(async () => {
     expect(
         (await cajero.post(`/ordenes/${orden.id}/descuento`).send({ porcentaje: 10, comentario: 'General' })).status
     ).toBe(200);
-    // El administrador prendió el interruptor
-    expect((await admin.put('/puntos/configuracion').send({ canje_modo_entrada: true })).status).toBe(200);
+    // El administrador prendió el interruptor (y 5 monedas valen 1 Bs, para canjear en una cuenta chica)
+    expect((await admin.put('/puntos/configuracion').send({ canje_modo_entrada: true, valor_bs: 0.2 })).status).toBe(
+        200
+    );
     antes = await operacionesYSaldos();
 });
 

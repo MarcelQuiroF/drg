@@ -27,6 +27,7 @@ beforeAll(async () => {
 // #249: también si se canjea en modo entrada (D12, apagado)
 const CONFIGURACION_INICIAL = {
     carga_masiva_cajero: false,
+    valor_bs: '20.00',
     max_por_numero: 100,
     max_numeros: 10,
     canje_modo_entrada: false
@@ -80,6 +81,13 @@ describe('Configuración de los puntos (solo el administrador)', () => {
             { otra_clave: 1 },
             { carga_masiva_cajero: 1 },
             { carga_masiva_cajero: 'true' },
+            { valor_bs: 0 },
+            { valor_bs: -1 },
+            { valor_bs: '20.005' },
+            { valor_bs: 'veinte' },
+            { valor_bs: null },
+            { valor_bs: 10000 },
+            { valor_bs: 15, max_por_numero: 0 },
             { max_por_numero: 0 },
             { max_por_numero: 1.5 },
             { max_por_numero: 1000001 },

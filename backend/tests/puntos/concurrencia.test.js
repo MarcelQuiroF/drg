@@ -42,13 +42,14 @@ const asignar = (api, cobroId, lineas, clave = randomUUID()) =>
 
 test('6 · asignaciones a la vez (cobros distintos) al mismo número nuevo: un solo cliente y la suma', async () => {
     const todos = await cobros(PEDIDOS);
+    const puntos = (i) => (i % 5) + 1; // hasta 5, el tope por número (#382)
     const respuestas = await Promise.all(
-        todos.map(({ cobro }, i) => asignar(cajas(PEDIDOS)[i], cobro.id, [{ telefono: '72000001', puntos: i + 1 }]))
+        todos.map(({ cobro }, i) => asignar(cajas(PEDIDOS)[i], cobro.id, [{ telefono: '72000001', puntos: puntos(i) }]))
     );
     expect(respuestas.map((r) => r.status)).toEqual(Array(PEDIDOS).fill(201));
     const clientes = await Cliente.findAll({ where: { telefono: '72000001' } });
     expect(clientes).toHaveLength(1);
-    expect(clientes[0].puntos).toBe((PEDIDOS * (PEDIDOS + 1)) / 2);
+    expect(clientes[0].puntos).toBe(todos.reduce((suma, _, i) => suma + puntos(i), 0));
 });
 
 test('6 · los mismos números nuevos en distinto orden, a la vez: todas terminan, sin deadlock', async () => {

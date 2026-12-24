@@ -46,11 +46,13 @@ test('la foto dice qué unidades ya se pagaron por ítems y qué descuento es un
     const orden_id = (await api.post('/ordenes').send({ mesa_id: mesa.id }).expect(201)).body.orden.id;
     await api.post('/ordenes-productos').send({ orden_id, producto_id: te.id, cantidad: 3 }).expect(201);
     await api.post('/ordenes-juegos').send({ orden_id, juego_id: juego.id, cantidad: 1 }).expect(201);
+    // Un canje de 20 monedas que descuenta 4 Bs (#382)
+    await (await comoRol('ADMIN')).put('/puntos/configuracion').send({ valor_bs: 0.2 }).expect(200);
     await Cliente.create({ nombre: 'Con monedas', telefono: '76543210', puntos: 100 });
     await api.post(`/ordenes/${orden_id}/descuento`).send({ monto: 1, comentario: 'Demora' }).expect(200);
     await api
         .post(`/ordenes/${orden_id}/canjes`)
-        .send({ clave: crypto.randomUUID(), telefono: '76543210', puntos: 20, monto: 4, comentario: 'Canje' })
+        .send({ clave: crypto.randomUUID(), telefono: '76543210', puntos: 20, comentario: 'Canje' })
         .expect(201);
     const { body: cuenta } = await api.get(`/ordenes/${orden_id}/cuenta`).expect(200);
     // Dos cobros por ítems, uno mixto: las unidades no se cuentan una vez por cada pago

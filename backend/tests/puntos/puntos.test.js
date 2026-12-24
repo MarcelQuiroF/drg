@@ -85,7 +85,7 @@ describe('Asignar Dragomonedas después de un cobro', () => {
     test('3 · la misma clave dos veces: una sola operación y la segunda responde repetida', async () => {
         const { cobro } = await cobroNuevo();
         const clave = randomUUID();
-        const lineas = [{ telefono: '71110005', puntos: 7 }];
+        const lineas = [{ telefono: '71110005', puntos: 5 }];
         const primera = await asignar(cajero, cobro.id, lineas, clave);
         const segunda = await asignar(cajero, cobro.id, lineas, clave);
         expect(primera.status).toBe(201);
@@ -94,7 +94,7 @@ describe('Asignar Dragomonedas después de un cobro', () => {
         expect(segunda.body.operacion.id).toBe(primera.body.operacion.id);
         expect(segunda.body.lineas).toEqual(primera.body.lineas);
         expect(await OperacionPuntos.count({ where: { clave } })).toBe(1);
-        expect(await saldoDe('71110005')).toBe(7);
+        expect(await saldoDe('71110005')).toBe(5);
     });
 
     test('3 · la misma clave con otras líneas (u otro empleado): 409 CLAVE_USADA y nada cambia', async () => {
@@ -184,11 +184,11 @@ describe('Asignar Dragomonedas después de un cobro', () => {
         }
     });
 
-    test('⚠ topes de prueba (P-24): más de 100 puntos a un número o más de 10 números: 400', async () => {
+    test('⚠ topes de prueba (P-24): más de 5 puntos a un número (#382) o más de 10 números: 400', async () => {
         const { cobro } = await cobroNuevo();
-        const muchos = await asignar(cajero, cobro.id, [{ telefono: '71110014', puntos: 101 }]);
+        const muchos = await asignar(cajero, cobro.id, [{ telefono: '71110014', puntos: 6 }]);
         expect(muchos.status).toBe(400);
-        expect(muchos.body.codigo).toBe('TOPE_DE_PUNTOS');
+        expect(muchos.body).toMatchObject({ codigo: 'TOPE_DE_PUNTOS', tope: 5 });
         const numeros = Array.from({ length: 11 }, (_, i) => ({
             telefono: `7120${String(i).padStart(4, '0')}`,
             puntos: 1
@@ -225,11 +225,11 @@ describe('Asignar Dragomonedas después de un cobro', () => {
 describe('Saldos', () => {
     test('POST /puntos/saldos: el saldo de cada número, y 0 con "nuevo" si todavía no es cliente', async () => {
         const { cobro } = await cobroNuevo();
-        await asignar(cajero, cobro.id, [{ telefono: '71120001', puntos: 6 }]);
+        await asignar(cajero, cobro.id, [{ telefono: '71120001', puntos: 5 }]);
         const res = await mesero.post('/puntos/saldos').send({ telefonos: ['+591 71120001', '71129999'] });
         expect(res.status).toBe(200);
         expect(res.body.saldos).toEqual([
-            { telefono: '71120001', puntos: 6, nuevo: false },
+            { telefono: '71120001', puntos: 5, nuevo: false },
             { telefono: '71129999', puntos: 0, nuevo: true }
         ]);
         // Consultar no crea clientes
@@ -267,11 +267,11 @@ describe('Anular un cobro revierte sus puntos (en la misma transacción)', () =>
     test('8 · si el cliente ya tiene menos, revierte solo lo que tiene y la anulación no falla', async () => {
         const { orden, cobro } = await cobroNuevo();
         await asignar(cajero, cobro.id, [
-            { telefono: '71130003', puntos: 10 },
+            { telefono: '71130003', puntos: 5 },
             { telefono: '71130004', puntos: 4 }
         ]);
-        // El admin le resta 7 al primero y los 4 al segundo
-        expect((await ajustar(admin, '71130003', -7)).status).toBe(201);
+        // El admin le resta 2 al primero y los 4 al segundo
+        expect((await ajustar(admin, '71130003', -2)).status).toBe(201);
         expect((await ajustar(admin, '71130004', -4)).status).toBe(201);
 
         const res = await cajero.delete(`/ordenes/${orden.id}/cobros/${cobro.id}`);
@@ -281,7 +281,7 @@ describe('Anular un cobro revierte sus puntos (en la misma transacción)', () =>
         expect(await saldoDe('71130004')).toBe(0);
         const reversion = await OperacionPuntos.findOne({ where: { tipo: 'REVERSION', cobro_id: cobro.id } });
         const lineas = await MovimientoPuntos.findAll({ where: { operacion_id: reversion.id } });
-        // La diferencia queda a la vista: -3 de 10, y 0 de 4
+        // La diferencia queda a la vista: -3 de 5, y 0 de 4
         expect(lineas.map((m) => m.puntos).sort((a, b) => a - b)).toEqual([-3, 0]);
     });
 
@@ -454,6 +454,6 @@ describe('Clientes y configuración', () => {
             plain: true
         });
         // Desde #230 la base guarda el valor como texto
-        expect(fila.valor).toBe('100');
+        expect(fila.valor).toBe('5');
     });
 });

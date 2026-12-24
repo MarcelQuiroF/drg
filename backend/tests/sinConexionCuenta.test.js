@@ -18,6 +18,8 @@ let juego;
 
 beforeAll(async () => {
     api = await comoRol('CAJERO');
+    // Cinco monedas descuentan 2.35 Bs: un monto con centavos, para que un redondeo distinto se note (#382)
+    await (await comoRol('ADMIN')).put('/puntos/configuracion').send({ valor_bs: 0.47 }).expect(200);
     sesion = await iniciarSesion('MESERO');
     const jornada = await Jornada.findOne({ where: { cerrada_en: null } });
     await jornada.update({ abierta_en: new Date(Date.now() - 180 * MINUTO) });
@@ -163,7 +165,7 @@ async function ordenAntesDelCorte(mesaId, { entero }, telefono) {
         .expect(200);
     await api
         .post(`/ordenes/${orden_id}/canjes`)
-        .send({ clave: randomUUID(), telefono, puntos: 5, monto: 2.35, comentario: 'Canje' })
+        .send({ clave: randomUUID(), telefono, puntos: 5, comentario: 'Canje' })
         .expect((res) => expect([201, 409]).toContain(res.status)); // en modo entrada no se canjea (P-45)
     const { body: porItems } = await api.get(`/ordenes/${orden_id}/cuenta?productos=${lineaCafe}:1`).expect(200);
     await api
