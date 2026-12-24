@@ -2423,6 +2423,15 @@ El día de trabajo (jornada) se abre, se cierra y se reabre en el servidor (#34,
 * **Respuesta Exitosa (200 OK):** solo `{ "abierto": true }` o `{ "abierto": false }`: sin montos, fechas ni quién abrió, a diferencia de `GET /jornadas/actual`, que es la pantalla del día de la caja.
 * Lleva `Cache-Control: no-cache, private`: la PWA la consulta seguido (cada 15 s con el día cerrado) y ningún intermediario guarda la respuesta. Con el `ETag` de Express, si no cambió responde 304.
 
+### Cierres Anteriores
+
+* **Ruta:** `GET /api/v1/jornadas/cierres?pagina=1` (#347)
+* **Permiso:** `reportes.ver` (solo ADMIN). Un cajero o un mesero recibe 403.
+* **Respuesta Exitosa (200 OK):** los días cerrados del más nuevo al más viejo, de a 20: `{ "pagina": 1, "por_pagina": 20, "total": 37, "cierres": [ { … } ] }`. Cada elemento tiene la forma de `jornada` en *Estado del Día*, con `abridor`, `cerrador` y `reaperturas`.
+* **Solo lectura:** devuelve lo guardado en cada cierre, sin recalcular. Un cierre anterior a #65 no tiene `resumen.caja` y su `monto_inicial` es `null` (no se anotó); uno anterior a #345 puede contar las cuentas de total 0 en `ordenes`.
+* Un día reabierto que sigue abierto no sale hasta que se vuelva a cerrar.
+* **Errores:** `400` si `pagina` no es un entero de 1 o más.
+
 ### Abrir el Día
 
 * **Ruta:** `POST /api/v1/jornadas`

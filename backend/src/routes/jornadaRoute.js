@@ -9,6 +9,8 @@ const { requierePermiso } = require('../middlewares/permisoMiddleware');
 router.use(authenticate);
 
 router.get('/actual', requierePermiso('dia.abrir_cerrar'), jornadaController.actual);
+// Historial de cierres (#347): montos de días anteriores, solo para quien ve los reportes
+router.get('/cierres', requierePermiso('reportes.ver'), jornadaController.cierres);
 // Solo { abierto }, para la PWA del personal, la cocina y la cafetería (#200)
 router.get('/estado', requierePermiso('dia.ver'), jornadaController.estado);
 router.post('/', requierePermiso('dia.abrir_cerrar'), jornadaController.abrir);
