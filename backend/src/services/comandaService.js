@@ -6,6 +6,7 @@ const { bloquearDiaAbierto } = require('../utils/jornada');
 const { normalizarComentario } = require('../utils/comentario');
 const { ZONAS_PRODUCTO, normalizarZona, zonasQueVe, zonasQuePrepara } = require('../config/zonasProducto');
 const { ESTADOS, PASO_DE_ENTREGA, esPasoDePreparacion, contadores } = require('../config/estadosComanda');
+const avisosService = require('./avisosService');
 
 const MAX_ENTERO = 2_147_483_647;
 
@@ -222,12 +223,15 @@ async function preparar(id, datos, rol) {
             'Ese cambio no se puede hacer: cocina y cafetería mueven entre PENDIENTE, PREPARANDO y LISTO, un paso a la vez o de PENDIENTE a LISTO.'
         );
     }
-    return await mover(idComanda, {
+    const comanda = await mover(idComanda, {
         desde: origen,
         hacia: destino,
         cantidad: leerCantidad(cantidad),
         zonas: zonasQuePrepara(rol)
     });
+    // Sin await y ya fuera de la transacción: avisar al celular del mesero no frena ni deshace el cambio (#386)
+    if (destino === 'LISTO') avisosService.avisarListo(comanda);
+    return comanda;
 }
 
 // Mesero, cajero y admin: de Listo a Entregado, o al revés con deshacer: true. De cualquier zona.

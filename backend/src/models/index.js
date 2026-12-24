@@ -165,6 +165,9 @@ db.Descuento.belongsTo(db.ContenedorProducto, { foreignKey: 'contenedor_producto
 db.Descuento.belongsTo(db.ContenedorJuego, { foreignKey: 'contenedor_juego_id' });
 db.Descuento.hasOne(db.OperacionPuntos, { as: 'canje', foreignKey: 'descuento_id', scope: { tipo: 'CANJE' } });
 
+// Celulares que reciben el aviso de "Listo" (#386)
+db.SuscripcionAviso.belongsTo(db.Empleado, { foreignKey: 'empleado_id' });
+
 // Modo sin internet (#288, ADR-016): cada subida de la cola y sus operaciones
 db.LoteSinConexion.hasMany(db.OperacionSinConexion, { as: 'operaciones', foreignKey: 'lote_id' });
 db.OperacionSinConexion.belongsTo(db.LoteSinConexion, { as: 'lote', foreignKey: 'lote_id' });
