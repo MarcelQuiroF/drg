@@ -30,6 +30,7 @@ const publicoRoute = require('./routes/publicoRoute');
 const saludRoute = require('./routes/saludRoute');
 const sinConexionRoute = require('./routes/sinConexionRoute');
 const respaldoRoute = require('./routes/respaldoRoute');
+const avisosRoute = require('./routes/avisosRoute');
 
 const app = express();
 
@@ -101,6 +102,7 @@ app.use(`${API_PREFIX}/configuracion`, configuracionRoutes);
 app.use(`${API_PREFIX}/importacion`, importacionRoute);
 app.use(`${API_PREFIX}/puntos`, puntosRoute);
 app.use(`${API_PREFIX}/respaldos`, respaldoRoute);
+app.use(`${API_PREFIX}/avisos`, avisosRoute);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

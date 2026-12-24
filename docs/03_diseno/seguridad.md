@@ -87,6 +87,17 @@ Responde "¿quién entró, qué falló, desde cuándo y desde dónde?". Una lín
 
 *Por qué archivos y no una tabla:* los respaldos de la base se guardan meses (sección 6), así que en ellos el registro duraría mucho más que la semana que pidió el dueño. *Por qué lo borra el sistema y no `pm2-logrotate`:* ese cuenta archivos, no días, y depende de que alguien lo configure en cada servidor. Código: `backend/src/utils/registroDeAccesos.js`; cómo leerlo, en la [guía de despliegue](../04_implementacion/despliegue-nube.md#13-mantenimiento-y-si-algo-falla).
 
+## 2.3 Avisos en el celular (#386, ADR-019)
+
+| Riesgo | Qué se hace |
+|--------|-------------|
+| Que siga avisando a quien ya no trabaja o perdió el celular | La suscripción está atada a la sesión: salir, desactivar al empleado, cambiar su contraseña o que la sesión venza cortan los avisos (sección 2.1). El rol se mira en cada envío |
+| Que el servidor le escriba a una dirección interna (SSRF) | La dirección la manda el celular: solo se acepta `https`, sin puerto, de los servicios de Google, Apple, Mozilla y Microsoft (`backend/src/utils/notificacionPush.js`) |
+| Que se lea en una pantalla bloqueada o en el camino | Lleva la mesa, el plato y la cantidad, sin clientes, comentarios ni precios, y viaja cifrado hasta el celular |
+| Que alguien envíe avisos a nombre del sistema | Hace falta la clave privada, que solo está en el `.env`. La API no devuelve las suscripciones y la consola no las escribe |
+
+**Lo que no cubre:** si "Salir" se pulsa sin conexión, la app borra la suscripción del celular, pero la sesión vale en el servidor hasta que vence, como en la sección 2.1.
+
 ## 3. Consulta pública del saldo de Dragomonedas (#170)
 
 Es la única ruta sin sesión que lee datos de clientes (`/api/v1/publico/puntos`).

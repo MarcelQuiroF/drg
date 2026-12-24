@@ -3,6 +3,7 @@
 const path = require('path');
 const { leerOrigenesPermitidos, leerOrigenesLanding } = require('./cors');
 const { leerConfiguracion: leerRespaldos } = require('./respaldos');
+const { leerClaves: leerClavesDeAvisos } = require('./avisos');
 
 // Carga backend/.env sin importar desde qué carpeta se ejecute el proceso
 // (npm start, sequelize-cli o un script suelto). Las variables que ya
@@ -54,6 +55,8 @@ function validarEntorno() {
     leerOrigenesLanding();
     // Y con los respaldos (#75): fallarían recién de madrugada
     leerRespaldos();
+    // Y con las claves de los avisos (#386): con una mal copiada ningún aviso llegaría, sin ningún error a la vista
+    leerClavesDeAvisos();
 
     if (process.env.DATABASE_URL2) {
         console.warn('Aviso: DATABASE_URL2 ya no se usa. La aplicación se conecta con DATABASE_URL.');

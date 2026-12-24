@@ -2075,6 +2075,28 @@ Estado de preparación de los productos en las zonas de despacho (`COCINA` y `CA
 
 `POST /api/v1/comandas/:id/avanzar` **se quitó** en #204 (rompe compatibilidad; ninguna pantalla lo usaba): lo reemplazan `preparar` y `entregar`, que dicen desde dónde mueven.
 
+### Aviso de "Listo" en el celular (`/api/v1/avisos`, #386, ADR-019)
+
+Cuando `preparar` deja unidades en `LISTO`, el servidor envía una notificación a los celulares suscritos, con la app minimizada o la pantalla bloqueada. Se envía **después** de confirmar el cambio y sin esperarla: si falla, la respuesta de `preparar` es la misma.
+
+**Quién la recibe:** los empleados activos con `ordenes.ver`, `ordenes.tomar`, `comandas.ver` y `comandas.entregar` (los que ven las mesas en la PWA), de cualquier mesa, mientras siga abierta la sesión con la que se suscribieron. ⚠ Avisar solo a quien tomó el pedido: pendiente de definir con el dueño. **Qué dice:** la mesa, el plato y cuántas unidades hay listas, sin clientes, comentarios ni precios.
+
+* **Ruta:** `GET /api/v1/avisos/clave`
+* **Acceso:** permiso `comandas.entregar` (ADMIN, CAJERO y MESERO). Está en el alcance `pedidos`.
+* **Respuesta Exitosa (200 OK):** `{ "clave": "BPx…" }`, la clave pública del servidor (VAPID) para `pushManager.subscribe`. `{ "clave": null }` si los avisos no están configurados: la app no los ofrece.
+
+* **Ruta:** `POST /api/v1/avisos/suscripciones`
+* **Acceso:** permiso `comandas.entregar`, solo con la sesión de la PWA.
+* **Cuerpo:** lo que da `PushSubscription.toJSON()` en el navegador: `{ "endpoint": "https://…", "keys": { "p256dh": "…", "auth": "…" } }`.
+* **Respuesta Exitosa (200 OK):** `{ "message": "Este celular va a recibir los avisos." }`. Repetirlo no crea otra suscripción. Si el mismo celular entra con otro empleado, pasa a ser suyo. Se guardan los últimos 5 celulares de cada empleado.
+* **No hay ruta para darse de baja:** `POST /auth/logout`, desactivar al empleado y cambiar su contraseña cierran la sesión y con ella los avisos. También se cortan cuando la sesión vence.
+
+| Código | Cuándo | `codigo` |
+|--------|--------|----------|
+| 400 | Falta un dato, una clave no mide lo que debe o la dirección no es de un servicio de notificaciones conocido (Google, Apple, Mozilla o Microsoft) | `SUSCRIPCION_INVALIDA` |
+| 403 | Se pidió con la sesión de la web de la caja | `SOLO_EN_PEDIDOS` |
+| 409 | El servidor no tiene las claves (`AVISOS_*` en el `.env`) | `AVISOS_APAGADOS` |
+
 
 ## 12. Módulo de Juegos en Órdenes (`/api/v1/ordenes-juegos`)
 

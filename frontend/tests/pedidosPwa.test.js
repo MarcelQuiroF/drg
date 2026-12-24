@@ -293,7 +293,7 @@ test('el worker actualiza la cáscara desde la red, la recupera sin conexión y 
         .map(([, url]) => url)
         .concat(
             manifest.icons.map(({ src }) => src),
-            ['api.js', 'consulta.js', 'logica.js', 'sonidoListos.js', '/js/reservaMesa.js']
+            ['api.js', 'consulta.js', 'logica.js', 'sonidoListos.js', 'avisos.js', '/js/reservaMesa.js']
         )) {
         assert.ok(recursos.has(new URL(ruta, alcance).href), ruta);
     }

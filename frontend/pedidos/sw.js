@@ -7,6 +7,7 @@ const cascara = [
     'estilos.css',
     'pedidos.js',
     'sonidoListos.js',
+    'avisos.js',
     'api.js',
     'consulta.js',
     'logica.js',
@@ -55,6 +56,45 @@ self.addEventListener('activate', (evento) => {
 
 self.addEventListener('message', (evento) => {
     if (evento.data === 'ACTUALIZAR') evento.waitUntil(self.skipWaiting());
+    // La app lo pregunta antes de suscribirse: una versión anterior de este archivo no sabe mostrar avisos (#386)
+    if (evento.data === 'AVISOS') evento.ports[0].postMessage('AVISOS');
+});
+
+// Aviso de "Listo" con la app minimizada o el celular bloqueado (RF-65, #386, ADR-019).
+async function mostrarAviso(evento) {
+    let datos;
+    try {
+        datos = evento.data.json();
+    } catch {
+        // Sin datos legibles se muestra igual, con el texto de abajo.
+    }
+    const ventanas = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const aLaVista = ventanas.some(
+        ({ url, visibilityState }) => visibilityState === 'visible' && url.startsWith(alcance.href)
+    );
+    // Se muestra SIEMPRE: iPhone quita el permiso a la app que recibe un aviso y no lo muestra. Con la app a la vista va
+    // en silencio, porque ella ya suena y vibra.
+    await self.registration.showNotification(datos?.titulo || 'Pedidos · Mesa Dragón', {
+        body: datos?.texto || 'Hay un pedido listo.',
+        icon: new URL('/puntos/img/icono-192.png', alcance).href,
+        lang: 'es-BO',
+        silent: aLaVista,
+        ...(datos?.tag ? { tag: datos.tag, renotify: !aLaVista } : {}),
+        ...(aLaVista ? {} : { vibrate: [200, 100, 200] })
+    });
+}
+
+async function abrirPedidos() {
+    const ventanas = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const abierta = ventanas.find(({ url }) => url.startsWith(alcance.href));
+    return abierta ? abierta.focus() : self.clients.openWindow(alcance.href);
+}
+
+self.addEventListener('push', (evento) => evento.waitUntil(mostrarAviso(evento)));
+
+self.addEventListener('notificationclick', (evento) => {
+    evento.notification.close();
+    evento.waitUntil(abrirPedidos());
 });
 
 async function obtenerRecurso(request, recurso) {

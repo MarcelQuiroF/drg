@@ -1,5 +1,6 @@
 import { escaparHTML, horaLocal } from '../js/utils.js';
 import { guardarToken, leerToken, pedirApi } from './api.js';
+import { crearAvisos, TEXTOS } from './avisos.js';
 import { crearConsulta } from './consulta.js';
 import {
     accionesDe,
@@ -31,6 +32,14 @@ const meseroRaiz = document.getElementById('mesero');
 const avisoListos = document.getElementById('avisoListos');
 const mostrarAvisoListos = crearAviso((mensaje) => (avisoListos.textContent = mensaje));
 const sonidoListos = crearSonidoListos();
+const avisosCelular = document.getElementById('avisosCelular');
+const avisosTexto = document.getElementById('avisosTexto');
+const avisosActivar = document.getElementById('avisosActivar');
+// Avisos de "Listo" con la app minimizada (#386)
+const avisos = crearAvisos({
+    pedir: (ruta, datos) => pedirApi(ruta, { token: sesion?.token, datos }),
+    alCambiar: () => mostrar()
+});
 for (const gesto of ['pointerdown', 'keydown', 'touchend']) {
     document.addEventListener(gesto, sonidoListos.habilitar, { capture: true, passive: true });
 }
@@ -58,6 +67,8 @@ const mesero = crearMesero({
         mostrarAvisoListos(mensaje, 10_000);
         sonidoListos.sonar();
         navigator.vibrate?.([200, 100, 200]);
+        // Ya se ve en la app: sobra en la bandeja del celular
+        avisos.limpiar();
     },
     manejarError: (error, actual) => manejarError(error, actual),
     pedirApi
@@ -132,11 +143,17 @@ function mostrar() {
     meseroRaiz.hidden = !sesion?.abierto || !enMesas;
     if (!sesion) {
         estado.textContent = '';
+        avisosCelular.hidden = true;
         tarjetas.replaceChildren();
         tarjetasAnterioresHTML = undefined;
         meseroRaiz.replaceChildren();
         return;
     }
+    // Solo en la lista de mesas: en la orden y en el pedido le quitaría lugar a lo que se está haciendo
+    const textoAvisos = sesion.abierto && enMesas && sesion.mesero.pantalla === 'mesas' && TEXTOS[avisos.estado()];
+    avisosCelular.hidden = !textoAvisos;
+    avisosTexto.textContent = textoAvisos || '';
+    avisosActivar.hidden = avisos.estado() !== 'ofrecer';
     const sinPantalla = sesion.abierto && sesion.zonas?.length === 0;
     let mensaje = '';
     if (cerrado) {
@@ -181,7 +198,10 @@ function cerrarSesion(motivo = '') {
     consulta.pausar();
     guardarToken(null);
     // Con "Cerrar sesión" el carrito de la mesa no pasa al siguiente empleado del celular.
-    if (!motivo) mesero.cerrarSesion();
+    if (!motivo) {
+        mesero.cerrarSesion();
+        avisos.olvidar();
+    }
     sesion = null;
     mostrarAviso(motivo);
     mostrar();
@@ -212,6 +232,8 @@ async function consultar(signal) {
             }
             actual.zonas = [...(esMesero(permisos) ? ['MESAS'] : []), ...pantallas(permisos, empleado.rol)];
             if (actual.zonas.length === 1) actual.zona = actual.zonas[0];
+            // Sin await: la pantalla de mesas no espera a los avisos
+            if (actual.zonas.includes('MESAS')) avisos.preparar();
         }
         let abierto = actual.abierto;
         if (!abierto || !actual.zona) {
@@ -282,6 +304,12 @@ salir.addEventListener('click', () => {
     cerrarSesion();
 });
 reintentar.addEventListener('click', () => reanudarConsulta());
+avisosActivar.addEventListener('click', async () => {
+    avisosActivar.disabled = true;
+    const resultado = await avisos.activar();
+    avisosActivar.disabled = false;
+    if (resultado) mostrarAviso(resultado, 8000);
+});
 zonas.addEventListener('click', (evento) => {
     const zona = evento.target.closest('button')?.dataset.zona;
     if (!sesion?.abierto || !sesion.zonas.includes(zona) || sesion.zona === zona) return;
@@ -348,6 +376,7 @@ document.addEventListener('visibilitychange', () => {
     if (document.hidden) consulta.pausar();
     else {
         sonidoListos.reanudar();
+        avisos.limpiar();
         reanudarConsulta();
     }
 });
