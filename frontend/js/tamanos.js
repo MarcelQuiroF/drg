@@ -25,6 +25,10 @@ export const colorDeTexto = (color) => {
 
 export const textoPrecio = (precio) => `Bs ${Number(precio ?? 0).toFixed(2)}`;
 
+// Precio en la carta de la caja. Sin tamaño, un juego no tiene precio ni se puede prestar (#414).
+export const textoPrecioCarta = (item, esJuego) =>
+    esJuego && item.precio == null ? 'Sin tamaño' : `Bs ${item.precio}`;
+
 // "Mediano · Bs 15.00": opción del selector del formulario de juego
 export const textoOpcionTamano = (tamano) => `${tamano.nombre} · ${textoPrecio(tamano.precio)}`;
 

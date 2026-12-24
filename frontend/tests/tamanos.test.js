@@ -1,7 +1,7 @@
 // Etiqueta de color del tamaño de un juego (#37): validación del color, contraste del texto y textos.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { colorSeguro, colorDeTexto, textoOpcionTamano, textoPrecio } from '../js/tamanos.js';
+import { colorSeguro, colorDeTexto, textoOpcionTamano, textoPrecio, textoPrecioCarta } from '../js/tamanos.js';
 
 test('colorSeguro acepta solo #RRGGBB y lo devuelve en mayúsculas', () => {
     assert.equal(colorSeguro('#1e88e5'), '#1E88E5');
@@ -37,4 +37,10 @@ test('textos de la opción del selector y del precio', () => {
     assert.equal(textoOpcionTamano({ nombre: 'Mediano', precio: '15.00' }), 'Mediano · Bs 15.00');
     assert.equal(textoOpcionTamano({ nombre: 'Chico', precio: 7.5 }), 'Chico · Bs 7.50');
     assert.equal(textoPrecio(null), 'Bs 0.00');
+});
+
+test('en la carta de la caja, un juego sin tamaño dice "Sin tamaño" y no "Bs null" (#414)', () => {
+    assert.equal(textoPrecioCarta({ precio: null }, true), 'Sin tamaño');
+    assert.equal(textoPrecioCarta({ precio: '15.00' }, true), 'Bs 15.00');
+    assert.equal(textoPrecioCarta({ precio: '35.00' }, false), 'Bs 35.00');
 });
