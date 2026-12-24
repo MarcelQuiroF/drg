@@ -1,6 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calcularRango } from '../js/modules/adminDashboard.js';
+import { calcularRango, textoMesas, listaAtrasosHTML } from '../js/modules/adminDashboard.js';
+
+test('el panel muestra la ocupación y los descuentos por empleado con nombres seguros', () => {
+    assert.equal(textoMesas({ ocupadas: 2, total: 7 }), '2 de 7');
+    assert.match(listaAtrasosHTML([]), /Sin atrasos/);
+    const html = listaAtrasosHTML([
+        { nombre: '<Ana>', cantidad: 3, porcentaje_acumulado: 10, monto_acumulado: 0.3, quitados: 1 }
+    ]);
+    for (const texto of ['&lt;Ana&gt;', '3 atrasos', '10%', 'Bs 0.30', '1 quitado']) assert.ok(html.includes(texto));
+});
 
 for (const [modo, hoy, inicio, fin] of [
     ['hoy', '2026-01-01', '2026-01-01', '2026-01-01'],

@@ -4,7 +4,8 @@ const { fechaLocal, inicioDelDia, finDelDia, diasDelRango } = require('../utils/
 const { Op } = require('sequelize');
 // Misma consulta que el resumen del cierre del día (#34)
 const { ordenesCobradas } = require('../services/cobrosService');
-const { reporteMensual } = require('../services/reporteAsistenciasService');
+const { reporteMensual, atrasosDelRango } = require('../services/reporteAsistenciasService');
+const { ocupacionActual } = require('../services/reporteMesasService');
 const { ordenesDelDia, empleadosDeOperaciones, operacionesPorEmpleado } = require('../services/reporteOrdenesService');
 const { netoPorLinea } = require('../services/descuentoService');
 
@@ -54,7 +55,9 @@ async function obtenerDatosDashboard(req, res, next) {
         const contadas = cobradas.filter((c) => c.suma_orden);
         const deLasCobradas = { orden_id: { [Op.in]: ids } };
 
-        const [transacciones, productosVendidos, juegosPrestados, reservas] = await Promise.all([
+        const [mesas, atrasos, transacciones, productosVendidos, juegosPrestados, reservas] = await Promise.all([
+            ocupacionActual(),
+            atrasosDelRango(rango),
             ContenedorTransaccion.findAll({ attributes: ['orden_id', 'cantidad', 'tipo'], where: deLasCobradas }),
             ContenedorProducto.findAll({
                 attributes: ['id', 'orden_id', 'cantidad', 'precio_unitario'],
@@ -150,6 +153,8 @@ async function obtenerDatosDashboard(req, res, next) {
         else if (etiquetas.length > 0) dias = diasDelRango(etiquetas[0], etiquetas[etiquetas.length - 1]);
 
         res.status(httpCodes.OK.code).json({
+            mesas,
+            atrasos,
             totales: {
                 ingresos: redondear(totalIngresos),
                 efectivo: redondear(totalEfectivo),
