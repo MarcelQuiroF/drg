@@ -237,13 +237,13 @@ test('el texto de cada tema se lee sobre el fondo, los paneles, las tarjetas y l
         }
         // Etiquetas, avisos y tarjetas de mesa de la app del personal (#405): cada estado sobre su fondo suave
         for (const estado of ['aviso', 'info', 'exito', 'error']) {
-            const fondo = `--color-${estado}-tinte`;
+            const fondo = `--color-${estado}-suave`;
             for (const texto of [`--color-${estado}-texto`, '--color-text-primary']) {
                 const valor = contraste(c[texto], c[fondo]);
                 if (!(valor >= 4.5)) flojos.push(`${tema}: ${texto} sobre ${fondo} = ${valor.toFixed(2)}`);
             }
         }
-        const elegido = contraste(c['--color-elegido-texto'], c['--color-elegido-tinte']);
+        const elegido = contraste(c['--color-elegido-texto'], c['--color-elegido-suave']);
         if (!(elegido >= 4.5)) flojos.push(`${tema}: opción elegida = ${elegido.toFixed(2)}`);
         const boton = contraste(c['--blanco'], c['--color-primario']);
         if (boton < 4.5) flojos.push(`${tema}: blanco sobre el rojo = ${boton.toFixed(2)}`);

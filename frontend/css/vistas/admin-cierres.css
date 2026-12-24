@@ -7,7 +7,7 @@
 }
 
 .ayuda-cierres {
-    color: var(--text-grey);
+    color: var(--color-text-secondary);
 }
 
 .paginas-cierres {
@@ -18,7 +18,7 @@
 }
 
 .reapertura-cierre td {
-    background: var(--gris-24);
+    background: var(--color-panel);
     font-size: 0.85rem;
 }
 

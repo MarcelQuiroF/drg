@@ -6,8 +6,8 @@
 .reporte-asistencias article,
 #ventana-neto {
     padding: 20px;
-    background: var(--blanco);
-    border: 1px solid var(--gris-17);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
     border-radius: 12px;
 }
 
@@ -41,7 +41,7 @@
 .reporte-asistencias input:not([type='checkbox']) {
     padding: 10px;
     border-radius: 8px;
-    border: 1px solid var(--gris-17);
+    border: 1px solid var(--color-border);
     max-width: 100%;
 }
 

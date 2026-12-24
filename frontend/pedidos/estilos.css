@@ -160,7 +160,7 @@ body[data-vista="pedidos"] .pedidosDialogo select {
 
 .pedidosAviso {
     border-left-color: var(--color-exito-texto) !important;
-    background: var(--color-exito-tinte) !important;
+    background: var(--color-exito-suave) !important;
     color: var(--color-exito-texto);
     font-weight: 600;
 }
@@ -268,14 +268,14 @@ body[data-vista="pedidos"] .pedidosDialogo select {
 .meseroNota {
     padding: 0.85rem 1rem;
     border-radius: var(--radio-tarjeta);
-    background: var(--color-info-tinte);
+    background: var(--color-info-suave);
     color: var(--color-info-texto);
     font-size: 0.875rem;
     font-weight: 600;
 }
 
 .meseroNota[data-tipo="aviso"] {
-    background: var(--color-aviso-tinte);
+    background: var(--color-aviso-suave);
     color: var(--color-aviso-texto);
 }
 
@@ -284,7 +284,7 @@ body[data-vista="pedidos"] .pedidosDialogo select {
     padding: 0 1rem;
     border: none;
     border-radius: var(--radio-boton);
-    background: var(--color-error-tinte);
+    background: var(--color-error-suave);
     color: var(--color-error-texto);
     font-weight: 600;
     cursor: pointer;
@@ -394,7 +394,7 @@ body[data-vista="pedidos"] .pedidosDialogo select {
 #meseroEnvioEstado {
     padding: 0.75rem 1rem;
     border-radius: var(--radio-campo);
-    background: var(--color-aviso-tinte);
+    background: var(--color-aviso-suave);
     color: var(--color-aviso-texto);
     font-size: 0.875rem;
 }
@@ -406,7 +406,7 @@ body[data-vista="pedidos"] .pedidosDialogo select {
     gap: 0.75rem;
     padding: 0.35rem 0.35rem 0.35rem 1rem;
     border-radius: var(--radio-boton);
-    background: var(--color-exito-tinte);
+    background: var(--color-exito-suave);
     color: var(--color-exito-texto);
     font-size: 0.875rem;
     font-weight: 600;
@@ -514,7 +514,7 @@ body[data-vista="pedidos"] .pedidosDialogo select {
 }
 
 [data-vista="pedidos"] .meseroCategorias [aria-pressed="true"] {
-    background: var(--color-elegido-tinte);
+    background: var(--color-elegido-suave);
     color: var(--color-elegido-texto);
 }
 
@@ -538,7 +538,7 @@ body[data-vista="pedidos"] .pedidosDialogo select {
     padding: 0.5rem;
     border: none;
     border-radius: var(--radio-ventana);
-    background: var(--color-exito-tinte);
+    background: var(--color-exito-suave);
     color: var(--color-text-primary);
     cursor: pointer;
     transition: var(--transicion-boton);
@@ -547,13 +547,13 @@ body[data-vista="pedidos"] .pedidosDialogo select {
 .meseroMesa[data-estado="ocupada"] {
     --color-estado: var(--color-aviso-texto);
 
-    background: var(--color-aviso-tinte);
+    background: var(--color-aviso-suave);
 }
 
 .meseroMesa[data-estado="reservada"] {
     --color-estado: var(--color-info-texto);
 
-    background: var(--color-info-tinte);
+    background: var(--color-info-suave);
 }
 
 .meseroMesa strong {
@@ -581,7 +581,7 @@ body[data-vista="pedidos"] .pedidosDialogo select {
     gap: 0.75rem;
     padding: 1rem;
     border-radius: var(--radio-ventana);
-    background: var(--color-info-tinte);
+    background: var(--color-info-suave);
 }
 
 .meseroReserva h3 {
@@ -647,17 +647,17 @@ body[data-vista="pedidos"] .pedidosDialogo select {
 }
 
 .meseroEstado[data-estado="listo"] {
-    background: var(--color-exito-tinte);
+    background: var(--color-exito-suave);
     color: var(--color-exito-texto);
 }
 
 .meseroEstado[data-estado="preparando"] {
-    background: var(--color-info-tinte);
+    background: var(--color-info-suave);
     color: var(--color-info-texto);
 }
 
 .meseroEstado[data-estado="pendiente"] {
-    background: var(--color-aviso-tinte);
+    background: var(--color-aviso-suave);
     color: var(--color-aviso-texto);
 }
 
@@ -860,7 +860,7 @@ body[data-vista="pedidos"] .pedidosDialogo select {
 }
 
 [data-vista="pedidos"] .meseroRevision .meseroCategorias [aria-pressed="true"] {
-    background: var(--color-elegido-tinte);
+    background: var(--color-elegido-suave);
 }
 
 /* Cuenta */
@@ -924,7 +924,7 @@ body[data-vista="pedidos"] .pedidosDialogo select {
     padding: 0 1rem;
     border: none;
     border-radius: var(--radio-tarjeta);
-    background: var(--color-info-tinte);
+    background: var(--color-info-suave);
     color: var(--color-info-texto);
     font-weight: 600;
     cursor: pointer;

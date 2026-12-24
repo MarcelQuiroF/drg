@@ -112,11 +112,13 @@ const renderGrilla = () => {
         clon.querySelector('.prod-name').textContent = item.nombre;
 
         if (currentTypeFilter === 'piso') {
-            clon.querySelector('.espacio-extra-text').textContent = `Nivel: ${item.numero}`;
+            clon.querySelector('.espacio-icon-card').textContent = item.numero === 0 ? 'PB' : `P${item.numero}`;
+            clon.querySelector('.espacio-extra-text').textContent = `Nivel ${item.numero}`;
         } else {
             clon.querySelector('.prod-cat').textContent = item.Piso ? item.Piso.nombre.toUpperCase() : 'SIN PISO';
+            clon.querySelector('.espacio-icon-card').textContent = `#${item.numero}`;
             clon.querySelector('.espacio-extra-text').textContent =
-                `Capacidad: ${item.cantidadMinima}-${item.cantidadMaxima} pers. | N° ${item.numero}`;
+                `Capacidad ${item.cantidadMinima} a ${item.cantidadMaxima}`;
         }
 
         const btnToggle = clon.querySelector('.btn-toggle-status');
@@ -141,7 +143,7 @@ const renderGrilla = () => {
 const openPisoModal = (piso = null) => {
     EDIT_ID = piso ? piso.id : null;
 
-    document.getElementById('form-piso-title').textContent = piso ? 'Editar Piso' : 'Nuevo Piso';
+    document.getElementById('form-piso-title').textContent = piso ? 'Editar piso' : 'Nuevo piso';
     document.getElementById('piso-nombre').value = piso ? piso.nombre : '';
     document.getElementById('piso-numero').value = piso ? piso.numero : '';
     document.getElementById('piso-activo').value = piso && piso.activo === false ? 'false' : 'true';
@@ -197,7 +199,7 @@ const openMesaModal = (mesa = null) => {
 
     EDIT_ID = mesa ? mesa.id : null;
 
-    document.getElementById('form-mesa-title').textContent = mesa ? 'Editar Mesa' : 'Nueva Mesa';
+    document.getElementById('form-mesa-title').textContent = mesa ? 'Editar mesa' : 'Nueva mesa';
     document.getElementById('mesa-nombre').value = mesa ? mesa.nombre : '';
     document.getElementById('mesa-numero').value = mesa ? mesa.numero : '';
     document.getElementById('mesa-cap-min').value = mesa ? mesa.cantidadMinima : '1';

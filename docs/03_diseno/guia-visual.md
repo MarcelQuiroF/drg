@@ -69,11 +69,11 @@ La app de pedidos sigue el modo claro u oscuro del celular (`frontend/pedidos/te
 
 | Estado | Fondo | Texto | Dónde |
 |--------|-------|-------|-------|
-| Aviso | `--color-aviso-tinte` | `--color-aviso-texto` | Mesa ocupada, línea pendiente, envío en duda |
-| Información | `--color-info-tinte` | `--color-info-texto` | Mesa reservada, línea en preparación, versión nueva |
-| Éxito | `--color-exito-tinte` | `--color-exito-texto` | Mesa libre, línea lista, *Deshacer* |
-| Error | `--color-error-tinte` | `--color-error-texto` | *Quitar de la orden*, *Liberar mesa*, *Cerrar sesión* |
-| Opción elegida | `--color-elegido-tinte` | `--color-elegido-texto` | Categorías del menú y notas rápidas |
+| Aviso | `--color-aviso-suave` | `--color-aviso-texto` | Mesa ocupada, línea pendiente, envío en duda |
+| Información | `--color-info-suave` | `--color-info-texto` | Mesa reservada, línea en preparación, versión nueva |
+| Éxito | `--color-exito-suave` | `--color-exito-texto` | Mesa libre, línea lista, *Deshacer* |
+| Error | `--color-error-suave` | `--color-error-texto` | *Quitar de la orden*, *Liberar mesa*, *Cerrar sesión* |
+| Opción elegida | `--color-elegido-suave` | `--color-elegido-texto` | Categorías del menú y notas rápidas |
 
 Se usa con una mano: las tres pestañas y los botones principales quedan abajo y siempre a la vista, y todo lo que se toca mide 44 px o más. El tiempo de *Por entregar* cuenta desde el pedido, porque el sistema no guarda cuándo quedó listo cada plato, y no cambia de color: ⚠ desde cuántos minutos una entrega está atrasada queda pendiente de definir con el dueño. La pantalla de cocina y cafetería tiene su propia issue (#406).
 
@@ -92,6 +92,12 @@ Se usa con una mano: las tres pestañas y los botones principales quedan abajo y
 - **Tarjetas:** fondo `--color-surface`, separadas del fondo por color más que por borde.
 - **Formularios:** fondo `--color-campo`; la etiqueta va arriba; el error de un campo, en `--color-error-texto`.
 - **Íconos:** solo Font Awesome 6.7 (ver `estilos-frontend.md`).
+
+## Panel de administración
+
+`css/componentes/admin.css` tiene las piezas comunes a todas sus vistas: la cabecera (`.main-header`, con buscador y botones `.btn-add` o `.btn-add.btn-neutro`), las pestañas (`.filter-opt`, con línea roja en la activa), las tarjetas (`.contenedor-producto`, con la franja de estado arriba) y las ventanas. El panel usa las mismas variables de tema que el resto del sistema, así que sigue el modo claro u oscuro.
+
+Los botones de estado tenues (anular, agotado) usan `--color-error-suave` y `--color-aviso-suave` de fondo, con el texto en su variable `-texto`.
 
 ## Animaciones
 

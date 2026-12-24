@@ -100,14 +100,6 @@
     --fuente-monoespaciada: monospace;
     --fuente-ticket: 'Courier New', Courier, monospace;
 
-    /* Panel de administración. Sigue en claro también en modo oscuro hasta #401, que cambia admin.css. */
-    --bg-body: #f1ebe3;
-    --bg-card: #ffffff;
-    --text-main: #1b1b1d;
-    --text-grey: #685d57;
-    --btn-pill-bg: #e8e0d6;
-    --input-bg: #ffffff;
-
     /*
      * Tema claro (rediseño, #398): fondo de la página, paneles (menú, ventanas, columnas laterales) y
      * superficies (tarjetas), de atrás hacia adelante. El tema oscuro redefine estos mismos nombres.
@@ -134,14 +126,14 @@
     --color-exito-texto: #08703a;
     --color-error-texto: #b91c1c;
 
-    /* Fondos suaves de estado (#405): etiquetas, avisos y tarjetas de mesa de la app del personal. Encima va el texto
-       del mismo estado o el texto normal */
-    --color-aviso-tinte: #fbe6c4;
-    --color-info-tinte: #dbeefa;
-    --color-exito-tinte: #d9f0e0;
-    --color-error-tinte: #f8dcdc;
+    /* Fondos suaves de estado (#401, #405): etiquetas, avisos, tarjetas de mesa y botones de estado. Encima va el texto
+       del mismo estado ("-texto") o el texto normal */
+    --color-aviso-suave: #fcebd2;
+    --color-info-suave: #dbeefa;
+    --color-exito-suave: #d9f0e0;
+    --color-error-suave: #fbe3e3;
     /* Opción marcada en una fila de opciones chicas (categorías, notas) */
-    --color-elegido-tinte: #fbe6c4;
+    --color-elegido-suave: #fbe6c4;
     --color-elegido-texto: #8f4a00;
 
     /* Accesibilidad (RNF-09, #74): texto secundario legible (4.5:1 o más) y contorno del foco */
@@ -192,11 +184,11 @@ body.dark-mode {
     --color-exito-texto: #00de60;
     --color-error-texto: #ff6b6b;
 
-    --color-aviso-tinte: #402609;
-    --color-info-tinte: #072637;
-    --color-exito-tinte: #002610;
-    --color-error-tinte: #331411;
-    --color-elegido-tinte: #4b2622;
+    --color-aviso-suave: #3b2407;
+    --color-info-suave: #072637;
+    --color-exito-suave: #002610;
+    --color-error-suave: #341213;
+    --color-elegido-suave: #4b2622;
     --color-elegido-texto: #e3b563;
 
     --color-texto-tenue: #9a9a9a;
