@@ -30,6 +30,8 @@ No hay un envoltorio único: la forma depende del tipo de ruta, y cada ruta docu
 
 Los errores de la API tienen la forma `{ success: false, status, message, ...datos }`. `status` coincide con el código HTTP y `message` explica el motivo. Los datos adicionales, como `codigo` o `permiso`, van en el mismo nivel. En desarrollo también puede aparecer `stack`.
 
+La importación por Excel sigue la misma regla: **400** por datos inválidos de la planilla y **500** ante un fallo inesperado (sección 19).
+
 Los códigos habituales son **400** para datos inválidos, **401** para credenciales o sesión inválidas o ausentes, **403** para acceso denegado, **404** para un recurso inexistente, **409** para un conflicto con el estado actual, **413** para un cuerpo demasiado grande, **415** para un tipo de contenido no admitido, **429** para demasiadas solicitudes y **500** para un fallo inesperado.
 
 ## Errores de sesión y permisos (todas las rutas protegidas)
