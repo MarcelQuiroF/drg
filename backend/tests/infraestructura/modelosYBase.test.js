@@ -129,7 +129,10 @@ describe('Valores por defecto de la base', () => {
 describe('Un borrado físico no se lleva el historial (ON DELETE RESTRICT)', () => {
     // Borra la fila de verdad (sin el borrado lógico de Sequelize), como un DELETE a mano
     const borrarFisico = (tabla, id) => sequelize.query(`DELETE FROM ${tabla} WHERE id = ${id}`);
-    const esRestriccion = expect.objectContaining({ name: 'SequelizeForeignKeyConstraintError' });
+    // RESTRICT devuelve 23503 en PostgreSQL 16 y 23001 desde PostgreSQL 18 (#144).
+    const esRestriccion = expect.objectContaining({
+        parent: expect.objectContaining({ code: expect.stringMatching(/^(23503|23001)$/) })
+    });
 
     async function asistenciaDe() {
         const e = await Empleado.create({
