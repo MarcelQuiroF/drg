@@ -1,5 +1,6 @@
 import { authFetch } from '../api.js';
-import { esCelularBoliviano, generarClave, normalizarTelefono } from '../puntos.js';
+import { AYUDA_CELULAR, leerCelular } from '../../puntos/telefono.js';
+import { generarClave } from '../puntos.js';
 
 export function leerLista(texto) {
     return texto
@@ -7,7 +8,12 @@ export function leerLista(texto) {
         .map((linea) => linea.trim())
         .filter(Boolean)
         .map((linea) => {
-            if (esCelularBoliviano(normalizarTelefono(linea))) return { telefono: linea, puntos: '' };
+            // Un número extranjero no tiene un largo fijo: en "+54 9 11 2345 6789 +5" los puntos solo se reconocen por
+            // su signo. Sin signo ni coma no se sabe dónde termina el número y se toma la línea entera: la revisión
+            // lo muestra antes de aplicar, y la ayuda de la pantalla pide la coma.
+            const celular = leerCelular(linea);
+            const conSigno = celular?.startsWith('+') && /\s[+-]\d+$/.test(linea);
+            if (celular !== null && !conSigno) return { telefono: linea, puntos: '' };
             const separada = linea.match(/^(.+?)[,;\t]\s*(.*)$/) || linea.match(/^(.+?)\s+([+-]?\d+)$/);
             return separada
                 ? { telefono: separada[1].trim(), puntos: separada[2].trim() }
@@ -23,8 +29,8 @@ export function armarLote(clave, { filas, lista, comunes, motivo }) {
 
     const vistos = new Set();
     const lineas = entradas.map((entrada, indice) => {
-        const telefono = normalizarTelefono(entrada.telefono);
-        if (!esCelularBoliviano(telefono)) throw new Error(`Fila ${indice + 1}: ingresa un celular boliviano válido.`);
+        const telefono = leerCelular(entrada.telefono);
+        if (telefono === null) throw new Error(`Fila ${indice + 1}: ingresa ${AYUDA_CELULAR}.`);
         if (vistos.has(telefono)) throw new Error(`El número ${telefono} está repetido.`);
         vistos.add(telefono);
         const puntos = Number(comunes === '' ? entrada.puntos : comunes);

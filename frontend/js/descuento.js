@@ -1,7 +1,7 @@
 // Descuento por ítem y canje de Dragomonedas en el POS y en el cobro (#251; plan de #244, D9). Sin DOM, para
 // probarlo con node --test. Aquí solo se arma el pedido y se escriben los textos: el servidor calcula todo
 // el dinero (qué se descuenta, el total, lo que paga cada quien) y la pantalla solo lo muestra.
-import { esCelularBoliviano, normalizarTelefono } from './puntos.js';
+import { AYUDA_CELULAR, leerCelular } from '../puntos/telefono.js';
 
 // Motivo que llega escrito al abrir "Canjear Dragomonedas" (el cajero lo puede completar)
 export const MOTIVO_CANJE = 'Canje de Dragomonedas';
@@ -90,10 +90,8 @@ export function armarPedido({ ordenId, tipo, valor, motivo, item = null, canje =
     cuerpo.clave = clave;
 
     if (canje) {
-        const telefono = normalizarTelefono(canje.telefono);
-        if (!esCelularBoliviano(telefono)) {
-            throw new Error('Ingrese un celular boliviano de 8 dígitos que empiece con 6 o 7.');
-        }
+        const telefono = leerCelular(canje.telefono);
+        if (telefono === null) throw new Error(`Ingrese ${AYUDA_CELULAR}.`);
         const puntos = Number(canje.puntos);
         if (!Number.isSafeInteger(puntos) || puntos < 1 || puntos > MONEDAS_MAXIMAS) {
             throw new Error('Ingrese las Dragomonedas a canjear: un número entero mayor que 0.');

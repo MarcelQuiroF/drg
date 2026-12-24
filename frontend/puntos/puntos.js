@@ -1,12 +1,5 @@
-import {
-    armarVista,
-    consultaInicial,
-    consultarPuntos,
-    esCelularBoliviano,
-    NOMBRE_PUNTOS,
-    normalizarTelefono,
-    telefonoParaGuardar
-} from './logica.js';
+import { armarVista, consultaInicial, consultarPuntos, NOMBRE_PUNTOS, telefonoParaGuardar } from './logica.js';
+import { leerCelular } from './telefono.js';
 
 const formulario = document.querySelector('#consulta');
 const campo = document.querySelector('#telefono');
@@ -69,8 +62,8 @@ formulario.addEventListener('submit', async (evento) => {
     evento.preventDefault();
     if (consultando || Date.now() < reintentarDesde) return;
 
-    const telefono = normalizarTelefono(campo.value);
-    if (!esCelularBoliviano(telefono)) {
+    const telefono = leerCelular(campo.value);
+    if (telefono === null) {
         mostrarVista(armarVista({ estado: 400 }));
         return;
     }

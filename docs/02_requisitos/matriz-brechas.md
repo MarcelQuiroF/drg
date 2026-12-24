@@ -1,6 +1,6 @@
 # Matriz de brechas
 
-> **24/12/2026 · Versión 0.17.** Todas las filas se compararon con el código de `main` (commit `57f1af5`) y los cambios posteriores se revisaron hasta `de60acc`. Lo que solo se ve con el local (impresora, PC de caja, servidor del negocio) no está probado.
+> **24/12/2026 · Versión 0.18.** Todas las filas se compararon con el código de `main` (commit `57f1af5`) y los cambios posteriores se revisaron hasta `de60acc`. Lo que solo se ve con el local (impresora, PC de caja, servidor del negocio) no está probado.
 
 ## Leyenda
 
@@ -39,7 +39,6 @@ De los 14 requisitos no funcionales, 7 están cumplidos y 7 a medias. RF-04, RF-
 |-----|-----------|------------------------------------------|
 | Copia de los respaldos fuera del servidor (⚠ destino por decidir, P-14) y prueba de restauración en el servidor real | RF-54, RNF-07 | No |
 | Probar el sonido y la notificación en celulares reales | RF-65 | No |
-| Aceptar celulares extranjeros en las Dragomonedas (⚠ qué países y cómo se escriben) | RN-23 | No |
 
 Además quedan el despliegue del negocio (RNF-01, RNF-02, datos base de #197) los de prioridad futura (RF-32, RF-39, RF-48, RF-53) y los requisitos no funcionales a medias (#391 y probar la web en celular y tablet reales, RNF-03).
 
@@ -237,7 +236,7 @@ Marcelo respondió por el dueño el 24/12/2026 (#382) la duración de la sesión
 | RN-20 | ✅ | Canje solo como descuento, a 20 Bs por Dragomoneda; el administrador cambia el valor (#382) |
 | RN-21 | ✅ | Un número recibe puntos una vez por cobro del día abierto, salvo en una orden con entrada por persona (#382) |
 | RN-22 | ✅ | Anular un cobro revierte sus puntos; lo canjeado se queda (⚠ P-46) |
-| RN-23 | ⚠ | Para los puntos solo acepta celulares bolivianos; el dueño quiere también extranjeros (P-27) |
+| RN-23 | ✅ | Para los puntos acepta celulares bolivianos, y extranjeros con `+` y el código de país (#392; ⚠ confirmar el formato, P-27) |
 | RN-24 | ✅ | Un modo de cobro de juegos para todo el local |
 | RN-25 | ✅ | No se anula un cobro de un día cerrado |
 
@@ -275,3 +274,4 @@ Los documentos del equipo se usan como fuente, pero tienen errores que no se deb
 | 0.15 | 24/12/2026 | RF-06 y RN-12 cumplidos (#49); RF-47 cumplido con las mesas ocupadas y los atrasos (#361); RF-61 cumplido (#364) |
 | 0.16 | 24/12/2026 | Respuestas de Marcelo por el dueño (#382): RF-22, RF-74 y RN-23 cumplidos; RF-58 fuera de alcance; RF-72, RN-19 y RN-20 con el valor de la Dragomoneda y el tope de 5 |
 | 0.17 | 24/12/2026 | "Lo que falta": de RF-65 queda probarlo en celulares reales (#386), y RF-74 y RN-23 salen de lo pendiente del dueño, porque sus filas ya estaban cumplidas (#389). Respuestas de Marcelo del 24/12: RN-23 pasa a ⚠ (faltan los números extranjeros), RF-65 sin duda sobre a quién avisar y RNF-08 con lo que queda (#391) |
+| 0.18 | 24/12/2026 | RN-23 cumplido: celulares extranjeros en las Dragomonedas (#392) |

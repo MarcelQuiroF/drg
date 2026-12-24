@@ -1,5 +1,6 @@
 import { authFetch } from '../api.js';
-import { armarAsignacion, esCelularBoliviano, generarClave, normalizarTelefono } from '../puntos.js';
+import { leerCelular } from '../../puntos/telefono.js';
+import { armarAsignacion, generarClave } from '../puntos.js';
 
 async function consultarSaldo(telefono, estadoSaldo, dialogo, signal) {
     try {
@@ -30,8 +31,8 @@ function agregarFila(contenedor, dialogo) {
     celular.addEventListener('input', () => {
         consulta?.abort();
         estadoSaldo.textContent = '';
-        const telefono = normalizarTelefono(celular.value);
-        if (!esCelularBoliviano(telefono)) return;
+        const telefono = leerCelular(celular.value);
+        if (telefono === null) return;
         consulta = new AbortController();
         estadoSaldo.textContent = 'Consultando saldo…';
         void consultarSaldo(telefono, estadoSaldo, dialogo, consulta.signal);

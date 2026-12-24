@@ -18,6 +18,10 @@ function recursosCaja(raiz) {
         }
     }
 
+    // La regla de los celulares (#392) se comparte con la PWA de puntos y vive en su carpeta. Es lo único de ahí
+    // que usa la caja: sin este archivo no abriría sin internet.
+    archivos.push('/puntos/telefono.js');
+
     const hash = createHash('sha256');
     for (const ruta of archivos.sort()) {
         hash.update(readFileSync(path.join(raiz, ruta)));

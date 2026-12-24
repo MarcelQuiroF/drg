@@ -99,6 +99,7 @@ test('rechaza lo que el servidor rechazaría, con un mensaje claro', () => {
     assert.match(mensaje({ motivo: ' a ' }), /motivo es obligatorio/);
     assert.match(mensaje({ motivo: 'x'.repeat(256) }), /255/);
     assert.match(mensaje({ canje: { telefono: '123', puntos: '5' } }), /celular boliviano/);
+    assert.match(mensaje({ canje: { telefono: '5491123456789', puntos: '5' } }), /extranjero con \+/);
     assert.match(mensaje({ canje: { telefono: '71234567', puntos: '' } }), /Dragomonedas/);
     assert.match(mensaje({ canje: { telefono: '71234567', puntos: '2.5' } }), /entero/);
     assert.match(mensaje({ canje: { telefono: '71234567', puntos: '0' } }), /entero/);
