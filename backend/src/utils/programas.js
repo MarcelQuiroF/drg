@@ -61,17 +61,18 @@ function entornoDePostgres(urlTexto) {
 const nombreDeLaBase = (urlTexto) => decodeURIComponent(new URL(urlTexto).pathname.replace(/^\//, ''));
 
 /**
- * Dónde está pg_dump o pg_restore: en PG_BIN_DIR, en la carpeta del instalador de Windows (que no la agrega
- * al PATH) o en el PATH.
+ * Dónde está pg_dump o pg_restore: en PG_BIN_DIR, en la carpeta de la versión del servidor (la del instalador de
+ * Windows, que no la agrega al PATH, o la de Debian y Ubuntu) o en el PATH. Se busca la misma versión porque un
+ * pg_restore más nuevo que el servidor le manda opciones que no conoce y no restaura.
  * @param {number} version versión mayor del servidor de PostgreSQL
  */
 function programaDePostgres(nombre, version) {
     if (process.env.PG_BIN_DIR) return path.join(process.env.PG_BIN_DIR, nombre);
-    if (process.platform === 'win32') {
-        const carpeta = path.join(process.env.ProgramFiles || 'C:\\Program Files', 'PostgreSQL', `${version}`, 'bin');
-        if (fs.existsSync(carpeta)) return path.join(carpeta, `${nombre}.exe`);
-    }
-    return nombre;
+    const windows = process.platform === 'win32';
+    const instalado = windows
+        ? path.join(process.env.ProgramFiles || 'C:\\Program Files', 'PostgreSQL', `${version}`, 'bin', `${nombre}.exe`)
+        : path.join('/usr/lib/postgresql', `${version}`, 'bin', nombre);
+    return fs.existsSync(instalado) ? instalado : nombre;
 }
 
 module.exports = { correr, entornoDePostgres, nombreDeLaBase, programaDePostgres };

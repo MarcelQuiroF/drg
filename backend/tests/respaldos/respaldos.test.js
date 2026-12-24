@@ -357,6 +357,13 @@ describe('Cuáles se conservan (⚠ 14 días y 12 meses, valores de prueba)', ()
 });
 
 describe('Configuración', () => {
+    test('usa los programas de la misma versión que el servidor, si están instalados', () => {
+        const existe = espiar(fs, 'existsSync').mockReturnValue(true);
+        expect(programas.programaDePostgres('pg_restore', 16)).toMatch(/[\\/]16[\\/]bin[\\/]pg_restore(\.exe)?$/);
+        existe.mockReturnValue(false);
+        expect(programas.programaDePostgres('pg_restore', 16)).toBe('pg_restore');
+    });
+
     const conEntorno = () => {
         const { DATABASE_URL: url, JWT_SECRET: secreto } = process.env;
         process.env.DATABASE_URL = URL_PRUEBAS;
