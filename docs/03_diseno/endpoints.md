@@ -1774,7 +1774,7 @@ Cuánto descuentan los atrasos, una falta y un permiso (RN-01, RF-44). Reemplaza
   }
 ]
 ```
-* Claves: `minutos_tolerancia` (30, RN-02), `ventana_llegada` (30) y `ventana_bloqueo` (120) de reservas; `modo_cobro_juegos` (`TAMANO` o `ENTRADA`) y `precio_entrada` (`10.00`, ⚠ valor de prueba, P-35) del cobro; `avisar_comida_sin_entregar` (`SI` o `NO`; `SI`, ⚠ valor de prueba, P-60) del cierre del día; y las tres `puntos_*` de las Dragomonedas (sección 20). Si a la base le falta una clave que el código necesita, la ruta que la usa responde `500` con un mensaje que pide correr las migraciones: ya no hay valores de respaldo en el código (antes la tolerancia caía en 20 min, contra los 30 de RN-02).
+* Claves: `minutos_tolerancia` (30, RN-02), `ventana_llegada` (60, RN-12: cuánto antes se aparta la mesa) y `ventana_bloqueo` (120, RN-12: separación entre reservas) de reservas; `modo_cobro_juegos` (`TAMANO` o `ENTRADA`) y `precio_entrada` (`10.00`, ⚠ valor de prueba, P-35) del cobro; `avisar_comida_sin_entregar` (`SI` o `NO`; `SI`, ⚠ valor de prueba, P-60) del cierre del día; y las tres `puntos_*` de las Dragomonedas (sección 20). Si a la base le falta una clave que el código necesita, la ruta que la usa responde `500` con un mensaje que pide correr las migraciones: ya no hay valores de respaldo en el código (antes la tolerancia caía en 20 min, contra los 30 de RN-02).
 
 ### Actualización Masiva de Configuraciones
 * **Ruta:** `PUT /api/v1/configuracion`
@@ -2292,6 +2292,7 @@ Administración de la distribución física de los muebles del establecimiento. 
 
 
 * **Parámetros Query (Opcionales):** `?piso_id=1&activo=true` (Para filtrados de salón)
+* `estado`: 0 libre, 1 ocupada, 3 reservada. La ruta **solo lee** (#51): el servidor aparta la mesa `ventana_llegada` antes de la reserva (RN-12) y la libera si la reserva vence (RN-02), con una tarea que corre cada 30 segundos. Un cambio que depende solo de la hora puede tardar eso en verse.
 * **Respuesta Exitosa (200 OK):**
 ```json
 
@@ -2640,6 +2641,7 @@ Control y agendamiento de mesas para asegurar la disponibilidad del espacio a lo
 ### Listar Todas las Reservas
 * **Ruta:** `GET /api/v1/reservas`
 * **Acceso:** Autenticado (Cualquier rol operativo)
+* **Solo lee** (#51). Sin `fecha` trae las `PENDIENTE` que todavía pueden llegar: las que ya pasaron `minutos_tolerancia` no salen. Con `?fecha=AAAA-MM-DD` trae todas las del día, y una recién vencida puede tardar hasta 30 segundos en figurar como `EXPIRADA`.
 * **Respuesta Exitosa (200 OK):**
   ```json
 
@@ -2689,6 +2691,8 @@ Control y agendamiento de mesas para asegurar la disponibilidad del espacio a lo
 
 * **`cantidad_personas`** (RF-25, #40): opcional. Si viene, entero mayor a 0 (también como texto, `"6"`). Vacío (`""`) o `null` es "sin dato". Otro valor (0, negativo, decimal, texto) → `400`.
 * **Más personas que la capacidad de la mesa** (`cantidadMaxima`): **se guarda igual** y la respuesta trae `aviso`, porque se pueden juntar sillas (decisión de Marcelo, ⚠ confirmar con el dueño). Si no supera, `aviso` es `null`.
+* **Separación (RN-12, #51):** **400** si la mesa tiene otra reserva a menos de `ventana_bloqueo` minutos, antes o después. Justo a esa distancia se acepta: con 120 min, a las 20:00 y a las 22:00. No cuentan las canceladas, las expiradas ni las que ya pasaron la tolerancia.
+* Si es para dentro de `ventana_llegada` o menos y la mesa está libre, la mesa queda reservada en el momento.
 * **Mesa desactivada (RF-03, RN-09, #289):** **409** `"codigo": "MESA_DESACTIVADA"` si la mesa está desactivada, o `"codigo": "PISO_DESACTIVADO"` si su piso lo está. La reserva no se crea.
 * **Concurrencia (#289):** bloquea la mesa (`FOR UPDATE`) y después lee su piso (`FOR SHARE`), igual que desactivar la mesa (#48). Si a la vez alguien desactiva la mesa, uno espera al otro: o la reserva responde 409, o la desactivación ya ve la reserva pendiente. Dos reservas que llegan juntas a la misma mesa y hora también van una detrás de la otra: la segunda responde 400 por el cruce de horario.
 * **Respuesta Exitosa (201 Created):** la reserva y `aviso`.
@@ -2719,7 +2723,7 @@ Control y agendamiento de mesas para asegurar la disponibilidad del espacio a lo
 * Se puede cambiar el estado de una reserva pasada y reenviar su misma hora. Al cambiar la hora, la nueva debe ser futura.
 * Un cambio de mesa u hora que se cruza con otra reserva devuelve **409** con el mensaje «La mesa ya tiene una reserva en ese horario.».
 * **Mover la reserva a otra mesa** desactivada, o de un piso desactivado, responde **409** con el mismo `codigo` que al crear (`MESA_DESACTIVADA` o `PISO_DESACTIVADO`) y la reserva queda en su mesa (#289). Cambiar la hora, el estado o los datos de una reserva que ya estaba en una mesa desactivada sí se puede, para corregirla. Un cambio de mesa u hora bloquea la mesa final, como al crear.
-* **La mesa vuelve a libre (#157):** si la mesa figuraba como reservada (`estado` 3) y la reserva se cancela o se cambia de mesa u hora, la mesa pasa a libre (`estado` 0) en la misma transacción, salvo que le quede otra reserva `PENDIENTE` próxima (de `minutos_tolerancia` de atraso a `ventana_llegada` de anticipación). Una mesa ocupada no se toca, y marcar `LLEGO` no la libera.
+* **La mesa vuelve a libre (#157):** si la mesa figuraba como reservada (`estado` 3) y la reserva se cancela o se cambia de mesa u hora, la mesa pasa a libre (`estado` 0) en la misma transacción, salvo que le quede otra reserva `PENDIENTE` próxima (de `minutos_tolerancia` de atraso a `ventana_llegada` de anticipación). Una mesa ocupada no se toca, y marcar `LLEGO` no la libera. Si la reserva se muda, la mesa nueva queda apartada con la misma regla (#51).
 * **Concurrencia (#157):** todo cambio bloquea la mesa de la reserva y la de destino (de menor a mayor id) y después la reserva. Si mientras tanto otra persona la mudó de mesa, responde **409** `"codigo": "RESERVA_CAMBIO"` y se puede reintentar.
 * También cambia `cantidad_personas` (`""` la borra), con las mismas reglas y el mismo `aviso` que al crear, calculado con la mesa final (#40).
 * **Respuesta Exitosa (200 OK):** `{ "message": "Reserva actualizada.", "data": { …la reserva… }, "aviso": null }`

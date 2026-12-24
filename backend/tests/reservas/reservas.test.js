@@ -6,6 +6,7 @@
 const { comoRol } = require('../soporte/api');
 const { mesaLibre } = require('../soporte/datos');
 const { Cliente, Configuracion, Reserva, Mesa, sequelize } = require('../../src/models');
+const { actualizarReservasYMesas } = require('../../src/services/vencimientoReservasService');
 
 let api;
 let cliente;
@@ -62,6 +63,25 @@ describe('Cruces de horario (ventana_bloqueo)', () => {
         const mesa = await mesaLibre();
         expect((await reservar(mesa, minutos(24 * 60))).status).toBe(201);
         expect((await reservar(mesa, minutos(24 * 60 + bloqueo + 10))).status).toBe(201);
+    });
+
+    test('T9f · RN-12: justo a la separación se acepta; un minuto menos, antes o después, no (#51)', async () => {
+        const bloqueo = await config('ventana_bloqueo');
+        const mesa = await mesaLibre();
+        const hora = minutos(48 * 60);
+        const a = (n) => new Date(hora.getTime() + n * 60 * 1000);
+        expect((await reservar(mesa, hora)).status).toBe(201);
+        expect((await reservar(mesa, a(bloqueo - 1))).status).toBe(400);
+        expect((await reservar(mesa, a(-(bloqueo - 1)))).status).toBe(400);
+        expect((await reservar(mesa, a(bloqueo))).status).toBe(201);
+        expect((await reservar(mesa, a(-bloqueo))).status).toBe(201);
+    });
+
+    test('T9g · una reserva que ya pasó la tolerancia no ocupa el horario, aunque siga PENDIENTE (#51)', async () => {
+        const mesa = await mesaLibre();
+        const vieja = await reservar(mesa, minutos(24 * 60));
+        await moverHora(vieja.body.id, minutos(-((await config('minutos_tolerancia')) + 1)));
+        expect((await reservar(mesa, minutos(10))).status).toBe(201);
     });
 
     test('la misma hora en otra mesa no se cruza', async () => {
@@ -192,18 +212,20 @@ describe('R3 · reserva vencida (RN-02)', () => {
         return reserva;
     }
 
-    test('pasada la tolerancia, la reserva pasa a EXPIRADA al listar las reservas', async () => {
+    test('pasada la tolerancia, no sale en la lista de pendientes y la tarea la pasa a EXPIRADA', async () => {
         const reserva = await reservaVencida(await mesaLibre());
         const res = await api.get('/reservas');
         expect(res.status).toBe(200);
         expect(res.body.map((r) => r.id)).not.toContain(reserva.id);
+        await actualizarReservasYMesas();
         await expect(Reserva.findByPk(reserva.id)).resolves.toMatchObject({ estado: 'EXPIRADA' });
     });
 
-    test('al vencer la reserva, la mesa reservada vuelve a libre al listar las mesas', async () => {
+    test('al vencer la reserva, la mesa reservada vuelve a libre', async () => {
         const mesa = await mesaLibre();
         await mesa.update({ estado: 3 });
         const reserva = await reservaVencida(mesa);
+        await actualizarReservasYMesas();
         const mesas = (await api.get('/mesas')).body;
         expect(mesas.find((m) => m.id === mesa.id).estado).toBe(0);
         await expect(Reserva.findByPk(reserva.id)).resolves.toMatchObject({ estado: 'EXPIRADA' });

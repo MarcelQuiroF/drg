@@ -7,6 +7,7 @@ const { comoRol } = require('../soporte/api');
 const { mesaLibre } = require('../soporte/datos');
 const { repetirCarrera } = require('../soporte/carreras');
 const { Cliente, Configuracion, Mesa, Reserva, sequelize } = require('../../src/models');
+const { actualizarReservasYMesas } = require('../../src/services/vencimientoReservasService');
 
 const LIBRE = 0;
 const OCUPADA = 1;
@@ -32,11 +33,10 @@ async function reservar(mesa, hora) {
     return res.body;
 }
 
-// Una mesa con una reserva dentro de 15 minutos (ventana_llegada es 30), ya marcada por GET /mesas
+// Una mesa con una reserva dentro de 15 minutos (ventana_llegada es 60): queda apartada al reservar (#51)
 async function mesaReservada() {
     const mesa = await mesaLibre();
     const reserva = await reservar(mesa, minutos(15));
-    expect((await api.get('/mesas')).status).toBe(200);
     expect(await estadoDe(mesa)).toBe(RESERVADA);
     return { mesa, reserva };
 }
@@ -141,25 +141,24 @@ describe('Cambios que no liberan la mesa', () => {
 });
 
 describe('Concurrencia', () => {
-    test('GET /mesas mientras se cancela: no vuelve a marcar la mesa con la reserva ya cancelada', async () => {
-        // Una cancelación "lenta": tiene la mesa bloqueada y la reserva cancelada sin confirmar. GET /mesas
-        // todavía ve la reserva PENDIENTE; si marcara la mesa con esa lectura, quedaría reservada sin
-        // ninguna reserva que después la libere.
+    test('la tarea que aparta mesas, mientras se cancela: no marca la mesa con la reserva ya cancelada', async () => {
+        // Una cancelación "lenta": tiene la mesa bloqueada y la reserva cancelada sin confirmar. La tarea todavía
+        // ve la reserva PENDIENTE; si marcara la mesa con esa lectura, quedaría reservada sin ninguna reserva que
+        // después la libere. La reserva se crea en la base para que la mesa empiece libre.
         const mesa = await mesaLibre();
-        const reserva = await reservar(mesa, minutos(15));
+        const reserva = await Reserva.create({ cliente_id: cliente.id, mesa_id: mesa.id, hora: minutos(15) });
         const t = await sequelize.transaction();
         await Mesa.findByPk(mesa.id, { transaction: t, lock: t.LOCK.UPDATE });
         await Reserva.update({ estado: 'CANCELADA' }, { where: { id: reserva.id }, transaction: t });
-        // .then: Supertest manda el pedido recién cuando alguien lo espera
-        const listado = api.get('/mesas').then((r) => r);
+        const tarea = actualizarReservasYMesas();
         await esperar(500);
         await t.commit();
 
-        expect((await listado).status).toBe(200);
+        await tarea;
         expect(await estadoDe(mesa)).toBe(LIBRE);
     });
 
-    test('cancelar dos veces a la vez, con GET /mesas en el medio, deja la mesa libre', async () => {
+    test('cancelar dos veces a la vez, con la tarea en el medio, deja la mesa libre', async () => {
         const rondas = 8;
         const casos = [];
         for (let n = 0; n < rondas; n++) {
@@ -167,7 +166,7 @@ describe('Concurrencia', () => {
             casos.push({ mesa, reserva: await reservar(mesa, minutos(15)) });
         }
         const estados = await repetirCarrera(rondas, (n) => [
-            api.get('/mesas'),
+            actualizarReservasYMesas().then(() => ({ status: 200 })),
             api.delete(`/reservas/${casos[n - 1].reserva.id}`),
             api.delete(`/reservas/${casos[n - 1].reserva.id}`)
         ]);
@@ -218,15 +217,15 @@ describe('Concurrencia', () => {
 });
 
 describe('Reserva vencida (RF-29, RN-02)', () => {
-    // GET /reservas marca EXPIRADA la reserva pero no toca la mesa, y GET /mesas solo libera las mesas de
-    // las reservas que vence él mismo. Unificar los dos vencimientos es un criterio de #51.
-    test.failing('si la vence GET /reservas, la mesa también vuelve a libre (#51)', async () => {
+    // Antes GET /reservas la pasaba a EXPIRADA sin tocar la mesa, y GET /mesas solo liberaba las que vencía él
+    test('aunque la lista de reservas se abra primero, la mesa también vuelve a libre (#51)', async () => {
         const { mesa, reserva } = await mesaReservada();
         const { valor } = await Configuracion.findOne({ where: { clave: 'minutos_tolerancia' }, rejectOnEmpty: true });
         await sequelize.query('UPDATE reserva SET hora = :hora WHERE id = :id', {
             replacements: { hora: minutos(-(Number(valor) + 5)), id: reserva.id }
         });
         expect((await api.get('/reservas')).status).toBe(200);
+        await actualizarReservasYMesas();
         expect((await api.get('/mesas')).status).toBe(200);
         expect(await estadoDe(mesa)).toBe(LIBRE);
     });

@@ -14,6 +14,7 @@ const app = require('./app');
 const { sequelize } = require('./models');
 const { escuchar } = require('./utils/escuchar');
 const { programarLimpieza } = require('./utils/registroDeAccesos');
+const { programarVencimiento } = require('./services/vencimientoReservasService');
 
 const PORT = process.env.PORT || 3000;
 
@@ -26,6 +27,7 @@ async function startServer() {
         await escuchar(app, PORT);
         console.log(`Servidor Express escuchando en http://localhost:${PORT}/api/v1`);
         programarLimpieza(); // el registro de accesos se guarda una semana (RNF-12)
+        programarVencimiento(); // vence las reservas atrasadas y aparta las mesas (RN-02, RN-12, #51)
     } catch (error) {
         console.error('Error al iniciar el servidor:', error.message);
         // Se cierra la conexión con la base para que el proceso termine ya, con código distinto de 0
