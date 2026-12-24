@@ -1702,7 +1702,7 @@ Cuánto descuentan los atrasos, una falta y un permiso (RN-01, RF-44). Reemplaza
 
 * **Ruta:** `GET /api/v1/configuracion` 
 * **Acceso:** Autenticado (Cualquier rol) 
-* Desde #230 (ADR-014) la configuración es **tipada**: cada clave tiene `tipo` (`ENTERO`, `DINERO` u `OPCION`) y la respuesta trae también lo que dice el catálogo del código (`backend/src/config/configuracion.js`): `grupo` (`reservas`, `cobro` o `dragomonedas`), `etiqueta`, `regla`, `unidad`, `minimo`, `maximo`, `opciones` y el `permiso` que la cambia. Así la pantalla no repite esos datos. Ordenada por `clave`.
+* Desde #230 (ADR-014) la configuración es **tipada**: cada clave tiene `tipo` (`ENTERO`, `DINERO` u `OPCION`) y la respuesta trae también lo que dice el catálogo del código (`backend/src/config/configuracion.js`): `grupo` (`reservas`, `cobro`, `cierre` o `dragomonedas`), `etiqueta`, `regla`, `unidad`, `minimo`, `maximo`, `opciones` y el `permiso` que la cambia. Así la pantalla no repite esos datos. Ordenada por `clave`.
 * `valor`: los `ENTERO` salen como **número** (el modal de reservas no cambia), el `DINERO` como texto con dos decimales (`"10.00"`, como los demás montos de la API) y las `OPCION` como texto.
 * **Respuesta Exitosa (200 OK)** (recortada a dos claves):
 ```json
@@ -1721,7 +1721,7 @@ Cuánto descuentan los atrasos, una falta y un permiso (RN-01, RF-44). Reemplaza
   }
 ]
 ```
-* Claves: `minutos_tolerancia` (30, RN-02), `ventana_llegada` (30) y `ventana_bloqueo` (120) de reservas; `modo_cobro_juegos` (`TAMANO` o `ENTRADA`) y `precio_entrada` (`10.00`, ⚠ valor de prueba, P-35) del cobro; y las tres `puntos_*` de las Dragomonedas (sección 20). Si a la base le falta una clave que el código necesita, la ruta que la usa responde `500` con un mensaje que pide correr las migraciones: ya no hay valores de respaldo en el código (antes la tolerancia caía en 20 min, contra los 30 de RN-02).
+* Claves: `minutos_tolerancia` (30, RN-02), `ventana_llegada` (30) y `ventana_bloqueo` (120) de reservas; `modo_cobro_juegos` (`TAMANO` o `ENTRADA`) y `precio_entrada` (`10.00`, ⚠ valor de prueba, P-35) del cobro; `avisar_comida_sin_entregar` (`SI` o `NO`; `SI`, ⚠ valor de prueba, P-60) del cierre del día; y las tres `puntos_*` de las Dragomonedas (sección 20). Si a la base le falta una clave que el código necesita, la ruta que la usa responde `500` con un mensaje que pide correr las migraciones: ya no hay valores de respaldo en el código (antes la tolerancia caía en 20 min, contra los 30 de RN-02).
 
 ### Actualización Masiva de Configuraciones
 * **Ruta:** `PUT /api/v1/configuracion`
@@ -1746,7 +1746,7 @@ Cuánto descuentan los atrasos, una falta y un permiso (RN-01, RF-44). Reemplaza
 }
 
 ```
-* **Errores:** `400` si falta la lista o está vacía, una clave no existe o se repite, o un valor no es un entero de 0 a 1440 (antes se guardaba cualquier valor y una clave nueva creaba una fila, #25). También `400` con una clave `puntos_*` (Dragomonedas, #164) o del cobro (`modo_cobro_juegos`, `precio_entrada`, #230), **aunque la mande el ADMIN**: esta ruta la usan el cajero y el mesero, y así podrían subirse el tope, habilitarse la carga masiva o cambiarse el precio de la entrada. Esas claves las cambia solo el administrador con su propia ruta: `PUT /puntos/configuracion` (sección 20, #167) y `PUT /configuracion/cobro` (abajo).
+* **Errores:** `400` si falta la lista o está vacía, una clave no existe o se repite, o un valor no es un entero de 0 a 1440 (antes se guardaba cualquier valor y una clave nueva creaba una fila, #25). También `400` con una clave `puntos_*` (Dragomonedas, #164) o del cobro (`modo_cobro_juegos`, `precio_entrada`, #230) o del cierre (`avisar_comida_sin_entregar`, #346), **aunque la mande el ADMIN**: esta ruta la usan el cajero y el mesero, y así podrían subirse el tope, habilitarse la carga masiva o cambiarse el precio de la entrada. Esas claves las cambia solo el administrador con su propia ruta: `PUT /puntos/configuracion` (sección 20, #167), `PUT /configuracion/cobro` y `PUT /configuracion/cierre` (abajo).
 
 ### Cambiar el cobro de los juegos (#230, ADR-014)
 * **Ruta:** `PUT /api/v1/configuracion/cobro`
@@ -1764,10 +1764,20 @@ Cuánto descuentan los atrasos, una falta y un permiso (RN-01, RF-44). Reemplaza
 ```
 * **Errores:** `400` con un cuerpo vacío o que no es un objeto, una clave que no es del cobro, un modo desconocido o un precio que no es un monto válido; `403` sin el permiso.
 
+### Cambiar los avisos del cierre del día (#346, RF-64)
+* **Ruta:** `PUT /api/v1/configuracion/cierre`
+* **Acceso:** solo `ADMIN` (permiso `configuracion.cierre`).
+* **Cuerpo de la Solicitud (JSON) y Respuesta Exitosa (200 OK):** la misma forma.
+```json
+{ "avisar_comida_sin_entregar": "NO" }
+```
+* `avisar_comida_sin_entregar`: `SI` o `NO`. Con `NO`, [cerrar el día](#cerrar-el-día) no responde `COMIDA_SIN_ENTREGAR`. Sirve si el local trabaja solo con la comanda impresa y nadie marca "Entregado" (⚠ P-60). El cambio queda en el historial.
+* **Errores:** `400` con un cuerpo vacío, otra clave u otro valor; `403` sin el permiso.
+
 ### Historial de la configuración (#230)
 * **Ruta:** `GET /api/v1/configuracion/cambios?limite=50`
 * **Acceso:** solo `ADMIN` (permiso `configuracion.cobro`).
-* Cada cambio de cualquier clave (reservas, cobro y Dragomonedas), **el más reciente primero**. `limite` es opcional: de 1 a 200, 50 si no viene. Solo se agregan filas: el historial no se edita ni se borra.
+* Cada cambio de cualquier clave (reservas, cobro, cierre y Dragomonedas), **el más reciente primero**. `limite` es opcional: de 1 a 200, 50 si no viene. Solo se agregan filas: el historial no se edita ni se borra.
 * **Respuesta Exitosa (200 OK):**
 ```json
 [
@@ -2447,7 +2457,7 @@ El día de trabajo (jornada) se abre, se cierra y se reabre en el servidor (#34,
 * **Ruta:** `POST /api/v1/jornadas/actual/cerrar`
 * **Cuerpo de la Solicitud (JSON):** `{ "ci": "2345678LP", "contrasenia": "...", "monto_contado": 233 }` (credenciales de quien cierra; puede ser otra persona que la que abrió).
   * `monto_contado`: obligatorio desde #65 (**BREAKING CHANGE**). El dinero que se contó en la caja, de 0 o más y con hasta 2 decimales.
-  * `cerrar_sin_confirmar` y `aceptar_diferencia` (opcionales): solo `true` acepta el aviso `ASISTENCIAS_SIN_CONFIRMAR` o `ARQUEO_NO_CUADRA`. Cada uno acepta el suyo; si salen los dos, se mandan los dos.
+  * `cerrar_sin_confirmar`, `cerrar_sin_entregar` y `aceptar_diferencia` (opcionales): solo `true` acepta el aviso `ASISTENCIAS_SIN_CONFIRMAR`, `COMIDA_SIN_ENTREGAR` o `ARQUEO_NO_CUADRA`. Cada uno acepta el suyo. Los avisos salen de a uno y en ese orden: al repetir la petición se mandan también los que ya se aceptaron.
   * `nota_arqueo` (opcional): texto de hasta 255 caracteres.
 * **Respuesta Exitosa (200 OK):** `{ "message": "Día cerrado.", "jornada": { … } }` con `cerrada_por`, `cerrada_en` y el `resumen` guardado. También trae `faltas`, las que registró este cierre: `[{ "id": 5, "nombre": "Ana Pérez" }]` (vacía si no hubo).
 * **Faltas (RF-43, #335):** en la misma transacción, cada empleado activo que tenía turno el día que se cierra y no marcó llegada ni permiso queda con una `FALTA`, ya confirmada y sin `aprobada_por` (la puso el sistema), con el descuento vigente. ⚠ Valor de prueba: el momento (al cerrar) y a quiénes. No hay falta si el turno todavía no empezó al cerrar, si se agregó a la agenda después de su hora de entrada, ni en un día que no se abrió. Reabrir y volver a cerrar no la duplica ni repone una que se anuló. Si alguien marca su llegada en ese mismo momento, vale la llegada.
@@ -2479,6 +2489,14 @@ El día de trabajo (jornada) se abre, se cierra y se reabre en el servidor (#34,
       "message": "Hay 1 llegada(s) sin confirmar.",
       "codigo": "ASISTENCIAS_SIN_CONFIRMAR",
       "asistenciasSinConfirmar": [{ "id": 15, "estado": "PRESENTE", "fecha_hora_llegada": "2026-12-23T18:05:23.000Z", "empleado": { "id": 3, "nombre": "Juan Pérez" } }]
+    }
+    ```
+  * `409` `COMIDA_SIN_ENTREGAR` (#346, RF-64): también es un **aviso**. Lista las unidades que no están en *Entregado*, en cualquier otro estado y de las dos zonas, de las órdenes cobradas desde que abrió el día. Para cerrar igual, se repite la petición con `"cerrar_sin_entregar": true`. No aparece lo pedido sin internet (entra como entregado, ADR-016), lo quitado ni las órdenes borradas. El administrador lo puede apagar (`PUT /configuracion/cierre`, ⚠ P-60). `cantidad` son solo las unidades que faltan:
+    ```json
+    {
+      "message": "Quedó comida sin entregar: 2 unidad(es).",
+      "codigo": "COMIDA_SIN_ENTREGAR",
+      "comidaSinEntregar": [{ "id": 88, "orden_id": 51, "mesa": { "id": 1, "nombre": "Mesa 1 (Ventana)", "numero": 1 }, "producto": { "id": 7, "nombre": "Nachos", "zona": "COCINA" }, "cantidad": 2 }]
     }
     ```
   * `409` `ARQUEO_NO_CUADRA` (#65, RF-23): lo contado no coincide con lo esperado. También es un **aviso**, el último que se comprueba: se corrige `monto_contado`, o se cierra igual con `"aceptar_diferencia": true` (⚠ P-58). No dice montos ni si falta o sobra, porque quien cierra cuenta a ciegas (⚠ P-57):

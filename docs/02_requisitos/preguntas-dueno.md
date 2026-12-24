@@ -233,6 +233,11 @@ Mostrarle la lista de requisitos marcados como **I** (imprescindibles) y pedirle
 *Por qué:* RF-64. Hoy la lista de comandas oculta las órdenes cobradas, algo que no importaba con la comanda impresa. Con pantalla, cocina perdería de vista ese pedido.
 *Propuesta:* sí, mientras el día esté abierto, con la marca "Pagada"; y un aviso (no un bloqueo) al cerrar el día.
 
+**P-60 · ¿Se marca "Entregado" cuando se trabaja con la comanda impresa?** *(agregada el 24/12/2026, #346)*
+- Si cocina usa la comanda en papel, ¿alguien marca los platos como entregados en la aplicación del personal?
+*Por qué:* al cerrar el día se avisa de lo que no está en "Entregado" (P-34). Si nadie lo marca, el aviso saldría todos los días con todos los platos, y un aviso que sale siempre se termina ignorando.
+*Propuesta:* se supone que sí se marca: el aviso empieza encendido y el administrador lo puede apagar en Configuración (prueba).
+
 ## H. Landing dentro del sistema
 
 > Preguntas agregadas el 15/12/2026 (ADR-013, #213); P-41 y P-42, el 16/12/2026 (ADR-014, #229). La landing de Alex pasa a leer el catálogo del sistema. Todas son **⚠ pendiente de definir con el dueño**; mientras tanto rige el valor de prueba.
@@ -447,6 +452,7 @@ Mostrarle la lista de requisitos marcados como **I** (imprescindibles) y pedirle
 | P-57 Contar a ciegas | Pendiente. Mientras tanto, no: cuenta a ciegas y ve la diferencia con el día cerrado | Prueba | RF-23 |
 | P-58 Cerrar con diferencia | Pendiente. Mientras tanto, sí, cualquiera que pueda cerrar, con nota opcional | Prueba | RF-23 |
 | P-59 Corregir el monto inicial | Pendiente. Mientras tanto, nadie lo edita: se explica en la nota | Prueba | RF-23 |
+| P-60 "Entregado" con la comanda impresa | Pendiente. Mientras tanto, se supone que sí se marca: el aviso al cerrar el día está encendido y el administrador lo puede apagar | Prueba | RF-64, RF-69 |
 
 **Otras respuestas del dueño (sin código de pregunta):**
 
@@ -489,6 +495,7 @@ Lo que sigue sin respuesta del dueño. Mientras tanto rige el valor de prueba de
 | Menú: zona de cada categoría | P-38 |
 | Arqueo: si se saca o se pone dinero en la caja durante el día | **P-54** |
 | Arqueo: QR pagado de más, el dinero después de cerrar, contar a ciegas, cerrar con diferencia, corregir el monto inicial | P-55 a P-59 |
+| Cocina: si se marca "Entregado" cuando se trabaja con la comanda impresa | P-60 |
 | Caja y cobro: si se escribe un motivo al anular un cobro | RN-25 |
 | Sesión: cuánto dura y si se cierra sola al terminar el turno | RF-74 |
 | Local: impresora, PC de la caja y quién prueba primero | P-10, P-13, P-20 |
