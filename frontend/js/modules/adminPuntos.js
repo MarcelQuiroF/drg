@@ -77,15 +77,18 @@ function iniciarConfiguracion(formulario, estado, recargar) {
     const campos = formulario.querySelector('fieldset');
     const {
         carga_masiva_cajero: interruptor,
+        // #382 (⚠ P-43): cuántos Bs vale una Dragomoneda al canjearla
+        valor_bs: valorBs,
         max_por_numero: porNumero,
         max_numeros: porCobro,
-        // #249 (D12, ⚠ P-45): si se canjean Dragomonedas en una orden con entrada por persona
+        // #249 (D12, ⚠ P-45): si se dan y se canjean Dragomonedas en una orden con entrada por persona
         canje_modo_entrada: canjeEnEntrada
     } = formulario.elements;
     const ruta = '/puntos/configuracion';
 
     function mostrar(datos) {
         interruptor.checked = datos.carga_masiva_cajero;
+        valorBs.value = datos.valor_bs;
         porNumero.value = datos.max_por_numero;
         porCobro.value = datos.max_numeros;
         canjeEnEntrada.checked = datos.canje_modo_entrada;
@@ -115,6 +118,7 @@ function iniciarConfiguracion(formulario, estado, recargar) {
                     method: 'PUT',
                     body: JSON.stringify({
                         carga_masiva_cajero: interruptor.checked,
+                        valor_bs: valorBs.value,
                         max_por_numero: porNumero.valueAsNumber,
                         max_numeros: porCobro.valueAsNumber,
                         canje_modo_entrada: canjeEnEntrada.checked

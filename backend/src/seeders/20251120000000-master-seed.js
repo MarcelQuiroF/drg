@@ -153,7 +153,7 @@ const CONFIGURACION = [
     {
         clave: 'puntos_max_por_numero',
         tipo: 'ENTERO',
-        valor: '100',
+        valor: '5',
         descripcion: 'Máximo de Dragomonedas a un número en un cobro (valor de prueba, P-24)'
     },
     {
@@ -167,6 +167,13 @@ const CONFIGURACION = [
         tipo: 'ENTERO',
         valor: '0',
         descripcion: 'El cajero puede usar la carga masiva de Dragomonedas: 1 sí, 0 no'
+    },
+    // #382: también la inserta su migración
+    {
+        clave: 'puntos_valor_bs',
+        tipo: 'DINERO',
+        valor: '20.00',
+        descripcion: 'Cuántos Bs vale una Dragomoneda al canjearla (valor de prueba, P-43)'
     },
     // #249 (D12): también la inserta su migración
     {

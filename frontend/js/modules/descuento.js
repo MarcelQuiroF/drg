@@ -1,7 +1,7 @@
 // Diálogo de descuento compartido por el POS y el modal de cobro (#251, D9 del plan de #244). Es el mismo
 // para los dos: toda la cuenta o un ítem, en % o en Bs, y si el cliente quiere, canjear Dragomonedas
-// viendo su saldo antes de confirmar. Aquí solo se piden los datos y se muestran las respuestas: el
-// servidor calcula el total y lo que paga cada quien (como en el cobro de #36).
+// viendo su saldo y cuántos Bs valen (#382) antes de confirmar. Aquí solo se piden los datos y se muestran
+// las respuestas: el servidor calcula el total y lo que paga cada quien (como en el cobro de #36).
 // - La clave del pedido se genera al abrir el diálogo y se reusa en cada reintento: si la respuesta se
 //   pierde, el servidor no crea otro descuento ni cobra las monedas dos veces (H2 de #244, D6).
 // - El diálogo es un <dialog> nativo (capa superior del navegador): se ve sobre el modal de cobro.
@@ -13,7 +13,9 @@ import {
     huellaDelPedido,
     lineasParaDescuento,
     mensajeDeError,
-    textoSaldo
+    seConfirma,
+    textoSaldo,
+    textoValorCanje
 } from '../descuento.js';
 
 /**
@@ -29,6 +31,8 @@ export async function abrirDialogoDescuento({ ordenId, alAplicar }) {
     const el = formulario.elements;
     const filaItem = formulario.querySelector('.descuento-linea');
     const bloqueCanje = formulario.querySelector('.descuento-canje');
+    const bloqueValor = formulario.querySelector('.descuento-valor');
+    const valorCanje = formulario.querySelector('.descuento-canje-valor');
     const estadoSaldo = formulario.querySelector('.descuento-saldo');
     const error = formulario.querySelector('[role="alert"]');
     const aplicar = formulario.querySelector('[type="submit"]');
@@ -38,6 +42,7 @@ export async function abrirDialogoDescuento({ ordenId, alAplicar }) {
     let porConfirmar = null; // huella del pedido que el servidor avisó que supera el total (#39)
     let lineas = [];
     let consultaSaldo = null;
+    let valorBs = null; // cuánto vale una Dragomoneda: llega con la cuenta
 
     const mostrarError = (mensaje) => {
         error.textContent = mensaje;
@@ -81,8 +86,14 @@ export async function abrirDialogoDescuento({ ordenId, alAplicar }) {
                 estadoSaldo.textContent = 'Error de conexión al consultar el saldo.';
         }
     };
+    // El % o los Bs no se escriben en un canje: el servidor descuenta monedas × valor
+    const mostrarValorCanje = () => {
+        valorCanje.textContent = valorBs === null ? '' : textoValorCanje(valorBs, el.puntos.value);
+    };
+    el.puntos.addEventListener('input', mostrarValorCanje);
     el.canjear.addEventListener('change', () => {
         bloqueCanje.hidden = !el.canjear.checked;
+        bloqueValor.hidden = el.canjear.checked;
         if (el.canjear.checked) {
             // El motivo llega escrito y se puede completar; no se pisa uno que el cajero ya escribió
             if (el.motivo.value.trim() === '') el.motivo.value = MOTIVO_CANJE;
@@ -152,7 +163,7 @@ export async function abrirDialogoDescuento({ ordenId, alAplicar }) {
                 alAplicar?.(datos);
                 return;
             }
-            if (datos.codigo === 'DESCUENTO_SUPERA_TOTAL') {
+            if (seConfirma(datos.codigo)) {
                 porConfirmar = huellaDelPedido(pedido);
                 aplicar.textContent = 'Aplicar igual';
                 mostrarError(`Aviso: ${datos.message}`);
@@ -192,6 +203,11 @@ export async function abrirDialogoDescuento({ ordenId, alAplicar }) {
             mostrarError(cuenta.message || 'No se pudo leer la orden.');
             return;
         }
+        // #382: una orden con entrada por persona no canjea; el servidor también lo rechaza
+        el.canjear.disabled = !cuenta.dragomonedas.permitidas;
+        el.canjear.closest('label').hidden = el.canjear.disabled;
+        valorBs = cuenta.dragomonedas.valor_bs;
+        mostrarValorCanje();
         lineas = lineasParaDescuento(cuenta);
         lineas.forEach((linea, i) => el.linea.add(new Option(linea.texto, String(i))));
         if (lineas.length === 0) {

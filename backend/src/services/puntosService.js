@@ -38,6 +38,7 @@ const { bloquearDiaAbierto } = require('../utils/jornada');
 const { bloquearOrden, errorConEstado } = require('../utils/orderUtils');
 const { normalizarTelefono, esCelularBoliviano } = require('../utils/telefono');
 const { tienePermiso } = require('../config/permisos');
+const { aBs, textoBs } = require('../utils/dinero');
 
 const TIPO = Object.freeze({
     ASIGNACION: 'ASIGNACION',
@@ -63,6 +64,11 @@ const CLAVES_TOPES = { porNumero: 'puntos_max_por_numero', numeros: 'puntos_max_
 // Si un cliente desaparece entre crearlo y bloquearlo (lo borró otro empleado justo en ese momento),
 // se vuelve a intentar. Con tres intentos alcanza: hace falta un borrado nuevo en cada vuelta.
 const INTENTOS_BLOQUEO = 3;
+
+// Cuántos Bs vale una Dragomoneda al canjearla (#382). ⚠ Valor de prueba (P-43).
+const CLAVE_VALOR = 'puntos_valor_bs';
+// ⚠ Si una orden con entrada por persona da y acepta Dragomonedas (P-45). Apagado por defecto.
+const CLAVE_MODO_ENTRADA = 'puntos_canje_modo_entrada';
 
 function errorConCodigo(status, mensaje, codigo, datos = {}) {
     const error = errorConEstado(status, mensaje);
@@ -308,6 +314,19 @@ async function leerTopes(transaction) {
     return { porNumero: valores[CLAVES_TOPES.porNumero], numeros: valores[CLAVES_TOPES.numeros] };
 }
 
+/**
+ * Las reglas de las Dragomonedas para una orden (#382): cuánto vale cada una (centavos) y si la orden las da y las
+ * acepta. ⚠ Con entrada por persona, no, salvo que el administrador prenda el interruptor (P-45).
+ * @returns {Promise<{ valor: number, permitidas: boolean }>}
+ */
+async function reglasDeOrden(orden, transaction) {
+    const valores = await configuracionService.leer([CLAVE_VALOR, CLAVE_MODO_ENTRADA], { transaction });
+    return {
+        valor: valores[CLAVE_VALOR],
+        permitidas: orden.modo_juegos !== 'ENTRADA' || valores[CLAVE_MODO_ENTRADA] === 1
+    };
+}
+
 // ---------------------------------------------------------------------------------------------
 // Operaciones
 // ---------------------------------------------------------------------------------------------
@@ -337,6 +356,7 @@ async function consultarSaldos(datos = {}) {
  * POST /puntos/asignaciones. Suma puntos a uno o varios números después de un cobro.
  * - Solo un cobro vigente (no anulado: 404) del día abierto (409 DIA_CERRADO o COBRO_DE_DIA_CERRADO).
  * - Un número recibe una sola vez por cobro (409 NUMERO_YA_RECIBIO; índice único en la base).
+ * - ⚠ Una orden con entrada por persona no da Dragomonedas (P-45, #382): 409 ORDEN_EN_MODO_ENTRADA.
  * - ⚠ Topes de la configuración (P-24): números por cobro y puntos por número (400).
  */
 async function asignar(datos = {}, empleadoId) {
@@ -349,7 +369,7 @@ async function asignar(datos = {}, empleadoId) {
         const jornada = await bloquearDiaAbierto(t);
         const previo = await Cobro.findByPk(cobroId, { transaction: t });
         if (!previo) throw errorConEstado(404, 'El cobro no existe o está anulado.');
-        await bloquearOrden(previo.orden_id, t, { abierta: false });
+        const orden = await bloquearOrden(previo.orden_id, t, { abierta: false });
 
         const repetida = await revisar(t);
         if (repetida) return repetida;
@@ -362,6 +382,14 @@ async function asignar(datos = {}, empleadoId) {
                 409,
                 'El cobro es de un día ya cerrado: las Dragomonedas de ese cobro las corrige el administrador con un ajuste.',
                 'COBRO_DE_DIA_CERRADO'
+            );
+        }
+
+        if (!(await reglasDeOrden(orden, t)).permitidas) {
+            throw errorConCodigo(
+                409,
+                'Esa orden cobró los juegos con entrada por persona: no suma Dragomonedas.',
+                'ORDEN_EN_MODO_ENTRADA'
             );
         }
 
@@ -561,8 +589,6 @@ async function revertirDeCobro(cobroId, empleadoId, transaction) {
 // #249: canje de Dragomonedas como descuento (D4 y D5 del plan de #244; ADR-015)
 // ---------------------------------------------------------------------------------------------
 
-const CLAVE_CANJE_MODO_ENTRADA = 'puntos_canje_modo_entrada';
-
 /**
  * Valida el número y las monedas de un canje (400). ⚠ Sin tope: solo el saldo (D11, P-44); el límite de
  * MAX_PUNTOS_AJUSTE es técnico, para que la columna integer no se desborde.
@@ -577,10 +603,27 @@ function leerCanje({ telefono, puntos } = {}) {
     return { telefono: numero, puntos: monedas };
 }
 
-// ⚠ D12 (P-45): si una orden en modo entrada acepta canjes. Apagado por defecto.
-async function canjeEnModoEntradaPermitido(transaction) {
-    const valores = await configuracionService.leer([CLAVE_CANJE_MODO_ENTRADA], { transaction });
-    return valores[CLAVE_CANJE_MODO_ENTRADA] === 1;
+/**
+ * Cuánto descuenta un canje (#382): monedas × valor, sin pasar de lo que queda (del ítem o de la cuenta). Todo en
+ * centavos. ⚠ Valores de prueba (P-43, P-44): las monedas no se parten y no se da vuelto, así que con una moneda de
+ * 20 Bs en un juego de 15 Bs `sobra` es 5 Bs, y quien llama lo avisa antes de aplicarlo. Con más monedas de las que
+ * hacen falta, 409 MONEDAS_DE_MAS: el cliente gastaría una moneda entera a cambio de nada.
+ * @returns {{ monto: number, sobra: number }}
+ */
+function descuentoDelCanje(puntos, valor, queda) {
+    const maximo = Math.ceil(queda / valor);
+    if (puntos > maximo) {
+        throw errorConCodigo(
+            409,
+            maximo === 0
+                ? 'No queda nada por descontar con Dragomonedas.'
+                : `Son más Dragomonedas de las necesarias: para los ${textoBs(queda)} que quedan alcanza con ${maximo}.`,
+            'MONEDAS_DE_MAS',
+            { maximo, queda_bs: aBs(queda) }
+        );
+    }
+    const vale = puntos * valor;
+    return { monto: Math.min(vale, queda), sobra: Math.max(0, vale - queda) };
 }
 
 /**
@@ -756,10 +799,11 @@ const MAX_LINEAS_CARGA = 50;
 // La configuración de los puntos: nombre en la API → clave de la tabla configuracion (#164 las inserta)
 const CLAVES_CONFIGURACION = Object.freeze({
     carga_masiva_cajero: 'puntos_carga_masiva_cajero',
+    valor_bs: CLAVE_VALOR,
     max_por_numero: CLAVES_TOPES.porNumero,
     max_numeros: CLAVES_TOPES.numeros,
-    // #249 (D12, ⚠ P-45): si se canjea en una orden con entrada por persona
-    canje_modo_entrada: CLAVE_CANJE_MODO_ENTRADA
+    // #249 (D12, ⚠ P-45): si se canjea en una orden con entrada por persona. Desde #382, también si se dan
+    canje_modo_entrada: CLAVE_MODO_ENTRADA
 });
 // Los valores sí/no: en la API son true o false, en la base 1 o 0
 const INTERRUPTORES = new Set(['carga_masiva_cajero', 'canje_modo_entrada']);
@@ -777,6 +821,8 @@ async function leerConfiguracion(transaction) {
     const valor = (clave) => valores[clave];
     return {
         carga_masiva_cajero: valor(CLAVES_CONFIGURACION.carga_masiva_cajero) === 1,
+        // Texto con dos decimales ('20.00'), como los demás montos de la configuración
+        valor_bs: configuracionService.centavosATexto(valor(CLAVES_CONFIGURACION.valor_bs)),
         max_por_numero: valor(CLAVES_CONFIGURACION.max_por_numero),
         max_numeros: valor(CLAVES_CONFIGURACION.max_numeros),
         canje_modo_entrada: valor(CLAVES_CONFIGURACION.canje_modo_entrada) === 1
@@ -784,8 +830,8 @@ async function leerConfiguracion(transaction) {
 }
 
 /**
- * GET /puntos/configuracion (administrador): el interruptor de la carga masiva, los topes y, desde #249,
- * si se canjea en modo entrada.
+ * GET /puntos/configuracion (administrador): el interruptor de la carga masiva, los topes, el valor de una
+ * Dragomoneda (#382) y si se dan y se canjean en modo entrada (#249).
  */
 async function obtenerConfiguracion() {
     return leerConfiguracion();
@@ -795,6 +841,7 @@ async function obtenerConfiguracion() {
  * PUT /puntos/configuracion (administrador). Cambia uno o varios valores; o cambian todos o ninguno.
  * - `carga_masiva_cajero`: true o false (D6: un sí/no).
  * - `canje_modo_entrada`: true o false (#249, D12 del plan de #244; ⚠ P-45).
+ * - `valor_bs`: Bs que vale una Dragomoneda, más de 0 y con hasta dos decimales (#382; ⚠ P-43).
  * - `max_por_numero`: de 1 a 1 000 000 (el límite técnico de los ajustes).
  * - `max_numeros`: de 1 a 50, porque el diálogo del POS consulta los saldos de todos los números de una
  *   vez y POST /puntos/saldos acepta 50 como máximo.
@@ -804,7 +851,7 @@ async function actualizarConfiguracion(datos, empleadoId) {
     if (datos === null || typeof datos !== 'object' || Array.isArray(datos) || Object.keys(datos).length === 0) {
         throw errorConEstado(
             400,
-            'Mande al menos uno de estos valores: carga_masiva_cajero, max_por_numero, max_numeros o canje_modo_entrada.'
+            'Mande al menos uno de estos valores: carga_masiva_cajero, valor_bs, max_por_numero, max_numeros o canje_modo_entrada.'
         );
     }
     // Los mismos límites que el catálogo de la configuración (config/configuracion.js), que también los
@@ -820,6 +867,8 @@ async function actualizarConfiguracion(datos, empleadoId) {
             if (typeof valor !== 'boolean') throw errorConEstado(400, `"${nombre}" tiene que ser true o false.`);
             return { clave, valor: valor ? 1 : 0 };
         }
+        // Es dinero: lo valida y lo normaliza el catálogo de la configuración al guardar (escribir)
+        if (nombre === 'valor_bs') return { clave, valor };
         const numero = leerEntero(valor);
         if (numero === null || numero < 1 || numero > limites[nombre]) {
             throw errorConEstado(400, `"${nombre}" tiene que ser un entero de 1 a ${limites[nombre]}.`);
@@ -944,7 +993,8 @@ module.exports = {
     estadoCargaMasiva,
     cargaMasiva,
     leerCanje,
-    canjeEnModoEntradaPermitido,
+    reglasDeOrden,
+    descuentoDelCanje,
     bloquearClienteParaCanje,
     registrarCanje,
     canjeDeDescuento,

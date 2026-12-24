@@ -9,8 +9,10 @@ import {
     lineasParaDescuento,
     mensajeDeError,
     nombreDeLinea,
+    seConfirma,
     textoDescuento,
     textoSaldo,
+    textoValorCanje,
     tipoDeItem
 } from '../js/descuento.js';
 
@@ -33,20 +35,36 @@ test('un porcentaje se manda como porcentaje, y un descuento de un ítem lleva s
     });
 });
 
-test('un canje va a /canjes con el número normalizado y las monedas', () => {
+test('un canje va a /canjes con el número normalizado y las monedas, sin monto ni porcentaje (#382)', () => {
     const { ruta, cuerpo } = armarPedido({
         ...base,
+        valor: '', // el campo no se ve al canjear: el servidor calcula los Bs
         motivo: MOTIVO_CANJE,
-        canje: { telefono: '7123 4567', puntos: '30' }
+        canje: { telefono: '7123 4567', puntos: '2' }
     });
     assert.equal(ruta, '/ordenes/12/canjes');
     assert.deepEqual(cuerpo, {
-        monto: 15,
         comentario: 'Canje de Dragomonedas',
         clave: CLAVE,
         telefono: '71234567',
-        puntos: 30
+        puntos: 2
     });
+});
+
+test('los Bs de un canje se muestran mientras se escriben las monedas', () => {
+    assert.equal(textoValorCanje(20, ''), '1 Dragomoneda = 20.00 Bs');
+    assert.equal(textoValorCanje(20, '3'), '3 Dragomonedas = 60.00 Bs');
+    assert.equal(textoValorCanje(0.1, '3'), '3 Dragomonedas = 0.30 Bs');
+    // Algo que no son monedas muestra cuánto vale una
+    for (const puntos of ['0', '-2', '1.5', 'abc'])
+        assert.equal(textoValorCanje(20, puntos), '1 Dragomoneda = 20.00 Bs');
+});
+
+test('solo los dos avisos del servidor se aplican igual con un segundo clic', () => {
+    assert.equal(seConfirma('DESCUENTO_SUPERA_TOTAL'), true);
+    assert.equal(seConfirma('CANJE_CON_SOBRANTE'), true);
+    assert.equal(seConfirma('MONEDAS_DE_MAS'), false);
+    assert.equal(seConfirma(undefined), false);
 });
 
 test('la clave es la misma en cada reintento y "confirmar" solo se agrega cuando se pide', () => {
