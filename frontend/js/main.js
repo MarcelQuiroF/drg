@@ -21,6 +21,7 @@ import { initAdminPuntos } from './modules/adminPuntos.js';
 import { initAdminConfiguracion } from './modules/adminConfiguracion.js';
 import { initAdminSinConexion } from './modules/adminSinConexion.js';
 import { initAdminCierres } from './modules/adminCierres.js';
+import { initAdminOperaciones } from './modules/adminOperaciones.js';
 import { initAdminOrdenes } from './modules/adminOrdenes.js';
 
 const token = localStorage.getItem('token_drg');
@@ -100,6 +101,10 @@ document.addEventListener('DOMContentLoaded', async () => {
             cargarHTML('../html/admin-cierres.html', initAdminCierres);
         });
 
+        // #47: órdenes que abrió y cobros que registró un empleado en un rango de días
+        document.getElementById('menu-admin-operaciones')?.addEventListener('click', () => {
+            cargarHTML('../html/admin-operaciones.html', initAdminOperaciones);
+        });
         // #46: órdenes de un día, con quién abrió y quién cobró cada una
         document.getElementById('menu-admin-ordenes')?.addEventListener('click', () => {
             cargarHTML('../html/admin-ordenes.html', initAdminOrdenes);
