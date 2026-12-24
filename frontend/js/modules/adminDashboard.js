@@ -5,12 +5,24 @@ import { avisarRespaldos } from './adminRespaldos.js';
 let chartIngresosInst = null;
 let chartDistribucionInst = null;
 let chartOrdenesInst = null;
+let ultimosDatos = null;
+let observadorDelTema = null;
 
 export const initAdminDashboard = () => {
     establecerFechasPredeterminadas();
     configurarFiltros();
     cargarDatosDashboard();
     avisarRespaldos(document.getElementById('aviso-respaldos'));
+    seguirElTema();
+};
+
+// El lienzo de una gráfica no se entera de las variables CSS: al cambiar de modo hay que dibujarla otra vez
+const seguirElTema = () => {
+    if (observadorDelTema) return;
+    observadorDelTema = new MutationObserver(() => {
+        if (ultimosDatos && document.getElementById('chart-ingresos')) dibujarGraficas(ultimosDatos);
+    });
+    observadorDelTema.observe(document.body, { attributes: true, attributeFilter: ['class'] });
 };
 
 // Nueva función para establecer por defecto la fecha de hoy en ambos inputs
@@ -103,6 +115,7 @@ const cargarDatosDashboard = async () => {
             document.getElementById('total-atrasos').textContent = data.atrasos.cantidad;
             const atrasosHTML = listaAtrasosHTML(data.atrasos.empleados);
             document.getElementById('lista-atrasos').innerHTML = atrasosHTML;
+            ultimosDatos = data;
             dibujarGraficas(data);
             actualizarRankings(data.rankings);
         } else {
@@ -163,80 +176,88 @@ const actualizarRankings = (rankings) => {
     renderLista('lista-top-juegos', rankings.juegos, 'veces');
 };
 
-const dibujarGraficas = (data) => {
-    const isDarkMode = document.body.classList.contains('dark-mode');
-    const textColor = isDarkMode ? '#fff' : '#333';
-    const gridColor = isDarkMode ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)';
+const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
-    Chart.defaults.color = textColor;
+// "18 dic"; si el rango abarca más de un año, con el año
+export function etiquetasDeFechas(fechas) {
+    const variosAnios = new Set(fechas.map((f) => String(f).slice(0, 4))).size > 1;
+    return fechas.map((fecha) => {
+        const [anio, mes, dia] = String(fecha).split('-');
+        if (!dia) return fecha;
+        return `${Number(dia)} ${MESES[Number(mes) - 1]}${variosAnios ? ` ${anio}` : ''}`;
+    });
+}
+
+const dibujarGraficas = (data) => {
+    const estilos = getComputedStyle(document.body);
+    const color = (nombre) => estilos.getPropertyValue(nombre).trim();
+    const linea = color('--color-border');
+
+    Chart.defaults.color = color('--color-texto-tenue');
+    Chart.defaults.font.family = color('--fuente-base');
 
     if (chartIngresosInst) chartIngresosInst.destroy();
     if (chartDistribucionInst) chartDistribucionInst.destroy();
     if (chartOrdenesInst) chartOrdenesInst.destroy();
 
-    // NUEVO: Mapear y convertir etiquetas de YYYY-MM-DD a DD/MM/YYYY para los gráficos
-    const etiquetasFormateadas = data.graficas.etiquetas.map((fecha) => {
-        if (!fecha || !fecha.includes('-')) return fecha;
-        const [yyyy, mm, dd] = fecha.split('-');
-        return `${dd}/${mm}/${yyyy}`;
-    });
+    const etiquetas = etiquetasDeFechas(data.graficas.etiquetas);
+    // El título de la tarjeta ya dice qué es: sin leyenda en la línea y las barras
+    const sinLeyenda = { legend: { display: false } };
+    const ejes = { x: { grid: { display: false } }, y: { grid: { color: linea }, beginAtZero: true } };
 
     const ctxIngresos = document.getElementById('chart-ingresos').getContext('2d');
     chartIngresosInst = new Chart(ctxIngresos, {
         type: 'line',
         data: {
-            labels: etiquetasFormateadas, // Aplicado aquí
+            labels: etiquetas,
             datasets: [
                 {
                     label: 'Ingresos (Bs)',
                     data: data.graficas.ingresos,
-                    borderColor: '#ff5a5e',
-                    backgroundColor: 'rgba(255, 90, 94, 0.2)',
-                    borderWidth: 2,
-                    fill: true,
-                    tension: 0.3
+                    borderColor: color('--color-primario'),
+                    backgroundColor: color('--color-primario'),
+                    borderWidth: 2
                 }
             ]
         },
-        options: {
-            responsive: true,
-            scales: { x: { grid: { color: gridColor } }, y: { grid: { color: gridColor }, beginAtZero: true } }
-        }
+        options: { responsive: true, maintainAspectRatio: false, plugins: sinLeyenda, scales: ejes }
     });
 
     const ctxDist = document.getElementById('chart-distribucion').getContext('2d');
     chartDistribucionInst = new Chart(ctxDist, {
         type: 'doughnut',
         data: {
-            labels: ['Comida/Bebida', 'Juegos'],
+            labels: ['Comida y bebida', 'Juegos'],
             datasets: [
                 {
                     data: [data.distribucion.comida, data.distribucion.juegos],
-                    backgroundColor: ['#f59e0b', '#3b82f6'],
+                    backgroundColor: [color('--color-aviso-texto'), color('--color-info-texto')],
                     borderWidth: 0
                 }
             ]
         },
-        options: { responsive: true, maintainAspectRatio: false }
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '65%',
+            plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, boxHeight: 10 } } }
+        }
     });
 
     const ctxOrdenes = document.getElementById('chart-ordenes').getContext('2d');
     chartOrdenesInst = new Chart(ctxOrdenes, {
         type: 'bar',
         data: {
-            labels: etiquetasFormateadas, // Aplicado aquí
+            labels: etiquetas,
             datasets: [
                 {
                     label: 'Cantidad de Órdenes',
                     data: data.graficas.ordenes,
-                    backgroundColor: '#10b981',
+                    backgroundColor: color('--color-neutro'),
                     borderRadius: 4
                 }
             ]
         },
-        options: {
-            responsive: true,
-            scales: { x: { grid: { color: gridColor } }, y: { grid: { color: gridColor }, beginAtZero: true } }
-        }
+        options: { responsive: true, maintainAspectRatio: false, plugins: sinLeyenda, scales: ejes }
     });
 };

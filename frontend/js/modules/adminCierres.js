@@ -51,6 +51,13 @@ export function celdasDelDia(jornada) {
     ];
 }
 
+// Para pintar la columna Diferencia: cuadra, no cuadra o no se anotó (entonces, sin color)
+export function claseDeDiferencia(resumen) {
+    const diferencia = resumen?.caja?.diferencia;
+    if (diferencia === null || diferencia === undefined) return '';
+    return diferencia === 0 ? 'cuadra' : 'no-cuadra';
+}
+
 // Por cada reapertura: quién, cuándo y por qué, y el cierre que se deshizo
 export function textosDeReapertura(jornada) {
     const { fecha, monto_inicial: montoInicial } = jornada;
@@ -74,6 +81,7 @@ function pintarFilas(cierres) {
     for (const jornada of cierres) {
         const fila = cuerpo.insertRow();
         for (const texto of celdasDelDia(jornada)) fila.insertCell().textContent = texto;
+        fila.cells[7].className = claseDeDiferencia(jornada.resumen); // columna Diferencia
 
         const reaperturas = textosDeReapertura(jornada);
         if (reaperturas.length === 0) continue;

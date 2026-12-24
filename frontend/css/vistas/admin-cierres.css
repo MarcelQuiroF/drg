@@ -3,7 +3,7 @@
     flex-direction: column;
     gap: 12px;
     min-width: 0;
-    padding: 20px 40px;
+    padding: 8px 20px 32px;
 }
 
 .ayuda-cierres {
@@ -13,13 +13,31 @@
 .paginas-cierres {
     display: flex;
     flex-wrap: wrap;
+    justify-content: center;
     align-items: center;
     gap: 8px;
 }
 
 .reapertura-cierre td {
-    background: var(--color-panel);
-    font-size: 0.85rem;
+    background: var(--color-aviso-suave);
+    color: var(--color-text-secondary);
+    font-size: 0.8rem;
+}
+
+/* De cada reapertura, la primera línea dice quién y por qué; la segunda, el cierre que se deshizo */
+.reapertura-cierre td div:nth-child(odd) {
+    color: var(--color-aviso-texto);
+    font-weight: 700;
+}
+
+.tabla-descuentos td.cuadra {
+    color: var(--color-exito-texto);
+    font-weight: 700;
+}
+
+.tabla-descuentos td.no-cuadra {
+    color: var(--color-error-texto);
+    font-weight: 700;
 }
 
 /* Sin esto, en una pantalla baja la columna flex aplasta la tabla y queda con su propio scroll */

@@ -99,6 +99,8 @@ Se usa con una mano: las tres pestañas y los botones principales quedan abajo y
 
 Los botones de estado tenues (anular, agotado) usan `--color-error-suave` y `--color-aviso-suave` de fondo, con el texto en su variable `-texto`.
 
+**Reportes y ajustes** (#402). Las tablas van dentro de una tarjeta, sin fondo en la cabecera; los filtros llevan la etiqueta arriba y el campo en `--color-panel`, también en modo oscuro; el estado de una orden es una etiqueta de color que además dice el estado. Estas piezas están en `css/vistas/admin-descuentos.css` y `admin-ordenes.css`. Las gráficas del panel financiero toman sus colores de las variables y se vuelven a dibujar al cambiar de modo.
+
 ## Animaciones
 
 En un sistema de trabajo una animación confirma que algo pasó; no decora ni hace esperar. El Figma son pantallas fijas y no las define, así que estas son las reglas (acordadas con Marcelo el 24/12/2026). Los valores están en `variables.css`.

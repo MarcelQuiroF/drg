@@ -83,9 +83,11 @@ function renglon(asistencia, recargar) {
     const original = textoDescuento(asistencia.descuento_original, asistencia.monto_original);
     const texto = descripcion(asistencia) + ' · ' + (original || 'sin descuento') + (quitado ? ' quitado' : '');
     const nodo = elemento('p', texto + ' ');
+    nodo.className = 'renglon-asistencia';
     if (original) {
         const boton = elemento('button', quitado ? 'Restaurar descuento' : 'Quitar descuento');
         boton.type = 'button';
+        boton.className = quitado ? 'btn-limpiar' : 'btn-quitar';
         boton.onclick = () => {
             boton.disabled = true;
             cambiarDescuento(asistencia, recargar);
@@ -103,6 +105,7 @@ function acumulado({ porcentaje_acumulado: porcentaje, monto_acumulado: monto })
 function ficha(empleado, mes, recargar) {
     const ficha = document.createElement('article');
     const boton = elemento('button', 'Sueldo neto');
+    boton.className = 'btn-limpiar btn-neto';
     boton.onclick = () => abrirNeto(empleado, mes);
     ficha.append(
         elemento('h3', empleado.nombre),
@@ -118,7 +121,11 @@ function ficha(empleado, mes, recargar) {
         (a) => a.minutos || a.descuento_original || a.monto_original || a.estado !== 'PRESENTE' || !a.aprobado
     );
     for (const a of porRevisar) ficha.append(renglon(a, recargar));
-    if (!porRevisar.length) ficha.append(elemento('p', 'Sin atrasos, faltas ni permisos este mes.'));
+    if (!porRevisar.length) {
+        const nada = elemento('p', 'Sin atrasos, faltas ni permisos este mes.');
+        nada.className = 'sin-novedad';
+        ficha.append(nada);
+    }
     return ficha;
 }
 
