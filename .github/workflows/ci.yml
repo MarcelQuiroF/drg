@@ -41,9 +41,8 @@ jobs:
       - run: npm ci
       - run: npm run check
 
-  # Falla solo con vulnerabilidades críticas en las dependencias de producción del backend.
-  # Las altas se revisan a mano (xlsx no tiene arreglo y se reemplaza en #57); con
-  # --audit-level=high el job estaría siempre en rojo y nadie lo miraría.
+  # Falla con vulnerabilidades altas o críticas en las dependencias de producción del backend (#189).
+  # Las moderadas que quedan están anotadas, con su motivo, en la guía de dependencias.
   # npm audit solo lee package-lock.json: no hace falta npm ci.
   dependencias:
     name: Dependencias
@@ -57,7 +56,7 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version-file: .nvmrc
-      - run: npm audit --omit=dev --audit-level=critical
+      - run: npm audit --omit=dev --audit-level=high
 
   pruebas:
     name: Pruebas

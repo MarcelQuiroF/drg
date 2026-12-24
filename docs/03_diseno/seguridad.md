@@ -1,6 +1,6 @@
 # Seguridad del despliegue en internet
 
-> Versión 0.1 · 10/12/2026 · Issue #186 · [ADR-010](adr/010-despliegue-internet.md) (Aceptado)
+> Versión 0.2 · 24/12/2026 · Issues #186 y #189 · [ADR-010](adr/010-despliegue-internet.md) (Aceptado)
 
 Con el sistema en internet (RNF-01), el login, el cobro, el admin y la importación de Excel quedan alcanzables para cualquiera. Este documento junta **en un solo lugar** qué medidas existen, dónde viven y con qué valores. El detalle de cada ruta está en [`endpoints.md`](endpoints.md) y los pasos del servidor en la [guía de despliegue](../04_implementacion/despliegue-nube.md).
 
@@ -138,6 +138,7 @@ Cuerpo máximo: 1 MB en el sistema (10 MB en la importación), 1 KB en el subdom
 - **Contraseñas de los empleados (RF-73, #190):** al menos 8 caracteres (respuesta del dueño) y hasta 72 bytes, el máximo que usa bcrypt; no pueden ser la CI ni la del seed. Solo las cambia el administrador, desde el panel. La regla está en un solo lugar, `backend/src/utils/contrasenia.js`, que usan la API y `npm run admin:crear`. Las contraseñas anteriores a la regla siguen sirviendo hasta que se cambien: el sistema guarda solo el hash y no puede saber cuáles son cortas.
 - **Respaldos (#75):** `pg_dump` cada madrugada y al cerrar el día, en una carpeta que solo lee el usuario de la app. La copia que sale del servidor va **cifrada con una llave pública** (la privada se guarda fuera del servidor), y el sistema no arranca si se configura la subida sin la llave. La contraseña de la base va a `pg_dump` por variables de entorno, no como argumento, porque los argumentos se ven con `ps`. El archivo no se descarga por la API. Se conservan los de 14 días y uno por mes de 12 meses (⚠ valores de prueba del ADR-004; los decide Marcelo, P-14).
 - Los datos personales (CI y teléfonos) no se escriben en el repo ni en los logs: el login ya no imprime la CI ni el nombre, y las consultas SQL (que llevan sus valores) no se imprimen salvo con `SQL_LOG=1`, solo para depurar en desarrollo (#192). Ordenar el resto de los mensajes de la consola es #70.
+- **Dependencias (#189):** el CI falla con una vulnerabilidad alta o crítica en lo que va a producción y Dependabot propone actualizaciones cada semana. Al 24/12/2026 no hay altas ni críticas; quedan 2 moderadas en producción (`uuid` dentro de `sequelize`, no aplicable a DRG). El detalle está en la [guía de dependencias](../04_implementacion/dependencias.md).
 
 ## 7. Límites conocidos
 
