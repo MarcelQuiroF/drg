@@ -53,7 +53,8 @@ const CATALOGO = Object.freeze({
     'dia.abrir_cerrar': 'Ver el estado del día, abrirlo y cerrarlo (con CI y contraseña)',
     'dia.reabrir': 'Reabrir el último día cerrado (con CI, contraseña y un motivo)',
     'puntos.asignar': 'Asignar Dragomonedas después de un cobro y ver el saldo de un número',
-    'puntos.carga_masiva': 'Usar la carga masiva de Dragomonedas (el cajero, solo si el administrador la habilitó)',
+    'puntos.carga_masiva':
+        'Usar la carga masiva de Dragomonedas, para sumar o restar (el cajero, solo si el administrador la habilitó)',
     'puntos.ver': 'Ver los saldos y el historial de Dragomonedas de los clientes, y el control de operaciones',
     'puntos.ajustar': 'Ajustar y revertir Dragomonedas y cambiar su configuración',
     // #249 (D7 del plan de #244): aparte de puntos.asignar, para que el dueño pueda separar quién da y

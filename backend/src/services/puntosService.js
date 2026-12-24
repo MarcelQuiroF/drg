@@ -764,9 +764,10 @@ const CLAVES_CONFIGURACION = Object.freeze({
 // Los valores sí/no: en la API son true o false, en la base 1 o 0
 const INTERRUPTORES = new Set(['carga_masiva_cajero', 'canje_modo_entrada']);
 
-// Quien puede ajustar (el administrador, puntos.ajustar) usa la carga masiva siempre, puede restar y no
-// tiene el tope por número: es el que corrige. Los demás roles con puntos.carga_masiva (el cajero), solo
-// con el interruptor encendido, solo suman y con el tope. Se decide por permiso y no por rol (ADR-008).
+// Quien puede ajustar (el administrador, puntos.ajustar) usa la carga masiva siempre y no tiene el tope
+// por número: es el que corrige. Los demás roles con puntos.carga_masiva (el cajero), solo con el
+// interruptor encendido y con el tope. Todos suman y restan (P-25, #364). Se decide por permiso y no por
+// rol (ADR-008).
 const esAdministradorDePuntos = (rol) => tienePermiso(rol, 'puntos.ajustar');
 
 // Desde #230 valor es texto en la base: configuracionService.leer lo devuelve como número, así la
@@ -871,16 +872,16 @@ function leerLineasCarga(lineas) {
 }
 
 /**
- * POST /puntos/carga-masiva. Suma (o, el administrador, también resta) puntos a varios números en un
- * solo lote, con un motivo. TODO O NADA: una sola transacción; si una línea falla (por ejemplo, dejaría
- * un saldo negativo: 409 SALDO_INSUFICIENTE), no se aplica ninguna.
+ * POST /puntos/carga-masiva. Suma o resta puntos a varios números en un solo lote, con un motivo. TODO O
+ * NADA: una sola transacción; si una línea falla (por ejemplo, dejaría un saldo negativo: 409
+ * SALDO_INSUFICIENTE), no se aplica ninguna.
  * - El administrador la usa siempre. El cajero, solo con el interruptor encendido: si no, 403
  *   CARGA_MASIVA_DESHABILITADA. El interruptor se lee DENTRO de la transacción (no en un middleware):
  *   si el administrador lo apaga, el siguiente lote ya se rechaza.
- * - ⚠ El cajero solo suma (P-25): una línea negativa, 403 RESTA_SOLO_ADMIN.
- * - ⚠ Al cajero se le aplica el tope por número de la asignación (`puntos_max_por_numero`, P-24): 400
- *   TOPE_DE_PUNTOS. El administrador no lo tiene: con esto se cargarían, por ejemplo, los puntos que ya
- *   existan en papel (P-28).
+ * - ⚠ Al cajero se le aplica el tope por número de la asignación (`puntos_max_por_numero`, P-24), al
+ *   sumar y al restar: 400 TOPE_DE_PUNTOS. El dueño aceptó que reste (P-25), pero no dijo con qué tope: el
+ *   mismo en los dos sentidos es un valor de prueba (#364). El administrador no lo tiene: con esto se
+ *   cargarían, por ejemplo, los puntos que ya existan en papel (P-28).
  * - No pide el día abierto: no depende de un cobro, igual que un ajuste.
  * - Bloquea a los clientes ordenados por id (bloquearClientes): dos lotes con los mismos números en otro
  *   orden se esperan y no quedan en deadlock.
@@ -890,16 +891,6 @@ async function cargaMasiva(datos = {}, empleado) {
     const motivo = leerMotivo(datos.motivo);
     const lineas = leerLineasCarga(datos.lineas);
     const administrador = esAdministradorDePuntos(empleado.rol);
-    if (!administrador) {
-        const resta = lineas.find((l) => l.puntos < 0);
-        if (resta) {
-            throw errorConCodigo(
-                403,
-                `Solo el administrador puede restar Dragomonedas (el ${resta.telefono} tiene ${resta.puntos}).`,
-                'RESTA_SOLO_ADMIN'
-            );
-        }
-    }
     const huella = huellaDe({ tipo: TIPO.CARGA_MASIVA, motivo, lineas });
 
     return conIdempotencia(clave, huella, empleado.id, async (t, revisar) => {
@@ -912,11 +903,11 @@ async function cargaMasiva(datos = {}, empleado) {
                     'CARGA_MASIVA_DESHABILITADA'
                 );
             }
-            const pasada = lineas.find((l) => l.puntos > configuracion.max_por_numero);
+            const pasada = lineas.find((l) => Math.abs(l.puntos) > configuracion.max_por_numero);
             if (pasada) {
                 throw errorConCodigo(
                     400,
-                    `Se pueden dar ${configuracion.max_por_numero} Dragomonedas por número como máximo (el ${pasada.telefono} tiene ${pasada.puntos}).`,
+                    `Se pueden sumar o restar ${configuracion.max_por_numero} Dragomonedas por número como máximo (el ${pasada.telefono} tiene ${pasada.puntos}).`,
                     'TOPE_DE_PUNTOS',
                     { tope: configuracion.max_por_numero }
                 );
