@@ -12,9 +12,25 @@ Este documento detalla las rutas del servidor, los datos requeridos para las sol
 
 ## Formato de las respuestas
 
-Las respuestas de éxito todavía no tienen un envoltorio único. Cada ruta documenta su propia respuesta.
+### Éxito
 
-Los errores de la API tienen la forma `{ success: false, status, message, ...datos }`. `status` coincide con el código HTTP y `message` explica el motivo. Los datos adicionales, como `codigo` o `permiso`, van en el mismo nivel. En desarrollo también puede aparecer `stack`. Los resultados de operaciones de puntos conservan el formato que documenta cada ruta.
+No hay un envoltorio único: la forma depende del tipo de ruta, y cada ruta documenta la suya. La tabla resume los casos comunes; si una ruta no encaja (por ejemplo, el alta de un empleado responde `{ message, data }`), vale lo que dice su sección.
+
+| Tipo de ruta | Qué devuelve | Ejemplos |
+|--------------|--------------|----------|
+| Consultas | El recurso o el arreglo directo, sin envoltorio | `GET /productos`, `GET /ordenes/:id` |
+| Altas y cambios de catálogos (productos, juegos, mesas, pisos, clientes, categorías, tamaños) | El recurso directo; un alta responde **201** | `POST /mesas`, `PUT /juegos/:id` |
+| Acciones | `{ message }`, a veces con el resultado al lado (`jornada`, `orden`, `cuenta`, `data`) | `POST /jornadas/abrir`, `DELETE /clientes/:id` |
+| Operaciones con reintento seguro | El resultado con `repetido` (`repetida` en Dragomonedas): **201** la primera vez y **200** al repetir. Excepciones: un descuento responde 200 siempre, y cerrar una orden sin pago responde 200 | `POST /ordenes/:id/cobros`, pedidos, canjes |
+| Plantillas de importación | Un archivo `.xlsx` | `GET /importacion/...` |
+
+**Por qué no se unifica antes de la entrega** (decisión de Marcelo, 24/12/2026, #68): la caja, la PWA del personal, la consulta de saldo, la landing y la subida sin internet ya leen estas formas. Cambiarlas rompe la API y obliga a cambiar y volver a probar todas las pantallas, incluidas las de cobro, sin que el local gane nada. RNF-08 pide errores y códigos consistentes y la API documentada.
+
+### Error
+
+Los errores de la API tienen la forma `{ success: false, status, message, ...datos }`. `status` coincide con el código HTTP y `message` explica el motivo. Los datos adicionales, como `codigo` o `permiso`, van en el mismo nivel. En desarrollo también puede aparecer `stack`.
+
+Pendiente (#391): la importación por Excel responde **400** también ante un fallo inesperado.
 
 Los códigos habituales son **400** para datos inválidos, **401** para credenciales o sesión inválidas o ausentes, **403** para acceso denegado, **404** para un recurso inexistente, **409** para un conflicto con el estado actual, **413** para un cuerpo demasiado grande, **415** para un tipo de contenido no admitido, **429** para demasiadas solicitudes y **500** para un fallo inesperado. En un 500, `message` es «Error interno del servidor.» o «Error en la base de datos.» para `SequelizeDatabaseError`.
 
@@ -2915,7 +2931,7 @@ Puntos de fidelidad (plan de puntos v2). Cada cliente se identifica por su **nú
 
 **Reglas comunes**
 
-* **Número:** el servidor lo normaliza como en la sección 6 y, para los puntos, exige un **celular boliviano**: 8 dígitos que empiezan con 6 o 7 (P-27: no se aceptan números extranjeros; ⚠ a confirmar con el dueño). Si no, **400** `NUMERO_INVALIDO`.
+* **Número:** el servidor lo normaliza como en la sección 6 y, para los puntos, exige un **celular boliviano**: 8 dígitos que empiezan con 6 o 7 (el dueño quiere aceptar números extranjeros, P-27; **todavía no está programado**). Si no, **400** `NUMERO_INVALIDO`.
 * **Idempotencia (`clave`):** toda ruta que escribe pide una `clave` UUID que genera la pantalla (`crypto.randomUUID()`), **una por diálogo**, y que se reusa en cada reintento. Si la misma clave llega otra vez con el mismo contenido y del mismo empleado, responde **200** con el resultado original y `"repetida": true`, sin sumar nada (la conexión se cortó después de guardar). Con otro contenido u otro empleado, **409** `CLAVE_USADA`.
 * **Respuesta de una operación** (201, o 200 si `repetida`):
 ```json
@@ -3043,7 +3059,7 @@ La PWA se abre en `/puntos/` y puede instalarse desde el navegador. Su cáscara 
 ```json
 { "telefono": "7123 4567" }
 ```
-  El número se normaliza como en la sección 20 (sin espacios, guiones ni `+591`) y tiene que ser un celular boliviano de 8 dígitos que empiece con 6 o 7 (⚠ P-27).
+  El número se normaliza como en la sección 20 (sin espacios, guiones ni `+591`) y tiene que ser un celular boliviano de 8 dígitos que empiece con 6 o 7 (los extranjeros todavía no están programados, P-27).
 * **Respuesta (200 OK):** solo el saldo.
 ```json
 { "puntos": 12 }
