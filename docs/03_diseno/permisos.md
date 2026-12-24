@@ -69,6 +69,7 @@ Las rutas no se protegen por **rol**, sino por **permiso** (ADR-008): cada ruta 
 | `configuracion.cobro` | Cambiar cómo se cobran los juegos y el precio de la entrada, y ver el historial de la configuración | ❌ | ❌ | ❌ | ❌ | ❌ |
 | `configuracion.asistencias` | Cambiar cuánto descuentan los atrasos, las faltas y los permisos | ❌ | ❌ | ❌ | ❌ | ❌ |
 | `configuracion.cierre` | Cambiar qué se avisa al cerrar el día | ❌ | ❌ | ❌ | ❌ | ❌ |
+| `respaldos.gestionar` | Ver cuándo fue el último respaldo de la base y hacer uno a mano | ❌ | ❌ | ❌ | ❌ | ❌ |
 | `importacion.usar` | Importar desde Excel y descargar las plantillas | ❌ | ❌ | ❌ | ❌ | ❌ |
 | `dia.ver` | Saber si el día está abierto, sin montos ni quién lo abrió | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `dia.abrir_cerrar` | Ver el estado del día, abrirlo y cerrarlo (con CI y contraseña) | ✅ | ✅ | ❌ | ❌ | ❌ |
@@ -92,6 +93,8 @@ Los cuatro permisos `puntos.*` (Dragomonedas) entraron juntos en #164, aunque `p
 `asistencia.quitar_descuento` (#331, RF-44) es solo del ADMIN: cambia cuánto se le paga a una persona, así que es otra acción que confirmar llegadas (ADR-008). Lo mismo `configuracion.asistencias` (#335): cambia lo que se les descuenta a todos.
 
 `configuracion.cierre` (#346, RF-64) también es solo del ADMIN: el aviso de comida sin entregar controla a quien cierra el día, así que no lo apaga esa misma persona.
+
+`respaldos.gestionar` (#75, RF-54) es solo del ADMIN: RF-54 habla del administrador, y el estado puede mostrar datos del servidor (rutas, errores). El archivo no se descarga por la API.
 
 **Permisos previstos** por el backlog (se agregan al catálogo cuando se implementen): `permisos.gestionar` (solo ADMIN, fijo, #87).
 
@@ -299,6 +302,8 @@ Desde #36 no existe el módulo `/pagos` (`GET`, `POST /pagos` y `DELETE /pagos/:
 | GET | `/configuracion/asistencias` | `configuracion.asistencias` | ✅ | ❌ | ❌ | ❌ | ❌ | #335 (RN-01, RF-44): los tramos de atraso y el descuento de una falta y de un permiso. Reemplaza a `GET /configuracion/descuentos-atraso`, que ninguna pantalla usaba |
 | PUT | `/configuracion/asistencias` | `configuracion.asistencias` | ✅ | ❌ | ❌ | ❌ | ❌ | #335: los cambia. Los registros anteriores conservan el suyo |
 | PUT | `/configuracion/cierre` | `configuracion.cierre` | ✅ | ❌ | ❌ | ❌ | ❌ | #346 (RF-64, ⚠ P-60): si se avisa de la comida sin entregar al cerrar el día |
+| GET | `/respaldos` | `respaldos.gestionar` | ✅ | ❌ | ❌ | ❌ | ❌ | #75 (RF-54): cuándo fue el último respaldo, si salió la copia de afuera y si algo falló |
+| POST | `/respaldos` | `respaldos.gestionar` | ✅ | ❌ | ❌ | ❌ | ❌ | #75: hacer uno a mano |
 | POST | `/importacion/productos` | `importacion.usar` | ✅ | ❌ | ❌ | ❌ | ❌ | |
 | POST | `/importacion/juegos` | `importacion.usar` | ✅ | ❌ | ❌ | ❌ | ❌ | |
 | GET | `/importacion/plantillas/productos` | `importacion.usar` | ✅ | ❌ | ❌ | ❌ | ❌ | T17 |

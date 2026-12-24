@@ -2,6 +2,7 @@
 
 const path = require('path');
 const { leerOrigenesPermitidos, leerOrigenesLanding } = require('./cors');
+const { leerConfiguracion: leerRespaldos } = require('./respaldos');
 
 // Carga backend/.env sin importar desde qué carpeta se ejecute el proceso
 // (npm start, sequelize-cli o un script suelto). Las variables que ya
@@ -51,6 +52,8 @@ function validarEntorno() {
     leerOrigenesPermitidos();
     // Lo mismo con LANDING_ORIGINS, el CORS de la ruta pública del catálogo (#218)
     leerOrigenesLanding();
+    // Y con los respaldos (#75): fallarían recién de madrugada
+    leerRespaldos();
 
     if (process.env.DATABASE_URL2) {
         console.warn('Aviso: DATABASE_URL2 ya no se usa. La aplicación se conecta con DATABASE_URL.');

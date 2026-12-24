@@ -1,0 +1,77 @@
+'use strict';
+
+// Programas de PostgreSQL (pg_dump, pg_restore) y los demás que usan los respaldos (#75).
+const { spawn } = require('child_process');
+const fs = require('fs');
+const path = require('path');
+
+const LARGO_DEL_ERROR = 500;
+
+/**
+ * Corre un programa sin pasar por una shell (los argumentos no se interpretan) y espera a que termine.
+ * Si falla, lanza con lo que escribió en stderr. `limiteMs`: pasado ese tiempo se lo detiene, para que uno
+ * colgado no impida los respaldos siguientes.
+ */
+function correr(programa, argumentos, { env = {}, limiteMs } = {}) {
+    const nombre = path.basename(programa);
+    return new Promise((resolve, reject) => {
+        const proceso = spawn(programa, argumentos, {
+            env: { ...process.env, ...env },
+            stdio: ['ignore', 'ignore', 'pipe'],
+            timeout: limiteMs,
+            killSignal: 'SIGKILL',
+            windowsHide: true
+        });
+        let salida = '';
+        proceso.stderr.on('data', (trozo) => {
+            if (salida.length < LARGO_DEL_ERROR) salida += trozo;
+        });
+        proceso.on('error', (error) => {
+            reject(new Error(error.code === 'ENOENT' ? `No se encontró el programa ${nombre}.` : error.message));
+        });
+        // Al detener un script, los programas que lanzó pueden seguir con stderr abierto y 'close' no llegaría
+        proceso.on('exit', (_codigo, senal) => senal && proceso.stderr.destroy());
+        proceso.on('close', (codigo, senal) => {
+            if (codigo === 0) return resolve();
+            const motivo = senal
+                ? 'se detuvo antes de terminar o tardó demasiado'
+                : salida.trim().slice(0, LARGO_DEL_ERROR);
+            reject(new Error(`${nombre} falló: ${motivo || `código ${codigo}`}`));
+        });
+    });
+}
+
+// La conexión va en variables de entorno y no como argumento: los argumentos de un proceso los ve cualquier
+// usuario del servidor con `ps`, y DATABASE_URL lleva la contraseña.
+function entornoDePostgres(urlTexto) {
+    const url = new URL(urlTexto);
+    const entorno = {
+        PGHOST: url.hostname.replace(/^\[|\]$/g, ''),
+        PGPORT: url.port || '5432',
+        PGUSER: decodeURIComponent(url.username),
+        PGPASSWORD: decodeURIComponent(url.password),
+        PGDATABASE: nombreDeLaBase(urlTexto),
+        PGAPPNAME: 'drg-respaldos'
+    };
+    const ssl = url.searchParams.get('sslmode');
+    if (ssl) entorno.PGSSLMODE = ssl;
+    return entorno;
+}
+
+const nombreDeLaBase = (urlTexto) => decodeURIComponent(new URL(urlTexto).pathname.replace(/^\//, ''));
+
+/**
+ * Dónde está pg_dump o pg_restore: en PG_BIN_DIR, en la carpeta del instalador de Windows (que no la agrega
+ * al PATH) o en el PATH.
+ * @param {number} version versión mayor del servidor de PostgreSQL
+ */
+function programaDePostgres(nombre, version) {
+    if (process.env.PG_BIN_DIR) return path.join(process.env.PG_BIN_DIR, nombre);
+    if (process.platform === 'win32') {
+        const carpeta = path.join(process.env.ProgramFiles || 'C:\\Program Files', 'PostgreSQL', `${version}`, 'bin');
+        if (fs.existsSync(carpeta)) return path.join(carpeta, `${nombre}.exe`);
+    }
+    return nombre;
+}
+
+module.exports = { correr, entornoDePostgres, nombreDeLaBase, programaDePostgres };

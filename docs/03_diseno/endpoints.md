@@ -1792,6 +1792,31 @@ Cuánto descuentan los atrasos, una falta y un permiso (RN-01, RF-44). Reemplaza
 * `empleado` es quien hizo el cambio, también si después lo dieron de baja. Los valores salen como se guardan, en texto.
 * **Errores:** `400` con un `limite` que no es un entero de 1 a 200; `403` sin el permiso.
 
+### Respaldos de la base (#75, RF-54)
+* **Rutas:** `GET /api/v1/respaldos` (el estado) y `POST /api/v1/respaldos` (hacer uno ahora, sin cuerpo).
+* **Acceso:** solo `ADMIN` (permiso `respaldos.gestionar`). El archivo no se descarga por la API: tiene los datos de clientes y empleados.
+* **Respuesta Exitosa:** `200 OK` el `GET` y `201 Created` el `POST`, con la misma forma:
+```json
+{
+  "configurado": true,
+  "ultimo": {
+    "archivo": "drg-20261224-041501.dump", "fecha": "2026-12-24T08:15:01.000Z", "origen": "DIARIO",
+    "tamano": 2621440, "copia_externa": { "estado": "SUBIDA" }
+  },
+  "atrasado": false,
+  "guardados": 17,
+  "copia_externa_configurada": true,
+  "ultima_copia_externa": "2026-12-24T08:15:01.000Z",
+  "ultimo_error": null
+}
+```
+* Sin `RESPALDOS_DIR` en el servidor, el `GET` responde solo `{ "configurado": false }`.
+* `ultimo` es `null` si no hay ninguno. `origen`: `DIARIO`, `CIERRE` (al cerrar el día), `MANUAL` o `ACTUALIZACION`; `null` en un archivo sin sus datos. `tamano` en bytes.
+* `copia_externa.estado`: `SUBIDA`, `FALLO` (con `error`), `SIN_CONFIGURAR` o `PENDIENTE` (se está subiendo, o se cortó). Que falle la copia no invalida el respaldo: el `POST` responde `201` igual.
+* `atrasado`: el último tiene más de 26 horas (un día y un margen), o no hay ninguno.
+* `ultimo_error`: `{ "fecha", "origen", "mensaje" }` del último intento fallido. Vuelve a `null` con el siguiente que sale bien.
+* **Errores:** `403` sin el permiso; `409` `RESPALDOS_SIN_CONFIGURAR` o `RESPALDO_EN_CURSO` (solo el `POST`); `500` si no se pudo hacer, con el motivo.
+
 
 ## 10. Módulo de Categorías (`/api/v1/categorias`)
 
@@ -2464,6 +2489,7 @@ El día de trabajo (jornada) se abre, se cierra y se reabre en el servidor (#34,
 * **Faltas (RF-43, #335):** en la misma transacción, cada empleado activo que tenía turno el día que se cierra y no marcó llegada ni permiso queda con una `FALTA`, ya confirmada y sin `aprobada_por` (la puso el sistema), con el descuento vigente. ⚠ Valor de prueba: el momento (al cerrar) y a quiénes. No hay falta si el turno todavía no empezó al cerrar, si se agregó a la agenda después de su hora de entrada, ni en un día que no se abrió. Reabrir y volver a cerrar no la duplica ni repone una que se anuló. Si alguien marca su llegada en ese mismo momento, vale la llegada.
 * **Resumen** (valor de prueba hasta que el dueño responda P-09): órdenes cobradas, total, efectivo, QR y descuentos (cantidad y Bs) de lo cobrado **entre la apertura y el cierre**. Sale de la misma consulta que el dashboard (#31: órdenes cobradas, por `orden.cobrada_en` desde #36), así que coinciden. Una cuenta de total 0 no suma en `ordenes` desde #345 (RF-21), pero su descuento sí se suma en `descuentos`. Desde #36, los descuentos en Bs son lo que valían los ítems menos el **total** de las órdenes, y `redondeo` es el total menos lo cobrado (lo aceptado por la tolerancia de 0.50, RN-07): ítems = cobrado + descuentos + redondeo. Antes los descuentos eran "ítems − cobrado" y una orden de 61 cobrada con 60.60 sumaba 0.40 como descuento. Los resúmenes ya congelados no cambian: los de antes de #36 no tienen `redondeo`, y los de antes de #345 cuentan las cuentas de total 0, así que pueden mostrar más órdenes que el dashboard de ese día.
 * **Arqueo** (RF-23, #65), en `resumen.caja`: `esperado` = `monto_inicial` + `efectivo` del resumen, `contado`, `diferencia` = contado − esperado (negativa si falta) y `nota`. El QR no entra. Se calcula en centavos, con la jornada bloqueada (`FOR UPDATE`): un cobro o una anulación a la vez esperan al cierre o el cierre los espera, así que ninguno queda fuera de la cuenta. Se guarda el resultado y no se recalcula después. En un día sin `monto_inicial`, `esperado` y `diferencia` son `null` y no hay aviso.
+* **Respaldo** (#75, ADR-004): después de cerrar, el servidor respalda la base por su cuenta. La respuesta no lo espera, y si falla el día queda cerrado igual.
 * **Volver a cerrar un día reabierto** (#35) es la misma ruta: el resumen se calcula otra vez desde la primera apertura, así que incluye lo de antes y lo de después de la reapertura. También se cuenta otra vez todo el dinero, con el mismo `monto_inicial`. El resumen anterior, con su arqueo, queda en la reapertura (`resumen_anterior`).
 * **Errores:**
   * `400` y `403`: como al abrir. También `400` si `monto_contado` falta o no es válido, o si `nota_arqueo` no es un texto o pasa de 255 caracteres.
