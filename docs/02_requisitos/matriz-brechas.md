@@ -39,7 +39,7 @@ De los 14 requisitos no funcionales, 6 están cumplidos y 8 a medias. RF-04, RF-
 |-----|-----------|------------------------------------------|
 | Respaldo diario y prueba de restauración (#75) | RF-54, RNF-07 | Probable migración |
 | Permisos editables desde el panel (#87) | RF-58, RF-22 | Migración y seguridad |
-| Quién abrió cada orden y operaciones por empleado (#46, #47) | RF-13, RF-50 | Migración |
+| Operaciones por empleado (#47) | RF-50 | No |
 | El cajero también resta Dragomonedas | RF-61 | Saldo de puntos, con concurrencia |
 | Mesa que sigue "reservada" (#157), aviso al abrir (#49) y bloqueo 1 h antes (#51) | RF-28, RF-06, RN-12 | Concurrencia |
 | Panel: mesas ocupadas y atrasos | RF-47 | No |
@@ -70,7 +70,7 @@ Además quedan el despliegue del negocio (RNF-01, RNF-02, datos base de #197) lo
 | RF-10 | ✅ | Pestañas de comida, bebida y juegos, y búsqueda por nombre en la caja y en la PWA | — |
 | RF-11 | ✅ | Descuento a la orden o a un ítem, con motivo obligatorio, quién lo aplicó y sus reglas de línea (#39, #248) | — |
 | RF-12 | ✅ | El servidor rechaza cambios en una orden cobrada | — |
-| RF-13 | 🟡 | Se guarda quién cobró y anuló cada cobro, y quién envió cada pedido de la PWA. No se guarda quién **abrió** la orden | #46 |
+| RF-13 | ✅ | Se guarda quién abrió la orden (#46), quién cobró y anuló cada cobro (#36) y quién envió cada pedido de la PWA. El administrador lo ve en *Órdenes del día*. Las órdenes anteriores a #46 no tienen quién las abrió | — |
 | RF-76 | ✅ | Solo se quita o baja lo que cocina no empezó, y no se borra una orden con pagos o preparación (#43, #44, #211). Cocina y cafetería no ven órdenes, así que no las borran | — |
 
 ### Comandas
@@ -154,7 +154,7 @@ Además quedan el despliegue del negocio (RNF-01, RNF-02, datos base de #197) lo
 | RF-47 | ⚠ | Ingresos por método, órdenes, más vendidos, entradas y reservas sin las canceladas (#332), contadas por el día reservado (#341). **Pendiente:** faltan mesas ocupadas y atrasos en el panel | Sin issue |
 | RF-48 | ❌ | Sin costo no hay ganancia | #54 (futuro) |
 | RF-49 | ✅ | Todos los descuentos con fecha, orden, monto, motivo, autor, reserva, ítem y canje (#39, #250) | — |
-| RF-50 | ❌ | No hay vista de operaciones por empleado | #47, depende de #46 |
+| RF-50 | ❌ | No hay vista de operaciones por empleado | #47 |
 | RF-51 | ✅ | Los reportes piden el permiso `reportes.ver`, que solo tiene el administrador | — |
 
 ### Seguridad y auditoría

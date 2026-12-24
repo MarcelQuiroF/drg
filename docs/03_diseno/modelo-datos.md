@@ -1,7 +1,7 @@
 # Modelo de datos de DRG – Mesa Dragón
 
-> **24/12/2026 · Versión 0.22** · Issues #11, #22, #28, #30, #32, #34, #39, #40, #65, #230, #231, #248, #249, #250, #274, #275, #282, #288, #298, #302, #322, #331, #335 y #346.
-> Describe la base **tal como la dejan las migraciones de `main`** (69 migraciones, de noviembre de 2025 a diciembre de 2026). No sale de los modelos de Sequelize porque en varios puntos no coinciden con la base real (ver la sección 5).
+> **24/12/2026 · Versión 0.23** · Issues #11, #22, #28, #30, #32, #34, #39, #40, #46, #65, #230, #231, #248, #249, #250, #274, #275, #282, #288, #298, #302, #322, #331, #335 y #346.
+> Describe la base **tal como la dejan las migraciones de `main`** (71 migraciones, de noviembre de 2025 a diciembre de 2026). No sale de los modelos de Sequelize porque en varios puntos no coinciden con la base real (ver la sección 5).
 
 ## Cómo se obtuvo
 
@@ -55,6 +55,7 @@ erDiagram
     orden |o--o{ contenedor_transaccion : "orden_id"
     cobro |o--o{ contenedor_transaccion : "cobro_id"
     orden ||--o{ cobro : "orden_id"
+    empleado |o--o{ orden : "abierta_por"
     empleado |o--o{ cobro : "registrado_por"
     empleado |o--o{ cobro : "anulado_por"
     cobro ||--o{ cobro_item : "cobro_id"
@@ -375,6 +376,7 @@ erDiagram
         bool finalizado
         timestamptz cobrada_en "NULL"
         int mesa_id FK
+        int abierta_por FK "NULL"
         text notas "NULL"
         varchar modo_juegos
         numeric precio_entrada "NULL"
@@ -462,7 +464,7 @@ erDiagram
 
 | Tabla | Para qué | Notas |
 |-------|----------|-------|
-| `orden` | Cuenta abierta de una mesa | `total` (se recalcula con precios actuales, #22), `finalizado`, `notas`. `mesa_id` admite nulos. No guarda qué empleado la abrió (#46). `cobrada_en` (desde #36): el momento en que quedó cobrada, con o sin pagos; `CHECK orden_cobrada_con_fecha`: va junto con `finalizado`. El dashboard y el cierre del día toman las órdenes por esta fecha; una cuenta de total 0 no suma en el número de órdenes, pero sí su descuento y lo consumido (RF-21, #345). `modo_juegos` (desde #231, ADR-014): `TAMANO` o `ENTRADA` (`CHECK orden_modo_juegos_valido`), copiado de la configuración al abrir la orden; las órdenes de antes quedaron en `TAMANO`. `precio_entrada` (`numeric(10,2)`, `CHECK orden_precio_entrada_no_negativo`): el precio de la entrada al abrir la orden, `NULL` si empezó por tamaño; `CHECK orden_entrada_con_precio`: en modo `ENTRADA` no puede faltar. Que no sea `NULL` también dice que la orden empezó en entrada y puede volver a ese modo (D7). Migración `20261216110000-agregar-entrada-a-orden`. `reserva_id` (desde #250, D8 del plan de #244): la reserva que pasó a `LLEGO` al abrir la orden (FK a `reserva`, `RESTRICT`); `NULL` si no vino de una reserva. Las órdenes de antes quedaron en `NULL`: no se emparejan por mesa y hora. Índice único parcial `orden_una_por_reserva` (`WHERE reserva_id IS NOT NULL AND "deletedAt" IS NULL`): una reserva queda en una sola orden vigente. Migración `20261216130000-agregar-reserva-a-orden`. **Idempotencia** (#282, ADR-016): `clave` (UUID, única: `orden_clave_unica`) y `huella` (SHA-256 de la mesa), `CHECK orden_clave_con_huella`: las dos o ninguna; nulas si se abrió sin clave |
+| `orden` | Cuenta abierta de una mesa | `total` (se recalcula con precios actuales, #22), `finalizado`, `notas`. `mesa_id` admite nulos. `abierta_por` (desde #46, RF-13): quién la abrió, desde la sesión; FK a `empleado` con `RESTRICT`, índice `orden_abierta_por`; `NULL` en las órdenes de antes, que no lo guardaron. En una orden abierta sin internet es quien tenía la sesión en la caja (⚠ P-51). `cobrada_en` (desde #36): el momento en que quedó cobrada, con o sin pagos; `CHECK orden_cobrada_con_fecha`: va junto con `finalizado`. El dashboard y el cierre del día toman las órdenes por esta fecha; una cuenta de total 0 no suma en el número de órdenes, pero sí su descuento y lo consumido (RF-21, #345). `modo_juegos` (desde #231, ADR-014): `TAMANO` o `ENTRADA` (`CHECK orden_modo_juegos_valido`), copiado de la configuración al abrir la orden; las órdenes de antes quedaron en `TAMANO`. `precio_entrada` (`numeric(10,2)`, `CHECK orden_precio_entrada_no_negativo`): el precio de la entrada al abrir la orden, `NULL` si empezó por tamaño; `CHECK orden_entrada_con_precio`: en modo `ENTRADA` no puede faltar. Que no sea `NULL` también dice que la orden empezó en entrada y puede volver a ese modo (D7). Migración `20261216110000-agregar-entrada-a-orden`. `reserva_id` (desde #250, D8 del plan de #244): la reserva que pasó a `LLEGO` al abrir la orden (FK a `reserva`, `RESTRICT`); `NULL` si no vino de una reserva. Las órdenes de antes quedaron en `NULL`: no se emparejan por mesa y hora. Índice único parcial `orden_una_por_reserva` (`WHERE reserva_id IS NOT NULL AND "deletedAt" IS NULL`): una reserva queda en una sola orden vigente. Migración `20261216130000-agregar-reserva-a-orden`. **Idempotencia** (#282, ADR-016): `clave` (UUID, única: `orden_clave_unica`) y `huella` (SHA-256 de la mesa), `CHECK orden_clave_con_huella`: las dos o ninguna; nulas si se abrió sin clave |
 | `contenedor_producto` | Productos de una orden | `cantidad`, `comentario` y los contadores de la comanda: `cantidad_recibido`, `cantidad_preparando`, `cantidad_terminado`, `cantidad_enviado`, que la API llama Pendiente, En preparación, Listo y Entregado (#204, `config/estadosComanda.js`; las columnas no se renombraron). `precio_unitario` (`numeric(10,2)`): precio cobrado por unidad, fijado al agregar el ítem (#22, ADR-007). `pedido_id` (#202): el pedido por lote de la PWA del que salió la línea (FK a `pedido`, `RESTRICT`, índice parcial `contenedor_producto_pedido`); `NULL` en las líneas de la web, que son las únicas que se suman a una línea igual (mismo producto, precio y comentario). `cantidad_cambiada_en` (`timestamptz`, #322): cuándo cambió por última vez `cantidad`; `NULL` si no cambió desde que se creó la línea (o si cambió antes de esa migración). La escribe el modelo y la usa el aviso `CAMBIO_DURANTE_EL_CORTE` de la subida sin internet; `updatedAt` no sirve, porque también lo mueve el avance de cocina |
 | `pedido` | Un pedido por lote de la PWA del personal (#202, RF-65): lo que el mesero envió de una vez a una orden | `orden_id` (FK, `CASCADE`, índice `pedido_orden`), `empleado_id` (quién lo envió, desde la sesión; FK a `empleado`, `RESTRICT`), `clave` UUID **única** (`pedido_clave_unica`): la genera el celular y hace que un reintento devuelva el pedido ya guardado en lugar de duplicarlo, y `huella` (SHA-256 de las líneas, para saber si un reintento trae lo mismo). Sus líneas son las de `contenedor_producto` con su `pedido_id`. Solo `createdAt`, sin borrado lógico: un pedido no se edita (sus líneas sí, con las reglas de #43 y #44). Mismo patrón que `operacion_puntos` (#164). Migración `20261211100000-crear-pedido` |
 | `impresion` | Historial de impresiones de la comanda (#293, RF-15): cada vez que alguien imprimió (`IMPRESION`) o desmarcó (`DESMARCADO`) unidades de una zona de la orden | `orden_id` (FK, `CASCADE`, índice `impresion_orden`), `tipo` (`CHECK impresion_tipo_valido`), `zona` (`COCINA` o `CAFETERIA`, `CHECK impresion_zona_valida`, la misma lista que `producto_zona_valida`), `clave` UUID **NOT NULL y única** (`impresion_clave_unica`): cada impresión tiene la suya para que un reintento o la subida sin internet no la duplique (ADR-016, decisión 6); `huella` (SHA-256 de lo pedido), `empleado_id` (quién, desde la sesión; FK `RESTRICT`), `ocurrio_en` (cuándo se imprimió: la hora del servidor, o la de la caja si fue sin internet) y `createdAt`. No se edita ni se borra: desmarcar agrega un registro. Lo impreso de una línea se calcula del historial (Σ impresas − Σ desmarcadas); no hay contador en `contenedor_producto` que se pueda desincronizar. Migración `20261217140000-crear-historial-de-impresiones`; su `down` borra las dos tablas (se pierde el historial, todo vuelve a figurar pendiente de imprimir; no cambia ninguna orden ni monto) |
@@ -582,7 +584,6 @@ Siguen sin lista de valores en la base `asistencia.estado`, `contenedor_transacc
 | Cambio | Issue / ADR |
 |--------|-------------|
 | `juego.tamano_id` pasa a obligatorio y se elimina `juego.precio` (paso 4 del ADR-007, después de verificar la migración de #37 con los datos reales) | #158, ADR-007 |
-| Empleado que abre la orden y que registra cada pago o descuento | #46 |
 | Vencimiento de Dragomonedas (el canje se hizo en #249) | ⚠ pendiente de definir con el dueño |
 | Tabla de tickets de impresión | ADR-006, #67 |
 
@@ -612,3 +613,4 @@ Siguen sin lista de valores en la base `asistencia.estado`, `contenedor_transacc
 | 0.20 | 23/12/2026 | #335: `descuento_atraso` guarda también el descuento de una falta y de un permiso (`motivo`), en porcentaje o en monto fijo (`descuento` pasa a ser `descuento_monto`), con `creado_por` y `quitado_por` (migración `20261223130000-configurar-descuentos-de-asistencia`) |
 | 0.21 | 23/12/2026 | #65: `jornada.monto_inicial` y el arqueo en `resumen.caja` (migración `20261223140000-agregar-monto-inicial-a-jornada`) |
 | 0.22 | 24/12/2026 | #346: clave `avisar_comida_sin_entregar` en `configuracion` (migración `20261224100000-agregar-aviso-de-comida-sin-entregar`) |
+| 0.23 | 24/12/2026 | #46: `orden.abierta_por`, quién abrió la orden (migración `20261224110000-agregar-abierta-por-a-orden`) |

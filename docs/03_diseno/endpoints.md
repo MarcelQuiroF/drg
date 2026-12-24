@@ -84,7 +84,7 @@ La caja sube la cola de lo que hizo sin internet (ADR-016, decisiones 7 a 11). R
 }
 ```
 
-* `clave` (UUID) del lote; `jornada_id` y `foto_en` (`hora_servidor`) de la foto que tenía la caja; `sesion`: el token de la sesión que estaba abierta en la caja durante el corte. Se verifica su firma **aunque haya vencido**, solo para saber a nombre de quién queda lo hecho (cobros, descuentos y pedidos, ⚠ P-51); nunca para autorizar. `dispositivo` opcional (hasta 100 caracteres). De 1 a 100 operaciones por lote (límite técnico).
+* `clave` (UUID) del lote; `jornada_id` y `foto_en` (`hora_servidor`) de la foto que tenía la caja; `sesion`: el token de la sesión que estaba abierta en la caja durante el corte. Se verifica su firma **aunque haya vencido**, solo para saber a nombre de quién queda lo hecho (órdenes abiertas, cobros, descuentos y pedidos, ⚠ P-51); nunca para autorizar. `dispositivo` opcional (hasta 100 caracteres). De 1 a 100 operaciones por lote (límite técnico).
 * Cada operación: `clave` (UUID), `tipo`, `orden` (el id del servidor si estaba en la foto, o el UUID de una orden abierta sin internet), `ocurrio_en` (ISO 8601, con el reloj de la caja corregido) y `datos`:
 
 | `tipo` | `datos` | Se aplica como |
@@ -1051,6 +1051,7 @@ Control operativo de consumos en mesa, procesamiento de cuentas y aplicación de
     "total": "120.00",
     "finalizado": false,
     "mesa_id": 3,
+    "abierta_por": 3,
     "notas": "Cliente solicita vasos con hielo extra.",
     "modo_juegos": "ENTRADA",
     "precio_entrada": "10.00",
@@ -1065,6 +1066,7 @@ Control operativo de consumos en mesa, procesamiento de cuentas y aplicación de
     }
   }
   ```
+* **Quién la abrió (#46):** `abierta_por` es el id del empleado, o `null` en las órdenes de antes de ese cambio. El administrador ve los nombres en `GET /reportes/ordenes`.
 * **De qué reserva vino (#250, D8 del plan de #244):** `reserva_id` y `Reserva` (hora, estado, personas y cliente) son la reserva que pasó a `LLEGO` al abrir la orden. Son `null` si la orden no vino de una reserva o si se abrió antes de este cambio: las órdenes viejas no se emparejan con una reserva por mesa y hora, porque mover la orden o cambiar las ventanas de reserva volvería falso el dato. Mover la orden a otra mesa no cambia su reserva.
 
 ### Crear una Nueva Orden
@@ -1083,6 +1085,7 @@ Control operativo de consumos en mesa, procesamiento de cuentas y aplicación de
 * `clave` (opcional, #282): un UUID para que un reintento no falle ni abra otra orden. Ver [Claves de idempotencia](#claves-de-idempotencia-282) al final de este módulo.
 * La mesa tiene que estar libre o reservada (si tiene una reserva dentro de la ventana de llegada, la reserva pasa a `LLEGO`). Las notas se cargan después con `PUT /ordenes/:id`.
 * **La orden guarda esa reserva (#250):** si una reserva pasó a `LLEGO` al abrirla, la orden nace con su `reserva_id` (en la misma transacción; si algo falla, ni la reserva queda en `LLEGO` ni la orden existe). La reserva se lee con bloqueo, después de la mesa: si alguien la cancela en ese mismo instante, la orden no la guarda ni la vuelve a `LLEGO`. Una reserva queda en una sola orden vigente (índice único `orden_una_por_reserva`).
+* **Quién la abre (#46, RF-13)** se guarda en `orden.abierta_por`, a partir de la sesión (lo que mande el navegador no cuenta), también desde la PWA. No cambia al mover la orden, al cobrarla ni con un reintento de otra persona.
 * Una mesa tiene como máximo **una orden abierta**: si llegan dos pedidos a la vez para la misma mesa, se abre una sola orden y el otro recibe 409 (#45).
 * **Modo de cobro de los juegos (#231, ADR-014):** la orden copia de la configuración del local `modo_juegos` (`modo_cobro_juegos`: `TAMANO` o `ENTRADA`) y, en modo entrada, `precio_entrada` (en modo por tamaño queda `null`). Se leen juntos, en una sola consulta. Si el administrador los cambia después (`PUT /configuracion/cobro`), **la orden abierta se queda con los que tenía**: una orden abierta a 10 Bs sigue cobrando 10 Bs por persona aunque la entrada suba a 12.
 
@@ -1095,6 +1098,7 @@ Control operativo de consumos en mesa, procesamiento de cuentas y aplicación de
       "total": "0.00",
       "finalizado": false,
       "mesa_id": 3,
+      "abierta_por": 3,
       "modo_juegos": "ENTRADA",
       "precio_entrada": "10.00",
       "clave": "9a4e2c7b-1d3f-4b6a-8c5e-2f7d0a9b3c41",
@@ -1367,7 +1371,7 @@ Con pagos parciales, las operaciones que bajan el total se comprueban en un solo
 * **Acceso:** `ADMIN`, `CAJERO`, `MESERO` 
 * **Qué borra (#44):** la orden y, en la misma transacción, todo lo que cuelga de ella: sus productos, sus juegos y sus descuentos (borrado lógico). Borrar una orden es quitar todos sus ítems de una vez, con las mismas reglas que quitar cada uno. La mesa queda libre.
 * La pantalla de la orden lo usa en el botón **Liberar mesa**, que solo aparece con la orden vacía. Quitar el último ítem ya no borra la orden: queda abierta y vacía (#44).
-* ⚠ Quién borró la orden no queda registrado (bitácora pendiente, #46, #66) ni se pide un motivo: pendiente de definir con el dueño (P-21).
+* ⚠ Quién borró la orden no queda registrado (bitácora pendiente, #66) ni se pide un motivo: pendiente de definir con el dueño (P-21).
 * **Canjes (#249, D5):** si un descuento de la orden es un canje de Dragomonedas, las monedas vuelven al cliente en la misma transacción (una `REVERSION` por descuento), antes de dar de baja los descuentos. Como al quitar el descuento, pide `puntos.canjear` (`403 CANJE_REQUIERE_PERMISO` desde la PWA del mesero).
 * **Respuesta Exitosa (200 OK):**
   ```json
@@ -1388,7 +1392,7 @@ Con pagos parciales, las operaciones que bajan el total se comprueban en un solo
 * Se mueve la orden completa: sus productos, juegos, descuentos y pagos parciales cuelgan de la orden y van con ella. La mesa de origen queda libre (`estado` 0) y la de destino ocupada (1). Las comandas pendientes muestran la mesa nueva.
 * **RN-15:** la mesa de destino tiene que estar libre, activa (también su piso) y **sin una reserva `PENDIENTE` próxima**: desde las atrasadas que no pasaron `minutos_tolerancia` hasta las que empiezan dentro de `ventana_bloqueo` (120 min por defecto, la misma ventana que separa dos reservas).
 * Todo en una transacción. Bloquea primero la orden y después las dos mesas **de menor a mayor id**, para que dos movimientos cruzados a la vez no se traben (deadlock).
-* ⚠ Quién movió la orden no queda registrado: no hay bitácora todavía (#46, #66).
+* ⚠ Quién movió la orden no queda registrado: no hay bitácora todavía (#66).
 * **Respuesta Exitosa (200 OK):** `{ "message": "Orden movida.", "orden": { "id": 46, "mesa_id": 7, … } }`
 * **Errores:**
   * `400`: falta `mesa_id` (o no es un número), o la orden ya está en esa mesa.
@@ -1438,7 +1442,7 @@ Con pagos parciales, las operaciones que bajan el total se comprueban en un solo
 * Una orden cambia solo **entre el modo con que empezó y `TAMANO`** (D7 del plan de #228): una orden que empezó en entrada puede pasar a cobro por juego y volver; una que empezó por tamaño no puede pasar a entrada, porque no tiene precio de entrada (`precio_entrada` es `null`).
 * Solo si la orden **no tiene juegos ni entradas cargadas**: primero se quitan. Así no se pierde nada cobrado ni quedan préstamos y entradas mezclados. Los productos no importan.
 * Pedir el modo que la orden ya tiene responde 200 y no cambia nada.
-* Bloquea jornada (`FOR SHARE`) → orden (`FOR UPDATE`), como cargar personas. ⚠ Quién cambió el modo no queda registrado: no hay bitácora todavía (#46, #66).
+* Bloquea jornada (`FOR SHARE`) → orden (`FOR UPDATE`), como cargar personas. ⚠ Quién cambió el modo no queda registrado: no hay bitácora todavía (#66).
 * **Respuesta Exitosa (200 OK):** `{ "id": 46, "modo_juegos": "TAMANO", "precio_entrada": "10.00" }`
 * **Errores:** `400` el modo no es `TAMANO` ni `ENTRADA`; `404` la orden no existe; `409` el día está cerrado (`DIA_CERRADO`), la orden ya está cobrada, tiene juegos o entradas cargadas (`ORDEN_CON_JUEGOS`) o empezó por tamaño y se pide `ENTRADA` (`ORDEN_EMPEZO_POR_TAMANO`).
 
@@ -1630,6 +1634,37 @@ Procesamiento de datos estadísticos agregados para auditoría del negocio. Requ
 La respuesta 200 incluye `mes` y `empleados`. Cada empleado activo o con registros del mes trae `empleado_id`, `nombre`, `dias_de_trabajo_del_mes` (fechas con horario vigente), `porcentaje_acumulado`, `monto_acumulado` y `asistencias`. También trae `sin_confirmar`, cuántas llegadas del mes nadie confirmó (RF-43). Cada registro incluye `id`, `fecha` de Bolivia, `estado` (PRESENTE, FALTA o PERMISO), `aprobado`, `minutos` de atraso y lo que se le descuenta: `descuento_porcentual` (del pago del día) o `descuento_monto` (Bs fijos, #335); el otro es 0. Es el descuento con el que se registró, aunque después se haya cambiado la configuración. Si el administrador lo quitó (RF-44), los dos son 0, `descuento_quitado` es `true` y `descuento_original` (%) y `monto_original` (Bs) dicen cuánto era. Los acumulados suman los porcentajes y los montos de los **atrasos** del mes, incluso pendientes de confirmación, sin los quitados, y excluye anulaciones (RN-11).
 
 ⚠ Valores de prueba pendientes de confirmar con el dueño. La ventana divide el sueldo entre los días con horario, aplica a ese pago diario el porcentaje de cada registro y después resta los montos fijos. El neto nunca es menor que 0. Solo se aplican las líneas aceptadas. Inicialmente se aceptan las confirmadas; las que están sin confirmar quedan sin marcar. El neto se redondea a dos decimales en Bs. El sueldo y las casillas se descartan al cerrar y nunca se envían al servidor.
+
+### Órdenes de un Día (#46, RF-13)
+
+* **Ruta:** `GET /api/v1/reportes/ordenes?fecha=AAAA-MM-DD` (sin `fecha`, hoy)
+* **Permiso:** `reportes.ver` (solo ADMIN). Un cajero o un mesero recibe 403.
+* **Qué lista:** las órdenes que se **abrieron** ese día de Bolivia, de la más nueva a la más vieja, con quién abrió cada una y quién registró cada cobro. Una orden cobrada después de la medianoche sale en el día en que se abrió. No salen las órdenes borradas ni los cobros anulados. Solo lee.
+* **Respuesta Exitosa (200 OK):** `estado` es `ABIERTA` (sin cobros), `PARCIAL` o `COBRADA`. Una orden cobrada con `cobros` vacío se cerró sin pago (total 0 o dentro de la tolerancia).
+```json
+{
+  "fecha": "2026-12-24",
+  "ordenes": [
+    {
+      "id": 46,
+      "mesa": { "id": 3, "nombre": "Mesa 3", "numero": 3 },
+      "abierta_en": "2026-12-24T23:05:00.000Z",
+      "abierta_por": { "id": 3, "nombre": "Mesero de Prueba" },
+      "estado": "COBRADA",
+      "total": 35,
+      "cobrada_en": "2026-12-25T01:40:00.000Z",
+      "cobros": [
+        { "id": 5, "fecha": "2026-12-25T01:40:00.000Z", "monto": 35,
+          "pagos": [{ "tipo": "EFECTIVO", "monto": 30 }, { "tipo": "QR", "monto": 5 }],
+          "registrado_por": { "id": 2, "nombre": "Cajero de Prueba" } }
+      ]
+    }
+  ]
+}
+```
+* **Sin registro:** `abierta_por` es `null` en las órdenes de antes de #46, y `registrado_por`, en los cobros de antes de #36. No se deducen de otros datos.
+* ⚠ Lo hecho sin internet queda a nombre de quien tenía la sesión abierta en la caja (P-51).
+* **Errores:** `400` si `fecha` no es un día válido con el formato `AAAA-MM-DD`.
 
 ### Control de Descuentos (solo el administrador)
 
