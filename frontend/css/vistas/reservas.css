@@ -151,3 +151,29 @@
     color: var(--color-primario);
     font-size: 1.2rem;
 }
+
+@media screen and (max-width: 900px) {
+    .dragon-table th,
+    .dragon-table td {
+        padding: 8px;
+    }
+
+    .dragon-table i.btn-editar,
+    .dragon-table i.btn-eliminar {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 44px;
+        min-height: 44px;
+    }
+
+    .btn-nueva-reserva-dragon {
+        width: 100%;
+    }
+}
+
+@media screen and (max-width: 600px) {
+    .client-info-cell {
+        align-items: flex-end;
+    }
+}

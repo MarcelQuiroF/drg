@@ -476,22 +476,22 @@ const renderizarReservas = async (tbody, reservas) => {
             personas == null ? '<span class="color-secundario">—</span>' : `${escaparHTML(personas)}${marcaHTML}`;
 
         tr.innerHTML = `
-            <td>
+            <td data-label="Cliente">
                 <div class="client-info-cell">
                     <span class="client-name">${escaparHTML(reserva.Cliente ? nombreVisible(reserva.Cliente) : 'Sin Nombre')}</span>
                     <span class="client-phone">(${escaparHTML(reserva.Cliente ? reserva.Cliente.telefono : 'N/A')})</span>
                 </div>
             </td>
-            <td><span class="date-tag">${escaparHTML(fechaStr)}</span></td>
-            <td><span class="hour-tag ${escaparHTML(timeClass)}">${escaparHTML(horaStr)}</span></td>
-            <td>
+            <td data-label="Fecha"><span class="date-tag">${escaparHTML(fechaStr)}</span></td>
+            <td data-label="Horario"><span class="hour-tag ${escaparHTML(timeClass)}">${escaparHTML(horaStr)}</span></td>
+            <td data-label="Ubicación">
                 <div class="peso-500">
                     ${escaparHTML(reserva.Mesa ? 'Mesa ' + reserva.Mesa.numero : 'No asignada')}
                 </div>
                 <small class="color-secundario">${escaparHTML(reserva.Mesa?.nombre || '')}</small>
             </td>
-            <td>${personasHTML}</td>
-            <td>
+            <td data-label="Personas">${personasHTML}</td>
+            <td data-label="Acciones">
                 <div class="action-buttons">
                     <i class="fa-solid fa-pen-to-square btn-editar" title="Editar"></i>
                     <i class="fa-solid fa-trash btn-eliminar" title="Cancelar"></i>

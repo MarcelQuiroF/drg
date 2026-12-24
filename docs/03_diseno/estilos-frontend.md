@@ -22,6 +22,14 @@ Orden de enlace en cada HTML: `base/` → Font Awesome → `componentes/` → `v
 5. **Sin `style="…"`** en HTML ni JS, salvo `display: none` que alterna el JS y los valores realmente dinámicos (color elegido de un tamaño, alturas de submenú). Para lo demás se usa una clase.
 6. **Un solo juego de íconos: Font Awesome 6.7**. Boxicons ya no se usa.
 
+## Celular y tablet (RNF-03, #73)
+
+- **Dos puntos de corte:** `900px` (tablet: el menú lateral pasa a abrirse con un botón y la página entera se desplaza) y `600px` (celular: las tablas `.tabla-fichas` se ven como fichas).
+- Las reglas se escriben con `@media screen and (max-width: …)`. Sin `screen` también se aplicarían **al imprimir**, porque el papel de la comanda es angosto.
+- Van en la misma hoja que la regla que cambian. Las variables CSS no sirven dentro de una `@media`, por eso el número se repite.
+- En una tabla `.tabla-fichas`, cada `<td>` lleva `data-label` con el nombre de su columna.
+- Lo que se toca con el dedo mide al menos 44 × 44 px.
+
 ## Cómo agregar estilos
 
 - ¿Lo usan varias pantallas? → `componentes/`. ¿Una sola? → su hoja en `vistas/`.

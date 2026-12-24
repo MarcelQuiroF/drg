@@ -89,11 +89,11 @@ const renderizarTablas = () => {
         const estadoHTML = '<span class="status-badge status-ontime">Pendiente</span>';
 
         tr.innerHTML = `
-            <td><strong>${escaparHTML(emp.nombre)}</strong></td>
-            <td>${escaparHTML(emp.rol)}</td>
-            <td>${escaparHTML(horarioHoy.hora_entrada.substring(0, 5))}</td>
-            <td>${estadoHTML}</td>
-            <td>
+            <td data-label="Empleado"><strong>${escaparHTML(emp.nombre)}</strong></td>
+            <td data-label="Rol">${escaparHTML(emp.rol)}</td>
+            <td data-label="Hora esperada">${escaparHTML(horarioHoy.hora_entrada.substring(0, 5))}</td>
+            <td data-label="Estado actual">${estadoHTML}</td>
+            <td data-label="Acción">
                 <div class="acciones-turno">
                     <button type="button" class="btn-primary btn-llego">Llegó</button>
                     <button type="button" class="btn-secondary btn-permiso">Permiso</button>
@@ -132,12 +132,12 @@ const renderizarTablas = () => {
                 : '<i class="fa-solid fa-clock status-pendiente" title="Sin confirmar"></i>';
 
             tr.innerHTML = `
-                <td><strong>${escaparHTML(asist.Empleado?.nombre || 'Desconocido')}</strong></td>
-                <td>${escaparHTML(asist.Empleado?.rol || '-')}</td>
-                <td>${escaparHTML(asist.Horario ? asist.Horario.hora_entrada.substring(0, 5) : '-')}</td>
-                <td>${estadoHTML}</td>
-                <td class="texto-centrado">${checkIconHTML}</td>
-                <td>
+                <td data-label="Empleado"><strong>${escaparHTML(asist.Empleado?.nombre || 'Desconocido')}</strong></td>
+                <td data-label="Rol">${escaparHTML(asist.Empleado?.rol || '-')}</td>
+                <td data-label="Hora esperada">${escaparHTML(asist.Horario ? asist.Horario.hora_entrada.substring(0, 5) : '-')}</td>
+                <td data-label="Estado">${estadoHTML}</td>
+                <td data-label="Confirmación" class="texto-centrado">${checkIconHTML}</td>
+                <td data-label="Acciones">
                     <button class="btn-eliminar" data-id="${Number(asist.id)}" title="Anular registro"><i class="fa-solid fa-xmark"></i></button>
                 </td>
             `;

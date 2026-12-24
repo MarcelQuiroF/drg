@@ -242,3 +242,37 @@ body.dark-mode .turnos-table tr:hover {
     gap: 10px;
     margin-top: 10px;
 }
+
+@media screen and (max-width: 900px) {
+    .asistencia-wrapper {
+        padding: 0;
+        height: auto;
+    }
+
+    .asistencia-header,
+    .section-header {
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .turnos-section {
+        padding: 12px;
+    }
+
+    .turnos-table th,
+    .turnos-table td {
+        padding: 8px;
+    }
+}
+
+@media screen and (max-width: 600px) {
+    .table-container {
+        max-height: none;
+        border: 0;
+    }
+
+    .acciones-turno {
+        flex-wrap: wrap;
+        justify-content: flex-end;
+    }
+}
