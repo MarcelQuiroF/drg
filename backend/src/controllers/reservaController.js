@@ -1,3 +1,4 @@
+const AppError = require('../utils/AppError');
 const reservaService = require('../services/reservaService');
 const httpCodes = require('../utils/httpCodes');
 
@@ -5,21 +6,13 @@ async function crear(req, res, next) {
     try {
         const { cliente_id, mesa_id, hora } = req.body;
         if (!cliente_id || !mesa_id || !hora) {
-            return res.status(httpCodes.BAD_REQUEST.code).json({
-                message: 'Cliente, Mesa y Hora son obligatorios.'
-            });
+            return next(new AppError(httpCodes.BAD_REQUEST.code, 'Cliente, Mesa y Hora son obligatorios.'));
         }
 
         const { reserva, aviso } = await reservaService.crearReserva(req.body);
         // Misma forma de antes (la reserva) más `aviso` si supera la capacidad de la mesa (#40)
         res.status(httpCodes.CREATED.code).json({ ...reserva.toJSON(), aviso });
     } catch (error) {
-        if (
-            error.message === 'La reserva debe ser para una fecha futura.' ||
-            error.message.includes('ya está reservada')
-        ) {
-            return res.status(httpCodes.BAD_REQUEST.code).json({ message: error.message });
-        }
         next(error);
     }
 }
@@ -37,7 +30,7 @@ async function listar(req, res, next) {
 async function eliminar(req, res, next) {
     try {
         const exito = await reservaService.eliminarReserva(req.params.id);
-        if (!exito) return res.status(httpCodes.NOT_FOUND.code).json({ message: 'Reserva no encontrada.' });
+        if (!exito) return next(new AppError(httpCodes.NOT_FOUND.code, 'Reserva no encontrada.'));
         res.status(httpCodes.OK.code).json({ message: 'Reserva cancelada.' });
     } catch (error) {
         next(error);
@@ -47,7 +40,7 @@ async function eliminar(req, res, next) {
 async function obtenerPorId(req, res, next) {
     try {
         const reserva = await reservaService.obtenerReservaPorId(req.params.id);
-        if (!reserva) return res.status(httpCodes.NOT_FOUND.code).json({ message: 'Reserva no encontrada' });
+        if (!reserva) return next(new AppError(httpCodes.NOT_FOUND.code, 'Reserva no encontrada'));
         res.status(httpCodes.OK.code).json(reserva);
     } catch (error) {
         next(error);

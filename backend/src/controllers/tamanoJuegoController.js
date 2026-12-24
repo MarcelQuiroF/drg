@@ -1,3 +1,4 @@
+const AppError = require('../utils/AppError');
 const tamanoJuegoService = require('../services/tamanoJuegoService');
 const httpCodes = require('../utils/httpCodes');
 
@@ -26,7 +27,7 @@ async function actualizar(req, res, next) {
         const id = Number(req.params.id);
         const actualizado = Number.isInteger(id) ? await tamanoJuegoService.actualizarTamano(id, req.body) : null;
         if (!actualizado) {
-            return res.status(httpCodes.NOT_FOUND.code).json({ message: 'Tamaño no encontrado.' });
+            return next(new AppError(httpCodes.NOT_FOUND.code, 'Tamaño no encontrado.'));
         }
         res.status(httpCodes.OK.code).json(actualizado);
     } catch (error) {

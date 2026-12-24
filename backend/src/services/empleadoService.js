@@ -1,3 +1,4 @@
+const AppError = require('../utils/AppError');
 const { Empleado, Horario, sequelize } = require('../models');
 const { DIAS_SEMANA, normalizarDia, segundosDelDia } = require('../utils/atraso');
 const { normalizarTelefono, esTelefonoValido } = require('../utils/telefono');
@@ -8,9 +9,7 @@ const { problemaDeContrasenia } = require('../utils/contrasenia');
 const ROLES = ['ADMIN', 'CAJERO', 'MESERO', 'COCINA', 'CAFETERIA'];
 
 function errorConEstado(status, mensaje) {
-    const error = new Error(mensaje);
-    error.status = status;
-    return error;
+    return new AppError(status, mensaje);
 }
 
 // Sequelize solo identifica el campo duplicado si el detalle de PostgreSQL está en inglés.

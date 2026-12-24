@@ -1,3 +1,4 @@
+const AppError = require('../utils/AppError');
 const juegoService = require('../services/juegoService');
 const httpCodes = require('../utils/httpCodes');
 
@@ -10,12 +11,12 @@ async function crear(req, res, next) {
         const { categorias, ...datosJuego } = req.body;
 
         if (datosJuego.precio !== undefined) {
-            return res.status(httpCodes.BAD_REQUEST.code).json({ message: PRECIO_DEL_TAMANO });
+            return next(new AppError(httpCodes.BAD_REQUEST.code, PRECIO_DEL_TAMANO));
         }
         if (!datosJuego.nombre || !datosJuego.tamano_id || !datosJuego.jugadores_min || !datosJuego.jugadores_max) {
-            return res.status(httpCodes.BAD_REQUEST.code).json({
-                message: 'Nombre, tamaño, jugadores mín. y máx. son obligatorios.'
-            });
+            return next(
+                new AppError(httpCodes.BAD_REQUEST.code, 'Nombre, tamaño, jugadores mín. y máx. son obligatorios.')
+            );
         }
 
         const nuevo = await juegoService.crearJuego(datosJuego, categorias);
@@ -31,7 +32,7 @@ async function obtenerPorId(req, res, next) {
         const juego = await juegoService.obtenerJuegoPorId(id);
 
         if (!juego) {
-            return res.status(httpCodes.NOT_FOUND.code).json({ message: 'Juego no encontrado.' });
+            return next(new AppError(httpCodes.NOT_FOUND.code, 'Juego no encontrado.'));
         }
 
         res.status(httpCodes.OK.code).json(juego);
@@ -54,12 +55,12 @@ async function actualizar(req, res, next) {
     try {
         const { categorias, ...datos } = req.body;
         if (datos.precio !== undefined) {
-            return res.status(httpCodes.BAD_REQUEST.code).json({ message: PRECIO_DEL_TAMANO });
+            return next(new AppError(httpCodes.BAD_REQUEST.code, PRECIO_DEL_TAMANO));
         }
         const actualizado = await juegoService.actualizarJuego(req.params.id, datos, categorias);
 
         if (!actualizado) {
-            return res.status(httpCodes.NOT_FOUND.code).json({ message: 'Juego no encontrado.' });
+            return next(new AppError(httpCodes.NOT_FOUND.code, 'Juego no encontrado.'));
         }
         res.status(httpCodes.OK.code).json(actualizado);
     } catch (error) {
@@ -70,7 +71,7 @@ async function actualizar(req, res, next) {
 async function eliminar(req, res, next) {
     try {
         const exito = await juegoService.eliminarJuego(req.params.id);
-        if (!exito) return res.status(httpCodes.NOT_FOUND.code).json({ message: 'Juego no encontrado.' });
+        if (!exito) return next(new AppError(httpCodes.NOT_FOUND.code, 'Juego no encontrado.'));
 
         res.status(httpCodes.OK.code).json({ message: 'Juego eliminado.' });
     } catch (error) {

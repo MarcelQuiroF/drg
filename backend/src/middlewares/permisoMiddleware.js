@@ -1,5 +1,6 @@
 'use strict';
 
+const AppError = require('../utils/AppError');
 const httpCodes = require('../utils/httpCodes');
 const { origenDe } = require('../utils/dispositivo');
 const { registrarAcceso } = require('../utils/registroDeAccesos');
@@ -18,25 +19,25 @@ function requierePermiso(permiso) {
 
     const middleware = (req, res, next) => {
         if (!req.empleado) {
-            return res.status(httpCodes.UNAUTHORIZED.code).json({ message: 'No autenticado.' });
+            return next(new AppError(httpCodes.UNAUTHORIZED.code, 'No autenticado.'));
         }
         const denegado = (motivo) =>
             registrarAcceso('permiso', 'denegado', { ...origenDe(req), empleadoId: req.empleado.id, permiso, motivo });
         if (!empleadoTienePermiso(req.empleado, permiso)) {
             denegado('rol');
-            return res.status(httpCodes.FORBIDDEN.code).json({
-                message: `No tienes permiso para esta acción (${permiso}).`,
-                permiso
-            });
+            return next(
+                new AppError(httpCodes.FORBIDDEN.code, `No tienes permiso para esta acción (${permiso}).`, { permiso })
+            );
         }
         // Va después del rol: a la cocina que pide cobrar le falta el permiso, no la aplicación
         if (!permiteElAlcance(req.empleado.alcance, permiso)) {
             denegado('aplicacion');
-            return res.status(httpCodes.FORBIDDEN.code).json({
-                message: 'Esto se hace en la caja.',
-                codigo: 'FUERA_DE_LA_APLICACION',
-                permiso
-            });
+            return next(
+                new AppError(httpCodes.FORBIDDEN.code, 'Esto se hace en la caja.', {
+                    codigo: 'FUERA_DE_LA_APLICACION',
+                    permiso
+                })
+            );
         }
         next();
     };

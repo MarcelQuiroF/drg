@@ -3,15 +3,13 @@
 // Tamaños de juego (#37, RF-57, ADR-007). El precio del préstamo sale del tamaño; cada préstamo guarda
 // el precio que se cobró en contenedor_juego.precio_unitario (#22). Por eso editar un tamaño no toca
 // ninguna orden: no bloquea órdenes ni recalcula totales. Solo cambia lo que se cobra desde ahora.
+const AppError = require('../utils/AppError');
 const { TamanoJuego, Juego, sequelize } = require('../models');
 
 const INDICE_NOMBRE = 'tamano_juego_nombre_unico';
 
 function errorConCodigo(status, mensaje, codigo, datos = {}) {
-    const error = new Error(mensaje);
-    error.status = status;
-    error.datos = { codigo, ...datos };
-    return error;
+    return new AppError(status, mensaje, { codigo, ...datos });
 }
 
 // El índice único de la base es la regla ("no hay dos Mediano", sin distinguir mayúsculas). Se

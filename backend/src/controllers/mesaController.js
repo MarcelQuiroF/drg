@@ -1,3 +1,4 @@
+const AppError = require('../utils/AppError');
 const mesaService = require('../services/mesaService');
 const httpCodes = require('../utils/httpCodes');
 
@@ -5,7 +6,7 @@ async function crear(req, res, next) {
     try {
         const { numero, piso_id } = req.body;
         if (!numero || !piso_id) {
-            return res.status(httpCodes.BAD_REQUEST.code).json({ message: 'Número y Piso ID son obligatorios.' });
+            return next(new AppError(httpCodes.BAD_REQUEST.code, 'Número y Piso ID son obligatorios.'));
         }
         const nueva = await mesaService.crearMesa(req.body);
         res.status(httpCodes.CREATED.code).json(nueva);
@@ -29,7 +30,7 @@ async function listar(req, res, next) {
 async function actualizar(req, res, next) {
     try {
         const actualizado = await mesaService.actualizarMesa(req.params.id, req.body);
-        if (!actualizado) return res.status(httpCodes.NOT_FOUND.code).json({ message: 'Mesa no encontrada.' });
+        if (!actualizado) return next(new AppError(httpCodes.NOT_FOUND.code, 'Mesa no encontrada.'));
         res.status(httpCodes.OK.code).json(actualizado);
     } catch (error) {
         next(error);

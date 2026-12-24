@@ -1,3 +1,4 @@
+const AppError = require('../utils/AppError');
 const { Op } = require('sequelize');
 const { Empleado, Asistencia, Horario, DescuentoAtraso } = require('../models');
 const { inicioDelDia, fechaLocal } = require('../utils/fechas');
@@ -74,9 +75,7 @@ async function atrasosDelRango(rango) {
 
 async function reporteMensual(mes) {
     if (typeof mes !== 'string' || !/^(?!0000)\d{4}-(0[1-9]|1[0-2])$/.test(mes)) {
-        const error = new Error('Indique el mes en formato AAAA-MM.');
-        error.status = 400;
-        throw error;
+        throw new AppError(400, 'Indique el mes en formato AAAA-MM.');
     }
     const inicio = inicioDelDia(mes + '-01');
     const fin = new Date(inicio);

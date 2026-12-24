@@ -1,7 +1,8 @@
+const AppError = require('../utils/AppError');
 const { Categoria } = require('../models');
 const { TIPOS_CATEGORIA, TIPO_CATEGORIA_POR_DEFECTO, normalizarConstante } = require('../config/catalogo');
 
-const errorDeDatos = (mensaje) => Object.assign(new Error(mensaje), { status: 400 });
+const errorDeDatos = (mensaje) => new AppError(400, mensaje);
 
 const DE_QUE_ES = { JUEGO: 'de juegos', PRODUCTO: 'de productos' };
 

@@ -1,3 +1,4 @@
+const AppError = require('../utils/AppError');
 const { Mesa, Piso, Reserva, Orden, sequelize } = require('../models');
 const { leerVentanas } = require('./vencimientoReservasService');
 const { errorConEstado } = require('../utils/orderUtils');
@@ -126,9 +127,7 @@ async function revisarQueSePuedaDesactivar(mesa, t) {
 }
 
 function conflicto(mensaje, codigo, datos = {}) {
-    const error = errorConEstado(409, mensaje);
-    error.datos = { codigo, ...datos };
-    return error;
+    return new AppError(409, mensaje, { codigo, ...datos });
 }
 
 // "20/12 a las 20:30", en la hora de Bolivia (config/env.js fija la zona del proceso)

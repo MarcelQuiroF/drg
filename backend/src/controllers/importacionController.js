@@ -126,7 +126,8 @@ async function importarJuegos(req, res, next) {
         res.status(httpCodes.OK.code).json({ message: 'Juegos importados con éxito.' });
     } catch (error) {
         await t.rollback();
-        res.status(httpCodes.BAD_REQUEST.code).json({ message: error.message });
+        error.status = httpCodes.BAD_REQUEST.code;
+        next(error);
     }
 }
 
