@@ -1,0 +1,23 @@
+# Actualizaciones semanales de dependencias (#189). Las alertas de vulnerabilidades son otra
+# cosa y se activan en Settings. Guía: docs/04_implementacion/dependencias.md
+
+version: 2
+
+updates:
+  - package-ecosystem: npm
+    directories:
+      - /
+      - /backend
+    schedule:
+      interval: weekly
+      day: monday
+      time: '08:00'
+      timezone: America/La_Paz
+    # Menores y parches juntos, un PR por carpeta. Cada versión mayor llega en su propio PR.
+    groups:
+      menores-y-parches:
+        update-types:
+          - minor
+          - patch
+    commit-message:
+      prefix: chore
