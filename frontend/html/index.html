@@ -232,17 +232,17 @@
                 <div class="form-group">
                     <label>Tolerancia de la reserva</label>
                     <input type="number" id="input-tolerancia" placeholder="Ej: 30">
-                    <small>Tiempo extra antes de cancelar la reserva por inasistencia.</small>
+                    <small>Si el cliente no llega en este tiempo, la reserva vence y la mesa se libera.</small>
                 </div>
                 <div class="form-group mt-15">
-                    <label>Bloquear creación de reserva</label>
+                    <label>Separación entre reservas</label>
                     <input type="number" id="input-ventana-bloqueo" placeholder="Ej: 120">
-                    <small>Margen de seguridad entre reservas para no crear una reserva en una mesa ocupada.</small>
+                    <small>Tiempo mínimo entre dos reservas de la misma mesa.</small>
                 </div>
                 <div class="form-group mt-15">
-                    <label>Ventana de Llegada temprana</label>
-                    <input type="number" id="input-ventana-llegada" placeholder="Ej: 30">
-                    <small>Margen para detectar al cliente automaticamente al abrir una orden en una reserva.</small>
+                    <label>Bloqueo antes de la reserva</label>
+                    <input type="number" id="input-ventana-llegada" placeholder="Ej: 60">
+                    <small>Cuánto antes la mesa pasa a reservada. Si en ese tiempo se abre una orden en ella, la reserva queda como llegada.</small>
                 </div>
             </div>
             <div class="modal-footer">

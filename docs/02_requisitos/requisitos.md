@@ -1,6 +1,6 @@
 # Requisitos de DRG – Mesa Dragón
 
-> **Versión 0.16 · 24/12/2026 · Estado: validado en gran parte con el dueño en la entrevista previa a la presentación del MVP; lo que sigue sin respuesta está marcado con ⚠.**
+> **Versión 0.17 · 24/12/2026 · Estado: validado en gran parte con el dueño en la entrevista previa a la presentación del MVP; lo que sigue sin respuesta está marcado con ⚠.**
 > Reconstruidos a partir de los documentos del equipo original (ver [Fuentes en el contexto del negocio](../01_negocio/contexto.md#fuentes)). Se reescribieron para que cada requisito sea **uno solo, verificable y con su fuente**. Donde los documentos se contradicen o falta un dato, el requisito remite a una pregunta (`P-xx`) de [`preguntas-dueno.md`](preguntas-dueno.md).
 > El estado de cada requisito en el sistema actual está en [`matriz-brechas.md`](matriz-brechas.md).
 
@@ -178,7 +178,7 @@
 | RN-09 | Empleados, productos, juegos y mesas no se borran: se desactivan y quedan en la base de datos | CU 2.2, CU 2.3, CU 2.5 | pendiente |
 | RN-10 | La llegada de un empleado la confirma un empleado **con el permiso de autorizar asistencias** (RF-43), con su propio login. De momento puede ser la suya (⚠ valor de prueba, se consulta en la segunda entrevista). El administrador puede dar ese permiso a quien quiera | CU 1.8, M1 | Dueño (entrevista) (P-07). El permiso configurable está en el sistema (ADR-017) |
 | RN-11 | Los descuentos por atraso se acumulan por mes; al empezar un mes se reinician y el anterior queda en el historial | CU 2.6 | prueba (P-08) |
-| RN-12 | Una mesa reservada no se da a otros clientes desde **1 hora antes** de la reserva, y dos reservas de la misma mesa tienen que estar separadas al menos **2 horas** (un grupo se queda entre 1 y 2 horas) | TW, M1 | Dueño (entrevista) (30 min, 1 h, 1 a 2 h). Hoy el sistema bloquea ±120 min. La mesa pasa a "reservada" **30 min** antes (`ventana_llegada`, Marcelo 25/11, #98) |
+| RN-12 | Una mesa reservada no se da a otros clientes desde **1 hora antes** de la reserva, y dos reservas de la misma mesa tienen que estar separadas al menos **2 horas** (un grupo se queda entre 1 y 2 horas) | TW, M1 | Dueño (entrevista) (30 min, 1 h, 1 a 2 h). Son dos valores de la configuración (#51): `ventana_llegada` (**60 min**; hasta entonces 30, valor de prueba de #98), desde cuándo la mesa pasa a "reservada", y `ventana_bloqueo` (**120 min**), la separación. Justo a las 2 horas la segunda reserva se acepta |
 | RN-13 | El catálogo de juegos para clientes (QR y página pública) muestra **solo los juegos activos**. Un juego desactivado no se muestra | CU 3.1 | Dueño (entrevista) (P-18). Cambió el 16/12/2026: antes decía "todos los juegos, activos o no" |
 | RN-14 | El personal no registra en el sistema un pago QR mayor al total: devuelve la diferencia y registra solo el monto que corresponde | M1 | Marcelo 25/11 |
 | RN-15 | La mesa de destino de una orden movida tiene que estar libre y no tener una reserva próxima (RN-12) | M1 | Marcelo 25/11 |
@@ -248,3 +248,4 @@
 | 0.14 | 23/12/2026 | RF-43 a RF-45, RN-01 y RN-10 se comparan con lo programado (#335) y se anotan sus valores de prueba (#343) |
 | 0.15 | 23/12/2026 | RF-23 (issue #65): cómo se calcula el arqueo y sus valores de prueba; nuevas P-54 a P-59 |
 | 0.16 | 24/12/2026 | RF-64 y RF-69: aviso al cerrar el día por comida sin entregar, que el administrador puede apagar (#346, ⚠ P-60). El cambio ya estaba en el texto y faltaba en este historial (#357) |
+| 0.17 | 24/12/2026 | RN-12: el sistema aplica la hora de bloqueo que respondió el dueño (P-05) y se aclara el borde de las 2 horas (#51) |

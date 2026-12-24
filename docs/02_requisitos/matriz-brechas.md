@@ -1,6 +1,6 @@
 # Matriz de brechas
 
-> **24/12/2026 · Versión 0.13.** Todas las filas se compararon con el código de `main` (commit `57f1af5`) y los cambios posteriores se revisaron hasta `08106f0`. Lo que solo se ve con el local (impresora, PC de caja, servidor del negocio) no está probado.
+> **24/12/2026 · Versión 0.14.** Todas las filas se compararon con el código de `main` (commit `57f1af5`) y los cambios posteriores se revisaron hasta `bfa9374`. Lo que solo se ve con el local (impresora, PC de caja, servidor del negocio) no está probado.
 
 ## Leyenda
 
@@ -20,16 +20,16 @@
 | Órdenes | 8 | — | — | — | — |
 | Comandas | 2 | — | — | — | — |
 | Pagos y caja | 8 | — | 1 | — | 1 |
-| Reservas y clientes | 5 | 1 | — | — | — |
+| Reservas y clientes | 6 | — | — | — | — |
 | Productos | 5 | — | — | 1 | — |
 | Juegos | 4 | — | — | 1 | — |
 | Catálogo público y configuración | 4 | — | — | — | — |
 | Empleados y asistencia | 5 | — | — | — | — |
-| Reportes | 3 | 1 | — | 2 | — |
+| Reportes | 4 | 1 | — | 1 | — |
 | Seguridad y auditoría | 2 | — | 3 | 1 | — |
 | Dragomonedas | 4 | — | 1 | — | — |
 | PWA del personal | 2 | — | 1 | — | — |
-| **Total (71 requisitos funcionales)** | **56** | **2** | **7** | **5** | **1** |
+| **Total (71 requisitos funcionales)** | **58** | **1** | **7** | **4** | **1** |
 
 De los 14 requisitos no funcionales, 6 están cumplidos y 8 a medias. RF-04, RF-05, RF-16 (reemplazado por RF-64) y RF-19 se descartaron y no se cuentan. No existe RF-75.
 
@@ -39,9 +39,8 @@ De los 14 requisitos no funcionales, 6 están cumplidos y 8 a medias. RF-04, RF-
 |-----|-----------|------------------------------------------|
 | Copia de los respaldos fuera del servidor (⚠ destino por decidir, P-14) y prueba de restauración en el servidor real | RF-54, RNF-07 | No |
 | Permisos editables desde el panel (#87) | RF-58, RF-22 | Migración y seguridad |
-| Operaciones por empleado (#47) | RF-50 | No |
 | El cajero también resta Dragomonedas | RF-61 | Saldo de puntos, con concurrencia |
-| Mesa que sigue "reservada" si la reserva vence desde la lista de reservas y bloqueo 1 h antes (#51), y aviso al abrir (#49) | RF-29, RN-12, RF-06 | Concurrencia |
+| Aviso al abrir una orden en una mesa con reserva, para confirmar que es ese cliente (#49) | RF-06, RN-12 | Concurrencia |
 | Panel: mesas ocupadas y atrasos | RF-47 | No |
 | Aviso de "Listo" con la app minimizada, y probar el sonido en celulares reales | RF-65 | No |
 
@@ -102,7 +101,7 @@ Además quedan el despliegue del negocio (RNF-01, RNF-02, datos base de #197) lo
 | RF-26 | ✅ | Dos reservas de la misma mesa no se cruzan, tampoco si llegan a la vez (#289) | — |
 | RF-27 | ✅ | No se crean reservas en el pasado | — |
 | RF-28 | ✅ | Se ven, editan y cancelan (queda `CANCELADA`), y la mesa se libera al cancelar o mover la reserva (#157) | — |
-| RF-29 | ⚠ | Pasada la tolerancia configurada (30 min) la reserva expira, pero la mesa solo se libera si el vencimiento lo detecta la pantalla de mesas; si lo detecta la lista de reservas, sigue "reservada" | #51 |
+| RF-29 | ✅ | Pasada la tolerancia configurada (30 min) la reserva expira y la mesa se libera. Lo hace el servidor cada 30 segundos, sin depender de qué pantalla esté abierta (#51) | — |
 | RF-30 | ✅ | Búsqueda por nombre o CI; CI y teléfono no se repiten | — |
 
 ### Productos
@@ -153,7 +152,7 @@ Además quedan el despliegue del negocio (RNF-01, RNF-02, datos base de #197) lo
 | RF-47 | ⚠ | Ingresos por método, órdenes, más vendidos, entradas y reservas sin las canceladas (#332), contadas por el día reservado (#341). **Pendiente:** faltan mesas ocupadas y atrasos en el panel | Sin issue |
 | RF-48 | ❌ | Sin costo no hay ganancia | #54 (futuro) |
 | RF-49 | ✅ | Todos los descuentos con fecha, orden, monto, motivo, autor, reserva, ítem y canje (#39, #250) | — |
-| RF-50 | ❌ | No hay vista de operaciones por empleado | #47 |
+| RF-50 | ✅ | Sección *Operaciones* del panel: por empleado y fechas, las órdenes que abrió y los cobros que registró, con efectivo, QR y total (#47) | — |
 | RF-51 | ✅ | Los reportes piden el permiso `reportes.ver`, que solo tiene el administrador | — |
 
 ### Seguridad y auditoría
@@ -228,7 +227,7 @@ Además quedan el despliegue del negocio (RNF-01, RNF-02, datos base de #197) lo
 | RN-09 | ✅ | Empleados, productos, juegos y mesas se desactivan o se borran de forma lógica |
 | RN-10 | ✅ | Confirma quien tenga el permiso, por rol o por empleado (ADR-017). ⚠ De momento puede confirmar su propia llegada (valor de prueba) |
 | RN-11 | ✅ | El reporte acumula por mes (valor de prueba) |
-| RN-12 | 🟡 | Las reservas se separan 2 h, pero la mesa pasa a "reservada" 30 min antes, no 1 h, y se puede abrir una orden en ella (#51) |
+| RN-12 | 🟡 | Las reservas se separan 2 h y la mesa pasa a "reservada" 1 h antes (#51), pero se puede abrir una orden en ella sin que el sistema pregunte si es el cliente de la reserva (#49) |
 | RN-13 | ✅ | Solo se publican juegos activos. El listado interno y el detalle requieren sesión y `catalogo.ver` (#58) |
 | RN-14 | ✅ | No se registra un QR mayor al total |
 | RN-15 | ✅ | Mover exige mesa libre y sin reserva próxima |
@@ -273,3 +272,4 @@ Los documentos del equipo se usan como fuente, pero tienen errores que no se deb
 | 0.11 | 23/12/2026 | RF-47: las reservas ya se cuentan por el día reservado (#341) (#348) |
 | 0.12 | 23/12/2026 | RF-23 cumplido: arqueo de caja (#65) |
 | 0.13 | 24/12/2026 | Cierre de la tanda: conteos recalculados desde el detalle (RF-13, RF-64 y RF-54 ya estaban al día en sus filas), nota de RF-16 y correcciones sobre los documentos del Drive (#357) |
+| 0.14 | 24/12/2026 | RF-29 cumplido y RN-12 con la hora de bloqueo del dueño (#51); RF-50 cumplido (#47) |

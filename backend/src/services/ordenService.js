@@ -10,6 +10,7 @@ const {
     Reserva
 } = require('../models');
 const configuracionService = require('./configuracionService');
+const { leerVentanas } = require('./vencimientoReservasService');
 const puntosService = require('./puntosService');
 const { permisosDe } = require('../config/permisos');
 
@@ -635,21 +636,13 @@ async function quitarDescuentoDeOrden(orden, id, empleado, t) {
 // guarda una reserva que ya no estaba PENDIENTE. Antes el UPDATE ya bloqueaba la misma fila después de
 // la mesa: el orden de los bloqueos no cambia.
 async function registrarLlegadaAutomatica(mesaId, transaction) {
-    const { ventana_llegada: ventanaAnticipacionMins, minutos_tolerancia: toleranciaRetrasoMins } =
-        await configuracionService.leer(['ventana_llegada', 'minutos_tolerancia'], { transaction });
-
-    const ahora = new Date();
+    const { vence, apartaMesa } = await leerVentanas(transaction);
 
     const reserva = await Reserva.findOne({
         where: {
             mesa_id: mesaId,
             estado: 'PENDIENTE',
-            hora: {
-                [Op.between]: [
-                    new Date(ahora.getTime() - toleranciaRetrasoMins * 60 * 1000),
-                    new Date(ahora.getTime() + ventanaAnticipacionMins * 60 * 1000)
-                ]
-            }
+            hora: { [Op.between]: [vence, apartaMesa] }
         },
         transaction,
         lock: transaction.LOCK.UPDATE
@@ -735,19 +728,15 @@ async function moverOrden(ordenId, mesaDestinoId) {
 // Reserva PENDIENTE de la mesa que todavía puede llegar (RN-15 con la ventana de RN-12): desde las
 // que se atrasan sin pasar la tolerancia (minutos_tolerancia) hasta las que empiezan dentro de
 // ventana_bloqueo, la misma ventana con la que el sistema separa dos reservas (un grupo se queda
-// entre 1 y 2 horas). Decisión de Marcelo (sesión 6.1); RN-12 sigue como valor de prueba.
+// entre 1 y 2 horas). Decisión de Marcelo (sesión 6.1). Es más larga que la hora desde la que la mesa se aparta.
 async function reservaProxima(mesaId, transaction) {
-    const { ventana_bloqueo: ventana, minutos_tolerancia: tolerancia } = await configuracionService.leer(
-        ['ventana_bloqueo', 'minutos_tolerancia'],
-        { transaction }
-    );
-    const ahora = Date.now();
+    const { vence, proxima } = await leerVentanas(transaction);
 
     return Reserva.findOne({
         where: {
             mesa_id: mesaId,
             estado: 'PENDIENTE',
-            hora: { [Op.between]: [new Date(ahora - tolerancia * 60000), new Date(ahora + ventana * 60000)] }
+            hora: { [Op.between]: [vence, proxima] }
         },
         order: [['hora', 'ASC']],
         transaction

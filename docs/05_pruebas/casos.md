@@ -108,15 +108,20 @@ Además de los casos del análisis, `tests/ordenes/` fija lo que ya funciona (�
 |--------|------|:----:|--------------------|-------|:------:|
 | T9 | Dos reservas que se cruzan en la misma mesa | ✅ | La segunda se rechaza | — | ✔ |
 | T9b | Dos reservas de la misma mesa separadas por más que `ventana_bloqueo` | ✅ | Las dos se crean | — | ✔ |
+| T9f | Bordes de la separación (RN-12) | ✅ | Justo a `ventana_bloqueo`, antes o después, se acepta; un minuto menos, 400. Con `main` fallaba el borde justo | #51 | ✔ |
+| T9g | Reservar a una hora cercana a la de otra reserva que ya pasó la tolerancia y sigue `PENDIENTE` | ✅ | 201: no ocupa el horario | #51 | ✔ |
 | T9c | Editar una reserva: cambiar el estado, o reenviar la misma `mesa_id` como número | ✅ | 200 | — | ✔ |
 | T9d | Editar una reserva reenviando la misma `mesa_id` **como texto** (como lo hace el formulario) | ✅ | 200. El ID se compara como número y reenviar la misma mesa y hora conserva el horario | #50 | ✔ |
 | T9e | Marcar LLEGO o CANCELADA una reserva cuya hora ya pasó, reenviando la misma hora | ✅ | 200. #50 temía un error de `isFuture`: no ocurre, porque Sequelize solo valida los campos que cambian | #50 | ✔ |
 | R2 | Abrir una orden en una mesa con reserva dentro de `ventana_llegada` | ✅ | La reserva pasa a LLEGÓ; fuera de la ventana sigue PENDIENTE; en `GET /mesas` la mesa aparece reservada (estado 3) | — | ✔ |
-| R3 | Reserva vencida (pasada la tolerancia de `minutos_tolerancia`) | ✅ | Pasa a EXPIRADA al listar las reservas, y la mesa reservada vuelve a libre al listar las mesas | RN-02 | ✔ |
+| R3 | Reserva vencida (pasada la tolerancia de `minutos_tolerancia`) | ✅ | No sale en la lista de pendientes; la tarea del servidor la pasa a EXPIRADA y la mesa vuelve a libre | RN-02, #51 | ✔ |
 | R4 | Cancelar una reserva (`DELETE`) | ✅ | 200. El detalle conserva la reserva en `CANCELADA` (RF-28), la lista de pendientes la omite y el horario queda libre | #50 | ✔ |
 | R5 | Cancelar o mover (de mesa u hora) una reserva cuya mesa ya figura como reservada (`tests/reservas/liberarMesa.test.js`) | ✅ | La mesa vuelve a libre, salvo que le quede otra reserva próxima. No cambia si la mesa está ocupada, si el cambio se rechaza (409) o si solo se marca LLEGÓ. Con `main` fallan 8 de 18 | #157 | ✔ |
-| R6 | Cancelar o mover reservas a la vez que otro pedido (mismo archivo) | ✅ | `GET /mesas` no vuelve a marcar la mesa con una reserva recién cancelada; dos reservas que se cruzan de mesa no se traban; si otra persona la mudó, 409 `RESERVA_CAMBIO` | #157 | ✔ |
-| R7 | Reserva vencida al abrir la lista de reservas (`GET /reservas`) antes que las mesas (mismo archivo) | 🐞 | La mesa vuelve a libre. Hoy sigue reservada | #51 | ✔ |
+| R6 | Cancelar o mover reservas a la vez que otro pedido (mismo archivo) | ✅ | La tarea que aparta mesas (hasta #51, `GET /mesas`) no vuelve a marcar la mesa con una reserva recién cancelada; dos reservas que se cruzan de mesa no se traban; si otra persona la mudó, 409 `RESERVA_CAMBIO` | #157 | ✔ |
+| R7 | Reserva vencida al abrir la lista de reservas (`GET /reservas`) antes que las mesas (mismo archivo) | ✅ | La mesa vuelve a libre (corregido en #51; antes seguía reservada) | #51 | ✔ |
+| R8 | Bordes del vencimiento con una reserva a las 20:00 (`tests/reservas/vencimiento.test.js`, con el reloj del servidor puesto a cada hora) | ✅ | Libre hasta las 19:00 y reservada desde las 19:00; a las 20:30 todavía se la espera y después vence y la mesa queda libre; abrir una orden marca LLEGÓ desde las 19:00 | #51 | ✔ |
+| R9 | La tarea que vence reservas y aparta mesas (mismo archivo) | ✅ | No toca una mesa ocupada, una reserva que llegó ni una mesa con otra reserva próxima. Se repite sola y un error no la detiene. `GET /mesas` y `GET /reservas` no escriben | #51 | ✔ |
+| R10 | La tarea a la vez que otra persona marca LLEGÓ, abre una orden o cancela (mismo archivo) | ✅ | Vale lo que hizo la persona y nada se traba, tampoco con dos vueltas a la vez | #51 | ✔ |
 | PR1 | Cantidad de personas en la reserva (`tests/reservas/personas.test.js`) | ✅ | Se guarda y aparece en la lista (con `cantidadMaxima` de la mesa); es opcional (sin el campo, `""` o `null` = sin dato); `"2"` se acepta; se cambia y se borra al editar | #40 | ✔ |
 | PR2 | Cantidad de personas inválida | ✅ | 0, negativo, decimal, texto o fuera del rango de un entero: 400 y no se guarda (al crear y al editar). La base también lo rechaza (`CHECK reserva_personas_positiva`) | #40 | ✔ |
 | PR3 | Más personas que la capacidad de la mesa (⚠ decisión de Marcelo) | ✅ | Se guarda (201/200) y la respuesta trae `aviso`; justo la capacidad no avisa; al cambiar a una mesa más chica, avisa | #40 | ✔ |

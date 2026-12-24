@@ -1,6 +1,5 @@
 const { Reserva, Cliente, Mesa, Piso, sequelize } = require('../models');
-const configuracionService = require('./configuracionService');
-const mesaService = require('./mesaService');
+const { leerVentanas, ajustarMesa } = require('./vencimientoReservasService');
 const { Op } = require('sequelize');
 const httpCodes = require('../utils/httpCodes');
 const { errorConEstado } = require('../utils/orderUtils');
@@ -64,44 +63,24 @@ function conflicto(mensaje, codigo) {
     return error;
 }
 
+// RN-12: dos reservas de la misma mesa van separadas al menos `ventana_bloqueo`. Justo esa separación se acepta (a las
+// 20:00 y a las 22:00, con 2 h). Una PENDIENTE que ya pasó la tolerancia no cuenta, aunque la tarea que la vence
+// todavía no haya corrido (#51).
 async function verificarDisponibilidad(mesaId, fechaHora, excluirReservaId, transaction) {
-    const { ventana_bloqueo: bufferMinutes } = await configuracionService.leer(['ventana_bloqueo'], { transaction });
-    const bufferMs = bufferMinutes * 60 * 1000;
-
-    const fechaInicio = new Date(fechaHora);
-    const rangoInicio = new Date(fechaInicio.getTime() - bufferMs);
-    const rangoFin = new Date(fechaInicio.getTime() + bufferMs);
+    const { separacionMs, vence } = await leerVentanas(transaction);
+    const hora = new Date(fechaHora).getTime();
 
     const conflicto = await Reserva.findOne({
         where: {
             mesa_id: mesaId,
             ...(excluirReservaId != null ? { id: { [Op.ne]: excluirReservaId } } : {}),
-            estado: { [Op.in]: ['PENDIENTE', 'LLEGO'] },
-            hora: {
-                [Op.between]: [rangoInicio, rangoFin]
-            }
+            hora: { [Op.gt]: new Date(hora - separacionMs), [Op.lt]: new Date(hora + separacionMs) },
+            [Op.or]: [{ estado: 'LLEGO' }, { estado: 'PENDIENTE', hora: { [Op.gte]: vence } }]
         },
         transaction
     });
 
     return !conflicto;
-}
-
-async function procesarExpiraciones() {
-    // RN-02. Sin valor de respaldo (#230): antes, si faltaba la clave, se usaban 20 min en lugar de 30
-    const { minutos_tolerancia: toleranciaMins } = await configuracionService.leer(['minutos_tolerancia']);
-
-    const limiteExpiracion = new Date(new Date().getTime() - toleranciaMins * 60 * 1000);
-
-    await Reserva.update(
-        { estado: 'EXPIRADA' },
-        {
-            where: {
-                estado: 'PENDIENTE',
-                hora: { [Op.lt]: limiteExpiracion }
-            }
-        }
-    );
 }
 
 async function crearReserva(datos) {
@@ -123,6 +102,7 @@ async function crearReserva(datos) {
         }
 
         const reserva = await Reserva.create(datos, { transaction: t });
+        await ajustarMesa(mesa, t); // si es para dentro de poco, la mesa ya queda apartada
         return { reserva, aviso: avisoDeCapacidad(reserva.cantidad_personas, mesa) };
     });
 }
@@ -135,8 +115,6 @@ function avisoDeCapacidad(personas, mesa) {
 }
 
 async function listarReservas(filtros = {}) {
-    await procesarExpiraciones();
-
     const whereClause = {};
 
     if (filtros.fecha) {
@@ -146,7 +124,9 @@ async function listarReservas(filtros = {}) {
 
         whereClause.hora = { [Op.between]: [inicioDia, finDia] };
     } else {
+        // Solo lee (#51): las vencidas no salen aunque la tarea que las pasa a EXPIRADA todavía no haya corrido
         whereClause.estado = 'PENDIENTE';
+        whereClause.hora = { [Op.gte]: (await leerVentanas()).vence };
     }
 
     return await Reserva.findAll({
@@ -187,11 +167,12 @@ async function actualizarReserva(id, datos) {
         }
 
         const actualizada = await reserva.update(datos, { transaction: t });
-        // #157: la reserva ya no aparta su mesa. Marcarla LLEGO no la libera: el cliente está ahí y la mesa pasa
-        // a ocupada cuando se abre la orden.
+        // #157: la reserva ya no aparta su mesa; si se mudó, puede apartar la nueva. Marcarla LLEGO no libera la
+        // mesa: el cliente está ahí y pasa a ocupada cuando se abre la orden.
         if (cambiaHorario || ['CANCELADA', 'EXPIRADA'].includes(actualizada.estado)) {
-            await mesaService.liberarSiNadieLaReserva(mesaAnterior, t);
+            await ajustarMesa(mesaAnterior, t);
         }
+        if (cambiaMesa) await ajustarMesa(mesas[mesaId], t);
 
         const mesa = await Mesa.findByPk(actualizada.mesa_id, { transaction: t });
         return { reserva: actualizada, aviso: avisoDeCapacidad(actualizada.cantidad_personas, mesa) };
@@ -210,7 +191,7 @@ async function eliminarReserva(id) {
         if (!bloqueo) return null;
         const { reserva, mesas } = bloqueo;
         await reserva.update({ estado: 'CANCELADA' }, { transaction: t });
-        await mesaService.liberarSiNadieLaReserva(mesas[reserva.mesa_id], t);
+        await ajustarMesa(mesas[reserva.mesa_id], t);
         return true;
     });
 }

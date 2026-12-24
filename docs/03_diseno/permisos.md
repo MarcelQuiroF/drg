@@ -1,6 +1,6 @@
 # Matriz de permisos por rol y endpoint
 
-> **24/12/2026 · Versión 0.19** · Issues #9, #25, #34, #38, #39, #46, #58, #75, #200, #204, #230, #231, #249, #298, #302, #331, #335, #346 y #347 · Requisitos RF-13, RF-22, RF-43, RF-44, RF-52, RF-58, RF-64, RF-72, RN-10, RN-16 y RN-17 · ADR-008, ADR-014, ADR-015, ADR-016 y ADR-017.
+> **24/12/2026 · Versión 0.20** · Issues #9, #25, #34, #38, #39, #46, #47, #53, #58, #75, #200, #204, #230, #231, #249, #298, #302, #331, #335, #346 y #347 · Requisitos RF-13, RF-22, RF-33, RF-43, RF-44, RF-50, RF-52, RF-58, RF-64, RF-72, RN-10, RN-16 y RN-17 · ADR-008, ADR-014, ADR-015, ADR-016 y ADR-017.
 > Dice **qué puede hacer cada rol en cada endpoint** de la API (`/api/v1`). Es la especificación: las pruebas de `backend/tests/auth/` se generan desde este documento y fallan si el código no coincide (ver *Cómo se mantiene esta matriz*).
 
 ## Roles
@@ -350,10 +350,7 @@ Antes de #25 las rutas se protegían por rol con `authorize([...])` y algunas no
 
 ## Endpoints nuevos previstos en el backlog
 
-| Endpoint (nombre tentativo) | Permiso | ADMIN | CAJERO | MESERO | Fuente |
-|-----------------------------|---------|:-----:|:------:|:------:|--------|
-| Marcar un producto agotado (#53) | `productos.disponibilidad` | ✅ | ❌ | ❌ | RF-33 |
-| Operaciones por empleado (#47) | `reportes.ver` | ✅ | ❌ | ❌ | RF-50 |
+Ninguno por ahora: los dos que había (#47 y #53) ya están en la matriz.
 
 ## Cómo se mantiene esta matriz
 
@@ -389,3 +386,4 @@ Antes de #25 las rutas se protegían por rol con `authorize([...])` y algunas no
 | 0.17 | 24/12/2026 | #346: permiso `configuracion.cierre` (solo ADMIN) y `PUT /configuracion/cierre` |
 | 0.18 | 24/12/2026 | #46: `GET /reportes/ordenes` con `reportes.ver` (solo ADMIN; se amplía su descripción) |
 | 0.19 | 24/12/2026 | Cambios que faltaban en este historial (#357): `GET /juegos` y `GET /juegos/:id` dejan de ser públicas y piden `catalogo.ver` (#58); permiso `respaldos.gestionar` (solo ADMIN) con `GET` y `POST /respaldos` (#75) |
+| 0.20 | 24/12/2026 | #47: `GET /reportes/operaciones` y `GET /reportes/operaciones/empleados` con `reportes.ver` (solo ADMIN). Salen de los endpoints previstos los de #47 y #53, que ya existen |

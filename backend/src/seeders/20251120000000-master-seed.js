@@ -139,7 +139,7 @@ const CONFIGURACION = [
     {
         clave: 'ventana_llegada',
         tipo: 'ENTERO',
-        valor: '30',
+        valor: '60',
         descripcion: 'Minutos antes de la reserva en que la mesa pasa a reservada (RN-12)'
     },
     {
