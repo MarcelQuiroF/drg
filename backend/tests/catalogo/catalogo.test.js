@@ -253,11 +253,38 @@ describe('Juegos', () => {
         expect((await admin.delete(`/juegos/${creado.body.id}`)).status).toBe(200);
     });
 
-    test('T16 · el catálogo de juegos responde sin sesión (catálogo por QR)', async () => {
-        const res = await anonimo.get('/juegos');
-        expect(res.status).toBe(200);
-        expect(res.body.map((j) => j.nombre)).toEqual(expect.arrayContaining(['Catan', 'Exploding Kittens']));
+    test('T16 · solo el personal con catalogo.ver lee juegos y detalle', async () => {
+        const juego = (await admin.post('/juegos').send(juegoValido({ nombre: 'Acceso 58' }))).body;
+        for (const ruta of ['/juegos', `/juegos/${juego.id}`]) {
+            expect((await anonimo.get(ruta)).status).toBe(401);
+            for (const rol of ['COCINA', 'CAFETERIA', 'MESERO', 'CAJERO']) {
+                const cliente = await comoRol(rol);
+                expect((await cliente.get(ruta)).status).toBe(['COCINA', 'CAFETERIA'].includes(rol) ? 403 : 200);
+            }
+        }
     });
+
+    test('crear, cambiar, conservar y borrar el enlace de reglas', async () => {
+        const enlace = 'https://example.org/'.padEnd(255, 'a');
+        const creado = await admin.post('/juegos').send(juegoValido({ nombre: 'Reglas 58', enlace }));
+        expect(creado.body.enlace).toBe(enlace);
+        const ruta = `/juegos/${creado.body.id}`;
+        const nuevo = 'http://example.org/reglas';
+        expect((await admin.put(ruta).send({ enlace: nuevo })).body.enlace).toBe(nuevo);
+        expect((await admin.put(ruta).send({ jugadores_max: 8 })).body.enlace).toBe(nuevo);
+        expect((await admin.put(ruta).send({ enlace: '   ' })).body.enlace).toBeNull();
+    });
+
+    test.each(['ftp://example.org', 'https://', 'https://example.org/'.padEnd(256, 'a'), 123])(
+        'rechaza enlace inválido %s en alta y edición',
+        async (enlace) => {
+            const creado = await admin
+                .post('/juegos')
+                .send(juegoValido({ nombre: 'Editar enlace ' + String(enlace).length }));
+            expect((await admin.put(`/juegos/${creado.body.id}`).send({ enlace })).status).toBe(400);
+            expect((await admin.post('/juegos').send(juegoValido({ enlace }))).status).toBe(400);
+        }
+    );
 
     test('juego_categoria: quitar una categoría y volver a asignarla funciona (#78; el servicio de juegos es #24)', async () => {
         const cat = await categoria('Cooperativo', 'JUEGO');

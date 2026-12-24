@@ -34,7 +34,7 @@ const productoValido = (datos = {}) => ({ nombre: 'Draco clásica', precio: 50, 
 const nombresDe = (entidad) => (entidad.Categoria ?? []).map((c) => c.nombre).sort();
 
 describe('Juego: campos nuevos', () => {
-    test('se crean y se devuelven, también al listar sin sesión', async () => {
+    test('se crean y se devuelven, también al listar con sesión', async () => {
         const res = await admin.post('/juegos').send(
             juegoValido({
                 nombre: 'Brass',
@@ -54,7 +54,7 @@ describe('Juego: campos nuevos', () => {
             tiempo_partida: 120
         });
 
-        const listado = (await anonimo.get('/juegos')).body.find((j) => j.id === res.body.id);
+        const listado = (await admin.get('/juegos')).body.find((j) => j.id === res.body.id);
         expect(listado).toMatchObject({ dificultad: 'DIFICIL', edad_minima: 14, tiempo_partida_min: 60 });
     });
 
