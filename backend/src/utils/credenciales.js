@@ -9,12 +9,30 @@ const bcrypt = require('bcrypt');
 const { Empleado } = require('../models');
 const limite = require('./limiteDeCredenciales');
 const { registrarAcceso } = require('./registroDeAccesos');
+const { errorConEstado } = require('./orderUtils');
+const { MAXIMO_BYTES } = require('./contrasenia');
+
+const MAXIMO_CI = 20; // como la columna empleado.ci
+
+// Lo que no puede ser una CI o una contraseña se rechaza con 400 antes de consultar la base, llamar a bcrypt o
+// contar un intento (#193): no se probó ninguna contraseña. Los espacios de la CI también cuentan.
+function exigirFormatoDeCredenciales(ci, contrasenia) {
+    if (typeof ci !== 'string' || typeof contrasenia !== 'string') {
+        throw errorConEstado(400, 'El CI y la contraseña tienen que ser texto.');
+    }
+    // [...ci] cuenta caracteres, como varchar(20); la contraseña va en bytes porque bcrypt solo usa los primeros 72
+    if ([...ci].length > MAXIMO_CI) throw errorConEstado(400, `El CI tiene como máximo ${MAXIMO_CI} caracteres.`);
+    if (Buffer.byteLength(contrasenia, 'utf8') > MAXIMO_BYTES) {
+        throw errorConEstado(400, 'La contraseña es demasiado larga.');
+    }
+}
 
 async function verificarCredenciales(ci, contrasenia, origen) {
     if (!ci || !contrasenia) return null;
+    exigirFormatoDeCredenciales(ci, contrasenia);
     limite.exigirCupo(origen, ci, 'firma');
-    const empleado = await Empleado.findOne({ where: { ci: String(ci).trim(), activo: true } });
-    const correcta = empleado ? await bcrypt.compare(String(contrasenia), empleado.contrasenia) : false;
+    const empleado = await Empleado.findOne({ where: { ci: ci.trim(), activo: true } });
+    const correcta = empleado ? await bcrypt.compare(contrasenia, empleado.contrasenia) : false;
     if (!correcta) {
         limite.registrarFallo(origen, ci);
         const motivo = empleado ? 'contrasenia' : 'ci_desconocida_o_inactivo';
@@ -25,4 +43,4 @@ async function verificarCredenciales(ci, contrasenia, origen) {
     return empleado;
 }
 
-module.exports = { verificarCredenciales };
+module.exports = { verificarCredenciales, exigirFormatoDeCredenciales };

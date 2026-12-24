@@ -228,6 +228,7 @@ Maneja el control de acceso inicial al sistema para todo el personal.
 
 ```
 
+* **Formato de las credenciales (#193):** `ci` y `contrasenia` tienen que ser texto, la CI de hasta **20 caracteres** y la contraseña de hasta **72 bytes** (bcrypt no usa más). Si no, responde **400** sin consultar la base ni comparar la contraseña, y no cuenta como intento fallido. Vale también para toda firma con CI y contraseña (abrir, cerrar y reabrir el día, confirmar y anular asistencias).
 * `aplicacion` (opcional, #200): `"pedidos"` pide la sesión de la **PWA del personal**. El token lleva `alcance: "pedidos"` y esa sesión solo puede usar los permisos del rol que están en el alcance (la lista está en [permisos.md](permisos.md#alcance-de-sesión-200)): **no cobra, no anula cobros y no abre, cierra ni reabre el día**, aunque el rol pueda en la caja; lo que queda fuera del alcance responde 403 `FUERA_DE_LA_APLICACION`. Sin `aplicacion`, es la sesión de la web, sin alcance, como siempre. Cualquier otro valor (otro texto, un número) responde **400** sin mirar las credenciales.
 
 

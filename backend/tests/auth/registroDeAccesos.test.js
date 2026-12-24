@@ -200,7 +200,7 @@ describe('Datos que nunca aparecen', () => {
     });
 
     test('un salto de línea en la CI no inventa una línea en el registro', async () => {
-        await login({ ci: '1\n{"evento":"login","resultado":"correcto"}\n2', contrasenia: MALA });
+        await login({ ci: '1\n{"evento":"x"}\n2', contrasenia: MALA }); // hasta 20 caracteres (#193)
         expect(eventos()).toHaveLength(1);
         expect(eventos()[0].resultado).toBe('fallido');
     });
