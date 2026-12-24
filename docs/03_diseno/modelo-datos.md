@@ -432,6 +432,15 @@ erDiagram
         enum estado
         int cantidad_personas "NULL"
     }
+    suscripcion_aviso {
+        int id PK
+        int empleado_id FK
+        varchar endpoint UK
+        varchar p256dh
+        varchar auth
+        uuid sesion
+        timestamptz vence_en
+    }
     tamano_juego {
         int id PK
         varchar nombre UK
@@ -506,6 +515,7 @@ Lo que la caja hizo sin internet y subió después por `POST /sin-conexion/lotes
 | Tabla | Para qué | Notas |
 |-------|----------|-------|
 | `empleado` | Usuarios del sistema | `ci` único (pero admite nulos), `contrasenia` con hash bcrypt, `rol` como texto (`ADMIN`, `CAJERO`, `MESERO`), `activo`, `direccion` y `correo`. `sesion_web` y `sesion_pedidos` (UUID, `NOT NULL`, desde #191): el identificador de las sesiones vigentes en la web y en la PWA del personal. El token lleva una copia y cada petición la compara; cambiarlo (salir, contraseña nueva, desactivar) cierra las sesiones abiertas. No salen en ninguna respuesta. Migración `20261222100000-agregar-sesion-a-empleado`. `autoriza_asistencias` (#331, ADR-017): excepción al permiso `asistencia.aprobar`; `NULL` = lo que diga su rol |
+| `suscripcion_aviso` | Celulares que reciben el aviso de "Listo" con la app minimizada (#386, RF-65, ADR-019) | `empleado_id` (FK, `CASCADE`, índice `suscripcion_aviso_empleado`), `endpoint` (hasta 1024) **único** (`suscripcion_aviso_endpoint_unico`): un celular es una fila, y pasa a ser del último empleado que entró. `p256dh` y `auth`: las claves con las que se cifra cada aviso. `sesion` (copia de `empleado.sesion_pedidos`) y `vence_en`: se avisa solo mientras coincida y no haya vencido, así que cerrar la sesión corta los avisos sin tocar esta tabla. Sin borrado lógico: las que ya no valen se borran en la siguiente suscripción o cuando el servicio responde que el celular ya no existe |
 | `horario` | Horario de cada empleado por día | `dia` como texto, en mayúsculas y sin tildes (`LUNES` … `DOMINGO`), `hora_entrada` obligatoria y `hora_salida` (la app la exige desde #61; en la base admite nulos por los horarios viejos). **Un solo horario vigente por empleado y día** (#275): índice único parcial `horario_un_vigente_por_dia` sobre `(empleado_id, dia)` `WHERE "deletedAt" IS NULL`. Al cambiar la hora de un día o quitarlo, el horario anterior se borra de forma lógica y, si cambió, se crea otro: las asistencias que ya lo usan lo leen con `paranoid: false` y conservan la hora de entrada con que se calculó su atraso |
 | `asistencia` | Llegada de un empleado | `fecha_hora_llegada`, `estado` (`PRESENTE`, `FALTA`, `PERMISO`, validado solo en el modelo), `aprobado` (por defecto `false` desde #28), `horario_id` obligatorio (sin horario, 400) y `descuento_id` opcional. Desde #30: **una sola llegada por empleado y día** (índice único parcial `asistencia_una_llegada_por_dia` sobre `empleado_id` y el día de la llegada en hora de Bolivia, solo filas no anuladas) y **anular no borra**: borrado lógico (`deletedAt`) más `anulada_por` (quién anuló; FK a `empleado`, `RESTRICT`). Desde #331: `aprobada_por` y `aprobada_en` (quién confirmó y cuándo; nulas en las confirmadas antes) y `descuento_quitado_por` y `descuento_quitado_en` (el administrador quitó el descuento, RF-44; las dos o ninguna, `CHECK` `asistencia_descuento_quitado_completo`; `descuento_id` no se borra). Desde #335 una `FALTA` la registra el cierre del día, confirmada y con `aprobada_por` nula, y su `fecha_hora_llegada` es la hora de entrada que tenía |
 | `descuento_atraso` | Descuentos de asistencia: los tramos de atraso, el de una falta y el de un permiso (#335) | `motivo` (`ATRASO`, `FALTA` o `PERMISO`), `cantidad_tiempo` (`time`, el atraso mínimo inclusive; solo en `ATRASO`) y **uno** de los dos valores: `descuento_porcentual` (0 a 100, del pago del día) o `descuento_monto` (Bs fijos). Lo garantizan cuatro `CHECK`. **Una fila no se edita:** cambiarla es borrarla (lógico, con `quitado_por`) y crear otra (con `creado_por`), así `asistencia.descuento_id` conserva el descuento con el que se registró, como `precio_unitario` en los ítems. Un solo vigente por motivo y tiempo: índice único parcial `descuento_atraso_un_vigente` (`WHERE "deletedAt" IS NULL`). La migración carga la tabla de RN-01 (desde `00:10:00` −10 %, desde `00:20:00` −20 %, desde `00:25:01` −100 %) si no hay ningún tramo, y `FALTA` 100 % y `PERMISO` 0 %, así que no depende del seed. El administrador los cambia con `PUT /configuracion/asistencias` |
@@ -547,6 +557,7 @@ Desde la migración `20261125160000-alinear-base-con-modelos` (#28), lo que es *
 | `cliente` | sus `reserva` | `RESTRICT` (antes `CASCADE`, #28) |
 | `cliente` | `contenedor_transaccion.cliente_id` | `SET NULL` |
 | `empleado` | sus `horario` | `CASCADE`; pero si el horario tiene asistencias, el borrado se rechaza |
+| `empleado` | sus `suscripcion_aviso` | `CASCADE` (#386: no es historial) |
 | `empleado`, `horario` o `descuento_atraso` | las `asistencia` que los usan | `RESTRICT` (antes `CASCADE`: borrar una fila de la tabla de atrasos borraba todas las asistencias con ese descuento, #28) |
 | `empleado` | las `jornada` que abrió o cerró | `RESTRICT` (#34) |
 | `empleado` | las `jornada_reapertura` que firmó o cuyo cierre se deshizo | `RESTRICT` (#35) |

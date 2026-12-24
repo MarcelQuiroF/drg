@@ -178,7 +178,7 @@ Además quedan el despliegue del negocio (RNF-01, RNF-02, datos base de #197) lo
 | Req. | Estado | Situación actual | Pendiente |
 |------|:------:|------------------|-----------|
 | RF-64 | ✅ | Cocina y cafetería ven y preparan solo su zona, también de mesas pagadas. Al cerrar el día se avisa si quedó comida sin entregar, sin impedir el cierre (#346). ⚠ El administrador puede apagar el aviso; encendido como valor de prueba (P-60) | — |
-| RF-65 | 🟡 | El mesero toma y envía pedidos, descuenta y sigue los estados. El aviso de "Listo" se ve, vibra y suena (#338), pero no llega con la app minimizada. ⚠ Sonido sin probar en un Android y un iPhone reales | Sin issue |
+| RF-65 | 🟡 | El mesero toma y envía pedidos, descuenta y sigue los estados. El aviso de "Listo" se ve, vibra y suena (#338), y llega como notificación con la app minimizada o el celular bloqueado (#386) | Probar el sonido y la notificación en un Android y un iPhone reales. ⚠ A quién avisar |
 | RF-66 | ✅ | El alcance de la sesión impide en el servidor cobrar y abrir o cerrar el día | — |
 
 ### No funcionales

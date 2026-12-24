@@ -425,7 +425,7 @@ Mostrarle la lista de requisitos marcados como **I** (imprescindibles) y pedirle
 | P-30 Quién prepara las bebidas | Las bebidas las prepara cafetería; nadie trabaja en las dos zonas por ahora | Dueño | RF-64 |
 | P-31 ¿El mesero cobra desde el celular? | El mesero cobra solo en la caja | Dueño | RF-66, RN-16 |
 | P-32 Celulares de los meseros | Cada empleado usa su propio celular, Android o iPhone | Dueño | RF-65 |
-| P-33 Aviso de "Listo" con el celular bloqueado | Preferiblemente el aviso suena también con la aplicación minimizada. ⚠ Con el celular bloqueado depende de las notificaciones del sistema: se confirma al probar | Dueño · viabilidad: a probar | RF-65, RNF-04 |
+| P-33 Aviso de "Listo" con el celular bloqueado | Preferiblemente el aviso suena también con la aplicación minimizada. Hecho con notificaciones del sistema (#386). ⚠ Falta probarlo en celulares reales y definir si se avisa a todos los meseros (como hoy) o solo a quien tomó el pedido | Dueño · viabilidad: a probar | RF-65, RNF-04 |
 | P-34 Comida pendiente de una mesa pagada | Sí: cocina sigue viendo la comida de una mesa pagada hasta entregarla, y al cerrar el día se avisa si quedó sin entregar | Dueño | RF-64 |
 | P-35 Pase libre de 10 Bs | Pendiente. Mientras tanto, conviven por configuración; al desplegar, modo por tamaño y entrada en 10 Bs (ADR-014) | Prueba | RF-57, RN-04, RF-69, RF-70, RN-24 |
 | P-36 Tamaño de cada juego | Tamaños: **7.50, 12.50 y 15 Bs**, con etiqueta de celeste a azul oscuro. ⚠ Qué tamaño tiene cada juego, y qué color tiene cada tamaño: sin respuesta | Dueño · por juego: pendiente | RF-37, RF-57 |
