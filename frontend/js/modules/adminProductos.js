@@ -1,6 +1,6 @@
 import { authFetch } from '../api.js';
 import { escaparHTML, rutaImagen, mostrarNotificacion } from '../utils.js';
-import { pintarEtiquetaTamano, textoOpcionTamano, textoPrecio, colorSeguro } from '../tamanos.js';
+import { pintarEtiquetaTamano, textoOpcionTamano, textoPrecio, textoPrecioCatalogo, colorSeguro } from '../tamanos.js';
 import {
     DIFICULTADES,
     tipoDeCategoria,
@@ -199,7 +199,7 @@ const renderInventory = () => {
 
         card.classList.add(item.activado ? 'activo' : 'inactivo');
         clon.querySelector('.prod-name').textContent = item.nombre;
-        clon.querySelector('.val-price').textContent = textoPrecio(item.precio);
+        clon.querySelector('.val-price').textContent = textoPrecioCatalogo(item);
         // Etiqueta de color del tamaño, como la del juego en el local (#37)
         pintarEtiquetaTamano(clon.querySelector('.etiqueta-tamano'), item.type === 'juego' ? item.tamano : null);
 

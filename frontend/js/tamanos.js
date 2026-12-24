@@ -29,6 +29,10 @@ export const textoPrecio = (precio) => `Bs ${Number(precio ?? 0).toFixed(2)}`;
 export const textoPrecioCarta = (item, esJuego) =>
     esJuego && item.precio == null ? 'Sin tamaño' : `Bs ${item.precio}`;
 
+// Precio en las tarjetas del catálogo del administrador: un juego sin tamaño no es gratis (#419).
+export const textoPrecioCatalogo = (item) =>
+    item.type === 'juego' && item.precio == null ? 'Sin tamaño' : textoPrecio(item.precio);
+
 // "Mediano · Bs 15.00": opción del selector del formulario de juego
 export const textoOpcionTamano = (tamano) => `${tamano.nombre} · ${textoPrecio(tamano.precio)}`;
 
