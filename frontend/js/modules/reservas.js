@@ -418,7 +418,7 @@ const renderizarReservas = async (tbody, reservas) => {
     // Solo para pintar la lista si GET /configuracion falla: los mismos valores que RN-02 y RN-12 (#230;
     // antes la tolerancia era 20). El servidor no usa valores de respaldo.
     let tolerancia = 30;
-    let anticipacion = 30;
+    let anticipacion = 60;
 
     try {
         const resConf = await authFetch('/configuracion');
@@ -510,9 +510,9 @@ const renderizarReservas = async (tbody, reservas) => {
 const abrirModalSettings = async () => {
     const modal = document.getElementById('settings-reserva-modal');
     const overlay = document.getElementById('modal-overlay');
-    document.getElementById('input-tolerancia').value = 20;
+    document.getElementById('input-tolerancia').value = 30;
     document.getElementById('input-ventana-bloqueo').value = 120;
-    document.getElementById('input-ventana-llegada').value = 30;
+    document.getElementById('input-ventana-llegada').value = 60;
     try {
         const res = await authFetch('/configuracion');
         if (res.ok) {
