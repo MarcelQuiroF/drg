@@ -56,6 +56,15 @@ function selectoresDe(texto) {
     return salida;
 }
 
+test('el fondo de anular asistencia no se aplica a la papelera de reservas (#379)', () => {
+    const asistencia = hojas.find((h) => h.nombre === 'vistas/asistencia.css');
+    const botones = selectoresDe(asistencia.texto).filter((s) => s.includes('.btn-eliminar'));
+    assert.ok(botones.includes('[data-vista="asistencia"] .btn-eliminar'));
+    for (const selector of botones) {
+        assert.ok(selector.startsWith('[data-vista="asistencia"] '), selector);
+    }
+});
+
 // Los valores de las declaraciones (lo que va después de "propiedad:"), sin las URL de los url(...)
 function valoresDe(texto) {
     const valores = [];
