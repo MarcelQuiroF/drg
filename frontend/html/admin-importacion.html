@@ -1,11 +1,11 @@
 <header class="main-header">
-    <h1>Importación Masiva (Excel)</h1>
+    <h1>Importación masiva (Excel)</h1>
 </header>
 
 <div class="contenido importacion-contenido">
     
-    <div class="kpi-card importacion-referencia">
-        <h3 class="importacion-titulo-referencia">Referencia de Categorías</h3>
+    <div class="importacion-panel importacion-referencia">
+        <h3>Referencia de categorías</h3>
         <p class="importacion-ayuda importacion-ayuda-referencia">Usa estos IDs en la última columna de tu Excel.</p>
         <ul id="lista-categorias-ref" class="importacion-lista-referencia">
             <li>Cargando categorías...</li>
@@ -14,40 +14,40 @@
 
     <div class="importacion-columna">
         
-        <div class="kpi-card importacion-tarjeta-productos">
-            <h3 class="importacion-titulo">Importar Productos</h3>
+        <div class="importacion-panel">
+            <h3>Importar Productos</h3>
             <p class="importacion-ayuda importacion-ayuda-formato">
-                <b>Estructura exacta del encabezado (Fila 1):</b><br>
+                <b>Estructura exacta del encabezado (fila 1):</b><br>
                 <code>nombre</code> | <code>zona</code> | <code>precio</code> | <code>imagen</code> | <code>categoria_id</code><br>
                 <b>zona:</b> <code>COCINA</code> o <code>CAFETERIA</code> (sin importar mayúsculas ni tildes).
             </p>
             
             <button type="button" id="btn-plantilla-prod" class="btn-secondary importacion-btn-plantilla">
-                <i class='fa-solid fa-download'></i> Descargar Plantilla
+                <i class='fa-solid fa-download'></i> Descargar plantilla
             </button>
 
             <form id="form-import-productos" class="importacion-formulario">
                 <input aria-label="Archivo de productos (.xlsx)" type="file" id="file-productos" accept=".xlsx" required class="importacion-archivo">
-                <button type="submit" class="btn-primary" id="btn-submit-productos">Subir Productos</button>
+                <button type="submit" class="btn-primary" id="btn-submit-productos">Subir productos</button>
             </form>
         </div>
 
-        <div class="kpi-card importacion-tarjeta-juegos">
-            <h3 class="importacion-titulo">Importar Juegos</h3>
+        <div class="importacion-panel">
+            <h3>Importar Juegos</h3>
             <p class="importacion-ayuda importacion-ayuda-formato">
-                <b>Estructura exacta del encabezado (Fila 1):</b><br>
+                <b>Estructura exacta del encabezado (fila 1):</b><br>
                 <code>nombre</code> | <code>tamano</code> | <code>jugadores_min</code> | <code>jugadores_max</code> | <code>tiempo_partida</code> | <code>enlace</code> | <code>imagen</code> | <code>categoria_id</code><br>
                 Enlace a las reglas opcional. Use una URL HTTP o HTTPS de hasta 255 caracteres. Un enlace inválido cancela la importación e indica la fila.<br>
                 En <code>tamano</code> va el <b>nombre</b> del tamaño (por ejemplo, Mediano): el precio del juego sale de su tamaño.
             </p>
 
             <button type="button" id="btn-plantilla-juegos" class="btn-secondary importacion-btn-plantilla">
-                <i class='fa-solid fa-download'></i> Descargar Plantilla
+                <i class='fa-solid fa-download'></i> Descargar plantilla
             </button>
 
             <form id="form-import-juegos" class="importacion-formulario">
                 <input aria-label="Archivo de juegos (.xlsx)" type="file" id="file-juegos" accept=".xlsx" required class="importacion-archivo">
-                <button type="submit" class="btn-primary btn-azul" id="btn-submit-juegos">Subir Juegos</button>
+                <button type="submit" class="btn-primary" id="btn-submit-juegos">Subir juegos</button>
             </form>
         </div>
 

@@ -79,6 +79,12 @@ La app del personal todavía usa los fondos anteriores hasta su issue del redise
 - **Formularios:** fondo `--color-campo`; la etiqueta va arriba; el error de un campo, en `--color-error-texto`.
 - **Íconos:** solo Font Awesome 6.7 (ver `estilos-frontend.md`).
 
+## Panel de administración
+
+`css/componentes/admin.css` tiene las piezas comunes a todas sus vistas: la cabecera (`.main-header`, con buscador y botones `.btn-add` o `.btn-add.btn-neutro`), las pestañas (`.filter-opt`, con línea roja en la activa), las tarjetas (`.contenedor-producto`, con la franja de estado arriba) y las ventanas. El panel usa las mismas variables de tema que el resto del sistema, así que sigue el modo claro u oscuro.
+
+Los botones de estado tenues (anular, agotado) usan `--color-error-suave` y `--color-aviso-suave` de fondo, con el texto en su variable `-texto`.
+
 ## Animaciones
 
 En un sistema de trabajo una animación confirma que algo pasó; no decora ni hace esperar. El Figma son pantallas fijas y no las define, así que estas son las reglas (acordadas con Marcelo el 24/12/2026). Los valores están en `variables.css`.

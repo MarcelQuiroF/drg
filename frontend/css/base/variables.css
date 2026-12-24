@@ -101,14 +101,6 @@
     --fuente-monoespaciada: monospace;
     --fuente-ticket: 'Courier New', Courier, monospace;
 
-    /* Panel de administración. Sigue en claro también en modo oscuro hasta #401, que cambia admin.css. */
-    --bg-body: #f1ebe3;
-    --bg-card: #ffffff;
-    --text-main: #1b1b1d;
-    --text-grey: #685d57;
-    --btn-pill-bg: #e8e0d6;
-    --input-bg: #ffffff;
-
     /*
      * Tema claro (rediseño, #398): fondo de la página, paneles (menú, ventanas, columnas laterales) y
      * superficies (tarjetas), de atrás hacia adelante. El tema oscuro redefine estos mismos nombres.
@@ -134,6 +126,10 @@
     --color-info-texto: #0a5f8f;
     --color-exito-texto: #08703a;
     --color-error-texto: #b91c1c;
+
+    /* Fondos tenues para botones de estado (anular, agotado): el texto va con la variable "-texto" */
+    --color-error-suave: #fbe3e3;
+    --color-aviso-suave: #fcebd2;
 
     /* Accesibilidad (RNF-09, #74): texto secundario legible (4.5:1 o más) y contorno del foco */
     --color-texto-tenue: #685d57;
@@ -182,6 +178,9 @@ body.dark-mode {
     --color-info-texto: #1f9ee8;
     --color-exito-texto: #00de60;
     --color-error-texto: #ff6b6b;
+
+    --color-error-suave: #341213;
+    --color-aviso-suave: #3b2407;
 
     --color-texto-tenue: #9a9a9a;
     --color-foco: #38b6ff;

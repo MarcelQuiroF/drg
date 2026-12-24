@@ -149,7 +149,7 @@ const openEmployeeModal = (emp = null) => {
         if (el) el.value = val;
     };
 
-    document.getElementById('form-title').textContent = emp ? 'Editar Empleado' : 'Nuevo Empleado';
+    document.getElementById('form-title').textContent = emp ? 'Editar empleado' : 'Nuevo empleado';
     setVal('emp-nombre', emp ? emp.nombre : '');
     setVal('emp-ci', emp ? emp.ci : '');
     setVal('emp-telefono', emp ? emp.telefono : '');
