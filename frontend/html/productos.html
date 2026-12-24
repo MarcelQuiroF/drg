@@ -14,22 +14,22 @@
             </div>
 
             <div class="botones-categoria">
-            <button class="btn-categoria" id="btn-cat-comida">
+            <button class="btn-categoria" id="btn-cat-comida" aria-label="Comida">
                 <i class="fa-solid fa-burger"></i>
             </button>
 
-            <button class="btn-categoria" id="btn-cat-bebida">
+            <button class="btn-categoria" id="btn-cat-bebida" aria-label="Bebidas">
                 <i class="fa-solid fa-wine-glass"></i>
             </button>
 
-            <button class="btn-categoria" id="btn-cat-juego">
+            <button class="btn-categoria" id="btn-cat-juego" aria-label="Juegos">
                 <i class="fa-solid fa-gamepad"></i>
             </button>
         </div>
 
             <div class="barra-busqueda">
                 <div class="input">
-                    <input class="input-busqueda" type="text" placeholder="Búsqueda">
+                    <input class="input-busqueda" type="text" placeholder="Búsqueda" aria-label="Buscar en el catálogo">
                 </div>
                 <div class="icono-busqueda">
                     <i class="fa-solid fa-magnifying-glass"></i>
@@ -54,7 +54,7 @@
             <div class="contenedor-control">
 
                 <div class="notepad-bar-container">
-                    <button id="btn-notepad" class="btn-estilo-bar">
+                    <button id="btn-notepad" class="btn-estilo-bar" aria-label="Notas de la mesa">
                         <i class="fa-solid fa-pen-to-square"></i>
                     </button>
                 </div>
@@ -63,18 +63,19 @@
                     <div class="notepad-content">
                         <div class="notepad-header">
                             <h3>Notas de la mesa</h3>
-                            <span id="close-notepad" class="close-btn">&times;</span>
+                            <button type="button" id="close-notepad" class="close-btn boton-plano" aria-label="Cerrar">&times;</button>
                         </div>
                         
-                        <textarea id="notepad-textarea" placeholder="Escribe..."></textarea>
+                        <textarea id="notepad-textarea" aria-label="Notas de la mesa" placeholder="Escribe..."></textarea>
                     </div>
                 </div>
 
 
 
-                <div class="agregar-descuento"> <span>Agregar Descuento</span>
+                <button type="button" class="agregar-descuento boton-plano">
+                    <span>Agregar Descuento</span>
                     <i class="fa-solid fa-circle-plus"></i>
-                </div>
+                </button>
 
                 <div class="contenedor-informacion">
                     <div class="informacion-total">
@@ -99,7 +100,7 @@
     </div>
 
     <template id="template-producto-card">
-    <div class="producto-card">
+    <button type="button" class="producto-card boton-plano">
         <div class="producto-info">
             <img class="img-producto" src="" alt="Producto">
             
@@ -110,7 +111,7 @@
             
             <p class="detalle-juego" style="display: none;"></p>
         </div>
-    </div>
+    </button>
 </template>
 
 <template id="template-item-orden">
@@ -118,8 +119,8 @@
         
         <div class="item-orden-izquierda">
             
-            <i class="fa-solid fa-circle-minus btn-restar" title="Restar 1"></i>
-            <i class="fa-solid fa-circle-plus btn-sumar" title="Sumar 1" hidden></i>
+            <button type="button" class="btn-restar boton-plano" title="Restar 1" aria-label="Restar 1"><i class="fa-solid fa-circle-minus"></i></button>
+            <button type="button" class="btn-sumar boton-plano" title="Sumar 1" aria-label="Sumar 1" hidden><i class="fa-solid fa-circle-plus"></i></button>
 
             <div class="item-orden-textos">
                 <span class="item-texto"></span>
@@ -128,7 +129,7 @@
         </div>
 
         <div class="item-orden-derecha">
-            <i class="fa-regular fa-comment-dots btn-comentario" title="Agregar comentario"></i>
+            <button type="button" class="btn-comentario boton-plano" title="Agregar comentario" aria-label="Agregar comentario"><i class="fa-regular fa-comment-dots"></i></button>
             <span class="item-subtotal"></span>
         </div>
     </div>
@@ -140,10 +141,10 @@
     <div class="modal-content">
         <div class="modal-header">
             <h3>Agregar Nota al Producto</h3>
-            <span id="close-comment-modal" class="close-btn">&times;</span>
+            <button type="button" id="close-comment-modal" class="close-btn boton-plano" aria-label="Cerrar">&times;</button>
         </div>
         <div class="modal-body">
-            <textarea id="comment-textarea" placeholder="Ej: Sin cebolla, término medio..."></textarea>
+            <textarea id="comment-textarea" aria-label="Nota del producto" placeholder="Ej: Sin cebolla, término medio..."></textarea>
         </div>
         <div class="modal-footer">
             <button id="btn-cancel-comment" class="btn-secondary">Cancelar</button>
@@ -156,7 +157,7 @@
     <div class="modal-content">
         <div class="modal-header">
             <h3></h3>
-            <span id="close-delete-modal" class="close-btn">&times;</span>
+            <button type="button" id="close-delete-modal" class="close-btn boton-plano" aria-label="Cerrar">&times;</button>
         </div>
         <div class="modal-body">
             <p id="delete-modal-message">¿Estás seguro de que deseas eliminar este producto de la orden?</p>
@@ -172,7 +173,7 @@
     <div class="modal-content">
         <div class="modal-header">
             <h3 id="notification-title">Notificación</h3>
-            <span id="close-notification-modal" class="close-btn">&times;</span>
+            <button type="button" id="close-notification-modal" class="close-btn boton-plano" aria-label="Cerrar">&times;</button>
         </div>
         <div class="modal-body">
             <p id="notification-message" class="mensaje-modal"></p>
@@ -189,7 +190,7 @@
     <div class="modal-content modal-cobro">
         <div class="modal-header">
             <h3>Cobrar</h3>
-            <span id="close-payment-modal" class="close-btn">&times;</span>
+            <button type="button" id="close-payment-modal" class="close-btn boton-plano" aria-label="Cerrar">&times;</button>
         </div>
         <div class="modal-body">
             <div class="cobro-resumen">
@@ -253,7 +254,7 @@
             </div>
         </div>
         <div class="modal-footer">
-            <button id="btn-cancel-payment" class="btn-secondary">Cancelar</button>
+            <button id="btn-cancel-payment" class="btn-secondary" data-foco>Cancelar</button>
             <button id="btn-confirm-payment" class="btn-primary btn-cobrar-confirmar">Confirmar pago</button>
         </div>
     </div>

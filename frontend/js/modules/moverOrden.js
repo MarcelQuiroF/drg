@@ -44,7 +44,7 @@ export async function abrirMoverOrden(ordenId, mesaActualId, alMover) {
             ${eleccionHTML}
             <p class="mover-orden-error" id="mover-orden-error" hidden></p>
             <div class="mover-orden-botones">
-                <button type="button" id="mover-orden-cancelar">Cancelar</button>
+                <button type="button" id="mover-orden-cancelar" data-cerrar>Cancelar</button>
                 <button type="button" id="mover-orden-confirmar" ${deshabilitadoHTML}>Mover</button>
             </div>
         </div>`;

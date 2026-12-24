@@ -64,16 +64,16 @@
         
         <form id="form-aprobar" class="form-grid">
             <div class="form-group mb-15">
-                <label>CI / Usuario</label>
+                <label for="admin-ci">CI / Usuario</label>
                 <input type="text" id="admin-ci" class="form-input" required autocomplete="off">
             </div>
             <div class="form-group mb-15">
-                <label>Contraseña</label>
+                <label for="admin-password">Contraseña</label>
                 <input type="password" id="admin-password" class="form-input" required>
             </div>
             
             <div class="form-actions form-actions-modal">
-                <button type="button" id="btn-cerrar-aprobar" class="btn-secondary">Cancelar</button>
+                <button type="button" id="btn-cerrar-aprobar" class="btn-secondary" data-cerrar>Cancelar</button>
                 <button type="submit" id="btn-firmar-aprobar" class="btn-primary btn-celeste">Confirmar</button>
             </div>
         </form>

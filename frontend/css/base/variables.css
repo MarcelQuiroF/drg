@@ -119,9 +119,19 @@
     --color-tooltip-text: #fff;
     --shadow-border: rgba(0, 0, 0, 0.1);
     --user-bg-color: #fafafc;
+
+    /* Accesibilidad (RNF-09, #74): texto secundario legible (4.5:1 o más) y contorno del foco */
+    --color-texto-tenue: #666666;
+    --color-foco: #1565c0;
 }
 
 body.dark-mode {
+    /* Lo que no declara color hereda el del tema, no el negro del navegador (#74) */
+    color: var(--color-text-primary);
+
+    --color-texto-tenue: #aaaaaa;
+    --color-foco: #38b6ff;
+
     --color-bg: #3a3d4d;
     --color-surface: #12141a;
     --color-border: #2b2d3b;

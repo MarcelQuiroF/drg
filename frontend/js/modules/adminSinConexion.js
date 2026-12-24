@@ -294,7 +294,7 @@ function grupoHTML(grupo, { nombres, destinos }, indice) {
     const accion = grupo.conflictos ? 'Resolver sin aplicar' : 'Marcar como revisada';
     const formHTML = pendientes.length
         ? `<form class="form-resolver" data-grupo="${Number(indice)}">
-               <textarea name="nota" maxlength="255" required
+               <textarea name="nota" aria-label="Qué se hizo" maxlength="255" required
                    placeholder="Qué se hizo (por ejemplo: se cobró en la orden 120 desde la caja)"></textarea>
                <button type="submit" class="btn-add">${escaparHTML(accion)} (${Number(pendientes.length)})</button>
            </form>`

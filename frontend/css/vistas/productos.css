@@ -1,5 +1,10 @@
 /* Vista Productos (toma de pedido, cuenta, cobro y mover orden). */
 
+body.dark-mode .producto-card:hover,
+body.dark-mode .agregar-descuento:hover {
+    background-color: var(--gris-7);
+}
+
 .barra-principal {
     width: 30%;
     display: flex;
@@ -35,6 +40,7 @@
 
 .producto-card {
     display: flex;
+    width: 100%;
     gap: 10px;
     border: 1px solid var(--gris-14);
     border-radius: 8px;
@@ -129,6 +135,7 @@
 .agregar-descuento {
     color: var(--color-text-primary);
     display: flex;
+    width: 100%;
     justify-content: space-between;
     cursor: pointer;
     border: 2px solid var(--gris-medio);
@@ -177,7 +184,7 @@
 [data-vista='productos'] .btn-estilo-bar {
     width: 10%;
     height: 45px;
-    background-color: var(--blanco);
+    background-color: var(--color-surface);
     border: 2px solid var(--gris-medio);
     border-radius: 7px;
     margin-left: auto;
@@ -189,12 +196,12 @@
 }
 
 [data-vista='productos'] .btn-estilo-bar:hover {
-    background-color: var(--gris-20);
+    background-color: var(--color-bg);
 }
 
 [data-vista='productos'] .btn-estilo-bar i {
     font-size: 1.2rem;
-    color: var(--negro);
+    color: var(--color-text-primary);
 }
 
 [data-vista='productos'] #notepad-modal {
@@ -202,7 +209,7 @@
     top: 5%;
     right: 2.5%;
     width: 300px;
-    background: var(--blanco);
+    background: var(--color-surface);
     box-shadow: 0 4px 15px var(--negro-a30);
     border-radius: 10px;
     z-index: 2000;
@@ -221,7 +228,7 @@
 [data-vista='productos'] .close-btn {
     font-size: 24px;
     font-weight: bold;
-    color: var(--gris-13);
+    color: var(--color-texto-tenue);
     cursor: pointer;
     line-height: 1;
     transition: color 0.2s;
@@ -239,7 +246,7 @@
 [data-vista='productos'] .notepad-header h3 {
     margin: 0;
     font-size: 1.1rem;
-    color: var(--gris-7);
+    color: var(--color-text-primary);
 }
 
 [data-vista='productos'] .close-btn:hover {
@@ -279,7 +286,7 @@
     left: 50%;
     transform: translate(-50%, -50%);
     width: 400px;
-    background: var(--blanco);
+    background: var(--color-surface);
     border-radius: 12px;
     box-shadow: 0 10px 25px var(--negro-a40);
     z-index: 9999;
@@ -314,8 +321,8 @@
     cursor: pointer;
 }
 [data-vista='productos'] .btn-secondary {
-    background: var(--gris-21);
-    color: var(--gris-7);
+    background: var(--color-bg);
+    color: var(--color-text-primary);
     border: 1px solid var(--gris-17);
     padding: 8px 16px;
     border-radius: 4px;
@@ -339,13 +346,13 @@
 
 [data-vista='productos'] #delete-modal-message {
     margin-bottom: 20px;
-    color: var(--gris-8);
+    color: var(--color-text-primary);
     line-height: 1.4;
 }
 
 [data-vista='productos'] #delete-modal-message b,
 [data-vista='productos'] #delete-modal-message strong {
-    color: var(--gris-7);
+    color: var(--color-text-primary);
 }
 
 [data-vista='productos'] .fa-triangle-exclamation {
@@ -361,7 +368,7 @@
 [data-vista='productos'] .modal-form-group label {
     font-size: 0.9em;
     font-weight: bold;
-    color: var(--gris-8);
+    color: var(--color-text-primary);
     margin-bottom: 5px;
 }
 
@@ -431,8 +438,8 @@
 }
 
 [data-vista='productos'] .mover-orden {
-    background: var(--blanco);
-    color: var(--gris-5);
+    background: var(--color-surface);
+    color: var(--color-text-primary);
     border-radius: 12px;
     padding: 20px 24px;
     width: min(360px, 90vw);
@@ -501,7 +508,7 @@
 }
 [data-vista='productos'] .cobro-resumen > div {
     flex: 1;
-    background: var(--gris-23);
+    background: var(--color-bg);
     border-radius: 6px;
     padding: 6px;
 }
@@ -551,7 +558,7 @@
     width: 64px;
 }
 [data-vista='productos'] .cobro-item-pagado {
-    color: var(--gris-13);
+    color: var(--color-texto-tenue);
 }
 [data-vista='productos'] .cobro-a-cobrar {
     text-align: center;
@@ -563,13 +570,13 @@
 }
 [data-vista='productos'] .cobro-a-cobrar h2 {
     margin: 4px 0;
-    color: var(--gris-7);
+    color: var(--color-text-primary);
 }
 [data-vista='productos'] .cobro-info {
     margin-top: 10px;
     padding: 10px;
     border-radius: 8px;
-    background: var(--gris-25);
+    background: var(--color-bg);
     border: 1px solid var(--gris-21);
 }
 [data-vista='productos'] .cobro-info > div {
@@ -638,7 +645,7 @@
 
 .producto-card .detalle-juego {
     font-size: 0.7em;
-    color: var(--gris-12);
+    color: var(--color-texto-tenue);
     margin-top: 5px;
 }
 
@@ -676,7 +683,7 @@
 }
 
 .item-orden .item-texto {
-    color: var(--gris-oscuro);
+    color: var(--color-text-primary);
 }
 
 .item-orden .item-comentario-texto {
@@ -694,7 +701,7 @@
 
 .item-orden .btn-comentario {
     cursor: pointer;
-    color: var(--gris-14);
+    color: var(--color-texto-tenue);
     font-size: 1.1em;
 }
 
@@ -741,7 +748,7 @@
 }
 
 #payment-change-display.vuelto-cero {
-    color: var(--gris-7);
+    color: var(--color-text-primary);
 }
 
 body[data-vista='productos'] .contenido {
@@ -761,7 +768,7 @@ body[data-vista='productos'] .contenido {
     border-radius: 8px;
     font-size: 0.9em;
     font-weight: 600;
-    color: var(--gris-oscuro);
+    color: var(--color-text-primary);
 }
 
 .modo-orden[hidden] {

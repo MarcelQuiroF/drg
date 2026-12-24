@@ -3,7 +3,7 @@
     <div class="header-right">
         <div class="search-box">
             <i class='fa-solid fa-magnifying-glass'></i>
-            <input type="text" id="admin-search-input" placeholder="Buscar por nombre o CI...">
+            <input aria-label="Buscar por nombre o CI" type="text" id="admin-search-input" placeholder="Buscar por nombre o CI...">
         </div>
         <button class="btn-add" id="btn-nuevo-empleado">
             <i class='fa-solid fa-plus'></i> Agregar Empleado
@@ -14,14 +14,14 @@
 <div class="contenido" id="admin-content-wrapper">
     <section class="filter-section">
         <div class="filter-group js-stats">
-            <span class="filter-opt" data-status="all">Todos</span>
-            <span class="filter-opt active" data-status="active">Activos</span>
-            <span class="filter-opt" data-status="inactive">Inactivos</span>
+            <button type="button" class="filter-opt boton-plano" data-status="all">Todos</button>
+            <button type="button" class="filter-opt active boton-plano" data-status="active">Activos</button>
+            <button type="button" class="filter-opt boton-plano" data-status="inactive">Inactivos</button>
         </div>
 
         <div class="filter-group">
             <div class="select-wrapper-filter">
-                <select id="filter-dia-semana" class="dropdown-filter-btn">
+                <select aria-label="Día de la semana" id="filter-dia-semana" class="dropdown-filter-btn">
                     <option value="all">Filtrar por Día: Todos</option>
                     <option value="LUNES">Lunes</option>
                     <option value="MARTES">Martes</option>
@@ -48,7 +48,7 @@
     <div class="modal-content">
         <div class="modal-header">
             <h2 id="form-title">Nuevo Empleado</h2>
-            <span id="close-modal" class="close-btn">&times;</span>
+            <button type="button" id="close-modal" class="close-btn boton-plano" aria-label="Cerrar">&times;</button>
         </div>
         
         <div class="modal-body-scroll">
@@ -69,35 +69,35 @@
 
                 <div class="fields-section">
                     <div class="admin-form-group">
-                        <label>Nombre Completo:</label>
+                        <label for="emp-nombre">Nombre Completo:</label>
                         <input type="text" id="emp-nombre" placeholder="Ej: Juan Pérez">
                     </div>
 
                     <div class="admin-form-row">
                         <div class="admin-form-group">
-                            <label>Cédula de Identidad (CI):</label>
+                            <label for="emp-ci">Cédula de Identidad (CI):</label>
                             <input type="text" id="emp-ci" placeholder="Ej: 1234567">
                         </div>
                         <div class="admin-form-group">
-                            <label>Teléfono:</label>
+                            <label for="emp-telefono">Teléfono:</label>
                             <input type="text" id="emp-telefono" placeholder="Ej: 71234567">
                         </div>
                     </div>
 
                     <div class="admin-form-group">
-                        <label>Correo Electrónico (Opcional):</label>
+                        <label for="emp-correo">Correo Electrónico (Opcional):</label>
                         <input type="email" id="emp-correo" placeholder="ejemplo@drg.com">
                     </div>
 
                     <div class="admin-form-group">
-                        <label>Contraseña:</label>
+                        <label for="emp-contrasenia">Contraseña:</label>
                         <input type="password" id="emp-contrasenia" placeholder="Al menos 8 caracteres" autocomplete="new-password">
                         <small id="pass-help-text" class="ayuda-clave" style="display: none;">Dejar en blanco para no modificar.</small>
                     </div>
 
                     <div class="admin-form-row">
                         <div class="admin-form-group">
-                            <label>Rol del Empleado:</label>
+                            <label for="emp-rol">Rol del Empleado:</label>
                             <select id="emp-rol">
                                 <option value="MESERO">Mesero</option>
                                 <option value="CAJERO">Cajero</option>
@@ -107,7 +107,7 @@
                             </select>
                         </div>
                         <div class="admin-form-group">
-                            <label>Estado Inicial:</label>
+                            <label for="emp-activo">Estado Inicial:</label>
                             <select id="emp-activo">
                                 <option value="true">Activo</option>
                                 <option value="false">Inactivo</option>
@@ -141,7 +141,7 @@
     <div class="modal-content ancho-450">
         <div class="modal-header modal-header-linea">
             <h2>Planificar Horarios</h2>
-            <span id="close-schedule-modal" class="close-btn">&times;</span>
+            <button type="button" id="close-schedule-modal" class="close-btn boton-plano" aria-label="Cerrar">&times;</button>
         </div>
         
         <div class="sub-modal-body-scroll">
@@ -214,7 +214,7 @@
     <div class="modal-content">
         <div class="modal-header">
             <h2 id="status-modal-title"></h2> 
-            <span id="close-status-modal" class="close-btn">&times;</span>
+            <button type="button" id="close-status-modal" class="close-btn boton-plano" aria-label="Cerrar">&times;</button>
         </div>
         <div class="modal-body">
             <p id="status-modal-message" class="modal-confirmar-texto"></p>
@@ -227,7 +227,7 @@
 
 <template id="template-employee-card">
     <div class="contenedor-producto">
-        <i class='fa-solid fa-pencil btn-edit-float'></i>
+        <button type="button" class="btn-edit-float boton-plano" aria-label="Editar"><i class="fa-solid fa-pencil"></i></button>
         <div class="employee-avatar-card">
             <i class='fa-solid fa-circle-user'></i>
         </div>

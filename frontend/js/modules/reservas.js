@@ -31,10 +31,10 @@ const filtrarClientes = (termino) => {
         resultsContainer.innerHTML = filtrados
             .map(
                 (c) => `
-            <div class="search-option-item" data-id="${Number(c.id)}" data-nombre="${escaparHTML(nombreVisible(c))}" data-telf="${escaparHTML(c.telefono || '')}">
+            <button type="button" class="search-option-item boton-plano" data-id="${Number(c.id)}" data-nombre="${escaparHTML(nombreVisible(c))}" data-telf="${escaparHTML(c.telefono || '')}">
                 ${escaparHTML(nombreVisible(c))}
                 <span>(${escaparHTML(c.telefono || 'Sin teléfono')})</span>
-            </div>
+            </button>
         `
             )
             .join('');
@@ -49,6 +49,8 @@ const seleccionarCliente = (id, nombre, telf) => {
     const displayTelf = telf && telf !== nombre ? ` (${telf})` : '';
     document.getElementById('cliente-search').value = `${nombre}${displayTelf}`;
     document.getElementById('cliente-select-id').value = id;
+    // La lista se oculta: el foco vuelve al campo, para seguir con Tab
+    document.getElementById('cliente-search').focus();
 
     const resultsContainer = document.getElementById('cliente-options-results');
     resultsContainer.classList.replace('search-results-visible', 'search-results-hidden');
@@ -493,8 +495,8 @@ const renderizarReservas = async (tbody, reservas) => {
             <td data-label="Personas">${personasHTML}</td>
             <td data-label="Acciones">
                 <div class="action-buttons">
-                    <i class="fa-solid fa-pen-to-square btn-editar" title="Editar"></i>
-                    <i class="fa-solid fa-trash btn-eliminar" title="Cancelar"></i>
+                    <i class="fa-solid fa-pen-to-square btn-editar" title="Editar" role="button" tabindex="0" aria-label="Editar la reserva"></i>
+                    <i class="fa-solid fa-trash btn-eliminar" title="Cancelar" role="button" tabindex="0" aria-label="Cancelar la reserva"></i>
                 </div>
             </td>
         `;
