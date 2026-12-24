@@ -37,8 +37,8 @@ El [ADR-010](../03_diseno/adr/010-despliegue-internet.md) está **Aceptado** (el
 | ¿El dueño acepta que cobrar dependa de internet? (si se corta, se cobra en Excel hasta que vuelva) | ⚠ pendiente de definir con el dueño |
 | ¿De quién son el servidor y el dominio, y quién paga? | ⚠ pendiente de definir con el dueño |
 | Dominio definitivo (puede ser `orelqu.com` de Marcelo mientras tanto, o uno del negocio) | ⚠ pendiente de definir con el dueño |
-| Dónde se guarda la copia de los respaldos y quién la revisa (P-14) | ⚠ pendiente de definir con el dueño |
-| Cuántos respaldos se conservan (la guía usa 14 diarios y 12 mensuales, valores de prueba del ADR-004) | ⚠ pendiente de definir con el dueño |
+| Dónde se guarda la copia de los respaldos (lo decide Marcelo) y quién la revisa (P-14) | ⚠ pendiente: la sección 9.4 recomienda Cloudflare R2 |
+| Cuántos respaldos se conservan (14 días y 12 meses, valores de prueba del ADR-004) | ⚠ pendiente: lo decide Marcelo (P-14) |
 | Qué hace el café si se corta internet (sección 12.4) | ⚠ pendiente de definir con el dueño |
 
 Lo técnico sí está decidido en el ADR-010: servidor en la nube, HTTPS, Nginx delante de Node, PostgreSQL solo en `localhost`, firewall en dos capas.
@@ -640,70 +640,44 @@ sudo iptables -L INPUT -n --line-numbers      # el 80 y el 443 deben quedar arri
 
 ## 9. Respaldos de PostgreSQL
 
-Implementa el [ADR-004](../03_diseno/adr/004-respaldos.md) para el servidor en la nube. El ADR dice que la copia **no puede quedar solo en la misma máquina**: si el servidor se pierde o alguien lo ataca, se pierde también el respaldo.
+Implementa el [ADR-004](../03_diseno/adr/004-respaldos.md) y RF-54 (#75) para el servidor en la nube. El ADR dice que la copia **no puede quedar solo en la misma máquina**: si el servidor se pierde o alguien lo ataca, se pierde también el respaldo.
 
-> Esto es la parte manual. El respaldo automático desde el panel del admin, con la fecha del último respaldo y un aviso, es la issue **#75** (RF-54) y no está hecho todavía: por ahora se vigila a mano (sección 13).
+### 9.1 Cómo funciona
 
-### 9.1 El script
+| Qué | Cómo |
+|-----|------|
+| **Cuándo** | Cada madrugada a las 04:15 (cron), al cerrar el día, a mano desde *Configuración → Respaldos* y antes de cada actualización (sección 11) |
+| **Qué guarda** | Toda la base, en un archivo `drg-AAAAMMDD-HHMMSS.dump` (hora de Bolivia), y al lado un `.json` con las filas que tenía cada tabla |
+| **Dónde** | En el servidor, en `RESPALDOS_DIR`, y cifrado fuera de él (9.3 y 9.4) |
+| **Cuántos quedan en el servidor** | Todos los de los últimos 14 días y el primero de cada uno de los últimos 12 meses (⚠ valores de prueba, `backend/src/config/respaldos.js`) |
+| **Cómo se vigila** | El administrador ve la fecha del último en *Configuración*, y un aviso en la pantalla de inicio si tiene más de un día o si algo falló |
+
+*Porqué `pg_dump -Fc`:* un solo archivo comprimido, que `pg_restore` puede restaurar completo o por partes. Con el volumen de un café pesa pocos megas y no hace falta parar el sistema.
+*Porqué se lee entero después de crearlo:* un respaldo que no se puede abrir no sirve, y es mejor saberlo ese día.
+*Porqué cron y no un reloj dentro de la app:* se respalda aunque la app esté caída, que es cuando más falta hace.
+*Porqué el `.json` va aparte y no en una tabla:* si se pierde la base, esa información tiene que seguir ahí.
+*Porqué los viejos se borran solo después de un respaldo bueno:* si los respaldos empiezan a fallar, los anteriores se quedan.
+
+### 9.2 Activarlos en el servidor
+
+Sin `RESPALDOS_DIR` no hay respaldos (así, en desarrollo, cerrar el día no crea archivos).
 
 ```bash
-mkdir -p ~/scripts && cat > ~/scripts/respaldar-drg.sh <<'EOF'
-#!/usr/bin/env bash
-# Respaldo de la base de DRG: archivo local (14 días + uno por mes) y copia CIFRADA fuera del servidor.
-set -euo pipefail
-
-DESTINO=/var/backups/drg
-RECEPTOR_GPG=${RECEPTOR_GPG:-drg-respaldos}      # nombre de la llave PÚBLICA importada en el paso 9.2
-UMBRAL_DIAS=14
-MESES=12
-
-umask 077
-sudo mkdir -p "$DESTINO/mensuales"
-sudo chown -R "$USER": "$DESTINO"
-chmod 700 "$DESTINO"
-
-URL=$(grep -E '^DATABASE_URL=' ~/drg/backend/.env | cut -d= -f2-)
-SELLO=$(date +%Y%m%d-%H%M%S)
-ARCHIVO="$DESTINO/drg-$SELLO.dump"
-
-# Formato "custom" (-Fc): comprimido y restaurable con pg_restore, incluso tabla por tabla
-pg_dump -Fc --dbname="$URL" --file="$ARCHIVO"
-
-# Comprobar que el archivo se puede leer: un respaldo que no se puede abrir no sirve
-pg_restore --list "$ARCHIVO" >/dev/null
-
-# Copia cifrada que sale del servidor (la local queda en claro: está en el mismo disco que la base)
-gpg --batch --yes --trust-model always --encrypt --recipient "$RECEPTOR_GPG" \
-    --output "$ARCHIVO.gpg" "$ARCHIVO"
-# ⚠ Aquí va el comando que sube "$ARCHIVO.gpg" fuera del servidor (sección 9.3). Si falla, el script se detiene.
-"$HOME/scripts/subir-respaldo.sh" "$ARCHIVO.gpg"
-rm -f "$ARCHIVO.gpg"
-
-# Uno por mes: el primer respaldo de cada mes se conserva 12 meses
-MES=$(date +%Y%m)
-if ! ls "$DESTINO/mensuales/drg-$MES"*.dump >/dev/null 2>&1; then
-    cp "$ARCHIVO" "$DESTINO/mensuales/"
-fi
-
-# Limpieza local
-find "$DESTINO" -maxdepth 1 -name 'drg-*.dump' -mtime +"$UMBRAL_DIAS" -delete
-find "$DESTINO/mensuales" -name 'drg-*.dump' -mtime +"$((MESES * 31))" -delete
-
-# Marca de "último respaldo bueno": para revisar de un vistazo (sección 13)
-date -Is > "$DESTINO/ULTIMO_OK"
-echo "Respaldo listo: $ARCHIVO ($(du -h "$ARCHIVO" | cut -f1))"
-EOF
-chmod 700 ~/scripts/respaldar-drg.sh
+sudo install -d -o "$USER" -g "$USER" -m 700 /var/backups/drg
+echo 'RESPALDOS_DIR=/var/backups/drg' >> ~/drg/backend/.env
+cd ~/drg/backend && npm run -s respaldo:crear        # el primero, a mano
+pm2 reload drg                                       # para que la app lea la variable
 ```
 
-*Porqué `-Fc`:* es el formato custom de `pg_dump`: un solo archivo comprimido, que `pg_restore` puede restaurar completo o por partes. Con el volumen de un café pesa pocos megas.
-*Porqué la copia local en claro y la externa cifrada:* la local está en el mismo disco que la base, así que cifrarla no agrega protección. La que **sale** del servidor tiene datos personales (CI y teléfonos de empleados, teléfonos de clientes) y viaja a una cuenta ajena: esa sí va cifrada.
+Tiene que decir `Respaldo listo: drg-….dump`, y avisar que todavía no hay copia fuera del servidor.
 
-### 9.2 Cifrar con una llave pública (la privada nunca está en el servidor)
+### 9.3 Cifrar con una llave pública (la privada nunca está en el servidor)
 
-Hay dos maneras de cifrar. **Con una contraseña** (`gpg --symmetric`) obliga a guardar la contraseña en el servidor para que el script corra solo, y quien entre al servidor se lleva contraseña y copias. **Con una llave pública** el servidor solo puede *cifrar*; para *abrir* hace falta la llave privada, que se guarda **fuera** del servidor. Es la que elegimos.
+La copia local queda sin cifrar: está en el mismo disco que la base, así que cifrarla no agrega protección. La que **sale** del servidor tiene datos personales (CI y teléfonos de empleados, teléfonos de clientes) y viaja a una cuenta ajena: esa va siempre cifrada, y el sistema no arranca si se configura la subida sin la llave.
 
-En **tu PC** (no en el servidor):
+Hay dos maneras de cifrar. **Con una contraseña** (`gpg --symmetric`) obliga a guardar la contraseña en el servidor para que el respaldo corra solo, y quien entre al servidor se lleva contraseña y copias. **Con una llave pública** el servidor solo puede *cifrar*; para *abrir* hace falta la llave privada, que se guarda **fuera** del servidor. Es la que elegimos.
+
+En **tu PC** (no en el servidor; en Windows, desde *Git Bash*, que trae `gpg`):
 
 ```bash
 gpg --quick-generate-key "drg-respaldos" default default never    # pide una frase de contraseña: guárdala bien
@@ -719,91 +693,113 @@ gpg --import ~/drg-respaldos.pub.asc && rm ~/drg-respaldos.pub.asc
 
 > **Si se pierde la llave privada (o su frase), las copias cifradas no se pueden abrir nunca.** Guarda la privada en dos lugares, y que el dueño sepa dónde está (⚠ quién la guarda lo decide el dueño, P-14). La llave privada **nunca** va al repo ni al servidor.
 
-### 9.3 Subir la copia fuera del servidor
+### 9.4 Subir la copia fuera del servidor
 
-El script llama a `~/scripts/subir-respaldo.sh`. **El destino depende de lo que decida el dueño (P-14).** Dos opciones razonables, elige una:
+Después de cada respaldo, la app llama al programa de `RESPALDO_SUBIR` con la ruta del archivo ya cifrado. Que sea un script aparte permite cambiar de destino sin tocar el código. ⚠ **El destino lo decide Marcelo (P-14).**
 
-**Opción A · Object Storage de Oracle** (mismo proveedor, entra en el cupo gratuito):
+| Opción | A favor | En contra |
+|--------|---------|-----------|
+| **A · Cloudflare R2** (recomendada, valor de prueba) | Otro proveedor: si se pierde la cuenta de Oracle, las copias siguen. Un *bucket lock* impide borrarlas, también a quien tome el servidor. 10 GB por mes gratis | Hay que activar R2 en la cuenta del negocio (⚠ puede pedir una tarjeta) |
+| **B · Object Storage de Oracle** | Sin llaves en el disco. Entra en el cupo gratuito | Misma cuenta que el servidor: si se cierra o la suspenden, se pierden las dos cosas |
+| **C · Google Drive** con `rclone` | El dueño ve los archivos en su Drive | El permiso guardado en el servidor también deja borrar las copias |
 
-1. Crea un *bucket* privado (por ejemplo `drg-respaldos`).
-2. Autoriza al servidor **sin guardar llaves en el disco**, con *instance principal*: un grupo dinámico con la instancia, y una política que le permita **solo crear objetos en ese bucket** (si alguien toma el servidor, puede subir copias pero no borrar las anteriores). ⚠ Verifica la sintaxis exacta de la política en la consola; el permiso a usar es `OBJECT_CREATE`.
-3. Instala la OCI CLI en el servidor y crea el script:
+**Opción A · Cloudflare R2**
+
+1. En el panel de Cloudflare → **R2** → crea un *bucket* privado `drg-respaldos`.
+2. En el *bucket* → **Settings**: en **Bucket lock rules**, una regla que retenga todo **30 días** (⚠ valor de prueba); en **Object lifecycle rules**, borrar lo que tenga más de **365 días** (⚠ valor de prueba). Con dos respaldos por día de 5 MB son unos 4 GB al año.
+3. **R2 → Manage API Tokens** → token con permiso **Object Read & Write**, solo para ese *bucket*. Muestra dos claves una sola vez.
+4. En el servidor (reemplaza lo que está en mayúsculas):
 
    ```bash
+   sudo apt-get install -y rclone            # 1.59 o más nueva; Ubuntu 24.04 trae la 1.60
+   mkdir -p ~/.config/rclone ~/scripts
+   ( umask 077; cat > ~/.config/rclone/rclone.conf <<'EOF'
+   [respaldos]
+   type = s3
+   provider = Cloudflare
+   access_key_id = ACCESS_KEY_ID
+   secret_access_key = SECRET_ACCESS_KEY
+   endpoint = https://ACCOUNT_ID.r2.cloudflarestorage.com
+   acl = private
+   no_check_bucket = true
+   EOF
+   )
    cat > ~/scripts/subir-respaldo.sh <<'EOF'
    #!/usr/bin/env bash
+   # Copia fuera del servidor el archivo cifrado que recibe
    set -euo pipefail
-   oci os object put --auth instance_principal \
-       --bucket-name drg-respaldos --file "$1" --name "$(basename "$1")" --force
+   rclone copyto "$1" "respaldos:drg-respaldos/$(basename "$1")"
    EOF
    chmod 700 ~/scripts/subir-respaldo.sh
    ```
 
-   Pon en el bucket una regla de ciclo de vida que borre los objetos de más de N días (⚠ N lo define el dueño).
+**Opción B · Object Storage de Oracle:** un *bucket* privado; un grupo dinámico con la instancia y una política que **solo le deje crear objetos** (⚠ sin probar): `Allow dynamic-group GRUPO to manage objects in compartment mesa-dragon where all {target.bucket.name='drg-respaldos', request.permission='OBJECT_CREATE'}`. Con la OCI CLI instalada, el script llama a `oci os object put --auth instance_principal --bucket-name drg-respaldos --file "$1" --name "$(basename "$1")" --force` (con la ruta completa de `oci`: cron no lee tu `PATH`).
 
-**Opción B · Google Drive con `rclone`**: cuenta del dueño, un remoto `drive:` de `rclone` configurado una vez y `rclone copy "$1" drive:respaldos-drg/`. El token de `rclone` queda en el disco del servidor, así que conviene una carpeta aparte y una cuenta que no sea la principal.
+**Opción C · Google Drive:** un remoto `respaldos` de tipo `drive` en `rclone`, con una cuenta que no sea la principal, y el mismo script de la opción A.
 
-**Opción C · A mano**, con el USB o disco externo del local (`scp` desde la PC una vez por semana). Es la más simple y la que más depende de que alguien se acuerde; si se elige, el script se queda sin la llamada a `subir-respaldo.sh`.
+**Conectarlo** (cualquier opción):
 
-Hasta que haya un destino, `subir-respaldo.sh` puede ser un script que solo diga `echo "⚠ sin destino externo"; exit 1`: así el respaldo **falla a la vista** en lugar de aparentar que hay copia externa.
+```bash
+cat >> ~/drg/backend/.env <<EOF
+RESPALDO_SUBIR=$HOME/scripts/subir-respaldo.sh
+RESPALDO_LLAVE_GPG=drg-respaldos
+EOF
+cd ~/drg/backend && npm run -s respaldo:crear; echo "código $?"
+pm2 reload drg
+```
 
-### 9.4 Programarlo
+`código 0`: el respaldo está y la copia salió. `código 2`: el respaldo está en el servidor, pero la copia no salió (el motivo está en la salida y en el panel). `código 1`: no hay respaldo.
+
+### 9.5 Programarlo
 
 El servidor trabaja en **UTC** (compruébalo con `timedatectl`): Bolivia es UTC-4. Una hora de la madrugada en Bolivia, cuando el café está cerrado:
 
 ```bash
-( crontab -l 2>/dev/null; echo '15 8 * * * $HOME/scripts/respaldar-drg.sh >> $HOME/respaldo.log 2>&1' ) | crontab -
+( crontab -l 2>/dev/null; echo '15 8 * * * cd $HOME/drg/backend && PATH=/usr/local/bin:$PATH npm run -s respaldo:crear >> $HOME/respaldo.log 2>&1' ) | crontab -
 ```
 
-Eso corre a las 08:15 UTC, que son las **04:15** en Bolivia. Prueba el script a mano **una vez** antes de confiar en cron:
-
-```bash
-~/scripts/respaldar-drg.sh
-```
-
-Cuando exista el cierre del día en el servidor (#34), el ADR-004 pide respaldar también al cerrar el día: por ahora, el respaldo diario de la madrugada cubre el día anterior completo. Y **antes de cada actualización** se respalda (sección 11).
+Eso corre a las 08:15 UTC, que son las **04:15** en Bolivia. El `PATH` va escrito porque cron no busca en `/usr/local/bin`, que es donde está Node. **Al día siguiente**, comprueba en *Configuración → Respaldos* que el último sea *el de cada madrugada*.
 
 ## 10. Restaurar un respaldo
 
 Un respaldo que nunca se restauró es una esperanza, no un respaldo (RNF-07). **Se prueba la restauración antes de abrir al público y después cada cierto tiempo** (⚠ cada cuánto, a definir; propuesta: una vez al mes).
 
+`npm run respaldo:restaurar -- ARCHIVO BASE` restaura en una base **vacía** del mismo servidor y compara, tabla por tabla, las filas con las que había al respaldar. Si la base ya tiene tablas no la toca, así que no puede pisar la que está en uso. Si algo falla, la deja vacía.
+
 ### 10.1 Probar la restauración sin tocar la base viva
 
 ```bash
-# 1. Una base nueva, aparte
-sudo -u postgres psql -v ON_ERROR_STOP=1 -c "CREATE DATABASE mesa_dragon_prueba OWNER drg"
-
-# 2. Restaurar el respaldo en ella. Elige el archivo (el más reciente):
-ARCHIVO=$(ls -t /var/backups/drg/drg-*.dump | head -1)
-URL=$(grep -E '^DATABASE_URL=' ~/drg/backend/.env | cut -d= -f2- | sed 's#/mesa_dragon$#/mesa_dragon_prueba#')
-pg_restore --no-owner --no-privileges --exit-on-error --dbname="$URL" "$ARCHIVO"
-
-# 3. Comprobar que tiene datos (compara con la base viva)
-psql "$URL" -c "SELECT count(*) AS empleados FROM empleado;"
-psql "$URL" -c "SELECT count(*) AS migraciones FROM \"SequelizeMeta\";"
-
-# 4. Borrar la de prueba
-sudo -u postgres psql -c "DROP DATABASE mesa_dragon_prueba"
+cd ~/drg/backend
+ARCHIVO=$(ls -t /var/backups/drg/drg-*.dump | head -1)          # el más reciente
+sudo -u postgres createdb -O drg mesa_dragon_prueba
+npm run -s respaldo:restaurar -- "$ARCHIVO" mesa_dragon_prueba   # tiene que decir "Coincide, tabla por tabla"
+sudo -u postgres dropdb mesa_dragon_prueba
 ```
 
-Si una copia vino cifrada desde afuera, primero se abre **en tu PC** (que tiene la llave privada): `gpg --decrypt drg-AAAAMMDD-HHMMSS.dump.gpg > drg.dump`, y se sube a un servidor para restaurar.
+**La copia de afuera también se prueba.** Baja una del destino, ábrela **en tu PC**, que tiene la llave privada, y súbela al servidor en una carpeta aparte para restaurarla como arriba:
 
-*Detalle:* `pg_restore` restaura en la misma versión de PostgreSQL o en una más nueva, nunca en una más vieja.
+```bash
+gpg --decrypt drg-AAAAMMDD-HHMMSS.dump.gpg > drg-AAAAMMDD-HHMMSS.dump
+```
+
+Sola, sin su `.json`, no se puede comparar: el comando lo avisa y muestra cuántas filas quedaron en cada tabla. Si ese respaldo todavía está en el servidor, copia su `.json` al lado y sí compara.
+
+*Detalle:* `pg_restore` restaura en la misma versión de PostgreSQL o en una más nueva, no en una más vieja.
 
 ### 10.2 Restaurar de verdad (la base se perdió o se dañó)
 
 Esto **reemplaza** la base viva con el respaldo: lo trabajado después del respaldo se pierde (el ADR-004 acepta hasta un día).
 
 ```bash
+cd ~/drg/backend
+ARCHIVO=/var/backups/drg/drg-AAAAMMDD-HHMMSS.dump        # el que quieras
 pm2 stop drg
 sudo -u postgres psql -v ON_ERROR_STOP=1 \
   -c "ALTER DATABASE mesa_dragon RENAME TO mesa_dragon_anterior" \
   -c "CREATE DATABASE mesa_dragon OWNER drg"
-ARCHIVO=/var/backups/drg/drg-AAAAMMDD-HHMMSS.dump        # el que quieras
-URL=$(grep -E '^DATABASE_URL=' ~/drg/backend/.env | cut -d= -f2-)
-pg_restore --no-owner --no-privileges --exit-on-error --dbname="$URL" "$ARCHIVO"
-cd ~/drg/backend && npm run db:preparar     # aplica migraciones pendientes si el código es más nuevo que el respaldo
-pm2 start drg
+npm run -s respaldo:restaurar -- "$ARCHIVO" mesa_dragon
+npm run db:preparar     # aplica migraciones pendientes si el código es más nuevo que el respaldo
+pm2 start drg && sleep 3
 curl -fsS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3000/
 ```
 
@@ -813,7 +809,7 @@ Se **renombra** la base vieja en lugar de borrarla: si algo sale mal, está ahí
 sudo -u postgres psql -c "DROP DATABASE mesa_dragon_anterior"
 ```
 
-> **En un servidor nuevo y vacío** (se perdió todo el servidor): repite las secciones 3 a 4, **no corras `db:preparar` antes** de restaurar (dejaría las tablas creadas y `pg_restore` chocaría), crea la base vacía y restaura con `pg_restore` como arriba. Como el respaldo trae la tabla de migraciones, `db:preparar` después solo aplica lo que falte. El seed no se carga en ningún caso (#188). Hay que **recrear `backend/.env`** (el `JWT_SECRET` nuevo cierra las sesiones abiertas, y no pasa nada) y volver a hacer los DNS y el certificado.
+> **En un servidor nuevo y vacío** (se perdió todo el servidor): repite las secciones 3 a 4, **no corras `db:preparar` antes** de restaurar (dejaría las tablas creadas y la restauración se negaría), crea la base vacía y restaura la copia de afuera como arriba. Como el respaldo trae la tabla de migraciones, `db:preparar` después solo aplica lo que falte. El seed no se carga en ningún caso (#188). Hay que **recrear `backend/.env`** (el `JWT_SECRET` nuevo cierra las sesiones abiertas, y no pasa nada), volver a hacer los DNS y el certificado, y **activar otra vez los respaldos** (sección 9).
 
 ## 11. Actualizar después de un merge
 
@@ -826,7 +822,9 @@ cat > ~/scripts/actualizar-drg.sh <<'EOF'
 set -euo pipefail
 
 echo "==> Respaldo antes de actualizar"
-"$HOME/scripts/respaldar-drg.sh"
+cd ~/drg/backend
+# Código 2: el respaldo está en el servidor, pero falló la copia de afuera. Alcanza para actualizar
+npm run -s respaldo:crear -- actualizacion || [ $? -eq 2 ]
 
 cd ~/drg
 ANTES=$(git rev-parse --short HEAD)
@@ -895,6 +893,7 @@ npm audit                     # todo, con las herramientas de pruebas
 - [ ] `https://puntos.<dominio>/` **no** muestra el login, y `https://puntos.<dominio>/api/v1/empleados` da 404.
 - [ ] Prueba del límite: 12 inicios de sesión fallidos seguidos desde tu PC terminan en `429` (de Nginx o de la app), y desde otra red sigues pudiendo entrar con la contraseña correcta.
 - [ ] La IP que ve la app es la real: después de la prueba anterior, un inicio de sesión desde **otra red** (el celular con datos móviles) sigue funcionando. Si fallara también, todos comparten un solo contador y falta el `X-Forwarded-For` (sección 6.1).
+- [ ] Los respaldos están activados y programados (sección 9): *Configuración → Respaldos* no muestra avisos y, al día siguiente, el último es *el de cada madrugada*.
 - [ ] Una **restauración de prueba** se hizo con éxito (sección 10.1) y la copia externa llega de verdad al destino (se abrió una en tu PC con la llave privada).
 - [ ] `unattended-upgrades` activo, `sshd` sin contraseñas, `fail2ban` (si se instaló) corriendo.
 
@@ -912,7 +911,8 @@ Cobrar depende de internet (ADR-010). ⚠ **Qué hace el personal mientras no ha
 **Cada semana (5 minutos):**
 
 ```bash
-cat /var/backups/drg/ULTIMO_OK            # ¿el último respaldo bueno es de ayer o de hoy?
+ls -t /var/backups/drg/*.dump | head -1    # ¿el último respaldo es de ayer o de hoy? (también en el panel)
+tail -n 3 ~/respaldo.log                   # cómo salieron los de la madrugada
 pm2 status
 df -h /                                    # el disco no debe pasar del 80 %
 [ -f /var/run/reboot-required ] && echo "Hay que reiniciar el servidor (parches del kernel)"
@@ -959,9 +959,10 @@ Esta guía **no se ejecutó de punta a punta**. Lo ya probado y lo pendiente:
 |-------|--------|
 | Instancia Ubuntu 24.04 ARM normal, `npm ci` con dependencias de desarrollo, `db:preparar`, pm2, regla de `iptables` arriba del `REJECT`, IP reservada (secciones 3, 4, 5.1, 8) | ✅ Probado en vivo en una instancia de prueba (por HTTP) |
 | Configuración de Nginx (secciones 6 y 7) | 🔶 Probada con Nginx 1.24 (el de Ubuntu 24.04), un certificado autofirmado y un servidor Node de mentira: `nginx -t` correcto, HTTP redirige a HTTPS, `puntos.` solo deja pasar `/puntos/` y el `POST` de saldo (el resto da 404 o 403), la IP pelada no recibe nada, `X-Forwarded-For` llega con la IP vista por Nginx y los límites responden 429 pasada la ráfaga. **No se probó con la app real, con tráfico real ni con un certificado de Let's Encrypt** |
-| Scripts de respaldo, restauración y actualización (secciones 9, 10 y 11) | 🔶 Revisados con `shellcheck`. **No se ejecutaron contra una base real** |
+| Respaldo, restauración y cron (secciones 9 y 10) | 🔶 Ejecutados el 24/12/2026 en un Ubuntu 24.04 con PostgreSQL 16, pm2, gpg y cron, con datos del seed: el respaldo, la copia cifrada, la restauración de prueba y la de verdad. **Falta hacerlo en el servidor real, con datos reales** |
+| Script de actualización (sección 11) | 🔶 Revisado con `shellcheck` y probado su paso de respaldo. No se ejecutó entero |
 | Certificado de Let's Encrypt y su renovación | ⬜ Pendiente |
-| Destino externo de los respaldos (9.3) y la política de Oracle | ⬜ Pendiente, depende de P-14 |
+| Subir la copia a Cloudflare R2, a Oracle o a Drive (9.4) | ⬜ Pendiente, depende de P-14. El script se probó con `rclone` 1.60 hacia una carpeta |
 | PWA bajo `puntos.` (7.4) | ⬜ Pendiente: la PWA (I-9) todavía no está en `main` |
 | Landing en Cloudflare Pages (7.3) | ⬜ Pendiente: la landing aún no está en `main` (#215) y el proyecto de Pages no se creó |
 
