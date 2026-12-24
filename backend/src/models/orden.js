@@ -14,6 +14,8 @@ module.exports = (sequelize, DataTypes) => {
             // finalizado (CHECK orden_cobrada_con_fecha). El dashboard y el cierre del día la usan.
             cobrada_en: { type: DataTypes.DATE, allowNull: true },
             mesa_id: DataTypes.INTEGER,
+            // Quién la abrió, desde la sesión (#46, RF-13); NULL en las órdenes de antes
+            abierta_por: { type: DataTypes.INTEGER, allowNull: true },
             // Cómo cobra los juegos esta orden (#231, ADR-014): TAMANO (préstamos) o ENTRADA (por
             // persona). Se copia de la configuración al abrirla y no cambia si el admin la cambia (D5)
             modo_juegos: {

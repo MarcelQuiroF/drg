@@ -146,7 +146,7 @@ async function cambiarModo(ordenId, modo) {
             );
         }
 
-        // ⚠ Quién cambió el modo no queda registrado: no hay bitácora todavía (#46, #66)
+        // ⚠ Quién cambió el modo no queda registrado: no hay bitácora todavía (#66)
         await orden.update({ modo_juegos: modo }, { transaction: t });
         return orden;
     });

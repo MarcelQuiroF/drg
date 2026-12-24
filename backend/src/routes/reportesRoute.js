@@ -7,6 +7,9 @@ const { requierePermiso } = require('../middlewares/permisoMiddleware');
 router.use(authenticate);
 router.get('/asistencias', requierePermiso('reportes.ver'), reportesController.obtenerAsistencias);
 
+// Órdenes de un día, con quién abrió y quién cobró cada una (#46, RF-13)
+router.get('/ordenes', requierePermiso('reportes.ver'), reportesController.obtenerOrdenes);
+
 router.get('/dashboard', requierePermiso('reportes.ver'), reportesController.obtenerDatosDashboard);
 
 module.exports = router;
