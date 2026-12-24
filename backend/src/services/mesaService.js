@@ -165,22 +165,63 @@ async function actualizarEstadosReservas() {
     }
 
     const limiteFuturo = new Date(ahora.getTime() + anticipacionMins * 60 * 1000);
+    await marcarMesasReservadas({ [Op.between]: [limiteExpiracion, limiteFuturo] });
+}
 
-    const reservasProximas = await Reserva.findAll({
-        where: {
-            estado: 'PENDIENTE',
-            hora: { [Op.between]: [limiteExpiracion, limiteFuturo] }
-        }
+// Pasa a "reservada" las mesas libres con una reserva próxima. La primera lectura va sin bloqueos y casi
+// siempre termina ahí (las mesas ya están marcadas). Si hay alguna por marcar, se bloquea y se vuelve a
+// mirar su reserva: sin eso, una reserva cancelada justo entre la lectura y el UPDATE dejaba la mesa
+// reservada sin ninguna reserva que después la liberara (#157). Mesas de menor a mayor id.
+async function marcarMesasReservadas(hora) {
+    const mesasConReserva = async (extra, transaction) => {
+        const reservas = await Reserva.findAll({
+            where: { estado: 'PENDIENTE', hora, ...extra },
+            attributes: ['mesa_id'],
+            transaction
+        });
+        return reservas.map((r) => r.mesa_id);
+    };
+
+    const porMarcar = { id: { [Op.in]: await mesasConReserva() }, estado: 0 };
+    if ((await Mesa.count({ where: porMarcar })) === 0) return;
+
+    await sequelize.transaction(async (t) => {
+        const mesas = await Mesa.findAll({
+            where: porMarcar,
+            order: [['id', 'ASC']],
+            transaction: t,
+            lock: t.LOCK.UPDATE
+        });
+        const ids = await mesasConReserva({ mesa_id: { [Op.in]: mesas.map((m) => m.id) } }, t);
+        await Mesa.update({ estado: 3 }, { where: { id: { [Op.in]: ids } }, transaction: t });
     });
+}
 
-    if (reservasProximas.length > 0) {
-        const idsMesasReservar = reservasProximas.map((r) => r.mesa_id);
-        await Mesa.update({ estado: 3 }, { where: { id: { [Op.in]: idsMesasReservar }, estado: 0 } });
-    }
+// #157: después de cancelar una reserva o de moverla, su mesa vuelve a libre si figuraba como reservada y no
+// le queda otra reserva próxima (la misma ventana que usa marcarMesasReservadas). Una mesa ocupada no se toca.
+// Quien llama ya tiene la mesa bloqueada (FOR UPDATE) en la transacción `t` y ya guardó el cambio de la reserva.
+async function liberarSiNadieLaReserva(mesa, t) {
+    if (!mesa || mesa.estado !== 3) return;
+
+    const { minutos_tolerancia: tolerancia, ventana_llegada: anticipacion } = await configuracionService.leer(
+        ['minutos_tolerancia', 'ventana_llegada'],
+        { transaction: t }
+    );
+    const ahora = Date.now();
+    const proximas = await Reserva.count({
+        where: {
+            mesa_id: mesa.id,
+            estado: 'PENDIENTE',
+            hora: { [Op.between]: [new Date(ahora - tolerancia * 60000), new Date(ahora + anticipacion * 60000)] }
+        },
+        transaction: t
+    });
+    if (proximas === 0) await mesa.update({ estado: 0 }, { transaction: t });
 }
 
 module.exports = {
     crearMesa,
     listarMesas,
-    actualizarMesa
+    actualizarMesa,
+    liberarSiNadieLaReserva
 };

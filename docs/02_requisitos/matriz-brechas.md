@@ -41,7 +41,7 @@ De los 14 requisitos no funcionales, 6 están cumplidos y 8 a medias. RF-04, RF-
 | Permisos editables desde el panel (#87) | RF-58, RF-22 | Migración y seguridad |
 | Operaciones por empleado (#47) | RF-50 | No |
 | El cajero también resta Dragomonedas | RF-61 | Saldo de puntos, con concurrencia |
-| Mesa que sigue "reservada" (#157), aviso al abrir (#49) y bloqueo 1 h antes (#51) | RF-28, RF-06, RN-12 | Concurrencia |
+| Mesa que sigue "reservada" si la reserva vence desde la lista de reservas y bloqueo 1 h antes (#51), y aviso al abrir (#49) | RF-29, RN-12, RF-06 | Concurrencia |
 | Panel: mesas ocupadas y atrasos | RF-47 | No |
 | Aviso de "Listo" con la app minimizada, y probar el sonido en celulares reales | RF-65 | No |
 
@@ -101,8 +101,8 @@ Además quedan el despliegue del negocio (RNF-01, RNF-02, datos base de #197) lo
 | RF-25 | ✅ | Cliente, mesa, fecha, hora y cantidad de personas opcional, con aviso si supera la capacidad (#40) | — |
 | RF-26 | ✅ | Dos reservas de la misma mesa no se cruzan, tampoco si llegan a la vez (#289) | — |
 | RF-27 | ✅ | No se crean reservas en el pasado | — |
-| RF-28 | ⚠ | Se ven, editan y cancelan (queda `CANCELADA`), pero la mesa puede seguir "reservada" después de cancelar o mover la reserva | #157 |
-| RF-29 | ✅ | Pasada la tolerancia configurada (30 min) la reserva expira y la mesa se libera | — |
+| RF-28 | ✅ | Se ven, editan y cancelan (queda `CANCELADA`), y la mesa se libera al cancelar o mover la reserva (#157) | — |
+| RF-29 | ⚠ | Pasada la tolerancia configurada (30 min) la reserva expira, pero la mesa solo se libera si el vencimiento lo detecta la pantalla de mesas; si lo detecta la lista de reservas, sigue "reservada" | #51 |
 | RF-30 | ✅ | Búsqueda por nombre o CI; CI y teléfono no se repiten | — |
 
 ### Productos

@@ -2719,6 +2719,8 @@ Control y agendamiento de mesas para asegurar la disponibilidad del espacio a lo
 * Se puede cambiar el estado de una reserva pasada y reenviar su misma hora. Al cambiar la hora, la nueva debe ser futura.
 * Un cambio de mesa u hora que se cruza con otra reserva devuelve **409** con el mensaje «La mesa ya tiene una reserva en ese horario.».
 * **Mover la reserva a otra mesa** desactivada, o de un piso desactivado, responde **409** con el mismo `codigo` que al crear (`MESA_DESACTIVADA` o `PISO_DESACTIVADO`) y la reserva queda en su mesa (#289). Cambiar la hora, el estado o los datos de una reserva que ya estaba en una mesa desactivada sí se puede, para corregirla. Un cambio de mesa u hora bloquea la mesa final, como al crear.
+* **La mesa vuelve a libre (#157):** si la mesa figuraba como reservada (`estado` 3) y la reserva se cancela o se cambia de mesa u hora, la mesa pasa a libre (`estado` 0) en la misma transacción, salvo que le quede otra reserva `PENDIENTE` próxima (de `minutos_tolerancia` de atraso a `ventana_llegada` de anticipación). Una mesa ocupada no se toca, y marcar `LLEGO` no la libera.
+* **Concurrencia (#157):** todo cambio bloquea la mesa de la reserva y la de destino (de menor a mayor id) y después la reserva. Si mientras tanto otra persona la mudó de mesa, responde **409** `"codigo": "RESERVA_CAMBIO"` y se puede reintentar.
 * También cambia `cantidad_personas` (`""` la borra), con las mismas reglas y el mismo `aviso` que al crear, calculado con la mesa final (#40).
 * **Respuesta Exitosa (200 OK):** `{ "message": "Reserva actualizada.", "data": { …la reserva… }, "aviso": null }`
 ```json
@@ -2743,6 +2745,7 @@ Control y agendamiento de mesas para asegurar la disponibilidad del espacio a lo
 * **Ruta:** `DELETE /api/v1/reservas/:id`
 * **Acceso:** Autenticado (Cualquier rol operativo)
 * Guarda el estado `CANCELADA`, libera el horario y conserva la reserva para consultas por ID.
+* Si la mesa figuraba como reservada, vuelve a libre, con las mismas reglas y el mismo **409** `RESERVA_CAMBIO` que `PUT /reservas/:id` (#157).
 * **Respuesta Exitosa (200 OK):**
   ```json
   {
