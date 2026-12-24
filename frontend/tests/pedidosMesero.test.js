@@ -65,7 +65,7 @@ function almacenFalso() {
 const hamburguesa = { id: 5, nombre: 'Hamburguesa' };
 const cafe = { id: 8, nombre: 'Café' };
 
-test('el mesero y el cajero ven Mesas; cocina y cafetería no', () => {
+test('el mesero y el cajero ven Mesas; cocina y cafetería no, aunque también entreguen (#423)', () => {
     for (const [rol, esperado] of [
         ['MESERO', true],
         ['CAJERO', true],

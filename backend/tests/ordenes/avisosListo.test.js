@@ -120,6 +120,18 @@ describe('GET /avisos/clave', () => {
     });
 });
 
+// #423: cocina y cafetería entregan, pero los avisos siguen siendo para quien atiende las mesas
+test.each(['COCINA', 'CAFETERIA'])('%s no recibe avisos: 403 al pedir la clave y al suscribirse', async (rol) => {
+    const api = await comoRolEnPedidos(rol);
+    for (const res of [
+        await api.get('/avisos/clave'),
+        await api.post('/avisos/suscripciones').send({ endpoint: 'https://fcm.googleapis.com/fcm/send/x' })
+    ]) {
+        expect(res.status).toBe(403);
+        expect(res.body.permiso).toBe('ordenes.tomar');
+    }
+});
+
 describe('POST /avisos/suscripciones', () => {
     test('guarda el celular con la sesión y su vencimiento, y no devuelve ninguna clave', async () => {
         const empleado = await empleadoNuevo();

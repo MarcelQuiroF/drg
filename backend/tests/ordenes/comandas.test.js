@@ -319,14 +319,49 @@ describe('C5 · quién mueve qué', () => {
         expect((await contadoresDe(item.id)).pendiente).toBe(1);
     });
 
-    test('cocina y cafetería no entregan: 403 con el permiso', async () => {
-        const { item } = await pedir(SANDWICH, 1, { listo: 1 });
-        for (const api of [cocina, cafeteria]) {
-            const res = await entregar(api, item.id);
-            expect(res.status).toBe(403);
-            expect(res.body.permiso).toBe('comandas.entregar');
+    test('cocina y cafetería entregan lo de su zona, y el mesero deja de verlo por entregar (#423)', async () => {
+        for (const [api, nombre] of [
+            [cocina, SANDWICH],
+            [cafeteria, CAPPUCCINO]
+        ]) {
+            const { item } = await pedir(nombre, 2, { listo: 2 });
+            let res = await entregar(api, item.id, 1);
+            expect(res.status).toBe(200);
+            expect(res.body.comanda).toMatchObject({ listo: 1, entregado: 1 });
+            expect(JSON.stringify(res.body)).not.toMatch(/precio|total/i);
+
+            expect((await entregar(api, item.id, 1)).status).toBe(200);
+            expect(await idsDe(api)).not.toContain(item.id);
+            expect(await idsDe(mesero)).not.toContain(item.id);
+
+            // Un toque equivocado se deshace, y vuelve a la lista de los dos
+            res = await entregar(api, item.id, 2, true);
+            expect(res.status).toBe(200);
+            expect(res.body.comanda).toMatchObject({ listo: 2, entregado: 0 });
+            expect(await idsDe(api)).toContain(item.id);
+            expect(await idsDe(mesero)).toContain(item.id);
         }
-        expect((await contadoresDe(item.id)).listo).toBe(1);
+    });
+
+    test('nadie entrega ni deshace lo de la otra zona: 403 ZONA_AJENA y no se mueve nada (#423)', async () => {
+        for (const [api, nombre, zona] of [
+            [cocina, CAPPUCCINO, 'CAFETERIA'],
+            [cafeteria, SANDWICH, 'COCINA']
+        ]) {
+            const { item } = await pedir(nombre, 2, { listo: 1, entregado: 1 });
+            // Con más unidades de las que hay responde lo mismo: no se le cuentan los contadores de la otra zona
+            for (const [cantidad, deshacer] of [
+                [1, false],
+                [1, true],
+                [5, false]
+            ]) {
+                const res = await entregar(api, item.id, cantidad, deshacer);
+                expect(res.status).toBe(403);
+                expect(res.body).toMatchObject({ codigo: 'ZONA_AJENA', zona });
+                expect(res.body.comanda).toBeUndefined();
+            }
+            expect(await contadoresDe(item.id)).toMatchObject({ listo: 1, entregado: 1 });
+        }
     });
 
     test('cocina no prepara lo de cafetería ni cafetería lo de cocina: 403 ZONA_AJENA y no se mueve nada', async () => {
@@ -414,6 +449,44 @@ describe('C7 · concurrencia (#124, #204)', () => {
             ]);
             expect(respuestas.map((r) => r.status).sort()).toEqual([200, 409]);
             expect(await contadoresDe(item.id)).toMatchObject({ preparando: 0, listo: 1 });
+        }
+    });
+
+    test('cocina y el mesero entregan las mismas unidades a la vez: se entregan una sola vez (#423)', async () => {
+        for (let vuelta = 0; vuelta < 5; vuelta++) {
+            const { item } = await pedir(SANDWICH, 2, { listo: 2 });
+            const respuestas = await Promise.all([entregar(cocina, item.id, 2), entregar(mesero, item.id, 2)]);
+            expect(respuestas.map((r) => r.status).sort()).toEqual([200, 409]);
+            // Los contadores del 409 le dicen a la pantalla que ya lo entregó otra persona
+            expect(respuestas.find((r) => r.status === 409).body).toMatchObject({
+                codigo: 'COMANDA_CAMBIO',
+                comanda: { cantidad: 2, listo: 0, entregado: 2 }
+            });
+            expect(await contadoresDe(item.id)).toMatchObject({ cantidad: 2, listo: 0, entregado: 2 });
+        }
+    });
+
+    test('dos cocineros y el mesero entregan de a una: ninguna unidad se entrega dos veces (#423)', async () => {
+        for (let vuelta = 0; vuelta < 3; vuelta++) {
+            const { item } = await pedir(SANDWICH, 5, { preparando: 2, listo: 3 });
+            const respuestas = await Promise.all(
+                [cocina, mesero, otroCocinero, cocina, mesero, otroCocinero].map((api) => entregar(api, item.id))
+            );
+            expect(respuestas.map((r) => r.status).sort()).toEqual([200, 200, 200, 409, 409, 409]);
+            expect(await contadoresDe(item.id)).toMatchObject({ preparando: 2, listo: 0, entregado: 3 });
+        }
+    });
+
+    test('un cocinero lo devuelve a preparación mientras el otro lo entrega: gana uno (#423)', async () => {
+        for (let vuelta = 0; vuelta < 5; vuelta++) {
+            const { item } = await pedir(SANDWICH, 1, { listo: 1 });
+            const [entrega, vuelve] = await Promise.all([
+                entregar(cocina, item.id),
+                preparar(otroCocinero, item.id, 'LISTO', 'PREPARANDO')
+            ]);
+            expect([entrega.status, vuelve.status].sort()).toEqual([200, 409]);
+            const entregado = entrega.status === 200 ? 1 : 0;
+            expect(await contadoresDe(item.id)).toMatchObject({ listo: 0, entregado, preparando: 1 - entregado });
         }
     });
 

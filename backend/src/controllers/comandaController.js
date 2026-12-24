@@ -23,7 +23,7 @@ async function preparar(req, res, next) {
 
 async function entregar(req, res, next) {
     try {
-        const comanda = await comandaService.entregar(req.params.id, req.body);
+        const comanda = await comandaService.entregar(req.params.id, req.body, req.empleado.rol);
         res.status(httpCodes.OK.code).json({ comanda });
     } catch (error) {
         next(error);

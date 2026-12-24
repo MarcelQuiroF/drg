@@ -153,7 +153,10 @@ const leerEstado = (estado) => (typeof estado === 'string' ? estado.trim().toUpp
 // toca ya no hay esas unidades en `desde` (otro cocinero las movió, el mesero bajó la cantidad),
 // responde 409 COMANDA_CAMBIO con los contadores actuales y no mueve nada. Sin la precondición, dos
 // toques de "Listo" sobre la misma unidad la moverían dos veces, o moverían otra.
-async function mover(id, { desde, hacia, cantidad, zonas = null }) {
+//
+// `zonas`: en cuáles puede mover quien lo pide. Es obligatorio: una operación nueva que lo olvide falla, en
+// lugar de dejar pasar cualquier zona.
+async function mover(id, { desde, hacia, cantidad, zonas }) {
     return await sequelize.transaction(async (t) => {
         await bloquearDiaAbierto(t);
 
@@ -166,7 +169,7 @@ async function mover(id, { desde, hacia, cantidad, zonas = null }) {
         const linea = await ContenedorProducto.findByPk(id, { include: [incluirProducto()], transaction: t });
         if (!linea) throw comandaNoExiste();
 
-        if (zonas && !zonas.includes(linea.Producto.zona)) {
+        if (!zonas.includes(linea.Producto.zona)) {
             const error = errorConEstado(403, 'Esta comanda es de otra zona.');
             error.datos = { codigo: 'ZONA_AJENA', zona: linea.Producto.zona };
             throw error;
@@ -234,8 +237,9 @@ async function preparar(id, datos, rol) {
     return comanda;
 }
 
-// Mesero, cajero y admin: de Listo a Entregado, o al revés con deshacer: true. De cualquier zona.
-async function entregar(id, datos) {
+// De Listo a Entregado, o al revés con deshacer: true. El mesero, el cajero y el admin, de cualquier zona;
+// cocina y cafetería, solo de la suya (#423, ADR-020).
+async function entregar(id, datos, rol) {
     const idComanda = leerId(id);
     const { cantidad, deshacer = false } = datos ?? {};
     if (typeof deshacer !== 'boolean') {
@@ -245,7 +249,8 @@ async function entregar(id, datos) {
     return await mover(idComanda, {
         desde: deshacer ? entregado : listo,
         hacia: deshacer ? listo : entregado,
-        cantidad: leerCantidad(cantidad)
+        cantidad: leerCantidad(cantidad),
+        zonas: zonasQueVe(rol)
     });
 }
 
