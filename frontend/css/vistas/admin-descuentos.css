@@ -1,5 +1,10 @@
-/* Control de descuentos del administrador (#39) */
+/*
+ * Control de descuentos (#39) y las piezas que comparten todas las pantallas de reportes del panel:
+ * filtros, tabla en tarjeta y botones secundarios (rediseño, #402).
+ */
 .filtros-descuentos {
+    /* Sobre la tarjeta, el campo va en color de panel también en oscuro */
+    --color-campo: var(--color-panel);
     display: flex;
     flex-wrap: wrap;
     align-items: flex-end;
@@ -10,62 +15,101 @@
 .filtros-descuentos label {
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    font-size: 0.85rem;
-    font-weight: 600;
+    gap: 6px;
+    font-size: 0.8rem;
+    color: var(--color-texto-tenue);
 }
 
-.filtros-descuentos input,
+.filtros-descuentos input:not([type='checkbox']),
 .filtros-descuentos select {
-    padding: 8px 10px;
-    border: 1px solid var(--color-border);
-    border-radius: 8px;
-    font-size: 0.95rem;
+    min-height: 44px;
+    padding: 8px 14px;
+    border: 1px solid transparent;
+    border-radius: var(--radio-campo);
+    background: var(--color-panel);
+    color: var(--color-text-primary);
+    font: inherit;
+    font-size: 0.9rem;
+}
+
+.filtros-descuentos input[type='checkbox']:not([role='switch']) {
+    width: 20px;
+    height: 20px;
+    margin-block: 12px;
+    accent-color: var(--color-primario);
 }
 
 .btn-limpiar {
-    padding: 9px 14px;
-    border: 1px solid var(--color-border);
-    border-radius: 8px;
-    background: var(--color-surface);
+    min-height: 44px;
+    padding: 9px 22px;
+    border: none;
+    border-radius: var(--radio-boton);
+    background: var(--color-neutro);
+    color: var(--color-text-primary);
+    font-weight: 700;
     cursor: pointer;
+    transition: var(--transicion-boton);
+}
+
+.btn-limpiar:hover:not(:disabled) {
+    background: var(--color-neutro-hover);
+}
+
+.btn-limpiar:disabled {
+    opacity: 0.5;
+    cursor: default;
 }
 
 .resumen-descuentos {
     font-weight: 600;
+    color: var(--color-aviso-texto);
     margin: 0 0 10px;
 }
 
 .error-descuentos {
-    color: var(--color-primario);
+    color: var(--color-error-texto);
 }
 
+/* La tarjeta que envuelve cada tabla; con muchas columnas se desplaza dentro de ella */
 .tabla-descuentos-contenedor {
     overflow-x: auto;
+    padding: 6px 20px 12px;
+    background: var(--color-surface);
+    border-radius: var(--radio-tarjeta);
 }
 
 .tabla-descuentos {
     width: 100%;
     border-collapse: collapse;
-    background: var(--color-surface);
+    font-size: 0.9rem;
 }
 
 .tabla-descuentos th,
 .tabla-descuentos td {
-    padding: 8px 10px;
+    padding: 12px 10px;
     border-bottom: 1px solid var(--color-border);
     text-align: left;
     vertical-align: top;
 }
 
 .tabla-descuentos th {
-    background: var(--color-panel);
-    font-size: 0.85rem;
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: var(--color-texto-tenue);
+}
+
+.tabla-descuentos tbody tr:last-child td {
+    border-bottom: none;
 }
 
 .tabla-descuentos td.monto {
-    text-align: right;
     white-space: nowrap;
+}
+
+/* Lo descontado es lo que se viene a revisar */
+.contenido-descuentos td.monto:nth-child(5) {
+    color: var(--color-aviso-texto);
+    font-weight: 700;
 }
 
 .tabla-descuentos .sin-registro {
@@ -76,4 +120,10 @@
 /* cargarHTML pone .contenido en flex (fila): aquí va en columna */
 .contenido.contenido-descuentos {
     flex-direction: column;
+    min-width: 0;
+    padding: 8px 20px 32px;
+}
+
+.contenido-descuentos .tabla-descuentos-contenedor {
+    flex-shrink: 0;
 }

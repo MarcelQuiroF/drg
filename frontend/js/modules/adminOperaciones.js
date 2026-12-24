@@ -1,6 +1,6 @@
 import { authFetch } from '../api.js';
 import { fechaLocalISO, horaLocal } from '../utils.js';
-import { bs, ESTADOS, textoPagos } from './adminOrdenes.js';
+import { bs, ESTADOS, marcarEstado, textoPagos } from './adminOrdenes.js';
 
 const campo = (nombre) => document.getElementById('op-' + nombre);
 const momento = (fecha) => fechaLocalISO(fecha) + ' ' + horaLocal(fecha);
@@ -27,7 +27,7 @@ export function presentarOperaciones({ ordenes, cobros, totales: t }) {
     };
 }
 
-function tabla(nombre, filas, columnas) {
+function tabla(nombre, filas, columnas, columnaEstado) {
     const cuerpo = campo(nombre);
     cuerpo.replaceChildren();
     if (!filas.length) {
@@ -37,7 +37,12 @@ function tabla(nombre, filas, columnas) {
     }
     for (const valores of filas) {
         const fila = cuerpo.insertRow();
-        for (const valor of valores) fila.insertCell().textContent = valor;
+        for (const [i, valor] of valores.entries()) {
+            const texto = document.createElement('span');
+            texto.textContent = valor;
+            if (i === columnaEstado) marcarEstado(texto);
+            fila.insertCell().append(texto);
+        }
     }
 }
 
@@ -71,7 +76,7 @@ export async function initAdminOperaciones() {
             const vista = presentarOperaciones(datos);
             campo('resumen').textContent = vista.resumen;
             campo('montos').textContent = vista.montos;
-            tabla('ordenes', vista.ordenes, 5);
+            tabla('ordenes', vista.ordenes, 5, 3);
             tabla('cobros', vista.cobros, 6);
             estado.textContent = vista.ordenes.length || vista.cobros.length ? '' : 'Sin operaciones en este rango.';
             resultado.hidden = false;
