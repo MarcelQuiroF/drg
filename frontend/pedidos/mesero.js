@@ -1,4 +1,5 @@
 import { escaparHTML, productoDisponible } from '../js/utils.js';
+import { MESA_RESERVADA, textoReserva } from '../js/reservaMesa.js';
 import {
     agregarProducto,
     borrarCarritos,
@@ -60,6 +61,8 @@ export function crearMesero(ctx) {
             ocupado: false,
             descuentoPorConfirmar: null,
             quitando: null,
+            // La reserva por la que se pregunta antes de abrir la mesa (#49)
+            reservaPorConfirmar: null,
             cargada: null,
             htmlAnterior: null,
             htmlEnvio: null,
@@ -89,7 +92,14 @@ export function crearMesero(ctx) {
     function irA(actual, pantalla, cambios = {}) {
         const m = actual.mesero;
         ctx.pausar();
-        Object.assign(m, cambios, { pantalla, quitando: null, cargada: null, htmlAnterior: null, esqueleto: false });
+        Object.assign(m, cambios, {
+            pantalla,
+            quitando: null,
+            reservaPorConfirmar: null,
+            cargada: null,
+            htmlAnterior: null,
+            esqueleto: false
+        });
         raiz.replaceChildren();
         actual.cargada = false;
         ctx.redibujar();
@@ -242,6 +252,19 @@ export function crearMesero(ctx) {
             <button type="button" class="btn-secondary" data-accion="volver">← Mesas</button>
             <h2>${escaparHTML(titulo)}</h2>
         </div>`;
+        if (!m.orden && m.reservaPorConfirmar) {
+            const desactivadoHTML = actual.bloqueada || m.ocupado ? 'disabled' : '';
+            return `${cabeceraHTML}
+                <div class="pedidosTarjeta pedidosLinea">
+                    <p role="alert"><strong>Mesa reservada.</strong> ${escaparHTML(textoReserva(m.reservaPorConfirmar))}</p>
+                    <p>Si es otra persona, cancela y elige otra mesa.</p>
+                    <div class="pedidosAcciones">
+                        <button type="button" class="btn-primary" data-accion="reserva-si"
+                            ${desactivadoHTML}>Es el cliente de la reserva</button>
+                        <button type="button" class="btn-secondary" data-accion="volver">Cancelar</button>
+                    </div>
+                </div>`;
+        }
         if (!m.orden) {
             return `${cabeceraHTML}<p>La mesa está libre.</p>
                 <button type="button" class="btn-primary" data-accion="abrir"
@@ -435,17 +458,25 @@ export function crearMesero(ctx) {
         }
     }
 
-    async function abrirMesa(actual) {
+    // `reservaId`: la reserva que el mesero confirmó. Sin ella, si la mesa está reservada el servidor no abre nada y
+    // la pantalla pregunta (RF-06, #49).
+    async function abrirMesa(actual, reservaId = null) {
         const m = actual.mesero;
         await ejecutar(actual, async () => {
             try {
-                const { orden } = await pedir(actual, '/ordenes', { mesa_id: m.mesaId });
+                const { orden } = await pedir(actual, '/ordenes', {
+                    mesa_id: m.mesaId,
+                    ...(reservaId ? { reserva_id: reservaId } : {})
+                });
                 if (ctx.sesion() !== actual) return;
                 m.orden = orden;
                 irAPedido(actual);
             } catch (error) {
                 if (ctx.sesion() !== actual) return;
-                if (error.estado === 409 && error.codigo !== 'DIA_CERRADO') {
+                m.reservaPorConfirmar = error.codigo === MESA_RESERVADA ? error.reserva : null;
+                if (m.reservaPorConfirmar) return;
+                if (error.codigo === 'RESERVA_CAMBIO') ctx.avisar(error.message, 8000);
+                else if (error.estado === 409 && error.codigo !== 'DIA_CERRADO') {
                     ctx.avisar(`${error.message} Se muestra su orden.`, 6000);
                     m.htmlAnterior = null;
                 } else ctx.manejarError(error, actual);
@@ -677,6 +708,7 @@ export function crearMesero(ctx) {
         if (accion === 'mesa') irA(actual, 'orden', { mesaId: id, orden: null, lineas: [], cuenta: null });
         else if (accion === 'volver') irA(actual, 'mesas');
         else if (accion === 'abrir') abrirMesa(actual);
+        else if (accion === 'reserva-si') abrirMesa(actual, m.reservaPorConfirmar?.id);
         else if (accion === 'pedido') irAPedido(actual);
         else if (accion === 'orden') irA(actual, 'orden');
         else if (accion === 'bajar' || accion === 'subir') editarLinea(actual, id, accion);

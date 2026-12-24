@@ -242,7 +242,7 @@
                 <div class="form-group mt-15">
                     <label>Bloqueo antes de la reserva</label>
                     <input type="number" id="input-ventana-llegada" placeholder="Ej: 60">
-                    <small>Cuánto antes la mesa pasa a reservada. Si en ese tiempo se abre una orden en ella, la reserva queda como llegada.</small>
+                    <small>Cuánto antes la mesa pasa a reservada. Si en ese tiempo se abre una orden en ella, el sistema pregunta si es el cliente de la reserva.</small>
                 </div>
             </div>
             <div class="modal-footer">
@@ -324,6 +324,21 @@
                 <div class="descuento-acciones">
                     <button type="button" class="btn-secondary descuento-cerrar">Cancelar</button>
                     <button type="submit" class="btn-primary">Aplicar</button>
+                </div>
+            </form>
+        </dialog>
+    </template>
+
+    <!-- Aviso al abrir una orden en una mesa reservada (#49, RF-06). Lo abre js/modules/preguntarReserva.js -->
+    <template id="plantilla-reserva-mesa">
+        <dialog class="dialogo-descuento" aria-labelledby="reserva-mesa-titulo" aria-describedby="reserva-mesa-datos">
+            <h2 id="reserva-mesa-titulo">Mesa reservada</h2>
+            <form method="dialog">
+                <p id="reserva-mesa-datos" class="reserva-mesa-datos"></p>
+                <p>Si es otra persona, cancela y elige otra mesa.</p>
+                <div class="descuento-acciones">
+                    <button value="cancelar" class="btn-secondary" autofocus>Cancelar</button>
+                    <button value="llego" class="btn-primary">Es el cliente de la reserva</button>
                 </div>
             </form>
         </dialog>

@@ -44,7 +44,8 @@ export async function pedirApi(ruta, { token, datos, signal, metodo } = {}) {
     if (!respuesta.ok || !resultado) {
         throw Object.assign(new Error(resultado?.message || 'No se pudo consultar el sistema de pedidos.'), {
             estado: respuesta.status,
-            codigo: resultado?.codigo
+            codigo: resultado?.codigo,
+            reserva: resultado?.reserva
         });
     }
     return resultado;
