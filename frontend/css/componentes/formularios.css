@@ -158,3 +158,10 @@
         transform: translateX(5px);
     }
 }
+
+/* Celular y tablet (#73): fecha y hora, o piso y mesa, pasan a dos líneas si no entran. */
+@media screen and (max-width: 900px) {
+    .form-row {
+        flex-wrap: wrap;
+    }
+}

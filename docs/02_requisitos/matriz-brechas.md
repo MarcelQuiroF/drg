@@ -41,7 +41,7 @@ De los 14 requisitos no funcionales, 6 están cumplidos y 8 a medias. RF-04, RF-
 | Permisos editables desde el panel (#87) | RF-58, RF-22 | Migración y seguridad |
 | Aviso de "Listo" con la app minimizada, y probar el sonido en celulares reales | RF-65 | No |
 
-Además quedan el despliegue del negocio (RNF-01, RNF-02, datos base de #197) los de prioridad futura (RF-32, RF-39, RF-48, RF-53), lo que depende del dueño (RF-74 y el formato extranjero de RN-23) y los requisitos no funcionales a medias (#68, #73, #74).
+Además quedan el despliegue del negocio (RNF-01, RNF-02, datos base de #197) los de prioridad futura (RF-32, RF-39, RF-48, RF-53), lo que depende del dueño (RF-74 y el formato extranjero de RN-23) y los requisitos no funcionales a medias (#68, #74 y probar la web en celular y tablet reales, RNF-03).
 
 ## Detalle
 
@@ -156,7 +156,7 @@ Además quedan el despliegue del negocio (RNF-01, RNF-02, datos base de #197) lo
 
 | Req. | Estado | Situación actual | Pendiente |
 |------|:------:|------------------|-----------|
-| RF-52 | ✅ | Sesión con CI y contraseña; cada ruta pide un permiso (ADR-008) y hay límite de intentos | Validar tipo y largo de CI y contraseña: #193 |
+| RF-52 | ✅ | Sesión con CI y contraseña; cada ruta pide un permiso (ADR-008) y hay límite de intentos | |
 | RF-53 | ❌ | No hay bitácora general; sí historial de configuración y de Dragomonedas | #66 (futuro) |
 | RF-54 | 🟡 | Respaldo cada madrugada, al cerrar el día y a mano, con la fecha del último y avisos en el panel (`respaldoService.js`). Falta activarlo en el servidor real y elegir dónde va la copia de afuera (⚠ P-14) | #75 |
 | RF-58 | 🟡 | Solo autorizar asistencias se cambia desde el panel, por empleado (ADR-017). El resto del mapa de permisos, incluido abrir caja, está en el código | #87 |
@@ -187,7 +187,7 @@ Además quedan el despliegue del negocio (RNF-01, RNF-02, datos base de #197) lo
 |------|:------:|------------------|-----------|
 | RNF-01 | 🟡 | Preparado para la nube (ADR-010, guía de despliegue y demo). Falta el servidor del negocio con su dominio | Etapa 7 |
 | RNF-02 | 🟡 | La caja trabaja sin internet. El arranque automático del servidor se comprueba en el despliegue del negocio. ⚠ PC y navegador de la caja sin definir (P-13) | Etapa 7 |
-| RNF-03 | 🟡 | La PWA del mesero es para celular; la web de caja no | #73 |
+| RNF-03 | 🟡 | La PWA del mesero es para celular, y en la web el inicio de sesión, mesas, orden, cobro, reservas y asistencia se adaptan a celular y tablet (#73). Falta probarlo en aparatos reales | Prueba general |
 | RNF-04 | 🟡 | La PWA consulta cada 4 s en cocina y 6 s en el mesero: no garantiza menos de 2 s | ⚠ Confirmar con el dueño si alcanza |
 | RNF-05 | ✅ | Hora de Bolivia en todo el sistema (#27) | — |
 | RNF-06 | ✅ | Contraseñas con hash; no se muestran ni se registran | — |

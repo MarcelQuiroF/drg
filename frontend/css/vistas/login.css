@@ -194,3 +194,53 @@ input[type='password']:focus {
     color: var(--color-primario-oscuro);
     font-size: 0.95rem;
 }
+
+/* Celular y tablet (RNF-03, #73): el formulario ocupa el ancho y el logo queda arriba. */
+@media screen and (max-width: 900px) {
+    body.pagina-login {
+        padding: 12px;
+    }
+
+    .contenedorLogin {
+        flex-direction: column-reverse;
+        width: 100%;
+        max-width: 480px;
+        height: auto;
+    }
+
+    .seccionFormulario {
+        flex: none;
+        padding: 28px 20px;
+    }
+
+    .subtitle {
+        max-width: none;
+        margin-left: 0;
+    }
+
+    input[type='text'],
+    input[type='password'] {
+        width: 100%;
+        margin-left: 0;
+        font-size: 16px;
+    }
+
+    .forgot-password {
+        margin-left: 0;
+    }
+
+    .primary-btn {
+        width: 100%;
+        margin-left: 0;
+    }
+
+    .branding-section {
+        flex: none;
+        padding: 16px;
+    }
+
+    .dragon-logo {
+        width: 140px;
+        margin-right: 0;
+    }
+}

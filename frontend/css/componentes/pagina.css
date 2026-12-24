@@ -56,3 +56,112 @@ body.app {
     flex-direction: column;
     overflow-y: auto;
 }
+
+/* Celular y tablet (RNF-03, #73). Puntos de corte: 900px (tablet) y 600px (celular). */
+@media screen and (max-width: 900px) {
+    body.app {
+        height: auto;
+        min-height: 100dvh;
+    }
+
+    /* La página entera se desplaza; arriba queda el lugar del botón del menú y del modo oscuro */
+    .cuerpo,
+    .sidebar.minimize ~ .cuerpo {
+        margin-left: 0;
+        min-width: 0;
+        min-height: 100dvh;
+        overflow-y: visible;
+        padding: 60px 12px 48px;
+    }
+
+    .cabezeraCuerpo {
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .informacion {
+        flex-wrap: wrap;
+        justify-content: flex-start;
+        gap: 4px 12px;
+    }
+
+    .contenido {
+        padding: 12px;
+        overflow-x: auto;
+    }
+
+    /* Botones y campos a tamaño de dedo */
+    body.app button,
+    body.app select,
+    body.app input:not([type='checkbox'], [type='radio'], [type='hidden']) {
+        min-height: 44px;
+    }
+
+    body.app button,
+    body.app .close-btn {
+        min-width: 44px;
+    }
+
+    body.app .close-btn {
+        display: inline-flex;
+        min-height: 44px;
+        align-items: center;
+        justify-content: center;
+    }
+
+    /* En un campo más chico que 16px, iOS acerca la página al escribir */
+    body.app input,
+    body.app select,
+    body.app textarea {
+        font-size: 16px;
+    }
+}
+
+/* En el celular, una tabla con la clase tabla-fichas se ve como una ficha por fila: cada celda dice de qué
+   columna es (data-label), y no hace falta desplazarse de lado. */
+@media screen and (max-width: 600px) {
+    .tabla-fichas,
+    .tabla-fichas tbody,
+    .tabla-fichas tr {
+        display: block;
+        width: 100%;
+    }
+
+    .tabla-fichas thead {
+        display: none;
+    }
+
+    .tabla-fichas tr {
+        margin-bottom: 10px;
+        padding: 6px 0;
+        border: 1px solid var(--color-border);
+        border-radius: 8px;
+    }
+
+    .tabla-fichas tbody tr:hover {
+        transform: none;
+    }
+
+    body.app .tabla-fichas td {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        padding: 6px 12px;
+        border: 0;
+        border-radius: 0;
+        text-align: right;
+    }
+
+    .tabla-fichas td[data-label]::before {
+        content: attr(data-label);
+        font-weight: 600;
+        text-align: left;
+        color: var(--color-text-secondary);
+    }
+
+    .tabla-fichas td[colspan] {
+        justify-content: center;
+        text-align: center;
+    }
+}

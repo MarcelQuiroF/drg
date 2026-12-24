@@ -257,3 +257,19 @@
     text-align: center;
     color: var(--gris-texto);
 }
+
+@media screen and (max-width: 900px) {
+    .contenedorMesa img {
+        width: 36px;
+        height: 26px;
+    }
+
+    .contenedorMesa p {
+        font-size: 0.8em;
+        padding: 0 0 0 4px;
+    }
+
+    #mesas-container {
+        grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
+    }
+}

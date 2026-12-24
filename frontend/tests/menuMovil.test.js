@@ -1,0 +1,62 @@
+// Menú lateral en celular y tablet (#73): abre con el botón y se cierra al elegir, al tocar afuera o con Escape.
+import { test, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { iniciarMenuMovil } from '../js/menuMovil.js';
+
+// Lo mínimo del DOM que usa el módulo
+function elemento() {
+    const clases = new Set();
+    const atributos = {};
+    const oyentes = {};
+    return {
+        hidden: true,
+        atributos,
+        classList: {
+            toggle: (c, poner) => (poner ? clases.add(c) : clases.delete(c)),
+            contains: (c) => clases.has(c)
+        },
+        setAttribute: (nombre, valor) => (atributos[nombre] = valor),
+        addEventListener: (tipo, fn) => (oyentes[tipo] = fn),
+        disparar: (tipo, evento = {}) => oyentes[tipo]?.(evento)
+    };
+}
+
+let menu, boton, fondo, documento;
+
+beforeEach(() => {
+    [menu, boton, fondo] = [elemento(), elemento(), elemento()];
+    documento = elemento();
+    documento.getElementById = (id) => ({ 'abrir-menu': boton, 'menu-fondo': fondo })[id];
+    globalThis.document = documento;
+    iniciarMenuMovil(menu);
+});
+
+const abierto = () => menu.classList.contains('abierto');
+const tocarMenu = (enOpcion) => menu.disparar('click', { target: { closest: () => (enOpcion ? {} : null) } });
+
+test('el botón abre el menú y muestra el fondo', () => {
+    boton.disparar('click');
+    assert.equal(abierto(), true);
+    assert.equal(fondo.hidden, false);
+    assert.equal(boton.atributos['aria-expanded'], 'true');
+});
+
+test('se cierra al tocar afuera, con Escape y al elegir una opción', () => {
+    for (const cerrar of [
+        () => fondo.disparar('click'),
+        () => documento.disparar('keydown', { key: 'Escape' }),
+        () => tocarMenu(true)
+    ]) {
+        boton.disparar('click');
+        cerrar();
+        assert.equal(abierto(), false);
+        assert.equal(fondo.hidden, true);
+        assert.equal(boton.atributos['aria-expanded'], 'false');
+    }
+});
+
+test('tocar el menú fuera de una opción no lo cierra', () => {
+    boton.disparar('click');
+    tocarMenu(false);
+    assert.equal(abierto(), true);
+});

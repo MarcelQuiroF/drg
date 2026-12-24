@@ -850,3 +850,84 @@ body[data-vista='productos'] .contenido {
     color: var(--color-exito);
     font-style: italic;
 }
+
+/* Celular y tablet (RNF-03, #73): el catálogo y la orden van uno debajo del otro. */
+@media screen and (max-width: 900px) {
+    body[data-vista='productos'] .contenido {
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .barra-principal,
+    .cuerpo-productos {
+        width: 100%;
+    }
+
+    .cuerpo-productos {
+        border-left: 0;
+        padding: 0;
+    }
+
+    .lista-productos {
+        max-height: 55dvh;
+        padding: 4px;
+    }
+
+    .contenedor-productos-mesa {
+        height: auto;
+        overflow: visible;
+    }
+
+    .item-orden {
+        gap: 8px;
+    }
+
+    .item-orden-izquierda {
+        min-width: 0;
+        max-width: none;
+    }
+
+    .item-orden .btn-restar,
+    .item-orden .btn-sumar:not([hidden]),
+    .item-orden .btn-comentario,
+    .item-orden .btn-quitar-descuento {
+        display: inline-flex;
+        flex-shrink: 0;
+        align-items: center;
+        justify-content: center;
+        min-width: 44px;
+        min-height: 44px;
+        margin: 0;
+    }
+
+    .agregar-descuento {
+        min-height: 44px;
+        align-items: center;
+    }
+
+    [data-vista='productos'] .btn-estilo-bar {
+        width: 44px;
+    }
+
+    .barra-busqueda .input {
+        flex: 1;
+    }
+
+    [data-vista='productos'] .modal-footer {
+        flex-wrap: wrap;
+    }
+
+    [data-vista='productos'] .modal-footer button {
+        flex: 1 0 auto;
+    }
+
+    .contenedor-informacion .botones {
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .contenedor-informacion .botones button {
+        width: auto;
+        flex: 1 1 40%;
+    }
+}

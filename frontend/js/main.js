@@ -1,3 +1,4 @@
+import { iniciarMenuMovil } from './menuMovil.js';
 import { authFetch, cerrarSesion } from './api.js';
 import { cerrarNotificacion } from './utils.js';
 import { paginaDeInicio, usaLaWeb } from './inicioPorRol.js';
@@ -207,6 +208,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     darkModeBtn?.addEventListener('click', () => document.body.classList.toggle('dark-mode'));
     menuBtn?.addEventListener('click', () => sidebar.classList.toggle('minimize'));
+    iniciarMenuMovil(sidebar);
 
     menusItemsDropDown.forEach((menuItem) =>
         menuItem.addEventListener('click', () => {
