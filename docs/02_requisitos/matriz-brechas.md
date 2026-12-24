@@ -27,9 +27,9 @@
 | Empleados y asistencia | 5 | — | — | — | — |
 | Reportes | 5 | — | — | 1 | — |
 | Seguridad y auditoría | 2 | — | 3 | 1 | — |
-| Dragomonedas | 4 | — | 1 | — | — |
+| Dragomonedas | 5 | — | — | — | — |
 | PWA del personal | 2 | — | 1 | — | — |
-| **Total (71 requisitos funcionales)** | **60** | **0** | **6** | **4** | **1** |
+| **Total (71 requisitos funcionales)** | **61** | **0** | **5** | **4** | **1** |
 
 De los 14 requisitos no funcionales, 6 están cumplidos y 8 a medias. RF-04, RF-05, RF-16 (reemplazado por RF-64) y RF-19 se descartaron y no se cuentan. No existe RF-75.
 
@@ -39,7 +39,6 @@ De los 14 requisitos no funcionales, 6 están cumplidos y 8 a medias. RF-04, RF-
 |-----|-----------|------------------------------------------|
 | Copia de los respaldos fuera del servidor (⚠ destino por decidir, P-14) y prueba de restauración en el servidor real | RF-54, RNF-07 | No |
 | Permisos editables desde el panel (#87) | RF-58, RF-22 | Migración y seguridad |
-| El cajero también resta Dragomonedas | RF-61 | Saldo de puntos, con concurrencia |
 | Aviso de "Listo" con la app minimizada, y probar el sonido en celulares reales | RF-65 | No |
 
 Además quedan el despliegue del negocio (RNF-01, RNF-02, datos base de #197) los de prioridad futura (RF-32, RF-39, RF-48, RF-53), lo que depende del dueño (RF-74 y el formato extranjero de RN-23) y los requisitos no funcionales a medias (#68, #73, #74).
@@ -271,4 +270,4 @@ Los documentos del equipo se usan como fuente, pero tienen errores que no se deb
 | 0.12 | 23/12/2026 | RF-23 cumplido: arqueo de caja (#65) |
 | 0.13 | 24/12/2026 | Cierre de la tanda: conteos recalculados desde el detalle (RF-13, RF-64 y RF-54 ya estaban al día en sus filas), nota de RF-16 y correcciones sobre los documentos del Drive (#357) |
 | 0.14 | 24/12/2026 | RF-29 cumplido y RN-12 con la hora de bloqueo del dueño (#51); RF-50 cumplido (#47) |
-| 0.15 | 24/12/2026 | RF-06 y RN-12 cumplidos (#49); RF-47 cumplido con las mesas ocupadas y los atrasos (#361) |
+| 0.15 | 24/12/2026 | RF-06 y RN-12 cumplidos (#49); RF-47 cumplido con las mesas ocupadas y los atrasos (#361); RF-61 cumplido (#364) |

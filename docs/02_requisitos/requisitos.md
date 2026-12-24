@@ -249,4 +249,4 @@
 | 0.15 | 23/12/2026 | RF-23 (issue #65): cómo se calcula el arqueo y sus valores de prueba; nuevas P-54 a P-59 |
 | 0.16 | 24/12/2026 | RF-64 y RF-69: aviso al cerrar el día por comida sin entregar, que el administrador puede apagar (#346, ⚠ P-60). El cambio ya estaba en el texto y faltaba en este historial (#357) |
 | 0.17 | 24/12/2026 | RN-12: el sistema aplica la hora de bloqueo que respondió el dueño (P-05) y se aclara el borde de las 2 horas (#51) |
-| 0.18 | 24/12/2026 | RF-06: qué muestra el aviso y qué se elige (#49). RF-47: definición provisional de mesas ocupadas (#361). Las dos con un ⚠ para el dueño |
+| 0.18 | 24/12/2026 | RF-06: qué muestra el aviso y qué se elige (#49). RF-47: definición provisional de mesas ocupadas (#361). Las dos con un ⚠ para el dueño. RF-61: el cajero suma y resta con el tope por número (#364, ⚠ tope al restar) |
