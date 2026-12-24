@@ -3,6 +3,7 @@
 // Respaldos de la base (#75, RF-54, ADR-004). Se activan con RESPALDOS_DIR: en desarrollo y en las pruebas no
 // está, y cerrar el día no respalda nada.
 const path = require('path');
+const { errorDeRespaldo } = require('../utils/detalleError');
 
 // ⚠ Valores de prueba (ADR-004, P-14): los decide Marcelo
 const DIAS_QUE_SE_GUARDAN = 14;
@@ -29,10 +30,13 @@ function leerConfiguracion() {
     ]) {
         // Relativa, dependería de desde dónde se corre: cron y el servidor usarían carpetas distintas
         if (ruta && !path.isAbsolute(ruta))
-            throw new Error(`${nombre} tiene que ser una ruta completa (es "${ruta}").`);
+            throw errorDeRespaldo(
+                `${nombre} tiene que ser una ruta completa (es "${ruta}").`,
+                `${nombre} tiene que ser una ruta completa.`
+            );
     }
     if (configuracion.subir && !configuracion.llave) {
-        throw new Error(
+        throw errorDeRespaldo(
             'RESPALDO_SUBIR necesita RESPALDO_LLAVE_GPG: la copia que sale del servidor tiene datos personales y va cifrada.'
         );
     }

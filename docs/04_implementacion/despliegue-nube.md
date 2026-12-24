@@ -920,7 +920,11 @@ df -h /                                    # el disco no debe pasar del 80 %
 
 **Cada mes:** `npm audit --omit=dev` (sección 12.2), una restauración de prueba (sección 10.1) y revisar la facturación del proveedor (que siga en 0 si se usa solo el cupo gratuito).
 
-**Registros:** `pm2 logs drg --lines 100` (la app), `sudo tail -f /var/log/nginx/error.log` y `sudo tail -f /var/log/nginx/access.log` (Nginx). Para que los registros de pm2 no llenen el disco: `pm2 install pm2-logrotate`.
+**Registros de la aplicación (#70).** Pino escribe JSON en la salida estándar, incluidos los errores. Para seguir los errores y fallos de arranque (niveles 50 y 60), usa `pm2 logs drg --out --raw --lines 100 | grep --line-buffered -E '"level":(50|60),'`. El filtro `--err` de pm2 solo muestra la salida de error del proceso.
+
+Para cambiar el nivel mínimo, edita `LOG_LEVEL` en `backend/.env` y ejecuta `pm2 restart drg`. Si la variable ya viene del entorno de pm2, tiene prioridad sobre el archivo. En ese caso usa, por ejemplo, `LOG_LEVEL=warn pm2 restart drg --update-env`. Los niveles de menor a mayor son `trace`, `debug`, `info` (predeterminado), `warn`, `error` y `fatal`. Con `fatal` se omiten los errores HTTP. Un valor inválido genera un aviso y se usa `info`.
+
+**Todos los registros:** `pm2 logs drg --lines 100` (la app), `sudo tail -f /var/log/nginx/error.log` y `sudo tail -f /var/log/nginx/access.log` (Nginx). Para que los registros de pm2 no llenen el disco: `pm2 install pm2-logrotate`.
 
 **Registro de accesos (RNF-12, #192):** quién entró y qué intentos fallaron, en `~/drg/backend/logs/accesos-AAAA-MM-DD.log`, un archivo por día. **No hay que configurar la rotación:** la app borra sola lo que pasó de una semana. Por eso esa carpeta **no se agrega a los respaldos** (duraría más que esa semana). Los campos están en [`seguridad.md`](../03_diseno/seguridad.md#22-registro-de-accesos-rnf-12-192).
 

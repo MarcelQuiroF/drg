@@ -1,5 +1,6 @@
 const express = require('express');
 const path = require('path');
+const logger = require('./config/logger');
 const { crearCors } = require('./config/cors');
 const { cabecerasDeSeguridad } = require('./config/seguridad');
 
@@ -60,7 +61,7 @@ app.get('/html/archivos-caja.js', (_req, res) => {
     res.type('js').set('Cache-Control', 'no-cache').send(listaCaja);
 });
 
-console.log('Sirviendo archivos estáticos desde:', pathFrontend);
+logger.info('Sirviendo archivos estáticos del frontend.');
 
 // Fuentes y Chart.js desde sus paquetes de npm, sin exponer el resto de node_modules.
 app.use('/vendor/fontawesome', express.static(path.join(__dirname, '../node_modules/@fortawesome/fontawesome-free')));

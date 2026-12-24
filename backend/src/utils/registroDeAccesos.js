@@ -9,6 +9,8 @@
 //
 // Sin datos personales (RNF-06): nunca la contraseña, el token ni el nombre. El empleado va por su id, y la
 // CI escrita, enmascarada. Quien llama no pasa nada más: `registrarAcceso` solo escribe los campos de abajo.
+const logger = require('../config/logger');
+const { detalleError } = require('../utils/detalleError');
 const fs = require('fs');
 const path = require('path');
 const reloj = require('./reloj');
@@ -59,7 +61,7 @@ function registrarAcceso(evento, resultado, { ip, dispositivo, ci, empleadoId, a
         // Síncrono: son pocas líneas, quedan en orden y no se pierden si el proceso se reinicia
         fs.appendFileSync(path.join(carpeta(), `accesos-${dia}.log`), `${linea}\n`, { mode: 0o600 });
     } catch (error) {
-        console.error('No se pudo escribir el registro de accesos:', error.message);
+        logger.error({ error: detalleError(error) }, 'No se pudo escribir el registro de accesos');
     }
 }
 
@@ -73,7 +75,8 @@ function borrarAccesosViejos() {
         }
     } catch (error) {
         // ENOENT: todavía no hubo ningún acceso
-        if (error.code !== 'ENOENT') console.error('No se pudo limpiar el registro de accesos:', error.message);
+        if (error.code !== 'ENOENT')
+            logger.error({ error: detalleError(error) }, 'No se pudo limpiar el registro de accesos');
     }
 }
 

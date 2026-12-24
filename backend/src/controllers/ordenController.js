@@ -171,7 +171,6 @@ async function quitarDescuento(req, res, next) {
         await ordenService.removerDescuento(ordenId, descuentoId, req.empleado);
         res.status(httpCodes.OK.code).json({ message: 'Descuento eliminado.' });
     } catch (error) {
-        console.error('ERROR REAL EN QUITAR DESCUENTO:', error);
         next(error);
     }
 }

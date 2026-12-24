@@ -10,6 +10,8 @@
 // Las reglas no dependen de que la tarea sea puntual: abrir o mover una orden, reservar y desactivar una mesa miran
 // la hora de la reserva con los límites de leerVentanas, no si ya dice EXPIRADA.
 
+const logger = require('../config/logger');
+const { detalleError } = require('../utils/detalleError');
 const { Mesa, Reserva, sequelize } = require('../models');
 const configuracionService = require('./configuracionService');
 const reloj = require('../utils/reloj');
@@ -104,7 +106,7 @@ function programarVencimiento(cadaMs = CADA_MS) {
         try {
             await actualizarReservasYMesas();
         } catch (error) {
-            console.error('No se pudieron actualizar las reservas vencidas:', error.message);
+            logger.error({ error: detalleError(error) }, 'No se pudieron actualizar las reservas vencidas');
         } finally {
             enCurso = false;
         }

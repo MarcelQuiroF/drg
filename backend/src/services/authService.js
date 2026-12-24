@@ -75,9 +75,7 @@ async function login(ci, contrasenia, origen, alcance = null) {
             permisos: permisosDelEmpleado(empleado, alcance)
         };
     } catch (error) {
-        // Solo la traza: el objeto de un error de Sequelize trae la consulta, con la CI adentro
-        console.error('Error en el inicio de sesión:', error.stack);
-        throw new Error('Internal server error during login.');
+        throw new Error('Internal server error during login.', { cause: error });
     }
 }
 
