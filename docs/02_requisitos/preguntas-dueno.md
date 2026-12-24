@@ -496,6 +496,7 @@ Lo que sigue sin respuesta del dueño. Mientras tanto rige el valor de prueba de
 | Menú: zona de cada categoría | P-38 |
 | Arqueo: QR pagado de más, el dinero después de cerrar, contar a ciegas, cerrar con diferencia, corregir el monto inicial | P-55 a P-59 |
 | Cocina: si se marca "Entregado" cuando se trabaja con la comanda impresa | P-60 |
+| Aviso de "Listo": si les llega a todos los que toman pedidos, como hoy, o solo a quien tomó el pedido | P-33 |
 | Caja y cobro: si se escribe un motivo al anular un cobro | RN-25 |
 | Sesión: si además se cierra sola al terminar el turno | RF-74 |
 | Local: impresora, PC de la caja y quién prueba primero | P-10, P-13, P-20 |

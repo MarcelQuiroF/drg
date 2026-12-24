@@ -1,6 +1,6 @@
 # Matriz de brechas
 
-> **24/12/2026 · Versión 0.16.** Todas las filas se compararon con el código de `main` (commit `57f1af5`) y los cambios posteriores se revisaron hasta `92d96ae`. Lo que solo se ve con el local (impresora, PC de caja, servidor del negocio) no está probado.
+> **24/12/2026 · Versión 0.17.** Todas las filas se compararon con el código de `main` (commit `57f1af5`) y los cambios posteriores se revisaron hasta `de60acc`. Lo que solo se ve con el local (impresora, PC de caja, servidor del negocio) no está probado.
 
 ## Leyenda
 
@@ -38,9 +38,9 @@ De los 14 requisitos no funcionales, 7 están cumplidos y 7 a medias. RF-04, RF-
 | Qué | Requisito | Toca dinero, concurrencia o migraciones |
 |-----|-----------|------------------------------------------|
 | Copia de los respaldos fuera del servidor (⚠ destino por decidir, P-14) y prueba de restauración en el servidor real | RF-54, RNF-07 | No |
-| Aviso de "Listo" con la app minimizada, y probar el sonido en celulares reales | RF-65 | No |
+| Probar el sonido y la notificación en celulares reales | RF-65 | No |
 
-Además quedan el despliegue del negocio (RNF-01, RNF-02, datos base de #197) los de prioridad futura (RF-32, RF-39, RF-48, RF-53), lo que depende del dueño (RF-74 y el formato extranjero de RN-23) y los requisitos no funcionales a medias (#68 y probar la web en celular y tablet reales, RNF-03).
+Además quedan el despliegue del negocio (RNF-01, RNF-02, datos base de #197) los de prioridad futura (RF-32, RF-39, RF-48, RF-53) y los requisitos no funcionales a medias (#68 y probar la web en celular y tablet reales, RNF-03).
 
 Marcelo respondió por el dueño el 24/12/2026 (#382) la duración de la sesión (RF-74), los números extranjeros (RN-23), el valor de una Dragomoneda y otros puntos. Ya no falta nada en el código por ellos, pero ⚠ se confirman en la [segunda entrevista](preguntas-dueno.md#para-la-segunda-entrevista).
 
@@ -273,3 +273,4 @@ Los documentos del equipo se usan como fuente, pero tienen errores que no se deb
 | 0.14 | 24/12/2026 | RF-29 cumplido y RN-12 con la hora de bloqueo del dueño (#51); RF-50 cumplido (#47) |
 | 0.15 | 24/12/2026 | RF-06 y RN-12 cumplidos (#49); RF-47 cumplido con las mesas ocupadas y los atrasos (#361); RF-61 cumplido (#364) |
 | 0.16 | 24/12/2026 | Respuestas de Marcelo por el dueño (#382): RF-22, RF-74 y RN-23 cumplidos; RF-58 fuera de alcance; RF-72, RN-19 y RN-20 con el valor de la Dragomoneda y el tope de 5 |
+| 0.17 | 24/12/2026 | "Lo que falta": de RF-65 queda probarlo en celulares reales (#386), y RF-74 y RN-23 salen de lo pendiente del dueño, porque sus filas ya estaban cumplidas (#389) |

@@ -1,6 +1,6 @@
 # Requisitos de DRG – Mesa Dragón
 
-> **Versión 0.19 · 24/12/2026 · Estado: validado en gran parte con el dueño en la entrevista previa a la presentación del MVP; lo que sigue sin respuesta está marcado con ⚠.**
+> **Versión 0.20 · 24/12/2026 · Estado: validado en gran parte con el dueño en la entrevista previa a la presentación del MVP; lo que sigue sin respuesta está marcado con ⚠.**
 > Reconstruidos a partir de los documentos del equipo original (ver [Fuentes en el contexto del negocio](../01_negocio/contexto.md#fuentes)). Se reescribieron para que cada requisito sea **uno solo, verificable y con su fuente**. Donde los documentos se contradicen o falta un dato, el requisito remite a una pregunta (`P-xx`) de [`preguntas-dueno.md`](preguntas-dueno.md).
 > El estado de cada requisito en el sistema actual está en [`matriz-brechas.md`](matriz-brechas.md).
 
@@ -253,3 +253,4 @@
 | 0.17 | 24/12/2026 | RN-12: el sistema aplica la hora de bloqueo que respondió el dueño (P-05) y se aclara el borde de las 2 horas (#51) |
 | 0.18 | 24/12/2026 | RF-06: qué muestra el aviso y qué se elige (#49). RF-47: definición provisional de mesas ocupadas (#361). Las dos con un ⚠ para el dueño. RF-61: el cajero suma y resta con el tope por número (#364, ⚠ tope al restar) |
 | 0.19 | 24/12/2026 | Respuestas de Marcelo por el dueño, a confirmar en la segunda entrevista (#382): una Dragomoneda vale 20 Bs y el sistema calcula el descuento (RF-72, RN-20), tope de 5 por número (RF-61, RN-19), la entrada por persona no da ni canjea (RF-59, RF-72, RN-21), sin números extranjeros (RN-23), sesión de 8 h (RF-74), dinero en la caja solo al abrir (RF-23), una mesa reservada no se da a otra persona (RF-06) y los permisos desde el panel quedan fuera (RF-58, RF-22) |
+| 0.20 | 24/12/2026 | RF-65: el aviso de "Listo" también llega como notificación con la app minimizada o el celular bloqueado (#386, ⚠ falta probarlo en celulares reales y decidir a quién avisar) |
