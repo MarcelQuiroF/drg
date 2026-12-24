@@ -1,6 +1,6 @@
 # Requisitos de DRG – Mesa Dragón
 
-> **Versión 0.15 · 23/12/2026 · Estado: validado en gran parte con el dueño en la entrevista previa a la presentación del MVP; lo que sigue sin respuesta está marcado con ⚠.**
+> **Versión 0.16 · 24/12/2026 · Estado: validado en gran parte con el dueño en la entrevista previa a la presentación del MVP; lo que sigue sin respuesta está marcado con ⚠.**
 > Reconstruidos a partir de los documentos del equipo original (ver [Fuentes en el contexto del negocio](../01_negocio/contexto.md#fuentes)). Se reescribieron para que cada requisito sea **uno solo, verificable y con su fuente**. Donde los documentos se contradicen o falta un dato, el requisito remite a una pregunta (`P-xx`) de [`preguntas-dueno.md`](preguntas-dueno.md).
 > El estado de cada requisito en el sistema actual está en [`matriz-brechas.md`](matriz-brechas.md).
 
@@ -247,3 +247,4 @@
 | 0.13 | 23/12/2026 | Respuestas de Marcelo sobre asistencia y reportes (issue #336): llegada con un toque (RF-43); falta automática, permiso sin descuento y descuento configurable en porcentaje o monto (RF-44, RN-01); semana desde el lunes (RF-46); reservas contadas por el día reservado (RF-47); de momento, quien confirma puede confirmar su propia llegada (RF-43, RN-10) |
 | 0.14 | 23/12/2026 | RF-43 a RF-45, RN-01 y RN-10 se comparan con lo programado (#335) y se anotan sus valores de prueba (#343) |
 | 0.15 | 23/12/2026 | RF-23 (issue #65): cómo se calcula el arqueo y sus valores de prueba; nuevas P-54 a P-59 |
+| 0.16 | 24/12/2026 | RF-64 y RF-69: aviso al cerrar el día por comida sin entregar, que el administrador puede apagar (#346, ⚠ P-60). El cambio ya estaba en el texto y faltaba en este historial (#357) |

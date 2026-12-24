@@ -1,6 +1,6 @@
 # Matriz de brechas
 
-> **23/12/2026 · Versión 0.12.** Todas las filas se compararon con el código de `main` (commit `57f1af5`), no con evaluaciones anteriores; las de asistencia, reportes y PWA se actualizaron con `e902de3`. Lo que solo se ve con el local (impresora, PC de caja, servidor del negocio) no está probado.
+> **24/12/2026 · Versión 0.13.** Todas las filas se compararon con el código de `main` (commit `57f1af5`) y los cambios posteriores se revisaron hasta `08106f0`. Lo que solo se ve con el local (impresora, PC de caja, servidor del negocio) no está probado.
 
 ## Leyenda
 
@@ -17,7 +17,7 @@
 | Módulo | ✅ | ⚠ | 🟡 | ❌ | ➖ |
 |--------|:--:|:--:|:--:|:--:|:--:|
 | Mesas y espacio | 4 | — | 1 | — | — |
-| Órdenes | 7 | — | 1 | — | — |
+| Órdenes | 8 | — | — | — | — |
 | Comandas | 2 | — | — | — | — |
 | Pagos y caja | 8 | — | 1 | — | 1 |
 | Reservas y clientes | 5 | 1 | — | — | — |
@@ -26,10 +26,10 @@
 | Catálogo público y configuración | 4 | — | — | — | — |
 | Empleados y asistencia | 5 | — | — | — | — |
 | Reportes | 3 | 1 | — | 2 | — |
-| Seguridad y auditoría | 2 | — | 2 | 2 | — |
+| Seguridad y auditoría | 2 | — | 3 | 1 | — |
 | Dragomonedas | 4 | — | 1 | — | — |
-| PWA del personal | 1 | — | 2 | — | — |
-| **Total (71 requisitos funcionales)** | **54** | **2** | **8** | **6** | **1** |
+| PWA del personal | 2 | — | 1 | — | — |
+| **Total (71 requisitos funcionales)** | **56** | **2** | **7** | **5** | **1** |
 
 De los 14 requisitos no funcionales, 6 están cumplidos y 8 a medias. RF-04, RF-05, RF-16 (reemplazado por RF-64) y RF-19 se descartaron y no se cuentan. No existe RF-75.
 
@@ -210,7 +210,7 @@ Además quedan el despliegue del negocio (RNF-01, RNF-02, datos base de #197) lo
 |------|--------|
 | RF-04 Plano de mesas | La vista de mesas como tarjetas ya fue aceptada en un semestre anterior |
 | RF-05 Estado "sucia" | No se usa en el local |
-| RF-16 Pantalla de cocina | Cocina y cafetería solo usaban la comanda impresa. El 10/12/2026 se reemplazó por RF-64 a RF-66 (PWA del personal, ADR-012), que todavía no entran en los conteos de esta matriz |
+| RF-16 Pantalla de cocina | Cocina y cafetería solo usaban la comanda impresa. El 10/12/2026 se reemplazó por RF-64 a RF-66 (PWA del personal, ADR-012) |
 | RF-19 CI o nombre en el pago | El dueño no lo quiere (16/12/2026) |
 
 ## Reglas de negocio frente al sistema
@@ -247,14 +247,14 @@ Además quedan el despliegue del negocio (RNF-01, RNF-02, datos base de #197) lo
 
 Los documentos del equipo se usan como fuente, pero tienen errores que no se deben copiar a los documentos nuevos ni repetir en una presentación:
 
-1. **Arquitectura desactualizada.** `INGENIERÍA DE REQUERIMIENTOS` §6.3 describe una arquitectura en la nube (Supabase como BaaS, Supabase Auth con RLS). El sistema real es un backend propio en Express con JWT, y la entrega será local. `DRG` (2025) también dice que la base está en Supabase.
+1. **Arquitectura desactualizada.** `INGENIERÍA DE REQUERIMIENTOS` §6.3 describe una arquitectura en la nube (Supabase como BaaS, Supabase Auth con RLS). El sistema real es un backend propio en Express con JWT, desplegado en un servidor en la nube con la PC del local como caja (ADR-010, ADR-016). `DRG` (2025) también dice que la base está en Supabase.
 2. **Pantallas de cocina frente a impresión.** El mismo documento habla de pantallas KDS "eliminando el uso de papel", mientras que los casos de uso y el local trabajan con **comandas impresas**.
 3. **"Validar stock".** IR §5.1 dice que el sistema valida stock, pero no hay inventario: solo el estado "agotado".
-4. **Roles inconsistentes.** Según el documento aparecen "Rol de Atención", "Mozo", "Barista", "Chef" o "Cocina"; el sistema tiene ADMIN, CAJERO y MESERO.
+4. **Roles inconsistentes.** Según el documento aparecen "Rol de Atención", "Mozo", "Barista", "Chef" o "Cocina"; el sistema tiene ADMIN, CAJERO, MESERO, COCINA y CAFETERIA.
 5. **Casos de uso con errores de redacción.** En CU 2.5 ("Gestionar espacio") el propósito está copiado del caso 2.4. CU 1.1 repite el paso 15. CU 1.8 valida la contraseña *después* de guardar la llegada.
-6. **Tolerancias que no coinciden.** Los documentos dicen 30 min para reservas; el sistema y el documento técnico de servicios usan 20 min.
+6. **Tolerancias que no coinciden.** Los documentos dicen 30 min para reservas; el documento técnico de servicios usa 20 min. El sistema usa 30 min, configurables (RN-02).
 7. **Descripción de servicios.** El documento técnico de los servicios del backend presenta el descuento aleatorio de `asistenciaService` como una funcionalidad ("descuento estocástico"). Es un error: el descuento tiene que salir de la tabla RN-01.
-8. **Códigos HTTP.** `DRG` (2025) dice que el token vencido responde 401; el sistema responde 403 (T1).
+8. **Códigos HTTP.** `DRG` (2025) dice que el token vencido responde 401. El sistema respondía 403 y desde #26 responde 401.
 9. **Detalles menores en `Entrevista DRG.pdf`:** la sección de reportes se titula otra vez "Interacción con Clientes", y la lista del cliente empieza en el número 3.
 
 ## Historial
@@ -272,3 +272,4 @@ Los documentos del equipo se usan como fuente, pero tienen errores que no se deb
 | 0.10 | 23/12/2026 | RF-43, RF-44 y RN-01 cumplidos (#335) y sonido del aviso de "Listo" (#338) (#343) |
 | 0.11 | 23/12/2026 | RF-47: las reservas ya se cuentan por el día reservado (#341) (#348) |
 | 0.12 | 23/12/2026 | RF-23 cumplido: arqueo de caja (#65) |
+| 0.13 | 24/12/2026 | Cierre de la tanda: conteos recalculados desde el detalle (RF-13, RF-64 y RF-54 ya estaban al día en sus filas), nota de RF-16 y correcciones sobre los documentos del Drive (#357) |
