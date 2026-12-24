@@ -79,3 +79,63 @@ describe.each(['productos', 'juegos'])('Importación de %s (#57)', (tipo) => {
         expect(await (producto ? Producto : Juego).count({ where: { nombre } })).toBe(1);
     });
 });
+
+describe.each(['productos', 'juegos'])('Errores de importación de %s (#391)', (tipo) => {
+    const producto = tipo === 'productos';
+    const modelo = producto ? Producto : Juego;
+    let base;
+
+    beforeAll(async () => {
+        const categoria = await Categoria.create({ nombre: 'Errores ' + tipo, tipo: producto ? 'PRODUCTO' : 'JUEGO' });
+        base = {
+            categoria_id: categoria.id,
+            ...(producto
+                ? { zona: 'COCINA', precio: 12 }
+                : {
+                      tamano: (await tamanoConPrecio(15)).nombre,
+                      jugadores_min: 2,
+                      jugadores_max: 4,
+                      tiempo_partida: 30
+                  })
+        };
+    });
+
+    async function importar(cambios = {}) {
+        const filas = [
+            { ...base, nombre: 'Primera fila' },
+            { ...base, nombre: 'Segunda fila', ...cambios }
+        ];
+        const libro = xlsx.utils.book_new();
+        xlsx.utils.book_append_sheet(libro, xlsx.utils.json_to_sheet(filas), 'Hoja');
+        const archivo = xlsx.write(libro, { type: 'buffer', bookType: 'xlsx' });
+        return admin.post('/importacion/' + tipo).attach('archivoExcel', archivo, 'datos.xlsx');
+    }
+
+    test.each(['categoria_id', 'imagen'])(
+        'dato inválido en %s devuelve 400 con la fila y revierte todo',
+        async (campo) => {
+            const res = await importar({ [campo]: campo === 'imagen' ? 'x'.repeat(256) : 'abc' });
+            expect(await modelo.count({ where: { nombre: ['Primera fila', 'Segunda fila'] } })).toBe(0);
+            expect(res.status).toBe(400);
+            expect(res.body.message).toMatch(/fila 3/i);
+        }
+    );
+
+    test('un fallo inesperado en la segunda inserción revierte todo y oculta el detalle', async () => {
+        const crear = modelo.create.bind(modelo);
+        const espia = jest
+            .spyOn(modelo, 'create')
+            .mockImplementationOnce(crear)
+            .mockRejectedValueOnce(new Error('detalle privado'));
+        try {
+            const res = await importar();
+            expect(espia).toHaveBeenCalledTimes(2);
+            expect(await modelo.count({ where: { nombre: ['Primera fila', 'Segunda fila'] } })).toBe(0);
+            expect(res.status).toBe(500);
+            expect(res.body.message).toBe('Error interno del servidor.');
+            expect(JSON.stringify(res.body)).not.toContain('detalle privado');
+        } finally {
+            espia.mockRestore();
+        }
+    });
+});
