@@ -1,7 +1,7 @@
 // Lógica de la pantalla del mesero sin DOM (RF-65): lo que está por entregar, agrupar mesas, avisos de "Listo", líneas
 // de la orden, filtros del catálogo y validación del descuento. El dinero lo calcula siempre el servidor; aquí solo se
 // muestra.
-import { minutosEspera } from './logica.js';
+import { minutosEspera, moverLineas, nombreMesa, textoMinutos, textoResultado } from './logica.js';
 
 export const ESTADO_MESA = { 0: 'libre', 1: 'ocupada', 3: 'reservada' };
 export const TEXTO_MESA = { libre: 'Libre', ocupada: 'Ocupada', reservada: 'Reservada' };
@@ -61,8 +61,6 @@ export function agruparMesas(pisos, mesas, comandas) {
     return grupos.filter(({ mesas: lista }) => lista.length);
 }
 
-export const nombreMesa = (mesa) => mesa?.nombre || (mesa?.numero != null ? `Mesa ${mesa.numero}` : 'Sin mesa');
-
 /**
  * Todo lo que ya se puede llevar, una tarjeta por orden (#405): una mesa que pagó y volvió a abrir tiene dos.
  * Lo más viejo va arriba. El servidor guarda cuándo se pidió cada línea, no cuándo quedó lista: se ordena por el pedido.
@@ -92,85 +90,33 @@ export function porEntregar(comandas, mesas = [], pisos = []) {
 export function textoEspera(desde, ahora = Date.now()) {
     const minutos = minutosEspera(desde, ahora);
     if (!minutos) return 'recién pedido';
-    if (minutos < 60) return `pedido hace ${minutos} min`;
-    return `pedido hace ${Math.floor(minutos / 60)} h ${String(minutos % 60).padStart(2, '0')} min`;
+    return `pedido hace ${textoMinutos(minutos)}`;
 }
 
 // ---- Entregar varias líneas (#405) --------------------------------------------------------
 
-// Con estos errores no tiene sentido seguir con las demás líneas: todas fallarían igual.
-const cortaLaEntrega = ({ sinConexion, estado, codigo }) =>
-    Boolean(sinConexion) || estado === 401 || codigo === 'DIA_CERRADO';
-
 /**
- * Marca varias líneas, una petición por línea: el servidor confirma cada una por separado, así que si una falla las
- * demás quedan entregadas. Van en fila y no a la vez porque el servidor bloquea la orden en cada una: a la vez solo
- * esperarían turno ocupando conexiones, y al cortarse la señal no se sabría de ninguna.
- *
- * Cada petición lleva la cantidad que se veía en pantalla. Si otra persona se adelantó, el servidor no mueve nada y
- * responde 409 COMANDA_CAMBIO con los contadores de ahora: si esas unidades ya figuran entregadas, no es un error.
+ * Entrega varias líneas, o lo deshace, con `moverLineas`: una petición por línea y en fila. Si otra persona se adelantó
+ * y esas unidades ya figuran entregadas, no es un error.
  *
  * @param {{ id: number, nombre: string, cantidad: number, entregado: number }[]} lineas
- * @param {(linea: object) => Promise<{ comanda: object }>} entregarUna
- * @param {{ deshacer?: boolean, seguir?: () => boolean }} opciones  seguir: false si se cerró la sesión a mitad
- * @returns {Promise<{ hechas: object[], yaEntregadas: object[], fallidas: object[], sinConfirmar: object[],
- *     contadores: Map<number, object>, corte: Error|null }>}
  */
-export async function entregarLineas(lineas, entregarUna, { deshacer = false, seguir = () => true } = {}) {
-    const resultado = {
-        hechas: [],
-        yaEntregadas: [],
-        fallidas: [],
-        sinConfirmar: [],
-        contadores: new Map(),
-        corte: null
-    };
-    for (const [indice, linea] of lineas.entries()) {
-        if (!seguir()) break;
-        try {
-            const { comanda } = await entregarUna(linea);
-            resultado.contadores.set(linea.id, comanda);
-            resultado.hechas.push(linea);
-        } catch (error) {
-            if (cortaLaEntrega(error)) {
-                resultado.corte = error;
-                resultado.sinConfirmar.push(...lineas.slice(indice));
-                break;
-            }
-            // Un 5xx puede llegar después de guardar (por ejemplo, si el proxy cortó la espera): no se afirma que falló
-            if (error.estado >= 500) {
-                resultado.sinConfirmar.push(linea);
-                continue;
-            }
-            if (error.comanda) resultado.contadores.set(linea.id, error.comanda);
-            const seAdelantaron = !deshacer && error.comanda?.entregado >= linea.entregado + linea.cantidad;
-            if (seAdelantaron) resultado.yaEntregadas.push(linea);
-            else resultado.fallidas.push({ ...linea, motivo: motivoDeFallo(error) });
-        }
-    }
-    return resultado;
+export function entregarLineas(lineas, entregarUna, { deshacer = false, seguir } = {}) {
+    return moverLineas(lineas, entregarUna, {
+        seguir,
+        seAdelantaron: ({ entregado, cantidad }, ahora) => !deshacer && ahora.entregado >= entregado + cantidad
+    });
 }
 
-function motivoDeFallo({ estado, codigo }) {
-    if (codigo === 'COMANDA_CAMBIO') return 'cambió mientras tanto';
-    if (estado === 404) return 'ya no está en la orden';
-    return 'el sistema no pudo guardarlo';
-}
+const TEXTOS_ENTREGA = {
+    fallo: 'No se entregó',
+    adelantadas: 'Otra persona ya entregó',
+    resto: 'Lo demás quedó entregado.'
+};
+const TEXTOS_DESHACER = { ...TEXTOS_ENTREGA, fallo: 'No se pudo deshacer', resto: 'Lo demás quedó como antes.' };
 
-const nombres = (lineas) => lineas.map(({ nombre }) => nombre).join(', ');
-
-// Qué decir cuando algo no salió como se pidió. '' si salió todo: alcanza con ver que la tarjeta se va.
-export function textoEntrega(titulo, { hechas, yaEntregadas, fallidas, sinConfirmar }, deshacer = false) {
-    const partes = [];
-    if (fallidas.length) {
-        const detalle = fallidas.map(({ nombre, motivo }) => `${nombre} (${motivo})`).join(', ');
-        partes.push(`${deshacer ? 'No se pudo deshacer' : 'No se entregó'}: ${detalle}.`);
-    }
-    if (sinConfirmar.length) partes.push(`Sin confirmar: ${nombres(sinConfirmar)}. Revisa la lista antes de repetir.`);
-    if (yaEntregadas.length) partes.push(`Otra persona ya entregó: ${nombres(yaEntregadas)}.`);
-    if (partes.length && hechas.length) partes.push(`Lo demás quedó ${deshacer ? 'como antes' : 'entregado'}.`);
-    return partes.length ? `${titulo}. ${partes.join(' ')}` : '';
-}
+export const textoEntrega = (titulo, resultado, deshacer = false) =>
+    textoResultado(titulo, resultado, deshacer ? TEXTOS_DESHACER : TEXTOS_ENTREGA);
 
 export const listosPorComanda = (comandas) => new Map(comandas.map(({ id, listo }) => [id, listo]));
 
