@@ -1,6 +1,6 @@
 # ADR-019: Avisos de "Listo" con la app minimizada (Web Push)
 
-- **Estado:** Propuesto
+- **Estado:** Aceptado
 - **Fecha:** 2026-12-24
 - **Issue:** #386
 - **Completa:** la decisión 10 del [ADR-012](012-pwa-del-personal.md), que dejó Web Push como mejora si el dueño la pedía
@@ -28,7 +28,7 @@
 ## Decisión
 
 1. **Web Push con la librería `web-push`.** El cifrado (RFC 8291) y la firma (RFC 8292) no se escriben a mano: un error ahí no se nota, porque el aviso simplemente no llega.
-2. **A quién se avisa:** a los mismos que hoy ven el aviso con la app abierta, o sea todos los que tienen la pantalla de mesas (`ordenes.ver`, `ordenes.tomar`, `comandas.ver` y `comandas.entregar`), de cualquier mesa. ⚠ Si conviene avisar solo a quien tomó el pedido, pendiente de definir con el dueño.
+2. **A quién se avisa:** a los mismos que hoy ven el aviso con la app abierta, o sea todos los que tienen la pantalla de mesas (`ordenes.ver`, `ordenes.tomar`, `comandas.ver` y `comandas.entregar`), de cualquier mesa. Marcelo confirmó el 24/12/2026 que se avisa a todos.
 3. **Cuándo:** al pasar unidades a Listo desde cocina o cafetería. Deshacer una entrega también las devuelve a Listo, pero no envía nada: el que lo hizo ya sabe que están ahí.
 4. **Qué dice:** la mesa, el plato y cuántas unidades hay listas. Se ve en una pantalla bloqueada: no lleva clientes, comentarios ni precios. Un aviso nuevo de la misma línea reemplaza al anterior.
 5. **El envío va después de confirmar la transacción y sin esperarlo.** Si Google o Apple tardan o fallan, cocina no se entera: el cambio ya está guardado y respondido. No hay reintentos ni cola: la app abierta sigue preguntando cada 6 segundos, y un aviso tarde confunde. Por lo mismo, un aviso que no se pudo entregar en 10 minutos se descarta.

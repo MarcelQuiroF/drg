@@ -1,7 +1,7 @@
 # Modelo de datos de DRG – Mesa Dragón
 
-> **24/12/2026 · Versión 0.25** · Issues #11, #22, #28, #30, #32, #34, #39, #40, #46, #51, #65, #230, #231, #248, #249, #250, #274, #275, #282, #288, #298, #302, #322, #331, #335, #346 y #382.
-> Describe la base **tal como la dejan las migraciones de `main`** (73 migraciones, de noviembre de 2025 a diciembre de 2026). No sale de los modelos de Sequelize porque en varios puntos no coinciden con la base real (ver la sección 5).
+> **24/12/2026 · Versión 0.26** · Issues #11, #22, #28, #30, #32, #34, #39, #40, #46, #51, #65, #230, #231, #248, #249, #250, #274, #275, #282, #288, #298, #302, #322, #331, #335, #346, #382, #158 y #386.
+> Describe la base **tal como la dejan las migraciones de `main`** (75 migraciones, de noviembre de 2025 a diciembre de 2026). No sale de los modelos de Sequelize porque en varios puntos no coinciden con la base real (ver la sección 5).
 
 ## Cómo se obtuvo
 
@@ -626,3 +626,4 @@ Siguen sin lista de valores en la base `asistencia.estado`, `contenedor_transacc
 | 0.23 | 24/12/2026 | #46: `orden.abierta_por`, quién abrió la orden (migración `20261224110000-agregar-abierta-por-a-orden`) |
 | 0.24 | 24/12/2026 | #51: `ventana_llegada` pasa de 30 a 60 min (migración `20261224120000-apartar-mesa-una-hora-antes`, solo datos) |
 | 0.25 | 24/12/2026 | #382: clave `puntos_valor_bs` y `puntos_max_por_numero` pasa de 100 a 5 (migración `20261224130000-fijar-valor-de-dragomoneda`, solo datos) |
+| 0.26 | 24/12/2026 | #158: se borra `juego.precio` (migración `20261224150000-quitar-precio-de-juego`). #386 (ADR-019): tabla `suscripcion_aviso` (migración `20261224160000-crear-suscripcion-aviso`). El cuerpo ya lo describía |

@@ -1,6 +1,6 @@
 # ADR-018: Valor de una Dragomoneda y descuento calculado por el servidor
 
-- **Estado:** Propuesto
+- **Estado:** Aceptado
 - **Fecha:** 2026-12-24
 - **Issue:** #382
 - **Relacionado:** completa el [ADR-015](015-canje-y-descuento-por-item.md) (D10 y D12) · [ADR-011](011-historial-de-puntos.md) · [ADR-014](014-configuracion-y-entrada-por-persona.md) · RF-59, RF-61, RF-72, RN-19 a RN-21 · P-24, P-43 a P-45
