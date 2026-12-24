@@ -18,7 +18,7 @@ async function bloquearMesa(mesaId, t) {
 
 // Para cambiar o cancelar una reserva (#157): bloquea su mesa y, si se muda, también la de destino, y después la
 // reserva. Las mesas van de menor a mayor id (dos reservas que se cruzan de mesa a la vez no se traban) y antes que
-// la reserva, el mismo orden que usa abrir una orden (registrarLlegadaAutomatica). Para saber qué mesa bloquear
+// la reserva, el mismo orden que usa abrir una orden (registrarLlegadaConfirmada). Para saber qué mesa bloquear
 // hay que leer la reserva antes; si mientras se esperaba el bloqueo otra persona la mudó, las mesas bloqueadas ya
 // no son las suyas: 409 y se reintenta.
 // Devuelve null si la reserva no existe. `mesas` incluye las borradas (deletedAt): una reserva vieja se puede

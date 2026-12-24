@@ -1,6 +1,6 @@
 # Matriz de brechas
 
-> **24/12/2026 · Versión 0.14.** Todas las filas se compararon con el código de `main` (commit `57f1af5`) y los cambios posteriores se revisaron hasta `bfa9374`. Lo que solo se ve con el local (impresora, PC de caja, servidor del negocio) no está probado.
+> **24/12/2026 · Versión 0.15.** Todas las filas se compararon con el código de `main` (commit `57f1af5`) y los cambios posteriores se revisaron hasta `92d96ae`. Lo que solo se ve con el local (impresora, PC de caja, servidor del negocio) no está probado.
 
 ## Leyenda
 
@@ -16,7 +16,7 @@
 
 | Módulo | ✅ | ⚠ | 🟡 | ❌ | ➖ |
 |--------|:--:|:--:|:--:|:--:|:--:|
-| Mesas y espacio | 4 | — | 1 | — | — |
+| Mesas y espacio | 5 | — | — | — | — |
 | Órdenes | 8 | — | — | — | — |
 | Comandas | 2 | — | — | — | — |
 | Pagos y caja | 8 | — | 1 | — | 1 |
@@ -25,11 +25,11 @@
 | Juegos | 4 | — | — | 1 | — |
 | Catálogo público y configuración | 4 | — | — | — | — |
 | Empleados y asistencia | 5 | — | — | — | — |
-| Reportes | 4 | 1 | — | 1 | — |
+| Reportes | 5 | — | — | 1 | — |
 | Seguridad y auditoría | 2 | — | 3 | 1 | — |
-| Dragomonedas | 4 | — | 1 | — | — |
+| Dragomonedas | 5 | — | — | — | — |
 | PWA del personal | 2 | — | 1 | — | — |
-| **Total (71 requisitos funcionales)** | **58** | **1** | **7** | **4** | **1** |
+| **Total (71 requisitos funcionales)** | **61** | **0** | **5** | **4** | **1** |
 
 De los 14 requisitos no funcionales, 6 están cumplidos y 8 a medias. RF-04, RF-05, RF-16 (reemplazado por RF-64) y RF-19 se descartaron y no se cuentan. No existe RF-75.
 
@@ -39,9 +39,6 @@ De los 14 requisitos no funcionales, 6 están cumplidos y 8 a medias. RF-04, RF-
 |-----|-----------|------------------------------------------|
 | Copia de los respaldos fuera del servidor (⚠ destino por decidir, P-14) y prueba de restauración en el servidor real | RF-54, RNF-07 | No |
 | Permisos editables desde el panel (#87) | RF-58, RF-22 | Migración y seguridad |
-| El cajero también resta Dragomonedas | RF-61 | Saldo de puntos, con concurrencia |
-| Aviso al abrir una orden en una mesa con reserva, para confirmar que es ese cliente (#49) | RF-06, RN-12 | Concurrencia |
-| Panel: mesas ocupadas y atrasos | RF-47 | No |
 | Aviso de "Listo" con la app minimizada, y probar el sonido en celulares reales | RF-65 | No |
 
 Además quedan el despliegue del negocio (RNF-01, RNF-02, datos base de #197) los de prioridad futura (RF-32, RF-39, RF-48, RF-53), lo que depende del dueño (RF-74 y el formato extranjero de RN-23) y los requisitos no funcionales a medias (#68, #73, #74).
@@ -55,7 +52,7 @@ Además quedan el despliegue del negocio (RNF-01, RNF-02, datos base de #197) lo
 | RF-01 | ✅ | Mapa de mesas como tarjetas, por piso o general, con número, capacidad y estado | — |
 | RF-02 | ✅ | Capacidad mínima y máxima, validadas en el modelo | — |
 | RF-03 | ✅ | El administrador crea, edita y desactiva mesas y pisos. El número no se repite en un piso, y no se desactiva una mesa con orden o reservas pendientes (#48, #274) | — |
-| RF-06 | 🟡 | La tarjeta de la mesa muestra un reloj con las próximas reservas, pero al abrir la orden no se avisa: la reserva cercana se marca sola como `LLEGO` | #49 |
+| RF-06 | ✅ | Al abrir la orden, la caja y la PWA muestran quién reservó, a qué hora y cuántos son, y la reserva pasa a `LLEGO` solo si se confirma (#49). Sin internet la caja no avisa. ⚠ Falta definir si se le puede dar la mesa a otra persona | — |
 | RF-55 | ✅ | La orden se mueve a una mesa libre y sin reserva próxima, con ítems, descuentos y pagos (#38) | — |
 
 ### Órdenes
@@ -149,7 +146,7 @@ Además quedan el despliegue del negocio (RNF-01, RNF-02, datos base de #197) lo
 | Req. | Estado | Situación actual | Pendiente |
 |------|:------:|------------------|-----------|
 | RF-46 | ✅ | Hoy, ayer, esta semana (desde el lunes), semana anterior, este mes, 7 y 30 días, todo y rango libre (#332) | — |
-| RF-47 | ⚠ | Ingresos por método, órdenes, más vendidos, entradas y reservas sin las canceladas (#332), contadas por el día reservado (#341). **Pendiente:** faltan mesas ocupadas y atrasos en el panel | Sin issue |
+| RF-47 | ✅ | Ingresos por método, órdenes, más vendidos, entradas y reservas sin las canceladas (#332), contadas por el día reservado (#341); mesas ocupadas ahora y atrasos por empleado con su descuento (#361). ⚠ "Ocupada" = con orden abierta (valor de prueba) | — |
 | RF-48 | ❌ | Sin costo no hay ganancia | #54 (futuro) |
 | RF-49 | ✅ | Todos los descuentos con fecha, orden, monto, motivo, autor, reserva, ítem y canje (#39, #250) | — |
 | RF-50 | ✅ | Sección *Operaciones* del panel: por empleado y fechas, las órdenes que abrió y los cobros que registró, con efectivo, QR y total (#47) | — |
@@ -227,7 +224,7 @@ Además quedan el despliegue del negocio (RNF-01, RNF-02, datos base de #197) lo
 | RN-09 | ✅ | Empleados, productos, juegos y mesas se desactivan o se borran de forma lógica |
 | RN-10 | ✅ | Confirma quien tenga el permiso, por rol o por empleado (ADR-017). ⚠ De momento puede confirmar su propia llegada (valor de prueba) |
 | RN-11 | ✅ | El reporte acumula por mes (valor de prueba) |
-| RN-12 | 🟡 | Las reservas se separan 2 h y la mesa pasa a "reservada" 1 h antes (#51), pero se puede abrir una orden en ella sin que el sistema pregunte si es el cliente de la reserva (#49) |
+| RN-12 | ✅ | Las reservas se separan 2 h, la mesa pasa a "reservada" 1 h antes (#51) y desde entonces solo se abre para el cliente de la reserva (#49) |
 | RN-13 | ✅ | Solo se publican juegos activos. El listado interno y el detalle requieren sesión y `catalogo.ver` (#58) |
 | RN-14 | ✅ | No se registra un QR mayor al total |
 | RN-15 | ✅ | Mover exige mesa libre y sin reserva próxima |
@@ -273,3 +270,4 @@ Los documentos del equipo se usan como fuente, pero tienen errores que no se deb
 | 0.12 | 23/12/2026 | RF-23 cumplido: arqueo de caja (#65) |
 | 0.13 | 24/12/2026 | Cierre de la tanda: conteos recalculados desde el detalle (RF-13, RF-64 y RF-54 ya estaban al día en sus filas), nota de RF-16 y correcciones sobre los documentos del Drive (#357) |
 | 0.14 | 24/12/2026 | RF-29 cumplido y RN-12 con la hora de bloqueo del dueño (#51); RF-50 cumplido (#47) |
+| 0.15 | 24/12/2026 | RF-06 y RN-12 cumplidos (#49); RF-47 cumplido con las mesas ocupadas y los atrasos (#361); RF-61 cumplido (#364) |

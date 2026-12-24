@@ -33,9 +33,9 @@ beforeAll(async () => {
 afterEach(comprobarSaldos);
 
 // Una orden abierta con un Cappuccino (18 Bs) y, si se pide, un préstamo de 15 Bs
-async function ordenNueva({ conJuego = false, mesa = null } = {}) {
+async function ordenNueva({ conJuego = false, mesa = null, reserva_id } = {}) {
     mesa ??= await mesaLibre();
-    const orden = (await mesero.post('/ordenes').send({ mesa_id: mesa.id })).body.orden;
+    const orden = (await mesero.post('/ordenes').send({ mesa_id: mesa.id, reserva_id })).body.orden;
     const cappuccino = await producto('Cappuccino');
     const p = await mesero
         .post('/ordenes-productos')
@@ -89,7 +89,7 @@ describe('Control de descuentos (#252)', () => {
         const hora = new Date(Date.now() + 15 * 60000).toISOString();
         const reserva = await mesero.post('/reservas').send({ mesa_id: mesa.id, cliente_id: titular.id, hora });
         expect(reserva.status).toBe(201);
-        const orden = await ordenNueva({ conJuego: true, mesa });
+        const orden = await ordenNueva({ conJuego: true, mesa, reserva_id: reserva.body.id });
         const item = { tipo: 'juego', id: orden.juego };
         const canje = await canjear(cajero, orden.id, { telefono, puntos: 30, monto: 5, item });
         expect(canje.status).toBe(201);

@@ -1,6 +1,6 @@
 # Requisitos de DRG – Mesa Dragón
 
-> **Versión 0.17 · 24/12/2026 · Estado: validado en gran parte con el dueño en la entrevista previa a la presentación del MVP; lo que sigue sin respuesta está marcado con ⚠.**
+> **Versión 0.18 · 24/12/2026 · Estado: validado en gran parte con el dueño en la entrevista previa a la presentación del MVP; lo que sigue sin respuesta está marcado con ⚠.**
 > Reconstruidos a partir de los documentos del equipo original (ver [Fuentes en el contexto del negocio](../01_negocio/contexto.md#fuentes)). Se reescribieron para que cada requisito sea **uno solo, verificable y con su fuente**. Donde los documentos se contradicen o falta un dato, el requisito remite a una pregunta (`P-xx`) de [`preguntas-dueno.md`](preguntas-dueno.md).
 > El estado de cada requisito en el sistema actual está en [`matriz-brechas.md`](matriz-brechas.md).
 
@@ -31,7 +31,7 @@
 | RF-03 | El administrador crea, edita y desactiva mesas y pisos. Una mesa no puede tener un número repetido en su piso | CU 2.5 | I | pendiente |
 | ~~RF-04~~ | ~~El administrador ubica cada mesa en el plano de su piso~~. **Descartado:** la vista de mesas como tarjetas ya fue aceptada en un semestre anterior; no hace falta un plano | CU 2.5, M1 | — | descartado |
 | ~~RF-05~~ | ~~La mesa puede marcarse como "sucia"~~. **Descartado:** no se usa en el local | IR §3, M1 | — | descartado |
-| RF-06 | Al abrir una orden en una mesa con una reserva activa, el sistema avisa al personal antes de continuar | CU 1.4, E1 | D | pendiente (la reserva no es imprescindible para arrancar, P-01) |
+| RF-06 | Al abrir una orden en una mesa con una reserva activa, el sistema avisa al personal antes de continuar: muestra el nombre, la hora y las personas, y se elige "es el cliente de la reserva" o cancelar. La reserva solo queda como llegada si se confirma | CU 1.4, E1 | D | pendiente (la reserva no es imprescindible para arrancar, P-01). ⚠ Pendiente de definir con el dueño: si el personal puede darle esa mesa a otra persona; mientras tanto, primero se cancela o se mueve la reserva |
 | RF-55 | El personal **mueve una orden abierta a otra mesa libre**, con todos sus ítems y pagos parciales; la mesa de origen queda libre. Caso típico: un grupo chico ocupa una mesa grande, el local se llena y llega un grupo grande | M1 | I | Marcelo 25/11 |
 
 ### 1.2 Órdenes
@@ -122,7 +122,7 @@
 | Código | Requisito | Fuente | Prioridad | Validado |
 |--------|-----------|--------|:---------:|----------|
 | RF-46 | El administrador consulta reportes por día, semana, mes o un rango, con atajos (hoy, ayer, esta semana, semana anterior, este mes). La semana empieza el **lunes** | E2, CU 2.4 | I | pendiente · semana: Marcelo 23/12 |
-| RF-47 | El reporte muestra: ingresos por método de pago, número de órdenes, productos y juegos más vendidos, mesas ocupadas, reservas, y atrasos con su descuento. Las reservas **canceladas** no cuentan en las cifras del resumen, y cada reserva cuenta en el **día reservado**, no en el que se registró | E2, CU 2.4 | I | Dueño (entrevista) (canceladas) · día reservado: Marcelo 23/12 |
+| RF-47 | El reporte muestra: ingresos por método de pago, número de órdenes, productos y juegos más vendidos, mesas ocupadas, reservas, y atrasos con su descuento. Las reservas **canceladas** no cuentan en las cifras del resumen, y cada reserva cuenta en el **día reservado**, no en el que se registró. Mesas ocupadas = mesas con una orden abierta **ahora**, sin importar las fechas elegidas | E2, CU 2.4 | I | Dueño (entrevista) (canceladas) · día reservado: Marcelo 23/12 · mesas ocupadas: `prueba` (#361), ⚠ pendiente de definir con el dueño |
 | RF-48 | El reporte muestra la **ganancia** (ingresos − costo de lo vendido) (depende de RF-32) | E2 | F | el dueño no quiere registrar costos por ahora (RF-32) |
 | RF-49 | El administrador tiene una sección con **todos los descuentos** aplicados a órdenes: fecha, orden, monto, motivo y quién lo aplicó. Al ampliar un descuento se ve la **orden**, la **hora**, si pertenecía a una **reserva** y, si hubo canje, **a quién se le descontaron Dragomonedas** (RF-72), con el **ítem** al que se aplicó (o "toda la cuenta") y el número con las monedas canjeadas. En las órdenes anteriores a este cambio, la reserva se muestra como "sin dato". Es el control de los descuentos, ya que no tienen tope ni autorización (RN-06) | E2, M1 | I | Marcelo 25/11 · detalle y canje: Dueño (entrevista) · ítem y reserva: Marcelo 16/12 (ADR-015) |
 | RF-50 | El administrador ve las operaciones de cada empleado: órdenes, montos y método de pago (depende de RF-13) | E2 (admin 10) | D | pendiente |
@@ -249,3 +249,4 @@
 | 0.15 | 23/12/2026 | RF-23 (issue #65): cómo se calcula el arqueo y sus valores de prueba; nuevas P-54 a P-59 |
 | 0.16 | 24/12/2026 | RF-64 y RF-69: aviso al cerrar el día por comida sin entregar, que el administrador puede apagar (#346, ⚠ P-60). El cambio ya estaba en el texto y faltaba en este historial (#357) |
 | 0.17 | 24/12/2026 | RN-12: el sistema aplica la hora de bloqueo que respondió el dueño (P-05) y se aclara el borde de las 2 horas (#51) |
+| 0.18 | 24/12/2026 | RF-06: qué muestra el aviso y qué se elige (#49). RF-47: definición provisional de mesas ocupadas (#361). Las dos con un ⚠ para el dueño. RF-61: el cajero suma y resta con el tope por número (#364, ⚠ tope al restar) |

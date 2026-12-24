@@ -107,7 +107,7 @@ La caja sube la cola de lo que hizo sin internet (ADR-016, decisiones 7 a 11). R
 * **Orden por orden, todo o nada.** Las operaciones se agrupan por orden y cada orden se aplica en una transacción, en el orden de la cola, con los bloqueos de siempre (jornada → orden, o jornada → mesa si la orden es nueva). Si una operación no se puede aplicar, no se aplica ninguna de esa orden: la que falló queda en conflicto con su motivo y las demás con `ORDEN_EN_CONFLICTO`. Las otras órdenes del lote siguen. Las operaciones que lleguen después para una orden en conflicto también quedan en conflicto (`ORDEN_EN_CONFLICTO`) hasta que el administrador reintente o resuelva los conflictos de esa orden en la revisión; lo que llegue después de eso se aplica (si la aplicó en otra orden, en esa; si llega mientras se reintenta, espera a que termine). Un conflicto se guarda con el día bloqueado: si el día se cerró entre que se evaluó la orden y se guardó el conflicto, la orden se vuelve a evaluar y queda `DIA_CERRADO` (#298).
 * **La hora** de cada cosa (abrir, pedir, prestar, descontar, cobrar, `cobrada_en`) es `ocurrio_en`, acotada entre la apertura del día y la hora del servidor; si se corrige más de 5 minutos (margen técnico), aviso `HORA_CORREGIDA`.
 * **El precio** de cada línea es el de la foto (el que se le dijo al cliente). Si no coincide con el catálogo de ahora, aviso `PRECIO_DISTINTO`; si el producto o juego se agotó o desactivó, aviso `PRODUCTO_NO_DISPONIBLE` o `JUEGO_NO_DISPONIBLE`.
-* **La mesa.** Una orden abierta y cobrada entera sin internet se crea ya cobrada, sin ocupar la mesa ni pedir que esté libre (decisión 9). Si quedó abierta, ocupa su mesa; si la mesa se ocupó en el servidor durante el corte, conflicto `MESA_OCUPADA`. ⚠ La llegada de una reserva no se marca sola desde el modo sin internet.
+* **La mesa.** Una orden abierta y cobrada entera sin internet se crea ya cobrada, sin ocupar la mesa ni pedir que esté libre (decisión 9). Si quedó abierta, ocupa su mesa; si la mesa se ocupó en el servidor durante el corte, conflicto `MESA_OCUPADA`. ⚠ Sin internet la caja no sabe de reservas: no pregunta si es ese cliente (#49) ni marca su llegada.
 * Lo creado sin internet guarda su UUID como `clave` de su fila: la respuesta trae, en `ids`, el id que le tocó a cada UUID, y una operación de un lote siguiente lo encuentra por su UUID.
 
 **Respuesta (200 OK)**, aunque haya conflictos:
@@ -1078,14 +1078,25 @@ Control operativo de consumos en mesa, procesamiento de cuentas y aplicación de
 ```json
 {
   "mesa_id": 3,
-  "clave": "9a4e2c7b-1d3f-4b6a-8c5e-2f7d0a9b3c41"
+  "clave": "9a4e2c7b-1d3f-4b6a-8c5e-2f7d0a9b3c41",
+  "reserva_id": 12
 }
 
 ```
 
 * `clave` (opcional, #282): un UUID para que un reintento no falle ni abra otra orden. Ver [Claves de idempotencia](#claves-de-idempotencia-282) al final de este módulo.
-* La mesa tiene que estar libre o reservada (si tiene una reserva dentro de la ventana de llegada, la reserva pasa a `LLEGO`). Las notas se cargan después con `PUT /ordenes/:id`.
-* **La orden guarda esa reserva (#250):** si una reserva pasó a `LLEGO` al abrirla, la orden nace con su `reserva_id` (en la misma transacción; si algo falla, ni la reserva queda en `LLEGO` ni la orden existe). La reserva se lee con bloqueo, después de la mesa: si alguien la cancela en ese mismo instante, la orden no la guarda ni la vuelve a `LLEGO`. Una reserva queda en una sola orden vigente (índice único `orden_una_por_reserva`).
+* La mesa tiene que estar libre o reservada. Las notas se cargan después con `PUT /ordenes/:id`.
+* `reserva_id` (opcional, #49): la reserva que el personal **confirmó**. Es un **cambio que rompe la API**: antes, abrir la orden marcaba sola la llegada.
+* **Mesa reservada (RF-06, RN-12, #49):** si la mesa tiene una reserva `PENDIENTE` que ya la aparta (desde `ventana_llegada` antes de la hora hasta que vence por `minutos_tolerancia`), la orden no se abre sin confirmar. Responde **409** con los datos para preguntar y no cambia nada:
+  ```json
+  {
+    "message": "La mesa tiene una reserva a las 20:00 a nombre de Ana Pérez. Confirme que es ese cliente para abrir la orden.",
+    "codigo": "MESA_RESERVADA",
+    "reserva": { "id": 12, "hora": "2026-12-17T00:00:00.000Z", "cantidad_personas": 4, "cliente": "Ana Pérez" }
+  }
+  ```
+  La pantalla pregunta y, si es ese cliente, repite el pedido (con la misma `clave`) y `reserva_id`: la reserva pasa a `LLEGO` y la orden se abre. `cliente` y `cantidad_personas` pueden ser `null`; el teléfono y el CI no se envían. Se confirma **una** reserva: si `reserva_id` es otra, vuelve a preguntar por la que aparta la mesa. Para darle la mesa a otra persona hay que cancelar o mover la reserva antes (⚠ pendiente de definir con el dueño si hace falta otra salida).
+* **La orden guarda esa reserva (#250):** si una reserva pasó a `LLEGO` al abrirla, la orden nace con su `reserva_id` (en la misma transacción; si algo falla, ni la reserva queda en `LLEGO` ni la orden existe). La reserva se lee con bloqueo, después de la mesa: si alguien la cancela en ese mismo instante, vale la cancelación. Una reserva queda en una sola orden vigente (índice único `orden_una_por_reserva`).
 * **Quién la abre (#46, RF-13)** se guarda en `orden.abierta_por`, a partir de la sesión (lo que mande el navegador no cuenta), también desde la PWA. No cambia al mover la orden, al cobrarla ni con un reintento de otra persona.
 * Una mesa tiene como máximo **una orden abierta**: si llegan dos pedidos a la vez para la misma mesa, se abre una sola orden y el otro recibe 409 (#45).
 * **Modo de cobro de los juegos (#231, ADR-014):** la orden copia de la configuración del local `modo_juegos` (`modo_cobro_juegos`: `TAMANO` o `ENTRADA`) y, en modo entrada, `precio_entrada` (en modo por tamaño queda `null`). Se leen juntos, en una sola consulta. Si el administrador los cambia después (`PUT /configuracion/cobro`), **la orden abierta se queda con los que tenía**: una orden abierta a 10 Bs sigue cobrando 10 Bs por persona aunque la entrada suba a 12.
@@ -1111,8 +1122,10 @@ Control operativo de consumos en mesa, procesamiento de cuentas y aplicación de
 * **Reintento (200 OK, #282):** con una clave que ya abrió una orden **en la misma mesa**, responde esa orden con `"message": "La orden ya estaba abierta."` y `"repetido": true`, aunque después se haya cobrado o borrado.
 
 * **Errores:**
-  * `400`: falta `mesa_id`, o la `clave` no es un UUID.
+  * `400`: falta `mesa_id`, la `clave` no es un UUID o `reserva_id` no es un entero mayor que cero.
   * `409 CLAVE_USADA`: la `clave` ya abrió una orden en **otra** mesa (#282).
+  * `409 MESA_RESERVADA`: una reserva aparta la mesa y falta confirmarla (ver arriba, #49).
+  * `409 RESERVA_CAMBIO`: la reserva confirmada ya no está pendiente en esa mesa (la cancelaron, venció, cambió o ya figura como llegada). No se abre nada; se puede volver a abrir la mesa sin `reserva_id` (#49).
   * `404`: la mesa no existe.
   * `409`: la mesa ya tiene una orden abierta, la mesa está desactivada o su piso está desactivado (#45), o el día está cerrado (`"codigo": "DIA_CERRADO"`, #34).
 

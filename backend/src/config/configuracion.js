@@ -37,7 +37,7 @@ const CATALOGO = Object.freeze({
         'RN-02'
     ),
     ventana_llegada: minutos(
-        'Cuántos minutos antes de la hora la mesa pasa a "reservada" y abrir una orden ahí marca la llegada',
+        'Cuántos minutos antes de la hora la mesa pasa a "reservada" y abrir una orden ahí pide confirmar que es ese cliente',
         'RN-12'
     ),
     ventana_bloqueo: minutos(

@@ -499,4 +499,6 @@ Lo que sigue sin respuesta del dueño. Mientras tanto rige el valor de prueba de
 | Caja y cobro: si se escribe un motivo al anular un cobro | RN-25 |
 | Sesión: cuánto dura y si se cierra sola al terminar el turno | RF-74 |
 | Local: impresora, PC de la caja y quién prueba primero | P-10, P-13, P-20 |
+| Reservas: si el personal puede darle a otra persona una mesa reservada sin cancelar antes la reserva | RF-06, RN-12 |
+| Reportes: si "mesas ocupadas" son las que tienen una orden abierta en ese momento | RF-47 |
 | Permisos que el dueño quiere cambiar desde el panel, además de abrir caja y autorizar asistencias | P-22 |

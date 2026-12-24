@@ -21,6 +21,7 @@ const cascara = [
     '/css/componentes/formularios.css',
     '/css/componentes/modales.css',
     '/js/utils.js',
+    '/js/reservaMesa.js',
     '/puntos/img/icono-192.png',
     '/puntos/img/icono-512.png',
     '/puntos/img/icono-maskable-512.png',

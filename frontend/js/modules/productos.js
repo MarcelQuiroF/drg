@@ -15,6 +15,8 @@ import { abrirDialogoDescuento } from './descuento.js';
 import { descuentosDeLinea, descuentosGenerales, textoDescuento, tipoDeItem } from '../descuento.js';
 import { pintarEtiquetaTamano } from '../tamanos.js';
 import { generarClave } from '../puntos.js';
+import { abrirConfirmandoReserva } from '../reservaMesa.js';
+import { preguntarReserva } from './preguntarReserva.js';
 import {
     MODO_ENTRADA,
     esLineaEntrada,
@@ -363,18 +365,26 @@ const renderizarCatalogo = (contenedor, items, esJuego) => {
 };
 
 // Abre la orden de la mesa una sola vez aunque haya varios clics seguidos. Devuelve el id
-// de la orden, o null si el servidor la rechazó (mesa ocupada, desactivada…).
+// de la orden, o null si el servidor la rechazó (mesa ocupada, desactivada…) o si la mesa está reservada y el
+// personal canceló (#49). El aviso no abrió nada, así que el segundo pedido lleva la misma clave.
 const abrirOrdenUnaVez = (mesaId) => {
     if (!APERTURA_EN_CURSO) {
         APERTURA_EN_CURSO = (async () => {
             CLAVE_APERTURA ??= generarClave();
-            const resOrden = await authFetch('/ordenes', {
-                method: 'POST',
-                body: JSON.stringify({ mesa_id: mesaId, clave: CLAVE_APERTURA })
-            });
-            if (!resOrden) return null;
-            const dataOrden = await resOrden.json().catch(() => ({}));
-            if (!resOrden.ok) {
+            const respuesta = await abrirConfirmandoReserva(async (reservaId) => {
+                const res = await authFetch('/ordenes', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        mesa_id: mesaId,
+                        clave: CLAVE_APERTURA,
+                        ...(reservaId ? { reserva_id: reservaId } : {})
+                    })
+                });
+                return { ok: res.ok, datos: await res.json().catch(() => ({})) };
+            }, preguntarReserva);
+            if (!respuesta) return null;
+            const { ok, datos: dataOrden } = respuesta;
+            if (!ok) {
                 if (dataOrden.codigo === 'CLAVE_USADA') CLAVE_APERTURA = null;
                 mostrarNotificacion('Error', dataOrden.message || 'No se pudo abrir la mesa.');
                 return null;

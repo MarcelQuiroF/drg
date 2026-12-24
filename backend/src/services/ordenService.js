@@ -7,7 +7,8 @@ const {
     ContenedorProducto,
     ContenedorJuego,
     sequelize,
-    Reserva
+    Reserva,
+    Cliente
 } = require('../models');
 const configuracionService = require('./configuracionService');
 const { leerVentanas } = require('./vencimientoReservasService');
@@ -50,7 +51,10 @@ const { Op } = require('sequelize');
 // otra mesa es 409 CLAVE_USADA. Devuelve { orden, repetido }.
 // `empleadoId` es quien la abre, de la sesión (#46, RF-13). Un reintento no lo cambia: la orden la abrió el
 // primer pedido.
-async function crearOrden(mesaId, empleadoId, { clave: claveRecibida } = {}) {
+// `reservaId` es la reserva que el personal confirmó (#49): "es el cliente de la reserva". No entra en la huella
+// de la clave: la clave identifica la apertura de esa mesa, y el aviso de la reserva no llegó a abrir nada.
+async function crearOrden(mesaId, empleadoId, { clave: claveRecibida, reservaId: reservaRecibida } = {}) {
+    const reservaId = leerReservaConfirmada(reservaRecibida);
     const clave = leerClaveIdempotencia(claveRecibida, 'de la orden');
     const huella = clave ? huellaIdempotencia({ mesa: Number(mesaId) }) : null;
     const revisar = (t) => buscarOrdenRepetida(clave, huella, t);
@@ -59,8 +63,15 @@ async function crearOrden(mesaId, empleadoId, { clave: claveRecibida } = {}) {
         clave,
         restriccion: 'orden_clave_unica',
         revisar,
-        trabajo: (t) => abrirOrden(mesaId, { empleadoId, clave, huella, revisar }, t)
+        trabajo: (t) => abrirOrden(mesaId, { empleadoId, reservaId, clave, huella, revisar }, t)
     });
+}
+
+function leerReservaConfirmada(valor) {
+    if (valor == null) return null;
+    const id = Number(valor);
+    if (!Number.isInteger(id) || id <= 0) throw errorConEstado(400, 'La reserva (reserva_id) no es válida.');
+    return id;
 }
 
 // Si la clave ya abrió una orden: en la misma mesa es un reintento (devuelve esa orden, aunque después
@@ -74,7 +85,7 @@ async function buscarOrdenRepetida(clave, huella, transaction) {
     return { orden, repetido: true };
 }
 
-async function abrirOrden(mesaId, { empleadoId, clave, huella, revisar }, t) {
+async function abrirOrden(mesaId, { empleadoId, reservaId, clave, huella, revisar }, t) {
     await bloquearDiaAbierto(t);
     const mesa = await Mesa.findByPk(mesaId, { transaction: t, lock: t.LOCK.UPDATE });
     if (!mesa) throw errorConEstado(404, 'La mesa no existe.');
@@ -109,7 +120,7 @@ async function abrirOrden(mesaId, { empleadoId, clave, huella, revisar }, t) {
     // #250 (D8 de #244): la llegada se marca antes de crear la orden para que la orden nazca con
     // su reserva, en el mismo INSERT. Va en esta transacción: si algo falla, ni la reserva queda
     // en LLEGO ni la orden existe.
-    const reserva = await registrarLlegadaAutomatica(mesa.id, t);
+    const reserva = await registrarLlegadaConfirmada(mesa.id, reservaId, t);
 
     const nuevaOrden = await Orden.create(
         {
@@ -626,6 +637,12 @@ async function quitarDescuentoDeOrden(orden, id, empleado, t) {
     await actualizarTotalOrden(orden.id, t);
 }
 
+// RF-06, RN-12 (#49): si una reserva ya aparta la mesa, la orden solo se abre cuando el personal confirma que es
+// ese cliente (`reservaId`). Sin esa confirmación responde 409 MESA_RESERVADA con los datos para preguntar, y no
+// cambia nada: antes la reserva pasaba sola a LLEGO y la mesa se le podía dar a otra persona sin que nadie lo notara.
+// Se confirma una reserva concreta y no un "sí" suelto: si mientras se preguntaba la cancelaron o la mudaron, el sí
+// no vale para otra reserva.
+//
 // Todas las consultas usan la transacción de crearOrden: si una pidiera otra conexión al pool
 // mientras la mesa está bloqueada, con varios pedidos esperando el bloqueo el pool se agota
 // y la transacción que tiene el bloqueo no termina nunca (#45).
@@ -635,7 +652,7 @@ async function quitarDescuentoDeOrden(orden, id, empleado, t) {
 // de las dos peticiones espera a la otra y PostgreSQL vuelve a mirar el estado; así la orden nunca
 // guarda una reserva que ya no estaba PENDIENTE. Antes el UPDATE ya bloqueaba la misma fila después de
 // la mesa: el orden de los bloqueos no cambia.
-async function registrarLlegadaAutomatica(mesaId, transaction) {
+async function registrarLlegadaConfirmada(mesaId, reservaId, transaction) {
     const { vence, apartaMesa } = await leerVentanas(transaction);
 
     const reserva = await Reserva.findOne({
@@ -644,16 +661,53 @@ async function registrarLlegadaAutomatica(mesaId, transaction) {
             estado: 'PENDIENTE',
             hora: { [Op.between]: [vence, apartaMesa] }
         },
+        order: [['hora', 'ASC']],
         transaction,
         lock: transaction.LOCK.UPDATE
     });
 
-    if (reserva) {
-        await reserva.update({ estado: 'LLEGO' }, { transaction });
-        console.log(`[Sistema] Reserva ${reserva.id} detectada. Estado: LLEGÓ.`);
+    if (!reserva) {
+        if (reservaId === null) return null;
+        const error = errorConEstado(
+            409,
+            'Esa reserva ya no está pendiente en esta mesa (la cancelaron, venció, cambió o ya llegó). ' +
+                'Revísela y vuelva a abrir la mesa.'
+        );
+        error.datos = { codigo: 'RESERVA_CAMBIO' };
+        throw error;
     }
-    return reserva;
+    if (reserva.id !== reservaId) throw await errorMesaReservada(reserva, transaction);
+
+    return reserva.update({ estado: 'LLEGO' }, { transaction });
 }
+
+// Lo justo para preguntar: a nombre de quién, a qué hora y cuántos son. Sin teléfono ni CI.
+async function errorMesaReservada(reserva, transaction) {
+    const cliente = await Cliente.findByPk(reserva.cliente_id, {
+        attributes: ['nombre'],
+        paranoid: false,
+        transaction
+    });
+    const nombre = cliente?.nombre ?? null;
+    const error = errorConEstado(
+        409,
+        `La mesa tiene una reserva a las ${horaDe(reserva.hora)}${nombre ? ` a nombre de ${nombre}` : ''}. ` +
+            'Confirme que es ese cliente para abrir la orden.'
+    );
+    error.datos = {
+        codigo: 'MESA_RESERVADA',
+        reserva: {
+            id: reserva.id,
+            hora: reserva.hora,
+            cantidad_personas: reserva.cantidad_personas,
+            cliente: nombre
+        }
+    };
+    return error;
+}
+
+const horaDe = (fecha) =>
+    new Date(fecha).toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit', hour12: false });
 
 // Cambia las notas de una orden abierta (#41, RF-12: una orden cobrada no se modifica). Bloquea la
 // orden antes de mirar si está cobrada (bloquearOrden, como el resto de las rutas que cambian una
@@ -707,12 +761,7 @@ async function moverOrden(ordenId, mesaDestinoId) {
 
         const reserva = await reservaProxima(destinoId, t);
         if (reserva) {
-            const hora = new Date(reserva.hora).toLocaleTimeString('es-BO', {
-                hour: '2-digit',
-                minute: '2-digit',
-                hour12: false
-            });
-            throw errorConEstado(409, `La mesa de destino tiene una reserva a las ${hora}.`);
+            throw errorConEstado(409, `La mesa de destino tiene una reserva a las ${horaDe(reserva.hora)}.`);
         }
 
         // ⚠ Quién movió la orden no queda registrado: no hay bitácora todavía (#66)
@@ -752,7 +801,6 @@ module.exports = {
     canjear,
     obtenerDescuentosPorOrden,
     removerDescuento,
-    registrarLlegadaAutomatica,
     actualizarNotasDeOrden,
     moverOrden,
     // Para la subida de la cola sin internet (#288): las mismas reglas, con la transacción de afuera

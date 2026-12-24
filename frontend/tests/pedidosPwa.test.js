@@ -293,12 +293,12 @@ test('el worker actualiza la cáscara desde la red, la recupera sin conexión y 
         .map(([, url]) => url)
         .concat(
             manifest.icons.map(({ src }) => src),
-            ['api.js', 'consulta.js', 'logica.js', 'sonidoListos.js']
+            ['api.js', 'consulta.js', 'logica.js', 'sonidoListos.js', '/js/reservaMesa.js']
         )) {
         assert.ok(recursos.has(new URL(ruta, alcance).href), ruta);
     }
     for (const url of recursos.keys()) {
-        assert.match(url, /^https:\/\/mesa\.example\/(pedidos\/|css\/|js\/utils\.js$|puntos\/img\/)/);
+        assert.match(url, /^https:\/\/mesa\.example\/(pedidos\/|css\/|js\/(?:utils|reservaMesa)\.js$|puntos\/img\/)/);
         await access(new URL(new URL(url).pathname.slice(1), base));
     }
     const antes = accesos;

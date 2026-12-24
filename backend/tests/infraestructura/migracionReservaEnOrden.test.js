@@ -39,7 +39,7 @@ beforeAll(async () => {
     });
     expect(resReserva.status).toBe(201);
     reserva = resReserva.body;
-    const resOrden = await mesero.post('/ordenes').send({ mesa_id: mesa.id });
+    const resOrden = await mesero.post('/ordenes').send({ mesa_id: mesa.id, reserva_id: reserva.id });
     expect(resOrden.status).toBe(201);
     ordenConReserva = resOrden.body.orden;
     expect(ordenConReserva.reserva_id).toBe(reserva.id);

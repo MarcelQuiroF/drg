@@ -180,11 +180,12 @@ describe('Cancelar una reserva (RF-28)', () => {
     });
 });
 
-describe('R2 · llegada automática al abrir la orden (ventana_llegada)', () => {
-    test('abrir una orden en una mesa con reserva dentro de ventana_llegada la marca LLEGO', async () => {
+describe('R2 · llegada al abrir la orden (ventana_llegada)', () => {
+    test('confirmar la reserva al abrir la orden, dentro de ventana_llegada, la marca LLEGO', async () => {
         const mesa = await mesaLibre();
         const reserva = (await reservar(mesa, minutos(15))).body;
-        expect((await api.post('/ordenes').send({ mesa_id: mesa.id })).status).toBe(201);
+        const datos = { mesa_id: mesa.id, reserva_id: reserva.id };
+        expect((await api.post('/ordenes').send(datos)).status).toBe(201);
         await expect(Reserva.findByPk(reserva.id)).resolves.toMatchObject({ estado: 'LLEGO' });
     });
 
