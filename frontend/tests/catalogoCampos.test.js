@@ -65,20 +65,31 @@ test('textoOpcional: solo espacios es null', () => {
 });
 
 test('camposNuevosDeJuego arma el cuerpo con null para lo que está vacío', () => {
-    assert.deepEqual(camposNuevosDeJuego({ descripcion: '', dificultad: '', edadMinima: '', tiempoMinimo: '' }), {
-        descripcion: null,
-        dificultad: null,
-        edad_minima: null,
-        tiempo_partida_min: null
-    });
+    assert.deepEqual(
+        camposNuevosDeJuego({ enlace: '  ', descripcion: '', dificultad: '', edadMinima: '', tiempoMinimo: '' }),
+        {
+            descripcion: null,
+            dificultad: null,
+            enlace: null,
+            edad_minima: null,
+            tiempo_partida_min: null
+        }
+    );
     assert.deepEqual(
         camposNuevosDeJuego({
+            enlace: ' https://example.org/ ',
             descripcion: 'Cartas',
             dificultad: 'MEDIO_DIFICIL',
             edadMinima: '10',
             tiempoMinimo: '20'
         }),
-        { descripcion: 'Cartas', dificultad: 'MEDIO_DIFICIL', edad_minima: 10, tiempo_partida_min: 20 }
+        {
+            enlace: 'https://example.org/',
+            descripcion: 'Cartas',
+            dificultad: 'MEDIO_DIFICIL',
+            edad_minima: 10,
+            tiempo_partida_min: 20
+        }
     );
 });
 
