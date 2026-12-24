@@ -1589,12 +1589,28 @@ Procesamiento de datos estadísticos agregados para auditoría del negocio. Requ
 * **Parámetros Query (Opcionales para filtrado personalizado):** `?inicio=YYYY-MM-DD&fin=YYYY-MM-DD`
   * Son días **de Bolivia** (`America/La_Paz`): `inicio` desde las 00:00 y `fin` hasta las 23:59:59.999 de ese día. Antes se leían en UTC y una venta a las 21:00 caía en el día siguiente (#27). Las `etiquetas` de las gráficas también son días de Bolivia.
   * Una fecha con otro formato responde `400`. También `400` si llega una sola de las dos fechas o si `inicio` es posterior a `fin` (#31). Sin ninguna, "Todo".
-* **Qué cuenta (una sola fuente, #31):** solo las órdenes **cobradas** (`finalizado`, no borradas) y sus pagos. Cada orden cuenta el **día de su cobro** (`orden.cobrada_en`, desde #36; antes la fecha de su último pago), aunque se haya abierto el día anterior; una orden abierta no cuenta, aunque ya tenga pagos parciales. De ahí salen todos los números: `ingresos`, `efectivo` y `qr` (suma de pagos), `ordenes`, las `graficas` (por día de cobro) y los `rankings` (suman **cantidades**, también el de juegos; las entradas por persona no aparecen en el ranking de juegos, #231). `distribucion` reparte lo pagado de cada orden en proporción a lo que valían sus productos y sus juegos (precio cobrado, #22; desde #248, el **neto** de cada línea, con su descuento propio: un juego pagado con un descuento propio no suma a "juegos" lo que entró por la comida), así que `comida + juegos = ingresos` aunque haya descuentos. Antes la gráfica y `ordenes` incluían las órdenes abiertas (`Orden.total`), y el ranking de juegos contaba filas.
+* **Ventas (#31):** solo las órdenes **cobradas** (`finalizado`, no borradas) y sus pagos. Cada orden cuenta el **día de su cobro** (`orden.cobrada_en`, desde #36; antes la fecha de su último pago), aunque se haya abierto el día anterior; una orden abierta no cuenta, aunque ya tenga pagos parciales. De ahí salen `ingresos`, `efectivo` y `qr` (suma de pagos), `ordenes`, las `graficas` (por día de cobro) y los `rankings` (suman **cantidades**, también el de juegos; las entradas por persona no aparecen en el ranking de juegos, #231). `distribucion` reparte lo pagado de cada orden en proporción a lo que valían sus productos y sus juegos (precio cobrado, #22; desde #248, el **neto** de cada línea, con su descuento propio: un juego pagado con un descuento propio no suma a "juegos" lo que entró por la comida), así que `comida + juegos = ingresos` aunque haya descuentos. Antes la gráfica y `ordenes` incluían las órdenes abiertas (`Orden.total`), y el ranking de juegos contaba filas.
 * **Reservas (#332, #341)**. `totales.reservas` cuenta las reservas por el día reservado (`reserva.hora`, en hora de Bolivia). Sin rango cuenta todas las reservas. En ambos casos excluye las de estado `CANCELADA`.
+* **Mesas ocupadas (#361)**. Estado actual al consultar, independiente del rango. De las mesas activas en pisos activos (`total`), se cuentan una sola vez las que tienen una orden abierta (`finalizado=false`). Una reserva sin orden no ocupa la mesa.
+* **Atrasos (#361)**. Se cuentan las llegadas `PRESENTE` con descuento de atraso guardado, incluso sin confirmar, por el día boliviano de `fecha_hora_llegada` (sin rango, todas). Incluye empleados inactivos o borrados. Por empleado se acumulan por separado el porcentaje y los Bs (sumados en centavos). Los descuentos quitados suman cero y cuentan tanto en `cantidad` como en `quitados`. Sin atrasos se devuelve `{"cantidad": 0, "empleados": []}`.
 * **Promedios:** se dividen por `dias`, los días reales del rango **contando los dos extremos** (del 09 al 15, 7 días). Antes, con `Math.ceil` sobre un rango que termina a las 23:59:59, salía un día de más. Sin rango, `dias` va del primer al último día con cobros. Una cuenta de total 0 (cerrada sin pagos, descuento del 100 %) **no cuenta como orden** desde #345 (RF-21): no suma en `ordenes`, en `ordenesPromedioDiario` ni en las gráficas, y un día que solo tuvo cuentas en 0 no aparece en `etiquetas`. Lo que se consumió en ella **sí** suma en `rankings`. Entre #36 y #345 sumaba 1 en `ordenes`. Una cuenta de hasta 0.50 Bs cerrada sin pago por la tolerancia (RN-07) sí cuenta: su total no es 0.
 * **Respuesta Exitosa (200 OK):**
 ```json
 {
+  "mesas": { "ocupadas": 2, "total": 7 },
+  "atrasos": {
+    "cantidad": 3,
+    "empleados": [
+      {
+        "empleado_id": 8,
+        "nombre": "Ana",
+        "cantidad": 3,
+        "porcentaje_acumulado": 10,
+        "monto_acumulado": 3.15,
+        "quitados": 1
+      }
+    ]
+  },
   "totales": {
     "ingresos": 5450.00,
     "efectivo": 2150.00,
