@@ -11,7 +11,7 @@ El sistema va a correr en la red del local, con los celulares de los meseros con
 | `backend/` | La API (`dependencies`) y las herramientas de pruebas (`devDependencies`: Jest, Supertest, nodemon, sequelize-cli) | Sobre todo `npm audit --omit=dev`: es lo que se instala en la PC del local |
 | raíz | ESLint y Prettier (solo desarrollo) | Que no haya altas ni críticas |
 
-El frontend no tiene dependencias de npm (los íconos, las fuentes y Chart.js se cargan de un CDN hasta el ADR-002).
+El frontend no tiene `package.json` de dependencias: Chart.js, los íconos y las fuentes se instalan en `backend/` con versión exacta y la API los sirve bajo `/vendor/` (#194, #285). No se actualizan solos: para subir una versión se sigue lo de abajo.
 
 ## El CI
 

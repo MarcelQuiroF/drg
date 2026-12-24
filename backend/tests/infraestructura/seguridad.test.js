@@ -95,6 +95,10 @@ describe('CORS', () => {
 });
 
 describe('cabeceras de seguridad', () => {
+    test('los scripts solo salen del propio origen, sin ningún CDN (#194)', () => {
+        expect(directivas.scriptSrc).toEqual(["'self'"]);
+    });
+
     test('la caja solo admite estilos, fuentes, manifiesto y workers propios', () => {
         for (const clave of ['styleSrc', 'fontSrc', 'workerSrc', 'manifestSrc']) {
             expect(directivas[clave]).toEqual(["'self'"]);
@@ -105,7 +109,8 @@ describe('cabeceras de seguridad', () => {
         '/vendor/fontawesome/css/all.min.css',
         '/vendor/fontawesome/webfonts/fa-solid-900.woff2',
         '/vendor/poppins/latin-400.css',
-        '/vendor/poppins/files/poppins-latin-400-normal.woff2'
+        '/vendor/poppins/files/poppins-latin-400-normal.woff2',
+        '/vendor/chartjs/chart.umd.min.js'
     ])('sirve el recurso de caja %s desde el propio origen', async (ruta) => {
         await request(app).get(ruta).expect(200);
     });

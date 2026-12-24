@@ -21,13 +21,11 @@ flowchart LR
         ORM[Sequelize 6]
     end
     DB[(PostgreSQL)]
-    CDN["CDN externo<br/>Chart.js"]
 
     L & I & A -- "HTML, CSS, JS" --> S
     C -- "GET /publico/catalogo" --> API
     L & I & A -- "fetch + JWT" --> API
     API --> ORM --> DB
-    I & A -. "se descargan de internet" .-> CDN
 ```
 
 | Pieza | Tecnología | Dónde |
@@ -149,7 +147,7 @@ sequenceDiagram
 ### 3.3 Estilos y dependencias
 
 - 16 hojas de estilo; cada vista parcial trae la suya con un `<link>`, y las hojas se van acumulando. Hay cuatro `:root` con variables distintas que se pisan entre sí (#71, #72).
-- Chart.js se carga **desde internet** (#194). Font Awesome y Poppins los sirve la propia app desde `/vendor/` (#285).
+- Chart.js (#194), Font Awesome y Poppins (#285) los sirve la propia app desde `/vendor/`: se instalan con npm en `backend/` y no se carga nada de un CDN.
 - **Imágenes:** las fotos de productos y juegos están en `frontend/assets/imagenes/` y `assets/productos/` tiene solo las imágenes por defecto (`default-*.png`). `producto.imagen` y `juego.imagen` guardan el nombre del archivo (o una URL, o la imagen subida como `data:`). El POS y el panel del admin arman la ruta con `rutaImagen()` de `utils.js` (#96).
 
 ## 4. Configuración y entorno

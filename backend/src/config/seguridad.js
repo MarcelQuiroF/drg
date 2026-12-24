@@ -4,14 +4,12 @@
 // defecto está en la CSP y se justifica abajo.
 const helmet = require('helmet');
 
-// Chart.js sigue en jsDelivr (#194).
-const CDN_SCRIPTS = ['https://cdn.jsdelivr.net'];
-
 const directivas = {
     defaultSrc: ["'self'"],
     // Sin 'unsafe-inline': un nombre o dato que se cuele como <script> no se ejecuta. Los manejadores
-    // onclick="…" tampoco corren (script-src-attr 'none'); el frontend usa addEventListener.
-    scriptSrc: ["'self'", ...CDN_SCRIPTS],
+    // onclick="…" tampoco corren (script-src-attr 'none'); el frontend usa addEventListener. Sin CDN: las
+    // librerías se instalan con npm y la app las sirve bajo /vendor/ (#194).
+    scriptSrc: ["'self'"],
     scriptSrcAttr: ["'none'"],
     // Las hojas <link>/@import solo vienen de la propia app. Los atributos style="…" de los
     // HTML sí se permiten (display: none en varios), pero un <style> inyectado no.
