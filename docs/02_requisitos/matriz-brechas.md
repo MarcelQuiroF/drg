@@ -1,6 +1,6 @@
 # Matriz de brechas
 
-> **24/12/2026 · Versión 0.15.** Todas las filas se compararon con el código de `main` (commit `57f1af5`) y los cambios posteriores se revisaron hasta `92d96ae`. Lo que solo se ve con el local (impresora, PC de caja, servidor del negocio) no está probado.
+> **24/12/2026 · Versión 0.16.** Todas las filas se compararon con el código de `main` (commit `57f1af5`) y los cambios posteriores se revisaron hasta `92d96ae`. Lo que solo se ve con el local (impresora, PC de caja, servidor del negocio) no está probado.
 
 ## Leyenda
 
@@ -19,29 +19,30 @@
 | Mesas y espacio | 5 | — | — | — | — |
 | Órdenes | 8 | — | — | — | — |
 | Comandas | 2 | — | — | — | — |
-| Pagos y caja | 8 | — | 1 | — | 1 |
+| Pagos y caja | 9 | — | — | — | 1 |
 | Reservas y clientes | 6 | — | — | — | — |
 | Productos | 5 | — | — | 1 | — |
 | Juegos | 4 | — | — | 1 | — |
 | Catálogo público y configuración | 4 | — | — | — | — |
 | Empleados y asistencia | 5 | — | — | — | — |
 | Reportes | 5 | — | — | 1 | — |
-| Seguridad y auditoría | 2 | — | 3 | 1 | — |
+| Seguridad y auditoría | 3 | — | 1 | 1 | 1 |
 | Dragomonedas | 5 | — | — | — | — |
 | PWA del personal | 2 | — | 1 | — | — |
-| **Total (71 requisitos funcionales)** | **61** | **0** | **5** | **4** | **1** |
+| **Total (71 requisitos funcionales)** | **63** | **0** | **2** | **4** | **2** |
 
-De los 14 requisitos no funcionales, 6 están cumplidos y 8 a medias. RF-04, RF-05, RF-16 (reemplazado por RF-64) y RF-19 se descartaron y no se cuentan. No existe RF-75.
+De los 14 requisitos no funcionales, 7 están cumplidos y 7 a medias. RF-04, RF-05, RF-16 (reemplazado por RF-64) y RF-19 se descartaron y no se cuentan. No existe RF-75.
 
 ## Lo que falta
 
 | Qué | Requisito | Toca dinero, concurrencia o migraciones |
 |-----|-----------|------------------------------------------|
 | Copia de los respaldos fuera del servidor (⚠ destino por decidir, P-14) y prueba de restauración en el servidor real | RF-54, RNF-07 | No |
-| Permisos editables desde el panel (#87) | RF-58, RF-22 | Migración y seguridad |
 | Aviso de "Listo" con la app minimizada, y probar el sonido en celulares reales | RF-65 | No |
 
-Además quedan el despliegue del negocio (RNF-01, RNF-02, datos base de #197) los de prioridad futura (RF-32, RF-39, RF-48, RF-53), lo que depende del dueño (RF-74 y el formato extranjero de RN-23) y los requisitos no funcionales a medias (#68, #74 y probar la web en celular y tablet reales, RNF-03).
+Además quedan el despliegue del negocio (RNF-01, RNF-02, datos base de #197) los de prioridad futura (RF-32, RF-39, RF-48, RF-53), lo que depende del dueño (RF-74 y el formato extranjero de RN-23) y los requisitos no funcionales a medias (#68 y probar la web en celular y tablet reales, RNF-03).
+
+Marcelo respondió por el dueño el 24/12/2026 (#382) la duración de la sesión (RF-74), los números extranjeros (RN-23), el valor de una Dragomoneda y otros puntos. Ya no falta nada en el código por ellos, pero ⚠ se confirman en la [segunda entrevista](preguntas-dueno.md#para-la-segunda-entrevista).
 
 ## Detalle
 
@@ -52,7 +53,7 @@ Además quedan el despliegue del negocio (RNF-01, RNF-02, datos base de #197) lo
 | RF-01 | ✅ | Mapa de mesas como tarjetas, por piso o general, con número, capacidad y estado | — |
 | RF-02 | ✅ | Capacidad mínima y máxima, validadas en el modelo | — |
 | RF-03 | ✅ | El administrador crea, edita y desactiva mesas y pisos. El número no se repite en un piso, y no se desactiva una mesa con orden o reservas pendientes (#48, #274) | — |
-| RF-06 | ✅ | Al abrir la orden, la caja y la PWA muestran quién reservó, a qué hora y cuántos son, y la reserva pasa a `LLEGO` solo si se confirma (#49). Sin internet la caja no avisa. ⚠ Falta definir si se le puede dar la mesa a otra persona | — |
+| RF-06 | ✅ | Al abrir la orden, la caja y la PWA muestran quién reservó, a qué hora y cuántos son, y la reserva pasa a `LLEGO` solo si se confirma (#49). La mesa no se da a otra persona sin cancelar o mover antes la reserva. Sin internet la caja no avisa | — |
 | RF-55 | ✅ | La orden se mueve a una mesa libre y sin reserva próxima, con ítems, descuentos y pagos (#38) | — |
 
 ### Órdenes
@@ -83,12 +84,12 @@ Además quedan el despliegue del negocio (RNF-01, RNF-02, datos base de #197) lo
 | RF-18 | ✅ | Cuenta por ítems o por monto, con pagos parciales. La cuenta por ítems todavía no funciona sin internet | — |
 | RF-20 | ✅ | Muestra lo que falta y el vuelto, y no registra un QR mayor al total | — |
 | RF-21 | ✅ | La mesa se libera al cubrir el total (tolerancia 0.50 Bs). Una cuenta en 0 Bs se cierra sin pagos y no cuenta como orden en el resumen ni en el panel; su descuento sí se suma (#345) | — |
-| RF-22 | 🟡 | Abrir y cerrar con CI y contraseña, resumen con efectivo y QR, sin órdenes fuera del día (#34) y aviso de llegadas sin confirmar al cerrar (#331). Falta cambiar desde el panel quién puede abrir (hoy: administrador, cajero y mesero) | RF-58 |
+| RF-22 | ✅ | Abrir y cerrar con CI y contraseña, resumen con efectivo y QR, sin órdenes fuera del día (#34) y aviso de llegadas sin confirmar al cerrar (#331). Abren el administrador, el cajero y el mesero; cambiarlo desde el panel queda fuera (RF-58) | — |
 | RF-56 | ✅ | Solo el administrador reabre el último día, con firma y motivo (#35) | — |
-| RF-23 | ✅ | Monto inicial al abrir, conteo a ciegas al cerrar y diferencia guardada con el resumen; avisa si no coincide y no impide cerrar (#65). ⚠ No se registran las entradas y salidas de dinero durante el día, y hay otros valores de prueba (P-54 a P-59) | — |
+| RF-23 | ✅ | Monto inicial al abrir, conteo a ciegas al cerrar y diferencia guardada con el resumen; avisa si no coincide y no impide cerrar (#65). El dinero se pone solo al abrir, así que no se registran entradas ni salidas durante el día (P-54). ⚠ Hay otros valores de prueba (P-55 a P-59) | — |
 | RF-24 | ➖ | Sin facturación | Futuro |
 | RF-71 | ✅ | El efectivo aparece con el monto a pagar; al tocarlo se borra y el resto pasa a QR, con y sin internet (#327) | — |
-| RF-72 | ✅ | Canje como descuento a la orden o a un ítem, con saldo, historial y detalle en el panel (#244). No funciona sin internet. ⚠ Valor, topes y modo entrada sin definir (P-43 a P-45) | — |
+| RF-72 | ✅ | Canje como descuento a la orden o a un ítem, con saldo, historial y detalle en el panel (#244). El servidor calcula los Bs con el valor de la Dragomoneda, 20 Bs (#382). No funciona sin internet ni con entrada por persona. ⚠ Topes sin definir (P-44) | — |
 
 ### Reservas y clientes
 
@@ -117,7 +118,7 @@ Además quedan el despliegue del negocio (RNF-01, RNF-02, datos base de #197) lo
 | Req. | Estado | Situación actual | Pendiente |
 |------|:------:|------------------|-----------|
 | RF-37 | ✅ | Todos los campos pedidos, con categorías y tamaño (#37, #216) | — |
-| RF-57 | ✅ | Tamaños con precio y color; la línea ya pedida conserva su precio. ⚠ Falta cargar qué tamaño es cada juego y su color (P-36) | Hacer obligatorio el tamaño: #158 |
+| RF-57 | ✅ | Tamaños con precio y color; la línea ya pedida conserva su precio. ⚠ Falta cargar qué tamaño es cada juego y su color (P-36) | Hacer obligatorio el tamaño cuando cada juego tenga el suyo: #158 (`juego.precio` ya se borró) |
 | RF-38 | ✅ | Cada préstamo se registra en la mesa con su hora y se cobra | — |
 | RF-39 | ❌ | No hay lectura de códigos (prioridad baja) | #59 (futuro) |
 | RF-40 | ✅ | La landing ofrece búsqueda, filtros, jugadores, tiempo, edad y «Ver reglas» si hay enlace. El QR de mesa abre `/#menu` y el de juegos `/#juegos` (#58). ⚠ Falta cargar el enlace de cada juego e imprimir los QR con el dominio | — |
@@ -159,17 +160,17 @@ Además quedan el despliegue del negocio (RNF-01, RNF-02, datos base de #197) lo
 | RF-52 | ✅ | Sesión con CI y contraseña; cada ruta pide un permiso (ADR-008) y hay límite de intentos | |
 | RF-53 | ❌ | No hay bitácora general; sí historial de configuración y de Dragomonedas | #66 (futuro) |
 | RF-54 | 🟡 | Respaldo cada madrugada, al cerrar el día y a mano, con la fecha del último y avisos en el panel (`respaldoService.js`). Falta activarlo en el servidor real y elegir dónde va la copia de afuera (⚠ P-14) | #75 |
-| RF-58 | 🟡 | Solo autorizar asistencias se cambia desde el panel, por empleado (ADR-017). El resto del mapa de permisos, incluido abrir caja, está en el código | #87 |
+| RF-58 | ➖ | Fuera de la primera entrega (Marcelo 24/12). Solo autorizar asistencias se cambia desde el panel, por empleado (ADR-017); el resto del mapa de permisos, incluido abrir caja, está en el código | #87 |
 | RF-73 | ✅ | Mínimo 8 caracteres y solo el administrador las cambia (#190) | — |
-| RF-74 | 🟡 | Cada petición comprueba que el empleado siga activo y salir cierra la sesión (#60, #191). Vence por tiempo (8 h), sin relación con el turno | ⚠ Definir la duración con el dueño |
+| RF-74 | ✅ | Cada petición comprueba que el empleado siga activo y salir cierra la sesión (#60, #191). Vence a las 8 h, sin relación con el turno | — |
 
 ### Dragomonedas
 
 | Req. | Estado | Situación actual | Pendiente |
 |------|:------:|------------------|-----------|
-| RF-59 | ✅ | Tras el cobro se asignan a uno o varios números, o se omite (#164) | — |
+| RF-59 | ✅ | Tras el cobro se asignan a uno o varios números, o se omite (#164). Una orden con entrada por persona no las da (#382) | — |
 | RF-60 | ✅ | Historial que no se edita; ajuste y reversión como movimientos nuevos; sin saldo negativo | — |
-| RF-61 | ✅ | Carga masiva con interruptor para el cajero, que suma y resta con un motivo y el tope por número (#364) | ⚠ Tope al restar (P-25) |
+| RF-61 | ✅ | Carga masiva con interruptor para el cajero, que suma y resta con un motivo y el tope por número, de 5 (#364, #382) | ⚠ Tope al restar (P-25) |
 | RF-62 | ✅ | Clientes con saldo, historial y control de operaciones en el panel | — |
 | RF-63 | ✅ | PWA de consulta de saldo que recuerda el número. Necesita el despliegue público | — |
 
@@ -178,7 +179,7 @@ Además quedan el despliegue del negocio (RNF-01, RNF-02, datos base de #197) lo
 | Req. | Estado | Situación actual | Pendiente |
 |------|:------:|------------------|-----------|
 | RF-64 | ✅ | Cocina y cafetería ven y preparan solo su zona, también de mesas pagadas. Al cerrar el día se avisa si quedó comida sin entregar, sin impedir el cierre (#346). ⚠ El administrador puede apagar el aviso; encendido como valor de prueba (P-60) | — |
-| RF-65 | 🟡 | El mesero toma y envía pedidos, descuenta y sigue los estados. El aviso de "Listo" se ve, vibra y suena (#338), pero no llega con la app minimizada. ⚠ Sonido sin probar en un Android y un iPhone reales | Sin issue |
+| RF-65 | 🟡 | El mesero toma y envía pedidos, descuenta y sigue los estados. El aviso de "Listo" se ve, vibra y suena (#338), y llega como notificación con la app minimizada o el celular bloqueado (#386) | Probar el sonido y la notificación en un Android y un iPhone reales. ⚠ A quién avisar |
 | RF-66 | ✅ | El alcance de la sesión impide en el servidor cobrar y abrir o cerrar el día | — |
 
 ### No funcionales
@@ -192,8 +193,8 @@ Además quedan el despliegue del negocio (RNF-01, RNF-02, datos base de #197) lo
 | RNF-05 | ✅ | Hora de Bolivia en todo el sistema (#27) | — |
 | RNF-06 | ✅ | Contraseñas con hash; no se muestran ni se registran | — |
 | RNF-07 | 🟡 | `npm run respaldo:restaurar` compara tabla por tabla, y una prueba automática restaura en cada corrida. Probado el 24/12/2026 con la guía en Ubuntu 24.04. Falta repetirlo en el servidor real antes de la entrega | #75 |
-| RNF-08 | 🟡 | La API sirve a la caja y a la PWA y está documentada; las respuestas y errores no son del todo uniformes | #68 |
-| RNF-09 | 🟡 | Interfaz en español y pantallas oscuras pedidas; falta la accesibilidad básica | #74 |
+| RNF-08 | 🟡 | La API sirve a la caja y a la PWA y está documentada; los errores ya son uniformes (formato y códigos únicos) y falta unificar el formato de las respuestas de éxito | #68 |
+| RNF-09 | ✅ | Interfaz en español, pantallas oscuras pedidas y, en la web de caja y administración, campos con etiqueta, acciones usables con teclado, ventanas que se cierran con Escape y foco visible. No se revisó con un lector de pantalla ni se repasaron las PWA | — |
 | RNF-10 | ✅ | Guías de instalación y despliegue. Nadie más que el equipo las ha seguido | — |
 | RNF-11 | 🟡 | La caja abre sin internet, toma órdenes, imprime, cobra y descuenta, y sube todo sin duplicar; los conflictos se resuelven en el panel. La [prueba de corte](../05_pruebas/prueba-de-corte.md) pasó en un navegador; falta con la PC y la impresora del local | [Guía de papel](../04_implementacion/guia-papel-sin-internet.md) para lo que no cubre |
 | RNF-12 | ✅ | Registro de accesos por día, sin datos personales, que se borra a la semana (#192) | — |
@@ -231,11 +232,11 @@ Además quedan el despliegue del negocio (RNF-01, RNF-02, datos base de #197) lo
 | RN-16 | ✅ | Mesero y cajero comparten permisos, con las diferencias de `permisos.md` |
 | RN-17 | ✅ | El administrador tiene todos los permisos |
 | RN-18 | ✅ | No se puede quitar el último administrador activo |
-| RN-19 | ✅ | Puntos escritos a mano, con topes configurables |
-| RN-20 | ✅ | Canje solo como descuento |
-| RN-21 | ✅ | Un número recibe puntos una vez por cobro del día abierto |
+| RN-19 | ✅ | Puntos escritos a mano, con topes configurables: 5 por número y 10 números (#382) |
+| RN-20 | ✅ | Canje solo como descuento, a 20 Bs por Dragomoneda; el administrador cambia el valor (#382) |
+| RN-21 | ✅ | Un número recibe puntos una vez por cobro del día abierto, salvo en una orden con entrada por persona (#382) |
 | RN-22 | ✅ | Anular un cobro revierte sus puntos; lo canjeado se queda (⚠ P-46) |
-| RN-23 | 🟡 | Solo celulares bolivianos para los puntos; falta el formato extranjero (⚠ dueño) |
+| RN-23 | ✅ | Solo celulares bolivianos para los puntos |
 | RN-24 | ✅ | Un modo de cobro de juegos para todo el local |
 | RN-25 | ✅ | No se anula un cobro de un día cerrado |
 
@@ -271,3 +272,4 @@ Los documentos del equipo se usan como fuente, pero tienen errores que no se deb
 | 0.13 | 24/12/2026 | Cierre de la tanda: conteos recalculados desde el detalle (RF-13, RF-64 y RF-54 ya estaban al día en sus filas), nota de RF-16 y correcciones sobre los documentos del Drive (#357) |
 | 0.14 | 24/12/2026 | RF-29 cumplido y RN-12 con la hora de bloqueo del dueño (#51); RF-50 cumplido (#47) |
 | 0.15 | 24/12/2026 | RF-06 y RN-12 cumplidos (#49); RF-47 cumplido con las mesas ocupadas y los atrasos (#361); RF-61 cumplido (#364) |
+| 0.16 | 24/12/2026 | Respuestas de Marcelo por el dueño (#382): RF-22, RF-74 y RN-23 cumplidos; RF-58 fuera de alcance; RF-72, RN-19 y RN-20 con el valor de la Dragomoneda y el tope de 5 |

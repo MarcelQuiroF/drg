@@ -50,6 +50,8 @@ async function authenticate(req, res, next) {
         }
 
         req.empleado = empleado;
+        // La sesión misma, para lo que tiene que terminar con ella (los avisos en el celular, #386)
+        req.sesion = { id: payload.sesion, venceEn: new Date(payload.exp * 1000) };
 
         next();
     } catch (error) {

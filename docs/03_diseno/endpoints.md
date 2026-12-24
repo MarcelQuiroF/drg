@@ -1159,11 +1159,13 @@ Desde #36 hay **un solo flujo de cobro** (RF-18, RF-20, RN-07, RN-14). Reemplaza
 * **Selección (opcional):** `?productos=31:1,32:2&juegos=7:1` (línea de la orden `:` unidades) agrega `seleccion.a_cobrar`: lo que paga esa selección. Solo lee; el POS lo pide cada vez que cambia la selección, así el único que calcula dinero es el servidor (P10).
 * **Respuesta Exitosa (200 OK):** `estado` es `ABIERTA` (sin cobros), `PARCIAL` o `COBRADA`. `productos` y `juegos` son las líneas de la orden (`id` de `contenedor_producto` / `contenedor_juego`) con sus unidades `pagadas` y `pendientes`; `cobros`, los cobros activos. Cada línea de `juegos` trae `tipo`: `PRESTAMO` (un juego, con su nombre) o `ENTRADA` (la entrada por persona, con nombre `"Entrada"` y una unidad por persona, #231). Cada persona paga su entrada como cualquier ítem: con 4 entradas de 10.00 y un 10 % de descuento, una entrada cobra 9.00.
 * **Descuentos (#248):** `descuentos` sigue siendo `subtotal − total` (todo lo descontado). `lista_descuentos` trae cada descuento vigente: `tipo` (`MONTO` o `PORCENTAJE`), `valor`, `motivo`, `item` (`null` si es de toda la cuenta, o `{ "tipo": "producto" | "juego", "id" }` con la línea), `descontado` (los Bs que de verdad descontó) y `canje` (#251: `null`, o `{ "telefono", "puntos" }` si el descuento es un canje de Dragomonedas, para que el POS muestre el número y las monedas). Una línea con descuento propio trae además `descuento` (Bs); las demás no traen el campo. Con 2 cafés de 10, un juego de 15 con 5 Bs propios y 10 % general: total 27.00, y en la cuenta por ítems el juego y cada café pagan 9.00.
+* **Dragomonedas (#382):** `dragomonedas.valor_bs` es lo que vale cada una al canjearla, para mostrarlo antes de confirmar. `permitidas` es `false` en una orden con entrada por persona (⚠ P-45): la pantalla no ofrece ni canjear ni dar. También viene en la `cuenta` de un cobro.
 ```json
 {
   "orden_id": 12, "mesa_id": 3, "estado": "PARCIAL",
   "subtotal": 61.00, "descuentos": 6.10, "total": 54.90, "pagado": 38.70, "falta": 16.20, "tolerancia": 0.50,
   "cobrada_en": null,
+  "dragomonedas": { "permitidas": true, "valor_bs": 20.00 },
   "productos": [{ "id": 31, "nombre": "Cappuccino", "precio_unitario": 18.00, "cantidad": 2, "pagadas": 1, "pendientes": 1 }],
   "juegos": [{ "id": 7, "nombre": "Catan", "precio_unitario": 25.00, "cantidad": 1, "pagadas": 1, "pendientes": 0 }],
   "cobros": [
@@ -1294,23 +1296,25 @@ Con pagos parciales, las operaciones que bajan el total se comprueban en un solo
 * **Ruta:** `POST /api/v1/ordenes/:id/canjes`
 * **Acceso:** `ADMIN`, `CAJERO`, `MESERO`, con los permisos `ordenes.descontar` **y** `puntos.canjear` (D7 del plan de #244). No desde la PWA del mesero (alcance `pedidos`): `403 FUERA_DE_LA_APLICACION`, porque se cobra en la caja.
 * **Qué hace (ADR-015, D4):** crea un descuento (general o de un ítem, con **las mismas reglas** que `POST /ordenes/:id/descuento`) y una operación de Dragomonedas de tipo `CANJE` que resta monedas a **un** número, atada a ese descuento (`operacion_puntos.descuento_id`). Los dos se guardan en la misma transacción: o quedan los dos, o ninguno.
-* **Cuerpo de la Solicitud (JSON):** lo mismo que un descuento (un `monto` en Bs **o** un `porcentaje`, el motivo en `comentario`, `item` opcional y `confirmar`), más el número y las monedas. La `clave` es **obligatoria**.
+* **Cuerpo de la Solicitud (JSON):** el número, las monedas y, como en un descuento, el motivo en `comentario`, `item` opcional y `confirmar`. La `clave` es **obligatoria**. **Sin `monto` ni `porcentaje`** (400, desde #382): los Bs los calcula el servidor.
   ```json
   {
     "clave": "5c0a7f3e-2b1d-4e8a-9c6f-0d3b7e1a4f22",
     "telefono": "71234567",
-    "puntos": 30,
-    "monto": 15,
+    "puntos": 1,
     "comentario": "Canje de Dragomonedas",
     "item": { "tipo": "juego", "id": 7 }
   }
   ```
-* **Valores de prueba** (⚠ pendientes de definir con el dueño, aprobados por Marcelo el 16/12/2026):
-  * ⚠ **Sin tasa** (D10, P-43): quien cobra escribe el descuento en Bs y las monedas; el servidor no los relaciona. El control es el panel del administrador.
-  * ⚠ **Sin tope**, solo el saldo (D11, P-44). `puntos`: entero de 1 a 1 000 000 (límite técnico).
+* **Cuánto descuenta (#382, ADR-018):** `puntos` × el valor de una Dragomoneda (`puntos_valor_bs`, 20.00 Bs), sin pasar de lo que queda: el neto de la línea si trae `item`, o el total menos lo pagado. Queda guardado en `descuento.monto`, así que cambiar el valor no cambia los canjes hechos.
+  * **No se da vuelto.** Si las monedas valen más de lo que queda, `409 CANJE_CON_SOBRANTE` con lo que se pierde; se aplica con `confirmar: true`. Una moneda en un juego de 15 Bs descuenta 15.00 y se pierden 5.00.
+  * Si alcanza con menos monedas, `409 MONEDAS_DE_MAS` con el máximo. No se confirma.
+* **Valores de prueba** (⚠ a confirmar con el dueño):
+  * ⚠ El valor de 20 Bs (P-43) y no dar vuelto.
+  * ⚠ **Sin tope**, solo el saldo y lo que queda por pagar (D11, P-44). `puntos`: entero de 1 a 1 000 000 (límite técnico).
   * ⚠ En una orden en **modo entrada**, solo si el administrador prende `canje_modo_entrada` en `PUT /puntos/configuracion` (D12, P-45; apagado por defecto).
 * **Solo con el día abierto**, como la asignación (RN-21). **El número tiene que tener saldo:** un número que no es cliente tiene saldo 0 (no se crea).
-* **Idempotencia (D6):** la `clave` queda en `descuento.clave` (única). Un reintento con la misma clave y lo mismo (orden, valor, motivo, ítem, número y monedas, del mismo empleado) responde `200` con `"repetido": true` y lo que se hizo, aunque después se haya cerrado el día o quitado el descuento. La misma clave con otra cosa (o en `POST /ordenes/:id/descuento`) responde `409 CLAVE_USADA`.
+* **Idempotencia (D6):** la `clave` queda en `descuento.clave` (única). Un reintento con la misma clave y lo mismo (orden, motivo, ítem, número y monedas, del mismo empleado) responde `200` con `"repetido": true` y lo que se hizo, aunque después se haya cerrado el día, quitado el descuento o cambiado el valor. La misma clave con otra cosa (o en `POST /ordenes/:id/descuento`) responde `409 CLAVE_USADA`.
 * **Concurrencia:** busca la clave → jornada `FOR SHARE` → orden `FOR UPDATE` → vuelve a buscar la clave → cliente `FOR UPDATE`. Dos canjes del mismo número a la vez se esperan en el cliente: el segundo lee el saldo ya bajado y recibe `409 SALDO_INSUFICIENTE`. Si dos reintentos llegan juntos, el índice único de la clave hace fallar al segundo, que responde como reintento. El `CHECK (puntos >= 0)` de la base frena un saldo negativo aunque una comprobación se escapara.
 * **Respuesta Exitosa (201 Created; 200 si `repetido`):**
 ```json
@@ -1320,7 +1324,7 @@ Con pagos parciales, las operaciones que bajan el total se comprueban en un solo
     "id": 31, "porcentaje": 0, "monto": "15.00", "comentario": "Canje de Dragomonedas", "empleado_id": 2,
     "contenedor_producto_id": null, "contenedor_juego_id": 7, "clave": "5c0a7f3e-…", "huella": "…"
   },
-  "canje": { "operacion_id": 52, "telefono": "71234567", "puntos": 30, "saldo": 70 },
+  "canje": { "operacion_id": 52, "telefono": "71234567", "puntos": 1, "saldo": 4 },
   "total": 21,
   "repetido": false
 }
@@ -1331,14 +1335,16 @@ Con pagos parciales, las operaciones que bajan el total se comprueban en un solo
 
 | Código | Cuándo | `codigo` |
 |--------|--------|----------|
-| 400 | Falta la `clave` o no es un UUID; monedas que no son un entero de 1 a 1 000 000; los mismos 400 de un descuento (valor, motivo, `item`, `ITEM_DE_OTRA_ORDEN`) | — |
+| 400 | Falta la `clave` o no es un UUID; monedas que no son un entero de 1 a 1 000 000; viene `monto` o `porcentaje` (#382); los mismos 400 de un descuento (motivo, `item`, `ITEM_DE_OTRA_ORDEN`) | — |
 | 400 | Un número que no es celular boliviano | `NUMERO_INVALIDO` |
 | 403 | Sin `ordenes.descontar` o sin `puntos.canjear` (trae `permiso`); desde la PWA, `FUERA_DE_LA_APLICACION` | — |
 | 404 | La orden no existe | — |
 | 409 | El día está cerrado | `DIA_CERRADO` |
 | 409 | El saldo no alcanza, o el número no es cliente. Trae `telefono` y `saldo` | `SALDO_INSUFICIENTE` |
 | 409 | ⚠ La orden cobra con entrada por persona y el interruptor está apagado | `CANJE_EN_MODO_ENTRADA` |
-| 409 | Los mismos 409 de un descuento: orden cobrada, `DESCUENTO_SUPERA_TOTAL` (se confirma con `confirmar: true`), `PAGADO_SUPERA_TOTAL`, `ORDEN_SIN_ITEMS`, `DESCUENTO_SUPERA_ITEM`, `ITEM_PAGADO` | |
+| 409 | ⚠ Las monedas valen más de lo que queda por pagar (#382). Trae `descuento_bs` y `sobra_bs`; se confirma con `confirmar: true` | `CANJE_CON_SOBRANTE` |
+| 409 | ⚠ Alcanza con menos monedas, o no queda nada por descontar (#382). Trae `maximo` y `queda_bs`; no se confirma | `MONEDAS_DE_MAS` |
+| 409 | Los mismos 409 de un descuento: orden cobrada, `DESCUENTO_SUPERA_TOTAL` (se confirma con `confirmar: true`; en un canje solo pasa con un `item`, si otro descuento general ya baja la cuenta), `PAGADO_SUPERA_TOTAL`, `ORDEN_SIN_ITEMS`, `ITEM_PAGADO` | |
 | 409 | La `clave` ya se usó con otro contenido | `CLAVE_USADA` |
 
 ### Listar Descuentos Aplicados a una Orden
@@ -2068,6 +2074,28 @@ Estado de preparación de los productos en las zonas de despacho (`COCINA` y `CA
 | 409 | El día está cerrado (#34) | `DIA_CERRADO` |
 
 `POST /api/v1/comandas/:id/avanzar` **se quitó** en #204 (rompe compatibilidad; ninguna pantalla lo usaba): lo reemplazan `preparar` y `entregar`, que dicen desde dónde mueven.
+
+### Aviso de "Listo" en el celular (`/api/v1/avisos`, #386, ADR-019)
+
+Cuando `preparar` deja unidades en `LISTO`, el servidor envía una notificación a los celulares suscritos, con la app minimizada o la pantalla bloqueada. Se envía **después** de confirmar el cambio y sin esperarla: si falla, la respuesta de `preparar` es la misma.
+
+**Quién la recibe:** los empleados activos con `ordenes.ver`, `ordenes.tomar`, `comandas.ver` y `comandas.entregar` (los que ven las mesas en la PWA), de cualquier mesa, mientras siga abierta la sesión con la que se suscribieron. ⚠ Avisar solo a quien tomó el pedido: pendiente de definir con el dueño. **Qué dice:** la mesa, el plato y cuántas unidades hay listas, sin clientes, comentarios ni precios.
+
+* **Ruta:** `GET /api/v1/avisos/clave`
+* **Acceso:** permiso `comandas.entregar` (ADMIN, CAJERO y MESERO). Está en el alcance `pedidos`.
+* **Respuesta Exitosa (200 OK):** `{ "clave": "BPx…" }`, la clave pública del servidor (VAPID) para `pushManager.subscribe`. `{ "clave": null }` si los avisos no están configurados: la app no los ofrece.
+
+* **Ruta:** `POST /api/v1/avisos/suscripciones`
+* **Acceso:** permiso `comandas.entregar`, solo con la sesión de la PWA.
+* **Cuerpo:** lo que da `PushSubscription.toJSON()` en el navegador: `{ "endpoint": "https://…", "keys": { "p256dh": "…", "auth": "…" } }`.
+* **Respuesta Exitosa (200 OK):** `{ "message": "Este celular va a recibir los avisos." }`. Repetirlo no crea otra suscripción. Si el mismo celular entra con otro empleado, pasa a ser suyo. Se guardan los últimos 5 celulares de cada empleado.
+* **No hay ruta para darse de baja:** `POST /auth/logout`, desactivar al empleado y cambiar su contraseña cierran la sesión y con ella los avisos. También se cortan cuando la sesión vence.
+
+| Código | Cuándo | `codigo` |
+|--------|--------|----------|
+| 400 | Falta un dato, una clave no mide lo que debe o la dirección no es de un servicio de notificaciones conocido (Google, Apple, Mozilla o Microsoft) | `SUSCRIPCION_INVALIDA` |
+| 403 | Se pidió con la sesión de la web de la caja | `SOLO_EN_PEDIDOS` |
+| 409 | El servidor no tiene las claves (`AVISOS_*` en el `.env`) | `AVISOS_APAGADOS` |
 
 
 ## 12. Módulo de Juegos en Órdenes (`/api/v1/ordenes-juegos`)
@@ -2887,7 +2915,7 @@ Puntos de fidelidad (plan de puntos v2). Cada cliente se identifica por su **nú
 
 **Reglas comunes**
 
-* **Número:** el servidor lo normaliza como en la sección 6 y, para los puntos, exige un **celular boliviano**: 8 dígitos que empiezan con 6 o 7 (⚠ valor de prueba, P-27: si se aceptan números extranjeros lo decide el dueño). Si no, **400** `NUMERO_INVALIDO`.
+* **Número:** el servidor lo normaliza como en la sección 6 y, para los puntos, exige un **celular boliviano**: 8 dígitos que empiezan con 6 o 7 (P-27: no se aceptan números extranjeros; ⚠ a confirmar con el dueño). Si no, **400** `NUMERO_INVALIDO`.
 * **Idempotencia (`clave`):** toda ruta que escribe pide una `clave` UUID que genera la pantalla (`crypto.randomUUID()`), **una por diálogo**, y que se reusa en cada reintento. Si la misma clave llega otra vez con el mismo contenido y del mismo empleado, responde **200** con el resultado original y `"repetida": true`, sin sumar nada (la conexión se cortó después de guardar). Con otro contenido u otro empleado, **409** `CLAVE_USADA`.
 * **Respuesta de una operación** (201, o 200 si `repetida`):
 ```json
@@ -2934,10 +2962,11 @@ Puntos de fidelidad (plan de puntos v2). Cada cliente se identifica por su **nú
 | 400 | Falta la `clave` o no es un UUID; `cobro_id` inválido; sin líneas; un número repetido en la misma operación; puntos que no son un entero ≥ 1 | — |
 | 400 | Un número que no es celular boliviano | `NUMERO_INVALIDO` |
 | 400 | ⚠ Más números que `puntos_max_numeros` (prueba: 10, P-24). Trae `tope` | `TOPE_DE_NUMEROS` |
-| 400 | ⚠ Más puntos a un número que `puntos_max_por_numero` (prueba: 100, P-24). Trae `tope` | `TOPE_DE_PUNTOS` |
+| 400 | ⚠ Más puntos a un número que `puntos_max_por_numero` (prueba: 5, P-24). Trae `tope` | `TOPE_DE_PUNTOS` |
 | 404 | El cobro no existe o está anulado | — |
 | 409 | El día está cerrado | `DIA_CERRADO` |
 | 409 | El cobro es de un día ya cerrado (se corrige con un ajuste del administrador) | `COBRO_DE_DIA_CERRADO` |
+| 409 | ⚠ La orden del cobro es con entrada por persona y el interruptor `canje_modo_entrada` está apagado (P-45, #382) | `ORDEN_EN_MODO_ENTRADA` |
 | 409 | Un número ya recibió puntos en ese cobro (⚠ propuesta del plan: una vez por cobro). Trae `telefonos` | `NUMERO_YA_RECIBIO` |
 | 409 | La `clave` ya se usó con otro contenido | `CLAVE_USADA` |
 
@@ -2985,7 +3014,7 @@ Puntos de fidelidad (plan de puntos v2). Cada cliente se identifica por su **nú
 |--------|--------|----------|
 | 400 | Falta la `clave` o el `motivo`; sin líneas o más de 50; un número repetido; puntos que no son un entero distinto de 0 | — |
 | 400 | Un número que no es celular boliviano | `NUMERO_INVALIDO` |
-| 400 | ⚠ El CAJERO pasa el tope por número de la asignación (`max_por_numero`, prueba: 100, P-24), al sumar o al restar (⚠ tope al restar: valor de prueba, #364). Trae `tope`. El ADMIN no tiene este tope | `TOPE_DE_PUNTOS` |
+| 400 | ⚠ El CAJERO pasa el tope por número de la asignación (`max_por_numero`, prueba: 5, P-24), al sumar o al restar (⚠ tope al restar: valor de prueba, #364). Trae `tope`. El ADMIN no tiene este tope | `TOPE_DE_PUNTOS` |
 | 403 | El CAJERO, con el interruptor apagado | `CARGA_MASIVA_DESHABILITADA` |
 | 403 | El MESERO (no tiene `puntos.carga_masiva`) | — (trae `permiso`) |
 | 409 | Una línea dejaría un saldo negativo (o resta a un número que no es cliente). Trae `telefono` y `saldo` | `SALDO_INSUFICIENTE` |
@@ -2996,10 +3025,10 @@ Puntos de fidelidad (plan de puntos v2). Cada cliente se identifica por su **nú
 * **Rutas:** `GET` y `PUT /api/v1/puntos/configuracion` (permiso `puntos.ajustar`: solo ADMIN). Son las únicas que cambian las claves `puntos_*`: `PUT /configuracion` (sección 9) las rechaza, porque la usan el cajero y el mesero.
 * **Respuesta (200 OK), de las dos:**
 ```json
-{ "carga_masiva_cajero": false, "max_por_numero": 100, "max_numeros": 10, "canje_modo_entrada": false }
+{ "carga_masiva_cajero": false, "valor_bs": "20.00", "max_por_numero": 5, "max_numeros": 10, "canje_modo_entrada": false }
 ```
-  `carga_masiva_cajero` es `puntos_carga_masiva_cajero` (0 o 1 en la tabla); `max_por_numero` y `max_numeros`, los topes de la asignación después del cobro (⚠ valores de prueba, P-24). `max_por_numero` también es el tope del CAJERO en la carga masiva, al sumar y al restar. `canje_modo_entrada` es `puntos_canje_modo_entrada` (#249): si una orden con entrada por persona acepta canjes (⚠ D12, P-45; apagado).
-* **Cuerpo de `PUT`:** uno o varios de esos valores; los que no llegan no cambian. `carga_masiva_cajero` y `canje_modo_entrada`: `true` o `false`. `max_por_numero`: entero de 1 a 1 000 000. `max_numeros`: entero de 1 a 50 (el diálogo del POS consulta los saldos de todos los números de una vez, y `POST /puntos/saldos` acepta 50 como máximo).
+  `carga_masiva_cajero` es `puntos_carga_masiva_cajero` (0 o 1 en la tabla); `valor_bs` es `puntos_valor_bs`, cuántos Bs vale una Dragomoneda al canjearla (#382; ⚠ P-43), como texto con dos decimales; `max_por_numero` y `max_numeros`, los topes de la asignación después del cobro (⚠ valores de prueba, P-24). `max_por_numero` también es el tope del CAJERO en la carga masiva, al sumar y al restar. `canje_modo_entrada` es `puntos_canje_modo_entrada` (#249): si una orden con entrada por persona acepta canjes y, desde #382, si da Dragomonedas al cobrarla (⚠ P-45; apagado).
+* **Cuerpo de `PUT`:** uno o varios de esos valores; los que no llegan no cambian. `carga_masiva_cajero` y `canje_modo_entrada`: `true` o `false`. `valor_bs`: de 0.01 a 9999.99, con hasta dos decimales. `max_por_numero`: entero de 1 a 1 000 000. `max_numeros`: entero de 1 a 50 (el diálogo del POS consulta los saldos de todos los números de una vez, y `POST /puntos/saldos` acepta 50 como máximo).
 * Desde #230 cada valor que cambia queda en el historial de la configuración (`GET /configuracion/cambios`, sección 9), con quién lo cambió y el valor anterior.
 * **Errores:** `400` sin valores, con un nombre que no existe o con un valor inválido (no cambia ninguno, ni los válidos que venían junto); `403` el CAJERO y el MESERO.
 

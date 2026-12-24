@@ -271,7 +271,8 @@ dialog.dialogo-descuento [hidden] {
     gap: 8px;
 }
 
-.descuento-saldo {
+.descuento-saldo,
+.descuento-canje-valor {
     grid-column: 1 / -1;
     color: var(--color-text-secondary);
 }

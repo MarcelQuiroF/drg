@@ -36,6 +36,7 @@
     "pg-hstore": "^2.3.4",
     "pino": "^10.4.0",
     "sequelize": "^6.37.7",
+    "web-push": "^4.0.0",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {

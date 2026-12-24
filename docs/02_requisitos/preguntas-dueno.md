@@ -389,7 +389,7 @@ Mostrarle la lista de requisitos marcados como **I** (imprescindibles) y pedirle
 
 ## Respuestas
 
-**M** = respondió Marcelo (25/11/2026). **Dueño** = lo respondió el dueño en la entrevista de diciembre de 2026. **Prueba** = valor provisional para desarrollar, que se confirma con el dueño.
+**M** = respondió Marcelo (25/11/2026). **M 24/12, por el dueño** = respondió Marcelo el 24/12/2026 en lugar del dueño: ya rige en el sistema, pero ⚠ falta confirmarlo con él. **Dueño** = lo respondió el dueño en la entrevista de diciembre de 2026. **Prueba** = valor provisional para desarrollar, que se confirma con el dueño.
 
 | Pregunta | Respuesta | Quién | Cambios en requisitos |
 |----------|-----------|-------|-----------------------|
@@ -414,18 +414,18 @@ Mostrarle la lista de requisitos marcados como **I** (imprescindibles) y pedirle
 | P-19 Bitácora | Por ahora no, para no complicar; podría ser una entrega futura | Dueño | RF-53 (pasa a F) |
 | P-20 Piloto y entrega | El dueño habilita su cuenta de OCI y avisa a Marcelo para probar la demo o la cuenta completa. Hasta el 16/12 todavía no la habilitó. ⚠ Quién prueba primero y el acta de entrega: sin respuesta | Dueño · acta: pendiente | RNF-01 |
 | P-21 Quién borra órdenes | Cualquier rol puede borrar una orden, sin motivo ni registro; no se borra si algo se pagó o cocina ya empezó | Dueño | RF-76 |
-| P-22 Editar permisos desde el panel | Parcial: abrir caja y autorizar asistencias se configuran desde el panel. El resto de permisos: sin respuesta | Dueño · resto: pendiente | RF-58, RF-22, RF-43 |
+| P-22 Editar permisos desde el panel | El dueño quería configurar quién abre la caja y quién autoriza asistencias. Marcelo: se puede omitir, así que queda fuera de la primera entrega (#87). Autorizar asistencias ya se configura (ADR-017) | Dueño · M 24/12, por el dueño ⚠ | RF-58, RF-22, RF-43 |
 | P-23 Juegos con precio distinto al de su etiqueta | Pendiente. Mientras tanto, sin excepciones (ADR-007) | Prueba | RF-57, RN-04 |
-| P-24 Topes de las Dragomonedas | 100 puntos por número y 10 números por cobro; los topes se cambian desde el panel del administrador | Dueño | RN-19 |
+| P-24 Topes de las Dragomonedas | 10 números por cobro. Por número, el dueño dijo 100; con una Dragomoneda de 20 Bs (P-43), Marcelo lo bajó a **5**, al cobrar y en la carga masiva del cajero. Los topes se cambian desde el panel del administrador | Dueño · tope de 5: M 24/12, por el dueño ⚠ | RN-19, RF-61 |
 | P-25 Carga masiva: ¿el cajero resta? | El cajero **suma y resta**. Se usa para premios, torneos, una hazaña en un juego o pasar puntos de papel a digital. ⚠ Tope al restar: pendiente; mientras tanto, el mismo que al sumar (#364) | Dueño · tope al restar: pendiente | RF-61 |
 | P-26 Privacidad: ¿número o PIN? | Basta el número de celular y la PWA no lo pide otra vez. El dueño aprobó el aviso de qué se guarda (respuesta "sí") | Dueño | RF-63, RN-23 |
-| P-27 Números extranjeros | Sí se aceptan turistas (números extranjeros). ⚠ Formato del número extranjero: pendiente | Dueño · formato: pendiente | RN-23 |
+| P-27 Números extranjeros | El dueño dijo que sí (turistas), sin definir el formato. Marcelo: **no** se aceptan para las Dragomonedas. Las reservas sí los aceptan | Dueño · M 24/12, por el dueño ⚠ | RN-23 |
 | P-28 Puntos que ya existen | Se pasan a digital con la carga masiva | Dueño | RF-61 |
 | P-29 Pantalla en cocina y cafetería | Sí a la pantalla en tablet o celular; se puede volver a la impresión si hace falta. Hay una impresora (tipo y modelo pendientes) | Dueño · impresora: pendiente | RF-64, RF-15, RNF-04 |
 | P-30 Quién prepara las bebidas | Las bebidas las prepara cafetería; nadie trabaja en las dos zonas por ahora | Dueño | RF-64 |
 | P-31 ¿El mesero cobra desde el celular? | El mesero cobra solo en la caja | Dueño | RF-66, RN-16 |
 | P-32 Celulares de los meseros | Cada empleado usa su propio celular, Android o iPhone | Dueño | RF-65 |
-| P-33 Aviso de "Listo" con el celular bloqueado | Preferiblemente el aviso suena también con la aplicación minimizada. ⚠ Con el celular bloqueado depende de las notificaciones del sistema: se confirma al probar | Dueño · viabilidad: a probar | RF-65, RNF-04 |
+| P-33 Aviso de "Listo" con el celular bloqueado | Preferiblemente el aviso suena también con la aplicación minimizada. Hecho con notificaciones del sistema (#386). ⚠ Falta probarlo en celulares reales y definir si se avisa a todos los meseros (como hoy) o solo a quien tomó el pedido | Dueño · viabilidad: a probar | RF-65, RNF-04 |
 | P-34 Comida pendiente de una mesa pagada | Sí: cocina sigue viendo la comida de una mesa pagada hasta entregarla, y al cerrar el día se avisa si quedó sin entregar | Dueño | RF-64 |
 | P-35 Pase libre de 10 Bs | Pendiente. Mientras tanto, conviven por configuración; al desplegar, modo por tamaño y entrada en 10 Bs (ADR-014) | Prueba | RF-57, RN-04, RF-69, RF-70, RN-24 |
 | P-36 Tamaño de cada juego | Tamaños: **7.50, 12.50 y 15 Bs**, con etiqueta de celeste a azul oscuro. ⚠ Qué tamaño tiene cada juego, y qué color tiene cada tamaño: sin respuesta | Dueño · por juego: pendiente | RF-37, RF-57 |
@@ -435,9 +435,9 @@ Mostrarle la lista de requisitos marcados como **I** (imprescindibles) y pedirle
 | P-40 Reservas desde la landing | Las reservas **siguen por WhatsApp**; la landing solo arma la plantilla del mensaje | Dueño | RN-03, RF-67 |
 | P-41 Juegos en el modo entrada | Pendiente. Mientras tanto, no se anotan | Prueba | RF-70, RN-24 |
 | P-42 Condiciones de la entrada | Pendiente. Mientras tanto, un solo precio y sin límite de tiempo | Prueba | RF-70, RN-24 |
-| P-43 Valor de una Dragomoneda en Bs | Pendiente. Mientras tanto, sin tasa: quien cobra escribe los Bs y las monedas | Prueba | RF-72, RN-20 |
-| P-44 Topes del canje | Pendiente. Mientras tanto, sin tope: solo el saldo | Prueba | RF-72 |
-| P-45 Canje en el modo entrada | Pendiente. Mientras tanto, no (interruptor del administrador, apagado) | Prueba | RF-72 |
+| P-43 Valor de una Dragomoneda en Bs | **20 Bs**. El administrador lo cambia desde el panel y el sistema calcula el descuento (#382, ADR-018) | M 24/12, por el dueño ⚠ | RF-72, RN-20 |
+| P-44 Topes del canje | Pendiente. Mientras tanto, sin tope: el saldo y lo que queda por pagar. No se da vuelto de una moneda que vale más (#382) | Prueba | RF-72 |
+| P-45 Canje en el modo entrada | **No**, y esas órdenes tampoco dan Dragomonedas al cobrarlas. Un interruptor del administrador, apagado, permite las dos cosas | M 24/12, por el dueño ⚠ | RF-72, RF-59, RN-21 |
 | P-46 Lo canjeado al anular un cobro | Pendiente. Mientras tanto, se queda canjeado | Prueba | RN-22 |
 | P-47 Respaldo de internet para la caja | Pendiente. Mientras tanto, sin respaldo: modo sin internet y papel | Prueba | RNF-11 |
 | P-48 Cómo se corta hoy el internet | Pendiente. Mientras tanto, se supone que los cortes duran de minutos a horas, dentro del día | Prueba | RNF-11 |
@@ -446,7 +446,7 @@ Mostrarle la lista de requisitos marcados como **I** (imprescindibles) y pedirle
 | P-51 A nombre de quién queda lo hecho sin internet | Se deja como está: de quien tenía la sesión abierta en la caja. Se pregunta al dueño en la **segunda entrevista** (22/12/2026) | Prueba · segunda entrevista | RNF-11 |
 | P-52 Dragomonedas de un cobro sin internet | El número se anota en papel y **se cargan después, sin fecha límite** (22/12/2026) | M | RNF-11, RF-59, RF-61 |
 | P-53 Lo hecho sin internet en una mesa que ya tenía orden | Pendiente. Mientras tanto, el administrador elige: líneas nuevas en la orden de esa mesa, u otra mesa libre | Prueba | RNF-11 |
-| P-54 Dinero que entra o sale de la caja durante el día | Pendiente. Mientras tanto, no se registra: aparece como diferencia y se explica en la nota | Prueba | RF-23 |
+| P-54 Dinero que entra o sale de la caja durante el día | El dinero **se pone solo al abrir el día** y solo se saca para dar cambio: no hace falta registrar entradas ni retiros | M 24/12, por el dueño ⚠ | RF-23 |
 | P-55 Devolución de un QR pagado de más | Pendiente. Mientras tanto, no se registra: aparece como diferencia y se explica en la nota | Prueba | RF-23 |
 | P-56 El dinero después de cerrar | Pendiente. Mientras tanto, se escribe lo que hay cada mañana, sin compararlo con el cierre anterior | Prueba | RF-23 |
 | P-57 Contar a ciegas | Pendiente. Mientras tanto, no: cuenta a ciegas y ve la diferencia con el día cerrado | Prueba | RF-23 |
@@ -472,7 +472,7 @@ Mostrarle la lista de requisitos marcados como **I** (imprescindibles) y pedirle
 | Internet y modo sin internet (ADR-010) | Prefiere un modo sin internet con sincronización; se aceptan limitaciones | RNF-11 |
 | Dominio, servidor y costo | Dominio en Cloudflare; instancia gratuita de OCI y luego otro proveedor; riesgo de unos 17 USD aceptado | RNF-01 |
 | Contraseñas (#190) | 8 caracteres; solo el administrador las cambia | RF-73 |
-| Sesión (#191) | Se verifica que el empleado siga activo; preferiblemente se cierra al terminar el turno | RF-74 |
+| Sesión (#191) | Se verifica que el empleado siga activo; preferiblemente se cierra al terminar el turno. Dura **8 horas** (M 24/12, por el dueño ⚠) | RF-74 |
 | Registro de accesos (#192) | Una semana | RNF-12 |
 | Mismo internet para todo el local (#174, #176) | Un límite más flojo | RNF-13 |
 | Pantallas oscuras (#72) | Sí: login, día cerrado y catálogo | RNF-09 |
@@ -487,18 +487,16 @@ Lo que sigue sin respuesta del dueño. Mientras tanto rige el valor de prueba de
 
 | Tema | Preguntas |
 |------|-----------|
+| **Confirmar lo que Marcelo respondió por el dueño el 24/12/2026:** una Dragomoneda vale 20 Bs (y no se da vuelto si vale más que lo que queda); 5 por número como máximo (el dueño había dicho 100); con entrada por persona no se dan ni se canjean; sin números extranjeros (el dueño había dicho que sí); el dinero se pone en la caja solo al abrir; la sesión dura 8 h; una mesa reservada no se da a otra persona sin cancelar antes la reserva; no se cambian permisos desde el panel (el dueño quería elegir quién abre la caja) | P-43, P-24, P-45, P-27, P-54, RF-74, RF-06, P-22 |
 | Cortes de internet: a nombre de quién queda lo cargado, y qué hacer si la caja y un mesero abrieron la misma mesa | **P-51**, **P-53** |
 | Cortes de internet: respaldo con datos móviles, cada cuánto se corta, abrir o cerrar el día | P-47, P-48, P-50 |
-| Dragomonedas: valor en Bs, topes del canje, entrada por persona, anular un cobro con canje, formato de números extranjeros, cuántas puede restar el cajero de una vez en la carga masiva | P-43 a P-46, P-27, P-25 |
+| Dragomonedas: topes del canje, anular un cobro con canje, cuántas puede restar el cajero de una vez en la carga masiva | P-44, P-46, P-25 |
 | Asistencia: si quien confirma puede confirmar su propia llegada (de momento sí), y si un día en que el local no abre cuenta como falta | RF-43, RF-44 |
 | Juegos: tamaño de cada juego, color de cada tamaño, precios distintos a la etiqueta y modo entrada | P-23, P-35, P-36, P-41, P-42 |
 | Menú: zona de cada categoría | P-38 |
-| Arqueo: si se saca o se pone dinero en la caja durante el día | **P-54** |
 | Arqueo: QR pagado de más, el dinero después de cerrar, contar a ciegas, cerrar con diferencia, corregir el monto inicial | P-55 a P-59 |
 | Cocina: si se marca "Entregado" cuando se trabaja con la comanda impresa | P-60 |
 | Caja y cobro: si se escribe un motivo al anular un cobro | RN-25 |
-| Sesión: cuánto dura y si se cierra sola al terminar el turno | RF-74 |
+| Sesión: si además se cierra sola al terminar el turno | RF-74 |
 | Local: impresora, PC de la caja y quién prueba primero | P-10, P-13, P-20 |
-| Reservas: si el personal puede darle a otra persona una mesa reservada sin cancelar antes la reserva | RF-06, RN-12 |
 | Reportes: si "mesas ocupadas" son las que tienen una orden abierta en ese momento | RF-47 |
-| Permisos que el dueño quiere cambiar desde el panel, además de abrir caja y autorizar asistencias | P-22 |

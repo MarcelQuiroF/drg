@@ -344,7 +344,8 @@ async function confirmar() {
         }
         estado.clave = generarClave(); // registrado (o ya lo estaba): el siguiente cobro es otro
         const conVuelto = vuelto > 0 ? ` Vuelto: ${textoBs(vuelto)}.` : '';
-        if (datos.cobro) {
+        // #382: una orden con entrada por persona no da Dragomonedas
+        if (datos.cobro && datos.cuenta.dragomonedas.permitidas) {
             void import('./puntosTrasCobro.js')
                 .then(({ abrirPuntosTrasCobro }) =>
                     abrirPuntosTrasCobro(datos.cobro.id, `${datos.message}${conVuelto}`, Boolean(conVuelto))

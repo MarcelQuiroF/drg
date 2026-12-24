@@ -250,6 +250,7 @@ unset CLAVE_DB
 | `CORS_ORIGINS` | **vacía** (no se escribe) | Ver abajo. |
 | `LANDING_ORIGINS` | el origen de la landing (se llena al publicar #219) | Solo la ruta del catálogo lo acepta. Ver abajo. |
 | `REGISTRO_ACCESOS_DIR` | **vacía** (no se escribe) | Carpeta del registro de accesos (sección 13). Sin ella, `backend/logs/`, que está en `.gitignore`. |
+| `AVISOS_CLAVE_PUBLICA`, `AVISOS_CLAVE_PRIVADA`, `AVISOS_CONTACTO` | nada todavía: se agregan en la sección 7.5 | Avisos de "Listo" en el celular del mesero (#386). Van las tres juntas; sin ellas no hay avisos y lo demás funciona igual. |
 | `PORT` | `3000` | Nginx le hace proxy a este puerto, que **no se abre** en ningún firewall. |
 
 **`CORS_ORIGINS`.** Con este despliegue **no hace falta**: el sistema y la PWA llaman a la API desde su propio origen (Nginx le pasa cada subdominio a la misma app), y CORS solo interviene cuando *otro* origen llama a la API. Sin la variable, solo se aceptan `localhost` y `127.0.0.1`, que en el servidor no sirven a nadie de afuera: es lo más seguro. Si algún día otro sitio tiene que llamar a la API desde el navegador (la landing con datos de la API, o una app web aparte), se agrega **solo ese origen**, completo y sin ruta: `CORS_ORIGINS=https://puntos.midominio.example`. Un valor mal escrito (con ruta, con `*`) detiene el arranque con un mensaje claro, a propósito.
@@ -600,6 +601,27 @@ La PWA vive en el repo (`frontend/puntos/`) y la sirve la misma app: **no hay na
 - La PWA solo se puede instalar con **HTTPS**: por eso no se abre a internet sin la sección 6.
 - ⚠ **Comprobar cuando se mergee la PWA (I-9):** abrir `https://puntos.<dominio>/puntos/` con las herramientas del navegador (pestaña *Red*) y ver que **todo** lo que pide (fuentes, logo, íconos, `manifest`) está bajo `/puntos/`. Si pide algo fuera de esa carpeta, aparecerá como 404 y hay que agregar su `location` en el bloque de `puntos.`.
 - El enlace para los clientes (un QR en la mesa o en la caja, o un botón en la landing) es `https://puntos.<dominio>/puntos/`.
+
+### 7.5 Avisos de "Listo" en el celular (#386)
+
+El mesero recibe una notificación cuando cocina marca un plato como Listo, aunque tenga la app minimizada o el celular bloqueado ([ADR-019](../03_diseno/adr/019-avisos-con-la-app-minimizada.md)). No tiene costo ni hace falta una cuenta: el servidor se identifica con un par de claves propias.
+
+Se activa **una sola vez**, con el servidor ya actualizado y con HTTPS:
+
+```bash
+cd ~/drg/backend
+# Genera las dos claves y las agrega al .env sin mostrarlas
+node -e "const k = require('web-push').generateVAPIDKeys(); console.log('AVISOS_CLAVE_PUBLICA=' + k.publicKey + '\nAVISOS_CLAVE_PRIVADA=' + k.privateKey)" >> .env
+# La dirección del sitio: la ven Google y Apple si hay un problema con los avisos
+echo 'AVISOS_CONTACTO=https://sistema.midominio.example' >> .env
+pm2 reload drg
+```
+
+- Si falta una de las tres o las claves no son pareja, el servidor no arranca y el mensaje dice cuál (`pm2 logs drg`).
+- **No se cambian** sin motivo: con claves nuevas, cada celular deja de recibir avisos hasta que se vuelve a abrir la app. La demo y el servidor del negocio llevan claves distintas.
+- El servidor necesita **salida** a internet por el 443 (la tiene por defecto): les escribe a los servicios de Google, Apple, Mozilla y Microsoft. No se abre ningún puerto de entrada.
+- En cada celular: entrar a la app, tocar **Activar avisos** y aceptar. En **iPhone** (iOS 16.4 o posterior) primero hay que agregarla a la pantalla de inicio desde Safari (*Compartir → Agregar a inicio*) y entrar por ese ícono.
+- Si no llegan: revisar en los ajustes del celular las notificaciones de la app, No molestar y el ahorro de batería. `pm2 logs drg` muestra `Aviso de "Listo": falló …` con el servicio y el código si el problema es del envío.
 
 ### Destinos de los QR (#58)
 

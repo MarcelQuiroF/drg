@@ -84,10 +84,22 @@ const CATALOGO = Object.freeze({
     },
 
     // Dragomonedas (#164, #167): solo el administrador, con PUT /puntos/configuracion
+    // #382: el canje descuenta monedas × este valor. Los canjes hechos guardan sus Bs: cambiarlo no los toca
+    puntos_valor_bs: {
+        grupo: GRUPOS.DRAGOMONEDAS,
+        tipo: TIPOS.DINERO,
+        etiqueta: 'Cuánto vale una Dragomoneda al canjearla',
+        regla: 'RN-20 (⚠ valor de prueba, P-43)',
+        unidad: 'Bs',
+        // Más de 0: con 0 un canje gastaría monedas sin descontar nada
+        minimo: 0.01,
+        maximo: 9999.99,
+        permiso: 'puntos.ajustar'
+    },
     puntos_max_por_numero: {
         grupo: GRUPOS.DRAGOMONEDAS,
         tipo: TIPOS.ENTERO,
-        etiqueta: 'Máximo de Dragomonedas a un número en un cobro',
+        etiqueta: 'Máximo de Dragomonedas por número en un cobro o en la carga masiva del cajero',
         regla: '⚠ valor de prueba, P-24',
         unidad: 'Dragomonedas',
         minimo: 1,
@@ -114,11 +126,12 @@ const CATALOGO = Object.freeze({
         maximo: 1,
         permiso: 'puntos.ajustar'
     },
-    // #249 (D12 del plan de #244): apagado, una orden en modo entrada no acepta canjes
+    // #249 (D12 del plan de #244): apagado, una orden en modo entrada no acepta canjes. Desde #382 tampoco da
+    // Dragomonedas al cobrarla: es la misma regla en los dos sentidos
     puntos_canje_modo_entrada: {
         grupo: GRUPOS.DRAGOMONEDAS,
         tipo: TIPOS.ENTERO,
-        etiqueta: 'Se pueden canjear Dragomonedas en una orden con entrada por persona (1 sí, 0 no)',
+        etiqueta: 'Se pueden dar y canjear Dragomonedas en una orden con entrada por persona (1 sí, 0 no)',
         regla: '⚠ valor de prueba, P-45',
         minimo: 0,
         maximo: 1,

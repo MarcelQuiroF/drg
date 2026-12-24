@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -28,13 +28,14 @@
     <link rel="stylesheet" href="../css/componentes/utilidades.css">
     <link rel="manifest" href="caja.webmanifest">
     <link rel="stylesheet" href="../css/componentes/caja.css">
+    <link rel="stylesheet" href="../css/componentes/accesibilidad.css">
     <script type="module" src="../js/caja.js"></script>
 </head>
 <body class="app">
-    <div class="dark-mode-btn" id="dark-mode-btn">
+    <button type="button" class="dark-mode-btn boton-plano" id="dark-mode-btn" aria-label="Cambiar entre modo claro y oscuro">
         <i class='fa-solid fa-moon icono-negro'></i> 
         <i class='fa-solid fa-sun icono-negro'></i> 
-    </div>
+    </button>
 
     <button type="button" class="abrir-menu" id="abrir-menu" aria-label="Abrir el menú" aria-controls="sidebar" aria-expanded="false">
         <i class="fa-solid fa-bars"></i>
@@ -43,9 +44,9 @@
 
     <div class="sidebar" id="sidebar">
         <div class="header">
-            <div class="menu-btn" id="menu-btn">
+            <button type="button" class="menu-btn boton-plano" id="menu-btn" aria-label="Encoger o agrandar el menú">
                 <i class='fa-solid fa-caret-left icono-negro'></i>
-            </div>
+            </button>
             <div class="brand">
                 <img src="../assets/iconos/iconoDragon.png" alt="logo">
                 <span>DRG ADMIN</span>
@@ -141,9 +142,9 @@
                     <span class="name" id="user-name">Cargando...</span>
                     <span class="email" id="user-role">ADMIN</span>
                 </div>
-                <div class="user-icon" id="logout-btn">
+                <button type="button" class="user-icon boton-plano" id="logout-btn" aria-label="Cerrar sesión">
                     <i class='fa-solid fa-right-from-bracket'></i> 
-                </div>
+                </button>
             </div>
         </div>
     </div>
@@ -156,7 +157,7 @@
         <div class="modal-content">
             <div class="modal-header">
                 <h2 id="notification-title" class="modal-aviso-titulo"></h2>
-                <span id="close-notification-modal" class="close-btn">&times;</span>
+                <button type="button" id="close-notification-modal" class="close-btn boton-plano" aria-label="Cerrar">&times;</button>
             </div>
             <div class="modal-body">
                 <p id="notification-message" class="modal-aviso-mensaje"></p>

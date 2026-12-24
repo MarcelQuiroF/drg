@@ -167,6 +167,8 @@ async function leerCuenta(orden, transaction) {
     const total = aCentavos(orden.total);
     return {
         orden,
+        // #382: cuánto vale una Dragomoneda y si esta orden las da y las acepta
+        dragomonedas: await puntosService.reglasDeOrden(orden, transaction),
         productos: lineasProducto,
         juegos: lineasJuego,
         descuentos: listaDescuentos,
@@ -302,6 +304,11 @@ function cuentaComoJSON(cuenta) {
         falta: aBs(Math.max(0, cuenta.falta)),
         tolerancia: aBs(TOLERANCIA_CENTAVOS),
         cobrada_en: cuenta.orden.cobrada_en,
+        // #382: el diálogo de descuento muestra los Bs del canje, y el cobro solo ofrece dar monedas si se puede
+        dragomonedas: {
+            permitidas: cuenta.dragomonedas.permitidas,
+            valor_bs: aBs(cuenta.dragomonedas.valor)
+        },
         productos: cuenta.productos.map(linea),
         juegos: cuenta.juegos.map(linea),
         cobros: cuenta.cobros.map(cobroComoJSON)

@@ -119,6 +119,9 @@ const renderizarMesas = (mesas) => {
     const container = document.getElementById('mesas-container');
     if (!container) return;
 
+    // El refresco automático vuelve a pintar el mapa: con teclado no se debe perder la mesa elegida
+    const conFoco = container.contains(document.activeElement) ? document.activeElement.id : null;
+
     container.innerHTML = '';
     actualizarContadoresMesas(mesas);
 
@@ -129,13 +132,15 @@ const renderizarMesas = (mesas) => {
 
     mesas.forEach((mesa) => {
         const estadoVisual = mapEstadoBackendAFrontend(mesa.estado);
-        const mesaDiv = document.createElement('div');
+        const mesaDiv = document.createElement('button');
 
-        mesaDiv.className = `mesa-card estado-${estadoVisual}`;
+        mesaDiv.type = 'button';
+        mesaDiv.className = `mesa-card boton-plano estado-${estadoVisual}`;
         mesaDiv.id = `mesa-${mesa.id}`;
 
         const reservasFuturas = mesa.Reservas || [];
         let relojHTML = '';
+        let reservasTexto = '';
 
         if (reservasFuturas.length > 0) {
             const listaHoras = reservasFuturas
@@ -144,6 +149,7 @@ const renderizarMesas = (mesas) => {
                     return `• ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
                 })
                 .join('\n');
+            reservasTexto = `. Próximas reservas: ${listaHoras.replaceAll('• ', '').replaceAll('\n', ', ')}`;
 
             relojHTML = `
                 <div class="mesa-reloj-container" data-tooltip="Próximas Reservas:\n${escaparHTML(listaHoras)}">
@@ -169,6 +175,11 @@ const renderizarMesas = (mesas) => {
             </div>
         `;
 
+        mesaDiv.setAttribute(
+            'aria-label',
+            `Mesa ${mesa.numero}, ${obtenerEstadoTexto(estadoVisual)}, capacidad ${mesa.cantidadMaxima}${reservasTexto}`
+        );
+
         mesaDiv.addEventListener('click', () => {
             sessionStorage.setItem('mesaSeleccionada', mesa.id);
             activarMenu('menu-productos');
@@ -177,4 +188,6 @@ const renderizarMesas = (mesas) => {
 
         container.appendChild(mesaDiv);
     });
+
+    if (conFoco) document.getElementById(conFoco)?.focus();
 };

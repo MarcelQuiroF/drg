@@ -12,8 +12,18 @@ const migracion = require('../../src/migrations/20261210100000-agregar-puntos-a-
 // #249: el canje cambia operacion_puntos. Para bajar esta migración primero se baja la del canje, y
 // después de subirla se vuelve a subir, así el archivo deja la base como la encontró.
 const canje = require('../../src/migrations/20261216140000-agregar-canje-de-puntos');
+// #382: el valor de la Dragomoneda agrega una clave `puntos_` y cambia el tope; también se baja antes.
+const valorDeDragomoneda = require('../../src/migrations/20261224130000-fijar-valor-de-dragomoneda');
 
 const qi = sequelize.getQueryInterface();
+const bajarPosteriores = async () => {
+    await valorDeDragomoneda.down(qi);
+    await canje.down(qi, Sequelize);
+};
+const subirPosteriores = async () => {
+    await canje.up(qi, Sequelize);
+    await valorDeDragomoneda.up(qi);
+};
 const filas = async (sql, replacements) => (await sequelize.query(sql, { replacements }))[0];
 const existeTabla = async (tabla) =>
     (await filas('SELECT 1 FROM information_schema.tables WHERE table_name = :tabla', { tabla })).length === 1;
@@ -60,16 +70,16 @@ beforeAll(async () => {
 });
 
 test('down se detiene con un mensaje si hay clientes sin nombre, y no cambia nada', async () => {
-    await canje.down(qi, Sequelize);
+    await bajarPosteriores();
     await expect(migracion.down(qi, Sequelize)).rejects.toThrow(/clientes sin nombre/);
     expect(await existeTabla('movimiento_puntos')).toBe(true);
     expect(await existeColumna('cliente', 'puntos')).toBe(true);
-    await canje.up(qi, Sequelize);
+    await subirPosteriores();
 });
 
 test('down con todos los clientes con nombre: quita las tablas y la columna, y no borra clientes', async () => {
     await sequelize.query("UPDATE cliente SET nombre = 'Cliente de la caja' WHERE nombre IS NULL");
-    await canje.down(qi, Sequelize);
+    await bajarPosteriores();
     await migracion.down(qi, Sequelize);
     expect(await existeTabla('movimiento_puntos')).toBe(false);
     expect(await existeTabla('operacion_puntos')).toBe(false);
@@ -112,20 +122,20 @@ test('up normaliza los teléfonos que ya existen y no pierde clientes', async ()
     expect(Number((await filas('SELECT count(*) AS n FROM cliente'))[0].n)).toBe(clientesAntes + 6);
     // El historial empieza de cero: el saldo vuelve a 0 (down borró los movimientos, y así lo dice el PR)
     expect(Number((await filas('SELECT sum(puntos) AS s FROM cliente'))[0].s)).toBe(0);
-    await canje.up(qi, Sequelize);
+    await subirPosteriores();
 });
 
 describe('up se detiene con un mensaje claro y no cambia nada', () => {
     beforeEach(async () => {
         await sequelize.query("UPDATE cliente SET nombre = 'Cliente de la caja' WHERE nombre IS NULL");
-        await canje.down(qi, Sequelize);
+        await bajarPosteriores();
         await migracion.down(qi, Sequelize);
     });
 
     afterEach(async () => {
         await sequelize.query("DELETE FROM cliente WHERE nombre LIKE 'Choca %'");
         await migracion.up(qi, Sequelize);
-        await canje.up(qi, Sequelize);
+        await subirPosteriores();
     });
 
     test('si dos clientes vigentes quedan con el mismo teléfono', async () => {

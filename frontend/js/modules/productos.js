@@ -446,9 +446,15 @@ const filaDeDescuento = (template, ordenId, desc) => {
     clon.querySelector('.btn-restar').style.display = 'none';
     clon.querySelector('.btn-comentario').style.display = 'none';
 
-    const btnBasura = document.createElement('i');
-    btnBasura.className = 'fa-solid fa-trash btn-quitar-descuento';
+    const btnBasura = document.createElement('button');
+    btnBasura.type = 'button';
+    btnBasura.className = 'btn-quitar-descuento boton-plano';
     btnBasura.title = desc.canje ? 'Quitar el canje (devuelve las Dragomonedas)' : 'Eliminar descuento';
+    btnBasura.setAttribute('aria-label', btnBasura.title);
+    btnBasura.dataset.focoClave = `descuento-${desc.id}`;
+    const icono = document.createElement('i');
+    icono.className = 'fa-solid fa-trash';
+    btnBasura.appendChild(icono);
     clon.querySelector('.item-orden-izquierda').prepend(btnBasura);
     btnBasura.onclick = () => prepararEliminacionDescuento(ordenId, desc.id, desc.motivo || 'Descuento');
     return clon;
@@ -457,6 +463,8 @@ const filaDeDescuento = (template, ordenId, desc) => {
 const cargarDetalleOrden = async (ordenId) => {
     const contenedor = document.getElementById('mesa-productos');
     if (!contenedor) return;
+    // La cuenta se vuelve a pintar tras cada cambio: el foco del teclado vuelve al mismo botón
+    const focoClave = contenedor.contains(document.activeElement) ? document.activeElement.dataset.focoClave : null;
     contenedor.innerHTML = '';
 
     const template = document.getElementById('template-item-orden');
@@ -538,14 +546,27 @@ const cargarDetalleOrden = async (ordenId) => {
             const textComentario = clon.querySelector('.item-comentario-texto');
             if (item.comentario && item.comentario.trim() !== '') {
                 textComentario.textContent = `"${item.comentario}"`;
-                iconComentario.classList.replace('fa-regular', 'fa-solid');
-                iconComentario.classList.replace('fa-comment-dots', 'fa-comment');
+                const icono = iconComentario.querySelector('i');
+                icono.classList.replace('fa-regular', 'fa-solid');
+                icono.classList.replace('fa-comment-dots', 'fa-comment');
                 iconComentario.classList.add('con-comentario');
             }
             iconComentario.onclick = () => {
                 ITEM_PARA_COMENTAR = { id: item.id, tipo: item.tipo };
                 abrirModalComentario(item.comentario || '');
             };
+
+            // Cada botón dice de qué ítem es, y lleva una clave para recuperar el foco
+            const nombreAccesible = esEntrada ? 'la entrada' : item.nombre;
+            for (const [clase, accion] of [
+                ['btn-restar', 'Restar 1 a'],
+                ['btn-sumar', 'Sumar 1 a'],
+                ['btn-comentario', 'Comentar']
+            ]) {
+                const boton = clon.querySelector(`.${clase}`);
+                boton.setAttribute('aria-label', `${accion} ${nombreAccesible}`);
+                boton.dataset.focoClave = `${clase}-${item.tipo}-${item.id}`;
+            }
 
             const btnRestar = clon.querySelector('.btn-restar');
             btnRestar.onclick = () => gestionarCantidad(item, -1);
@@ -572,6 +593,7 @@ const cargarDetalleOrden = async (ordenId) => {
             contenedor.appendChild(hr);
             for (const desc of generales) contenedor.appendChild(filaDeDescuento(template, ordenId, desc));
         }
+        if (focoClave) contenedor.querySelector(`[data-foco-clave="${focoClave}"]`)?.focus();
     } catch (error) {
         console.error('Error cargando detalle:', error);
     }

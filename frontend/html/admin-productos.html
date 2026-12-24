@@ -3,7 +3,7 @@
     <div class="header-right">
         <div class="search-box">
             <i class='fa-solid fa-magnifying-glass'></i>
-            <input type="text" id="admin-search-input" placeholder="Buscar producto...">
+            <input aria-label="Buscar producto" type="text" id="admin-search-input" placeholder="Buscar producto...">
         </div>
         <!-- Tamaños de juego con su precio y su color (#37, RF-57) -->
         <button class="btn-add" id="btn-tamanos">
@@ -18,16 +18,16 @@
 <div class="contenido" id="admin-content-wrapper">
     <section class="filter-section">
         <div class="filter-group js-cats">
-            <span class="filter-opt active" data-filter="all">Todos</span>
-            <span class="filter-opt" data-filter="COCINA">Cocina</span>
-            <span class="filter-opt" data-filter="CAFETERIA">Cafetería</span> 
-            <span class="filter-opt" data-filter="JUEGO">Juegos</span>
+            <button type="button" class="filter-opt active boton-plano" data-filter="all">Todos</button>
+            <button type="button" class="filter-opt boton-plano" data-filter="COCINA">Cocina</button>
+            <button type="button" class="filter-opt boton-plano" data-filter="CAFETERIA">Cafetería</button> 
+            <button type="button" class="filter-opt boton-plano" data-filter="JUEGO">Juegos</button>
         </div>
 
         <div class="filter-group js-stats">
-            <span class="filter-opt" data-status="all">Todos</span>
-            <span class="filter-opt active" data-status="active">Activos</span>
-            <span class="filter-opt" data-status="inactive">Inactivos</span>
+            <button type="button" class="filter-opt boton-plano" data-status="all">Todos</button>
+            <button type="button" class="filter-opt active boton-plano" data-status="active">Activos</button>
+            <button type="button" class="filter-opt boton-plano" data-status="inactive">Inactivos</button>
         </div>
     </section>
 
@@ -43,7 +43,7 @@
     <div class="modal-content">
         <div class="modal-header">
             <h2 id="form-title">Nuevo Producto</h2>
-            <span id="close-modal" class="close-btn">&times;</span>
+            <button type="button" id="close-modal" class="close-btn boton-plano" aria-label="Cerrar">&times;</button>
         </div>
         
         <div class="modal-body-scroll">
@@ -53,7 +53,7 @@
                     <div class="preview-container">
                         <img id="preview-img" src="../assets/productos/default-burger.png" alt="preview">
                     </div>
-                    <input type="file" id="file-input" accept="image/*" style="display: none;">
+                    <input aria-label="Foto" type="file" id="file-input" accept="image/*" style="display: none;">
                     <button class="btn-upload" id="btn-upload-img">
                         <i class='fa-solid fa-upload'></i> Subir Imagen
                     </button>
@@ -66,7 +66,7 @@
                 <!-- Columna Derecha: Campos de texto -->
                 <div class="fields-section">
                     <div class="admin-form-group">
-                        <label>Nombre del Producto:</label>
+                        <label for="prod-nombre">Nombre del Producto:</label>
                         <input type="text" id="prod-nombre" placeholder="Ej: Pizza Napolitana">
                     </div>
 
@@ -76,7 +76,7 @@
                     </div>
 
                     <div class="admin-form-group" id="grupo-precio">
-                        <label>Precio (Bs):</label>
+                        <label for="prod-precio">Precio (Bs):</label>
                         <input type="number" id="prod-precio" placeholder="0.00" step="0.01">
                     </div>
 
@@ -88,7 +88,7 @@
 
                     <div class="admin-form-row">
                         <div class="admin-form-group">
-                            <label>Zona / Tipo:</label>
+                            <label for="prod-zona">Zona / Tipo:</label>
                             <select id="prod-zona">
                                 <option value="COCINA">Cocina</option>
                                 <option value="CAFETERIA">Cafetería</option>
@@ -96,7 +96,7 @@
                             </select>
                         </div>
                         <div class="admin-form-group">
-                            <label>Estado:</label>
+                            <label for="prod-activado">Estado:</label>
                             <select id="prod-activado">
                                 <option value="true">Activo</option>
                                 <option value="false">Inactivo</option>
@@ -107,11 +107,11 @@
                     <!-- Campos exclusivos para Juegos -->
                     <div id="game-only-fields" style="display: none;" class="admin-form-row">
                         <div class="admin-form-group">
-                            <label>Jugadores Mín:</label>
+                            <label for="prod-jug-min">Jugadores Mín:</label>
                             <input type="number" id="prod-jug-min" min="1" value="1">
                         </div>
                         <div class="admin-form-group">
-                            <label>Jugadores Máx:</label>
+                            <label for="prod-jug-max">Jugadores Máx:</label>
                             <input type="number" id="prod-jug-max" min="1" value="4">
                         </div>
                         <div class="admin-form-group">
@@ -142,7 +142,7 @@
                     </div>
 
                     <div class="admin-form-group">
-                        <label>Categorías:</label>
+                        <label for="category-search-input">Categorías:</label>
                         <div class="category-search-container">
                             <input type="text" id="category-search-input" placeholder="Buscar categoría...">
                             <div id="category-results" class="search-results-dropdown hidden"></div>
@@ -165,7 +165,7 @@
     <div class="modal-content">
         <div class="modal-header">
             <h2 id="status-modal-title"></h2> 
-            <span id="close-status-modal" class="close-btn">&times;</span>
+            <button type="button" id="close-status-modal" class="close-btn boton-plano" aria-label="Cerrar">&times;</button>
         </div>
         <div class="modal-body">
             <p id="status-modal-message" class="modal-confirmar-texto"></p>
@@ -182,7 +182,7 @@
     <div class="modal-content">
         <div class="modal-header">
             <h2>Tamaños de juego</h2>
-            <span id="close-tamanos-modal" class="close-btn">&times;</span>
+            <button type="button" id="close-tamanos-modal" class="close-btn boton-plano" aria-label="Cerrar">&times;</button>
         </div>
         <p class="tamanos-ayuda">El precio del préstamo de un juego sale de su tamaño. Cambiar un precio afecta solo a los juegos que se presten desde ahora: lo ya prestado conserva su precio.</p>
 
@@ -225,7 +225,7 @@
 
 <template id="template-admin-card">
     <div class="contenedor-producto">
-        <i class='fa-solid fa-pencil btn-edit-float'></i>
+        <button type="button" class="btn-edit-float boton-plano" aria-label="Editar"><i class="fa-solid fa-pencil"></i></button>
         <img src="" alt="Producto" class="prod-img">
         <div class="status-bar"></div>
         <div class="prod-info">

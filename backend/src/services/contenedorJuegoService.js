@@ -91,7 +91,7 @@ async function prestarJuego(datos, { clave, huella, revisar }, t) {
     });
     if (!juego) throw errorConEstado(404, 'El juego no existe.');
     if (!juego.tamano) {
-        // No debería pasar después de la migración de #37, pero un juego sin tamaño no se presta gratis
+        // Los juegos del catálogo inicial entran sin tamaño (P-36, #217): hasta que lo tengan, no se prestan gratis
         const error = new Error(`El juego "${juego.nombre}" no tiene tamaño: asígnele uno en el catálogo.`);
         error.status = 409;
         error.datos = { codigo: 'JUEGO_SIN_TAMANO' };

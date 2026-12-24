@@ -1,6 +1,6 @@
 # Matriz de permisos por rol y endpoint
 
-> **24/12/2026 · Versión 0.20** · Issues #9, #25, #34, #38, #39, #46, #47, #53, #58, #75, #200, #204, #230, #231, #249, #298, #302, #331, #335, #346 y #347 · Requisitos RF-13, RF-22, RF-33, RF-43, RF-44, RF-50, RF-52, RF-58, RF-64, RF-72, RN-10, RN-16 y RN-17 · ADR-008, ADR-014, ADR-015, ADR-016 y ADR-017.
+> **24/12/2026 · Versión 0.21** · Issues #9, #25, #34, #38, #39, #46, #47, #53, #58, #75, #200, #204, #230, #231, #249, #298, #302, #331, #335, #346, #347 y #386 · Requisitos RF-13, RF-22, RF-33, RF-43, RF-44, RF-50, RF-52, RF-58, RF-64, RF-65, RF-72, RN-10, RN-16 y RN-17 · ADR-008, ADR-014, ADR-015, ADR-016, ADR-017 y ADR-019.
 > Dice **qué puede hacer cada rol en cada endpoint** de la API (`/api/v1`). Es la especificación: las pruebas de `backend/tests/auth/` se generan desde este documento y fallan si el código no coincide (ver *Cómo se mantiene esta matriz*).
 
 ## Roles
@@ -267,6 +267,13 @@ Desde #36 no existe el módulo `/pagos` (`GET`, `POST /pagos` y `DELETE /pagos/:
 | POST | `/comandas/:id/preparar` | `comandas.preparar` | ✅ | ❌ | ❌ | ✅ | ✅ | Pendiente, En preparación y Listo, con su deshacer. Cocina y cafetería, solo su zona (si no, 403 `ZONA_AJENA`, lo revisa el servicio); el ADMIN, todas (#204) |
 | POST | `/comandas/:id/entregar` | `comandas.entregar` | ✅ | ✅ | ✅ | ❌ | ❌ | De Listo a Entregado, o al revés con `deshacer` (#204). Reemplaza, con `preparar`, a `POST /comandas/:id/avanzar`, que se quitó |
 
+### Avisos de "Listo"
+
+| Método | Ruta | Permiso | ADMIN | CAJERO | MESERO | COCINA | CAFETERIA | Notas |
+|--------|------|---------|:-----:|:------:|:------:|:------:|:---------:|-------|
+| GET | `/avisos/clave` | `comandas.entregar` | ✅ | ✅ | ✅ | ❌ | ❌ | #386 (ADR-019): la clave pública para suscribir el celular, o `null` si los avisos están apagados |
+| POST | `/avisos/suscripciones` | `comandas.entregar` | ✅ | ✅ | ✅ | ❌ | ❌ | #386: suscribe el celular mientras dure su sesión. Solo desde la PWA (403 `SOLO_EN_PEDIDOS` con la sesión de la web, lo revisa el servicio) |
+
 ### Asistencia
 
 | Método | Ruta | Permiso | ADMIN | CAJERO | MESERO | COCINA | CAFETERIA | Notas |
@@ -387,3 +394,4 @@ Ninguno por ahora: los dos que había (#47 y #53) ya están en la matriz.
 | 0.18 | 24/12/2026 | #46: `GET /reportes/ordenes` con `reportes.ver` (solo ADMIN; se amplía su descripción) |
 | 0.19 | 24/12/2026 | Cambios que faltaban en este historial (#357): `GET /juegos` y `GET /juegos/:id` dejan de ser públicas y piden `catalogo.ver` (#58); permiso `respaldos.gestionar` (solo ADMIN) con `GET` y `POST /respaldos` (#75) |
 | 0.20 | 24/12/2026 | #47: `GET /reportes/operaciones` y `GET /reportes/operaciones/empleados` con `reportes.ver` (solo ADMIN). Salen de los endpoints previstos los de #47 y #53, que ya existen |
+| 0.21 | 24/12/2026 | #386 (ADR-019): `GET /avisos/clave` y `POST /avisos/suscripciones` con `comandas.entregar` |

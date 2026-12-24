@@ -145,7 +145,7 @@
     font-size: 1.2rem;
 }
 
-.btn-eliminar {
+[data-vista="asistencia"] .btn-eliminar {
     background-color: var(--color-error);
     color: var(--blanco);
     border: none;
@@ -154,7 +154,7 @@
     cursor: pointer;
 }
 
-.btn-eliminar:hover {
+[data-vista="asistencia"] .btn-eliminar:hover {
     background-color: var(--color-error);
 }
 
@@ -174,7 +174,7 @@
 }
 
 #modal-aprobar .modal-header {
-    background-color: var(--azul-mesa-reservada);
+    background-color: var(--azul-cielo);
     color: var(--blanco);
     margin: -20px -20px 20px -20px;
     padding: 15px 20px;

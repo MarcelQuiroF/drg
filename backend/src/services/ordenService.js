@@ -321,15 +321,18 @@ async function buscarDescuentoRepetido(clave, huella, empleadoId, transaction) {
     return { descuento, repetido: true };
 }
 
-// Motivo, valor e ítem de un descuento (400); los usan aplicarDescuento y canjear
-function leerDescuento(datos) {
+// Motivo e ítem (400): lo que comparten un descuento y un canje
+function leerMotivoEItem(datos) {
     const motivo = String(datos.comentario ?? '').trim();
     if (!motivo) throw errorConEstado(400, 'El motivo del descuento es obligatorio (RN-06).');
     if (motivo.length > LARGO_MOTIVO) {
         throw errorConEstado(400, `El motivo no puede tener más de ${LARGO_MOTIVO} caracteres.`);
     }
-    return { motivo, valor: leerValor(datos), item: leerItem(datos.item) };
+    return { motivo, item: leerItem(datos.item) };
 }
+
+// Motivo, valor e ítem de un descuento (400)
+const leerDescuento = (datos) => ({ ...leerMotivoEItem(datos), valor: leerValor(datos) });
 
 // RN-06 (#39): todo descuento lleva un motivo y guarda quién lo aplicó. Sin tope ni autorización:
 // el control lo hace el administrador después (GET /descuentos). Si el descuento supera lo que
@@ -369,9 +372,10 @@ async function aplicarDescuento(ordenId, datos) {
     }
 }
 
+// `valor` es el del descuento ({ monto, porcentaje }), o null en un canje: ahí se calcula con las monedas
 async function crearDescuento(
     ordenId,
-    { motivo, valor, item, empleadoId, confirmar, clave, huella, revisar, canje, fecha },
+    { motivo, valor: valorPedido, item, empleadoId, confirmar, clave, huella, revisar, canje, fecha },
     t
 ) {
     // El descuento por porcentaje se calcula sobre el subtotal: con la orden bloqueada, incluye
@@ -385,9 +389,11 @@ async function crearDescuento(
     // #249: el canje bloquea al cliente DESPUÉS de la orden (jornada → orden → cliente) y revisa el saldo
     // antes de validar el descuento, así quien cobra no confirma un descuento que después no se puede pagar
     let cliente = null;
+    let reglas = null;
     if (canje) {
+        reglas = await puntosService.reglasDeOrden(orden, t);
         // ⚠ D12 (P-45): en modo entrada, solo si el administrador prendió el interruptor
-        if (orden.modo_juegos === 'ENTRADA' && !(await puntosService.canjeEnModoEntradaPermitido(t))) {
+        if (!reglas.permitidas) {
             throw errorConCodigo(
                 409,
                 'Esta orden cobra los juegos con entrada por persona: el canje de Dragomonedas no está habilitado para estas órdenes.',
@@ -406,6 +412,18 @@ async function crearDescuento(
             'ORDEN_SIN_ITEMS'
         );
     }
+
+    const pagado = await pagadoDeOrden(orden.id, t);
+    const porPagar = aCentavos(orden.total) - pagado;
+
+    // #382: un canje descuenta monedas × valor, sin pasar de lo que queda (de la línea o de la cuenta)
+    let valor = valorPedido;
+    let sobra = 0;
+    const calcularCanje = (queda) => {
+        const calculado = puntosService.descuentoDelCanje(canje.puntos, reglas.valor, queda);
+        valor = { monto: calculado.monto, porcentaje: 0 };
+        sobra = calculado.sobra;
+    };
 
     // #248 (D2, D3): un descuento por ítem baja su línea; uno general, el subtotal neto
     let enBs;
@@ -428,8 +446,9 @@ async function crearDescuento(
             );
         }
         const deLaLinea = totales.lineas[claveDeLinea(item.tipo, item.id)];
+        if (canje) calcularCanje(deLaLinea.neto);
         enBs = nominal(valor, deLaLinea.bruto);
-        // Sin "aplicar igual": recortarlo en silencio haría perder lo canjeado
+        // Sin "aplicar igual". Un canje no llega aquí: ya viene con el máximo de la línea y su propio aviso
         if (enBs > deLaLinea.neto) {
             throw errorConCodigo(
                 409,
@@ -439,6 +458,7 @@ async function crearDescuento(
             );
         }
     } else {
+        if (canje) calcularCanje(Math.max(0, porPagar));
         enBs = nominal(valor, totales.neto);
     }
 
@@ -453,8 +473,6 @@ async function crearDescuento(
             { id: Number.MAX_SAFE_INTEGER, ...valor, linea: item ? claveDeLinea(item.tipo, item.id) : null }
         ]
     });
-    const pagado = await pagadoDeOrden(orden.id, t);
-    const porPagar = aCentavos(orden.total) - pagado;
     const supera = despues.totalSinTope < pagado;
     if (supera && pagado > 0) {
         throw errorConCodigo(
@@ -472,6 +490,16 @@ async function crearDescuento(
                 'la orden quedaría en Bs 0.00. Confirme para aplicarlo igual.',
             'DESCUENTO_SUPERA_TOTAL',
             { descuento_bs: aBs(enBs), por_pagar: aBs(porPagar) }
+        );
+    }
+    // #382: las monedas no se parten ni dan vuelto; que el cliente lo sepa antes de gastarlas
+    if (sobra > 0 && !confirmar) {
+        throw errorConCodigo(
+            409,
+            `Las Dragomonedas valen ${textoBs(enBs + sobra)} y solo se descuentan ${textoBs(enBs)}: ` +
+                `se pierden ${textoBs(sobra)}, porque no se da vuelto. Confirme para aplicarlo igual.`,
+            'CANJE_CON_SOBRANTE',
+            { descuento_bs: aBs(enBs), sobra_bs: aBs(sobra) }
         );
     }
 
@@ -507,8 +535,10 @@ async function crearDescuento(
  * POST /ordenes/:id/canjes (#249; D4 a D6 y D10 a D12 del plan de #244; ADR-015). Un descuento (general
  * o de un ítem, con las mismas reglas que POST /ordenes/:id/descuento) más un CANJE que resta monedas a
  * UN número, en una sola transacción: o quedan los dos, o ninguno.
- * - ⚠ Sin tasa (D10, P-43): quien cobra escribe el descuento y las monedas. ⚠ Sin tope, solo el saldo
- *   (D11, P-44).
+ * - ⚠ El descuento es monedas × valor (#382, P-43; ADR-018): lo calcula el servidor con el valor de la
+ *   configuración, y el pedido no trae monto ni porcentaje (400). Nunca pasa de lo que queda: si sobran Bs avisa
+ *   (409 CANJE_CON_SOBRANTE, se confirma) y con monedas de más se rechaza (409 MONEDAS_DE_MAS).
+ * - ⚠ Sin tope de monedas, solo el saldo y lo que queda por pagar (D11, P-44).
  * - Solo con el día abierto (409 DIA_CERRADO), como la asignación (RN-21).
  * - La clave es obligatoria (UUID del diálogo) y queda en descuento.clave: un reintento con lo mismo
  *   responde 200 `repetido` (aunque después se haya cerrado el día o quitado el descuento); con otra
@@ -520,13 +550,20 @@ async function crearDescuento(
  * @returns {{ descuento, canje: { operacion_id, telefono, puntos, saldo }, total, repetido }}
  */
 async function canjear(ordenId, datos = {}, empleadoId = null) {
-    const { motivo, valor, item } = leerDescuento(datos);
+    const { motivo, item } = leerMotivoEItem(datos);
+    // Se rechaza en lugar de ignorarlo: una pantalla vieja abierta mandaría otros Bs que los que se descuentan
+    if (datos.monto !== undefined || datos.porcentaje !== undefined) {
+        throw errorConEstado(
+            400,
+            'El descuento de un canje lo calcula el sistema: mande solo las Dragomonedas. Si la pantalla pide el monto, recárguela.'
+        );
+    }
     const clave = leerClave(datos.clave);
     if (!clave) {
         throw errorConEstado(400, 'Falta la clave del canje (un UUID que genera la pantalla al abrir el diálogo).');
     }
     const canje = puntosService.leerCanje(datos);
-    const huella = huellaDe({ tipo: 'CANJE', orden: String(ordenId), motivo, ...valor, item, ...canje });
+    const huella = huellaDe({ tipo: 'CANJE', orden: String(ordenId), motivo, item, ...canje });
 
     // Un reintento responde lo que se hizo: el descuento, su canje y el total de la orden de ahora
     const revisar = async (t) => {
@@ -541,7 +578,7 @@ async function canjear(ordenId, datos = {}, empleadoId = null) {
     };
     const pedido = {
         motivo,
-        valor,
+        valor: null,
         item,
         empleadoId,
         confirmar: datos.confirmar === true,
