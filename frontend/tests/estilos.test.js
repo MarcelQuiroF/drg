@@ -65,6 +65,11 @@ test('el fondo de anular asistencia no se aplica a la papelera de reservas (#379
     }
 });
 
+test('la barra de estado de la caja no se ve mientras está oculta (#412)', () => {
+    const caja = hojas.find((h) => h.nombre === 'componentes/caja.css');
+    assert.match(caja.texto, /\.estado-caja\[hidden\]\s*\{\s*display:\s*none;/);
+});
+
 // Los valores de las declaraciones (lo que va después de "propiedad:"), sin las URL de los url(...)
 function valoresDe(texto) {
     const valores = [];
