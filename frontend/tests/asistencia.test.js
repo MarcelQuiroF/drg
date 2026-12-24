@@ -2,7 +2,61 @@
 // muestra lo que devuelve el servidor en POST /asistencias.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { textoAtraso, textoConfirmadas } from '../js/modules/asistencia.js';
+import { textoAtraso, textoConfirmadas, cargarDatosHoy, botonAnularHTML } from '../js/modules/asistencia.js';
+
+const cargarCon = (respuestas) =>
+    cargarDatosHoy(async (ruta) => {
+        const respuesta = respuestas[ruta];
+        if (respuesta instanceof Error) throw respuesta;
+        return respuesta instanceof Response ? respuesta : Response.json(respuesta ?? []);
+    });
+
+test('anular depende del permiso efectivo de la sesión, incluso con excepciones por empleado (#63)', async () => {
+    const conPermiso = await cargarCon({
+        '/empleados/perfil': { rol: 'MESERO', permisos: ['asistencia.aprobar'] }
+    });
+    assert.match(botonAnularHTML(conPermiso.permisos, 7), /class="btn-eliminar" data-id="7"/);
+    for (const perfil of [
+        { rol: 'CAJERO', permisos: ['asistencia.registrar'] },
+        new Response(null, { status: 403 }),
+        new Error('Sin conexión')
+    ]) {
+        const datos = await cargarCon({ '/empleados/perfil': perfil });
+        assert.equal(botonAnularHTML(datos.permisos, 7), '');
+    }
+});
+
+test('una respuesta vacía válida deja ambas tablas sin error (#63)', async () => {
+    const datos = await cargarCon({});
+    assert.equal(datos.errorTurnos, '');
+    assert.equal(datos.errorRegistros, '');
+});
+
+for (const [fallo, mensaje] of [
+    [new Response(null, { status: 403 }), /sin permiso/i],
+    [new Response(null, { status: 500 }), /no se pudo cargar/i],
+    [new Error('Sin conexión'), /no se pudo cargar/i]
+]) {
+    test(`si fallan los empleados se conservan los registros del día (${fallo.status ?? 'red'}, #63)`, async () => {
+        const datos = await cargarCon({ '/empleados': fallo, '/asistencias/hoy': [{ id: 7 }] });
+        assert.match(datos.errorTurnos, mensaje);
+        assert.deepEqual(datos.empleadosHoy, []);
+        assert.equal(datos.errorRegistros, '');
+        assert.deepEqual(datos.asistenciasHoy, [{ id: 7 }]);
+    });
+
+    test(`si fallan las asistencias no se muestran pendientes ni registros anteriores (${fallo.status ?? 'red'}, #63)`, async () => {
+        await cargarCon({ '/asistencias/hoy': [{ id: 7 }] });
+        const datos = await cargarCon({
+            '/empleados': [{ id: 1, activo: true, Horarios: [{ dia: 'LUNES' }] }],
+            '/asistencias/hoy': fallo
+        });
+        assert.match(datos.errorTurnos, mensaje);
+        assert.match(datos.errorRegistros, mensaje);
+        assert.deepEqual(datos.empleadosHoy, []);
+        assert.deepEqual(datos.asistenciasHoy, []);
+    });
+}
 
 test('una llegada sin atraso se informa a tiempo', () => {
     assert.equal(textoAtraso({ minutos: 0, segundos: 0, descuento_porcentual: 0 }), 'Llegada registrada a tiempo.');

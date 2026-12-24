@@ -3,8 +3,6 @@ import { mostrarNotificacion, escaparHTML } from '../utils.js';
 import { textoDescuento } from '../sueldoNeto.js';
 
 let relojInterval = null;
-let empleadosHoy = [];
-let asistenciasHoy = [];
 let asistenciaAAnularId = null;
 // La misma ventana de firma sirve para confirmar las llegadas y para anular una ya confirmada (#30, #331)
 let modoFirma = 'confirmar';
@@ -20,8 +18,7 @@ export const cargarAsistenciaPage = async () => {
 };
 
 const recargarDatos = async () => {
-    await Promise.all([cargarTurnosHoy(), cargarAsistenciasHoy()]);
-    renderizarTablas();
+    renderizarTablas(await cargarDatosHoy());
 };
 
 const iniciarReloj = () => {
@@ -41,31 +38,40 @@ const iniciarReloj = () => {
     relojInterval = setInterval(actualizarReloj, 1000);
 };
 
-const cargarTurnosHoy = async () => {
-    const diaActual = DIAS_SEMANA[new Date().getDay()];
-    try {
-        const res = await authFetch('/empleados');
-        if (res.ok) {
-            const todos = await res.json();
-            empleadosHoy = todos.filter(
-                (emp) => emp.activo && emp.Horarios && emp.Horarios.some((h) => h.dia === diaActual)
-            );
+export const cargarDatosHoy = async (pedir = authFetch) => {
+    const cargar = async (ruta) => {
+        try {
+            const res = await pedir(ruta);
+            if (res.ok) return { datos: await res.json(), error: '' };
+            if (res.status === 403) return { error: 'Sin permiso para ver estos datos.' };
+        } catch {
+            // Una respuesta ilegible o un fallo de red se informa en la tabla afectada.
         }
-    } catch (error) {
-        mostrarNotificacion('Error', 'Error al cargar empleados.', true);
-    }
+        return { error: 'No se pudo cargar la información.' };
+    };
+
+    const [empleados, asistencias, perfil] = await Promise.all([
+        cargar('/empleados'),
+        cargar('/asistencias/hoy'),
+        cargar('/empleados/perfil')
+    ]);
+    // Sin los registros del día no se sabe quién sigue pendiente.
+    const errorTurnos = empleados.error || asistencias.error;
+    return {
+        empleadosHoy: errorTurnos ? [] : empleados.datos.filter((emp) => emp.activo && emp.Horarios),
+        asistenciasHoy: asistencias.datos ?? [],
+        errorTurnos,
+        errorRegistros: asistencias.error,
+        permisos: Array.isArray(perfil.datos?.permisos) ? perfil.datos.permisos : []
+    };
 };
 
-const cargarAsistenciasHoy = async () => {
-    try {
-        const res = await authFetch('/asistencias/hoy');
-        if (res.ok) asistenciasHoy = await res.json();
-    } catch (error) {
-        console.error('Error al cargar asistencias de hoy.', error);
-    }
-};
+export const botonAnularHTML = (permisos, id) =>
+    permisos.includes('asistencia.aprobar')
+        ? `<button class="btn-eliminar" data-id="${Number(id)}" title="Anular registro"><i class="fa-solid fa-xmark"></i></button>`
+        : '';
 
-const renderizarTablas = () => {
+const renderizarTablas = ({ empleadosHoy, asistenciasHoy, errorTurnos, errorRegistros, permisos }) => {
     const tbodyTurnos = document.getElementById('turnos-tbody');
     const tbodyRegistros = document.getElementById('registros-tbody');
     if (!tbodyTurnos || !tbodyRegistros) return;
@@ -108,12 +114,11 @@ const renderizarTablas = () => {
     });
 
     if (contadorTurnos === 0) {
-        tbodyTurnos.innerHTML = '<tr><td colspan="5" class="celda-vacia">No hay turnos pendientes.</td></tr>';
+        tbodyTurnos.innerHTML = `<tr><td colspan="5" class="celda-vacia">${escaparHTML(errorTurnos || 'No hay turnos pendientes.')}</td></tr>`;
     }
 
     if (asistenciasHoy.length === 0) {
-        tbodyRegistros.innerHTML =
-            '<tr><td colspan="6" class="celda-vacia">Aún no hay asistencias registradas hoy.</td></tr>';
+        tbodyRegistros.innerHTML = `<tr><td colspan="6" class="celda-vacia">${escaparHTML(errorRegistros || 'Aún no hay asistencias registradas hoy.')}</td></tr>`;
     } else {
         asistenciasHoy.forEach((asist) => {
             const tr = document.createElement('tr');
@@ -131,22 +136,23 @@ const renderizarTablas = () => {
                 ? '<i class="fa-solid fa-circle-check status-aprobado" title="Confirmada"></i>'
                 : '<i class="fa-solid fa-clock status-pendiente" title="Sin confirmar"></i>';
 
+            const accionesHTML = botonAnularHTML(permisos, asist.id);
             tr.innerHTML = `
                 <td data-label="Empleado"><strong>${escaparHTML(asist.Empleado?.nombre || 'Desconocido')}</strong></td>
                 <td data-label="Rol">${escaparHTML(asist.Empleado?.rol || '-')}</td>
                 <td data-label="Hora esperada">${escaparHTML(asist.Horario ? asist.Horario.hora_entrada.substring(0, 5) : '-')}</td>
                 <td data-label="Estado">${estadoHTML}</td>
                 <td data-label="Confirmación" class="texto-centrado">${checkIconHTML}</td>
-                <td data-label="Acciones">
-                    <button class="btn-eliminar" data-id="${Number(asist.id)}" title="Anular registro"><i class="fa-solid fa-xmark"></i></button>
-                </td>
+                <td data-label="Acciones">${accionesHTML}</td>
             `;
 
-            tr.querySelector('.btn-eliminar').onclick = () =>
-                asist.aprobado
-                    ? abrirModalFirma('anular', asist.id)
-                    : prepararEliminacion(asist.id, asist.Empleado?.nombre || 'Desconocido');
-
+            const anular = tr.querySelector('.btn-eliminar');
+            if (anular) {
+                anular.onclick = () =>
+                    asist.aprobado
+                        ? abrirModalFirma('anular', asist.id)
+                        : prepararEliminacion(asist.id, asist.Empleado?.nombre || 'Desconocido');
+            }
             tbodyRegistros.appendChild(tr);
         });
     }
