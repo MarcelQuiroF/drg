@@ -1667,6 +1667,23 @@ La respuesta 200 incluye `mes` y `empleados`. Cada empleado activo o con registr
 * ⚠ Lo hecho sin internet queda a nombre de quien tenía la sesión abierta en la caja (P-51).
 * **Errores:** `400` si `fecha` no es un día válido con el formato `AAAA-MM-DD`.
 
+### Operaciones por empleado (#47, RF-50)
+
+Ambas consultas requieren `reportes.ver` (solo ADMIN). Sin sesión válida devuelven 401 y sin permiso, 403.
+
+* `GET /api/v1/reportes/operaciones/empleados` devuelve una lista por nombre con solo `{ id, nombre, baja }`. El indicador `baja` es verdadero si el empleado fue dado de baja. Su historial sigue disponible.
+* `GET /api/v1/reportes/operaciones?empleado_id=7&desde=2026-09-01&hasta=2026-09-02` incluye ambos días de Bolivia. Sin las dos fechas se consulta hoy. Devuelve 400 si falta el id, no es entero positivo, se envía una sola fecha, el formato no es AAAA-MM-DD, el día no existe o el rango está invertido. Devuelve 404 si el empleado no existe.
+
+La respuesta incluye `empleado_id`, `desde`, `hasta` y dos listas independientes, de más reciente a más antigua.
+
+* `ordenes` contiene `id`, `mesa`, `abierta_en`, `estado` actual (ABIERTA, PARCIAL o COBRADA) y `total` guardado. Se filtra por `abierta_por` y fecha de creación, aunque otro empleado haya cobrado.
+* `cobros` contiene `id`, `orden_id`, `mesa`, `fecha`, `monto` y `pagos` con tipo y monto. Se filtra por `registrado_por` y fecha del cobro, incluso si otra persona abrió la orden o se abrió antes del rango. Se excluyen órdenes borradas y cobros anulados.
+* En `totales`, `ordenes_abiertas` cuenta todas las aperturas del rango, `ordenes_cobradas` cuenta órdenes distintas con al menos un cobro del empleado y `cobros` cuenta los cobros individuales. Un pago mixto en un solo cobro cuenta una vez. `efectivo` y `qr` suman los pagos de cada método y `total` suma ambos en Bs. Se suma en centavos.
+
+Aquí cada cobro cuenta cuando se recibe, incluso un pago parcial. El dashboard agrupa los pagos por el día en que la orden quedó cobrada (`cobrada_en`). Un cierre sin pago no genera un cobro.
+
+No quedó registrado quién abrió órdenes anteriores a #46 ni quién registró cobros anteriores a #36. Las operaciones sin autor quedan fuera de la lista correspondiente. Sin conexión se atribuyen a la sesión de caja. El reporte no reconstruye quién editó ítems, cambió notas o movió una orden de mesa, ni muestra anulaciones como ingresos.
+
 ### Control de Descuentos (solo el administrador)
 
 * **Ruta:** `GET /api/v1/descuentos`
