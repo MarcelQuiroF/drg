@@ -419,7 +419,7 @@ Mostrarle la lista de requisitos marcados como **I** (imprescindibles) y pedirle
 | P-24 Topes de las Dragomonedas | 10 números por cobro. Por número, el dueño dijo 100; con una Dragomoneda de 20 Bs (P-43), Marcelo lo bajó a **5**, al cobrar y en la carga masiva del cajero. El 5 queda como valor de prueba hasta consultarlo. Los topes se cambian desde el panel del administrador | Dueño · tope de 5: M 24/12, por el dueño ⚠ | RN-19, RF-61 |
 | P-25 Carga masiva: ¿el cajero resta? | El cajero **suma y resta**. Se usa para premios, torneos, una hazaña en un juego o pasar puntos de papel a digital. ⚠ Tope al restar: pendiente; mientras tanto, el mismo que al sumar (#364) | Dueño · tope al restar: pendiente | RF-61 |
 | P-26 Privacidad: ¿número o PIN? | Basta el número de celular y la PWA no lo pide otra vez. El dueño aprobó el aviso de qué se guarda (respuesta "sí") | Dueño | RF-63, RN-23 |
-| P-27 Números extranjeros | Sí se aceptan (turistas). ⚠ Falta definir qué países y cómo se escriben. Todavía sin programar: hoy las Dragomonedas solo aceptan celulares bolivianos; las reservas ya aceptan extranjeros | Dueño · M 24/12 | RN-23 |
+| P-27 Números extranjeros | Sí se aceptan (turistas). ⚠ Valor de prueba, propuesto al programarlo (#392): se escriben con `+` y el código de país, y se acepta cualquier país | Dueño · M 24/12 | RN-23 |
 | P-28 Puntos que ya existen | Se pasan a digital con la carga masiva | Dueño | RF-61 |
 | P-29 Pantalla en cocina y cafetería | Sí a la pantalla en tablet o celular; se puede volver a la impresión si hace falta. Hay una impresora (tipo y modelo pendientes) | Dueño · impresora: pendiente | RF-64, RF-15, RNF-04 |
 | P-30 Quién prepara las bebidas | Las bebidas las prepara cafetería; nadie trabaja en las dos zonas por ahora | Dueño | RF-64 |
@@ -496,7 +496,7 @@ Lo que sigue sin respuesta del dueño. Mientras tanto rige el valor de prueba de
 | Menú: zona de cada categoría | P-38 |
 | Arqueo: QR pagado de más, el dinero después de cerrar, contar a ciegas, cerrar con diferencia, corregir el monto inicial | P-55 a P-59 |
 | Cocina: si se marca "Entregado" cuando se trabaja con la comanda impresa | P-60 |
-| Dragomonedas con número extranjero: de qué países vienen los turistas y cómo se anota el número | P-27 |
+| Dragomonedas con número extranjero: si le sirve anotarlo con `+` y el código de país, y que se acepte cualquier país | P-27 |
 | Caja y cobro: si se escribe un motivo al anular un cobro | RN-25 |
 | Sesión: si además se cierra sola al terminar el turno | RF-74 |
 | Local: impresora, PC de la caja y quién prueba primero | P-10, P-13, P-20 |

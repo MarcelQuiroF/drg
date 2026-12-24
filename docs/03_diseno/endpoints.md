@@ -1352,7 +1352,7 @@ Con pagos parciales, las operaciones que bajan el total se comprueban en un solo
 | Código | Cuándo | `codigo` |
 |--------|--------|----------|
 | 400 | Falta la `clave` o no es un UUID; monedas que no son un entero de 1 a 1 000 000; viene `monto` o `porcentaje` (#382); los mismos 400 de un descuento (motivo, `item`, `ITEM_DE_OTRA_ORDEN`) | — |
-| 400 | Un número que no es celular boliviano | `NUMERO_INVALIDO` |
+| 400 | Un número que no es un celular válido (sección 20) | `NUMERO_INVALIDO` |
 | 403 | Sin `ordenes.descontar` o sin `puntos.canjear` (trae `permiso`); desde la PWA, `FUERA_DE_LA_APLICACION` | — |
 | 404 | La orden no existe | — |
 | 409 | El día está cerrado | `DIA_CERRADO` |
@@ -2931,7 +2931,11 @@ Puntos de fidelidad (plan de puntos v2). Cada cliente se identifica por su **nú
 
 **Reglas comunes**
 
-* **Número:** el servidor lo normaliza como en la sección 6 y, para los puntos, exige un **celular boliviano**: 8 dígitos que empiezan con 6 o 7 (el dueño quiere aceptar números extranjeros, P-27; **todavía no está programado**). Si no, **400** `NUMERO_INVALIDO`.
+* **Número:** el servidor lo guarda como en la sección 6, pero para los puntos es más estricto, porque el número decide de quién son las monedas (RN-23, #392). La regla está en un solo archivo, `frontend/puntos/telefono.js`, que usan el servidor, la caja, el panel y la PWA:
+  * **Boliviano:** 8 dígitos que empiezan con 6 o 7, con o sin `+591`, `591` o `00591`.
+  * **Extranjero:** con `+` y el código de país, de 7 a 15 dígitos en total (`"+54 9 11 2345-6789"`). ⚠ Valor de prueba: cualquier país (P-27).
+  * **400** `NUMERO_INVALIDO` en los demás casos. Entre ellos: uno extranjero sin el `+` (puede ser uno boliviano con un dígito de más), un `+591` que no es un celular boliviano, y uno extranjero de 8 dígitos en total que empieza con 6 o 7 (`+682 50123`), porque la base no guarda el `+` y quedaría como el celular boliviano `68250123`.
+  * **En las respuestas**, `telefono` viene como `"71234567"` o `"+5491123456789"`, y así se puede volver a mandar. Las rutas de clientes y reservas (sección 6) siguen devolviendo solo los dígitos.
 * **Idempotencia (`clave`):** toda ruta que escribe pide una `clave` UUID que genera la pantalla (`crypto.randomUUID()`), **una por diálogo**, y que se reusa en cada reintento. Si la misma clave llega otra vez con el mismo contenido y del mismo empleado, responde **200** con el resultado original y `"repetida": true`, sin sumar nada (la conexión se cortó después de guardar). Con otro contenido u otro empleado, **409** `CLAVE_USADA`.
 * **Respuesta de una operación** (201, o 200 si `repetida`):
 ```json
@@ -2976,7 +2980,7 @@ Puntos de fidelidad (plan de puntos v2). Cada cliente se identifica por su **nú
 | Código | Cuándo | `codigo` |
 |--------|--------|----------|
 | 400 | Falta la `clave` o no es un UUID; `cobro_id` inválido; sin líneas; un número repetido en la misma operación; puntos que no son un entero ≥ 1 | — |
-| 400 | Un número que no es celular boliviano | `NUMERO_INVALIDO` |
+| 400 | Un número que no es un celular válido (sección 20) | `NUMERO_INVALIDO` |
 | 400 | ⚠ Más números que `puntos_max_numeros` (prueba: 10, P-24). Trae `tope` | `TOPE_DE_NUMEROS` |
 | 400 | ⚠ Más puntos a un número que `puntos_max_por_numero` (prueba: 5, P-24). Trae `tope` | `TOPE_DE_PUNTOS` |
 | 404 | El cobro no existe o está anulado | — |
@@ -3029,7 +3033,7 @@ Puntos de fidelidad (plan de puntos v2). Cada cliente se identifica por su **nú
 | Código | Cuándo | `codigo` |
 |--------|--------|----------|
 | 400 | Falta la `clave` o el `motivo`; sin líneas o más de 50; un número repetido; puntos que no son un entero distinto de 0 | — |
-| 400 | Un número que no es celular boliviano | `NUMERO_INVALIDO` |
+| 400 | Un número que no es un celular válido (sección 20) | `NUMERO_INVALIDO` |
 | 400 | ⚠ El CAJERO pasa el tope por número de la asignación (`max_por_numero`, prueba: 5, P-24), al sumar o al restar (⚠ tope al restar: valor de prueba, #364). Trae `tope`. El ADMIN no tiene este tope | `TOPE_DE_PUNTOS` |
 | 403 | El CAJERO, con el interruptor apagado | `CARGA_MASIVA_DESHABILITADA` |
 | 403 | El MESERO (no tiene `puntos.carga_masiva`) | — (trae `permiso`) |
@@ -3059,7 +3063,7 @@ La PWA se abre en `/puntos/` y puede instalarse desde el navegador. Su cáscara 
 ```json
 { "telefono": "7123 4567" }
 ```
-  El número se normaliza como en la sección 20 (sin espacios, guiones ni `+591`) y tiene que ser un celular boliviano de 8 dígitos que empiece con 6 o 7 (los extranjeros todavía no están programados, P-27).
+  El número se lee con la regla de la sección 20: un celular boliviano, o uno extranjero con `+` y el código de país.
 * **Respuesta (200 OK):** solo el saldo.
 ```json
 { "puntos": 12 }
@@ -3072,7 +3076,7 @@ La PWA se abre en `/puntos/` y puede instalarse desde el navegador. Su cáscara 
 
 | Código | Cuándo | `codigo` |
 |--------|--------|----------|
-| 400 | Falta el número o no es un celular boliviano (también si es una lista u objeto); JSON mal escrito | `NUMERO_INVALIDO` (el primero) |
+| 400 | Falta el número o no es un celular válido (también si es una lista u objeto); JSON mal escrito | `NUMERO_INVALIDO` (el primero) |
 | 413 | El cuerpo pasa los 128 bytes | — |
 | 415 | El `Content-Type` no es `application/json` | — |
 | 429 | Pasó el límite por IP o por IP y número. Trae `Retry-After` | `DEMASIADAS_CONSULTAS` |

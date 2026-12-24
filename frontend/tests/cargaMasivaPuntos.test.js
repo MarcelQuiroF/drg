@@ -17,6 +17,22 @@ test('lee la lista pegada con números formateados, puntos con signo y líneas v
     ]);
 });
 
+test('en un número extranjero, los puntos se separan con una coma o llevan signo', () => {
+    assert.deepEqual(
+        leerLista('+54 9 11 2345 6789, 10\n+5491123456789\t-3\n+54 9 11 2345 6789 +5\n+54 9 11 2345 6789'),
+        [
+            { telefono: '+54 9 11 2345 6789', puntos: '10' },
+            { telefono: '+5491123456789', puntos: '-3' },
+            { telefono: '+54 9 11 2345 6789', puntos: '+5' },
+            { telefono: '+54 9 11 2345 6789', puntos: '' }
+        ]
+    );
+    // Sin coma ni signo no se sabe si el 10 es parte del número: no se adivina, y sin puntos el lote no sale
+    const lista = '+54 9 11 2345 6789 10';
+    assert.deepEqual(leerLista(lista), [{ telefono: lista, puntos: '' }]);
+    assert.throws(() => armarLote('clave', { ...borrador, lista }), /entero distinto de 0/);
+});
+
 test('arma el lote con filas manuales, lista pegada y motivo recortado', () => {
     assert.deepEqual(armarLote('clave', borrador), {
         clave: 'clave',

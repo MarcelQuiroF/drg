@@ -1,5 +1,6 @@
 import { authFetch } from '../api.js';
-import { esCelularBoliviano, generarClave, normalizarTelefono } from '../puntos.js';
+import { AYUDA_CELULAR, leerCelular } from '../../puntos/telefono.js';
+import { generarClave } from '../puntos.js';
 import { fechaLocalISO, horaLocal } from '../utils.js';
 
 const POR_PAGINA = 20;
@@ -22,9 +23,8 @@ export function armarCorreccion(clave, movimientoId, { telefono, puntos, motivo 
     const razon = motivo.trim();
     if (!razon) throw new Error('Ingresa el motivo.');
     if (movimientoId !== null) return { clave, motivo: razon };
-    const numero = normalizarTelefono(telefono);
-    if (!esCelularBoliviano(numero))
-        throw new Error('Ingresa un celular boliviano de 8 dígitos que empiece con 6 o 7.');
+    const numero = leerCelular(telefono);
+    if (numero === null) throw new Error(`Ingresa ${AYUDA_CELULAR}.`);
     const cantidad = Number(puntos);
     if (!Number.isSafeInteger(cantidad) || cantidad === 0) throw new Error('Ingresa un entero distinto de 0.');
     return { clave, telefono: numero, puntos: cantidad, motivo: razon };

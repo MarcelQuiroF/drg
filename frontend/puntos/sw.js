@@ -7,6 +7,7 @@ const cascara = [
     './estilos.css',
     './puntos.js',
     './logica.js',
+    './telefono.js',
     './manifest.webmanifest',
     './img/logo.webp',
     './img/dragon.webp',

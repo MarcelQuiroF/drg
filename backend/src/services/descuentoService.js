@@ -21,6 +21,7 @@ const { inicioDelDia, finDelDia, ZONA_HORARIA } = require('../utils/fechas');
 const { errorConEstado, descuentosDeOrdenes, descuentoDeTotal, lineasDeTotal } = require('../utils/orderUtils');
 const { calcularTotales, claveDeLinea } = require('../utils/totales');
 const { aBs } = require('../utils/dinero');
+const { escribirCelular } = require('../utils/telefono');
 
 const redondear = (n) => Math.round(n * 100) / 100;
 
@@ -190,7 +191,7 @@ async function listar(filtros = {}) {
             item: detalleItem(d),
             canje: movimiento
                 ? {
-                      telefono: movimiento.Cliente?.telefono ?? null,
+                      telefono: escribirCelular(movimiento.Cliente?.telefono),
                       nombre: movimiento.Cliente?.nombre ?? null,
                       monedas: -movimiento.puntos
                   }

@@ -2,19 +2,13 @@ import assert from 'node:assert/strict';
 import { access, readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
-import telefonoServidor from '../../backend/src/utils/telefono.js';
-import {
-    armarVista,
-    consultarPuntos,
-    esCelularBoliviano,
-    normalizarTelefono,
-    consultaInicial,
-    telefonoParaGuardar
-} from '../puntos/logica.js';
+import { armarVista, consultarPuntos, consultaInicial, telefonoParaGuardar } from '../puntos/logica.js';
 
 test('solo precarga y consulta un celular válido guardado sin separadores', () => {
-    assert.deepEqual(consultaInicial('61234567'), { telefono: '61234567', consultar: true });
-    for (const valor of [null, '', '51234567', '+59171234567', '7123 4567', 'texto']) {
+    for (const telefono of ['61234567', '+5491123456789']) {
+        assert.deepEqual(consultaInicial(telefono), { telefono, consultar: true });
+    }
+    for (const valor of [null, '', '51234567', '+59171234567', '7123 4567', '+54 9 11 2345 6789', 'texto']) {
         assert.deepEqual(consultaInicial(valor), { telefono: '', consultar: false });
     }
 });
@@ -23,6 +17,7 @@ test('recuerda por defecto el celular consultado y permite olvidarlo', () => {
     assert.equal(telefonoParaGuardar('71234567'), '71234567');
     assert.equal(telefonoParaGuardar('71234567', false), null);
     assert.equal(telefonoParaGuardar('71234567', true), '71234567');
+    assert.equal(telefonoParaGuardar('+5491123456789'), '+5491123456789');
     assert.equal(telefonoParaGuardar('texto'), null);
 });
 
@@ -34,29 +29,6 @@ test('la consulta conserva la espera indicada por la API sin reintentar', async 
     });
     assert.equal(llamadas, 1);
     assert.equal(vista.espera, 73);
-});
-
-test('normaliza y valida los celulares igual que el backend', () => {
-    const casos = [
-        ['+591 (7123).4567', '71234567', true],
-        ['00591 6123-4567', '61234567', true],
-        [59171234567, '71234567', true],
-        ['+54 71234567', '5471234567', false],
-        ['51234567', '51234567', false],
-        ['7123456', '7123456', false],
-        ['71234a67', '71234a67', false],
-        ['712345678', '712345678', false],
-        ['  ', null, false],
-        [null, null, false]
-    ];
-
-    for (const [entrada, esperado, valido] of casos) {
-        const telefono = normalizarTelefono(entrada);
-        assert.equal(telefono, esperado);
-        assert.equal(telefono, telefonoServidor.normalizarTelefono(entrada));
-        assert.equal(esCelularBoliviano(telefono), valido);
-        assert.equal(esCelularBoliviano(telefono), telefonoServidor.esCelularBoliviano(telefono));
-    }
 });
 
 test('arma la vista del saldo y de los errores de consulta', () => {

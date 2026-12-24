@@ -6,7 +6,8 @@
 //   pierde, el servidor no crea otro descuento ni cobra las monedas dos veces (H2 de #244, D6).
 // - El diálogo es un <dialog> nativo (capa superior del navegador): se ve sobre el modal de cobro.
 import { authFetch } from '../api.js';
-import { esCelularBoliviano, generarClave, normalizarTelefono } from '../puntos.js';
+import { leerCelular } from '../../puntos/telefono.js';
+import { generarClave } from '../puntos.js';
 import {
     MOTIVO_CANJE,
     armarPedido,
@@ -107,8 +108,8 @@ export async function abrirDialogoDescuento({ ordenId, alAplicar }) {
     el.telefono.addEventListener('input', () => {
         consultaSaldo?.abort();
         estadoSaldo.textContent = '';
-        const telefono = normalizarTelefono(el.telefono.value);
-        if (esCelularBoliviano(telefono)) void consultarSaldo(telefono);
+        const telefono = leerCelular(el.telefono.value);
+        if (telefono !== null) void consultarSaldo(telefono);
     });
     for (const nombre of ['tipo', 'valor', 'motivo', 'linea', 'puntos', 'telefono']) {
         el[nombre].addEventListener('input', reiniciarAviso);

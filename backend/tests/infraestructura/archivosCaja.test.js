@@ -28,8 +28,12 @@ test('la lista que recibe el worker cubre la caja y excluye el login y los worke
     expect(archivos).toContain('/vendor/fontawesome/css/all.min.css');
     expect(archivos).toContain('/vendor/poppins/latin-400.css');
     expect(archivos).toContain('/vendor/chartjs/chart.umd.min.js');
+    // De la PWA de puntos, solo la regla de los celulares, que es la misma para las dos (#392)
+    expect(archivos).toContain('/puntos/telefono.js');
     expect(
-        archivos.filter((ruta) => /\/(login\.(html|js)|sw\.js|archivos-caja\.js)$|^\/(api|puntos|pedidos)\//.test(ruta))
+        archivos.filter((ruta) =>
+            /\/(login\.(html|js)|sw\.js|archivos-caja\.js)$|^\/(api|puntos(?!\/telefono\.js$)|pedidos)\//.test(ruta)
+        )
     ).toEqual([]);
 });
 
@@ -40,9 +44,10 @@ test.each(lista.archivos)('el recurso de caja %s responde 200', async (ruta) => 
 test('cambiar el contenido sin renombrar un archivo cambia la versión', () => {
     const temporal = fs.mkdtempSync(path.join(os.tmpdir(), 'drg-caja-'));
     try {
-        for (const carpeta of ['html', 'js', 'css', 'assets/iconos', 'assets/productos', 'assets/imagenes']) {
+        for (const carpeta of ['html', 'js', 'css', 'assets/iconos', 'assets/productos', 'assets/imagenes', 'puntos']) {
             fs.mkdirSync(path.join(temporal, carpeta), { recursive: true });
         }
+        fs.writeFileSync(path.join(temporal, 'puntos', 'telefono.js'), '');
         const archivo = path.join(temporal, 'js', 'caja.js');
         fs.writeFileSync(archivo, 'const valor = 1;');
         const antes = recursosCaja(temporal);

@@ -1,28 +1,17 @@
-const SEPARADORES = /[\s\-.()]/g;
-const PREFIJO_BOLIVIA = /^(?:00)?591(\d{8})$/;
-const CELULAR_BOLIVIA = /^[67][0-9]{7}$/;
+import { leerCelular } from './telefono.js';
 
 export const NOMBRE_PUNTOS = 'Dragomonedas';
 
-// Misma normalización que backend/src/utils/telefono.js.
-export function normalizarTelefono(valor) {
-    if (valor === null || valor === undefined) return null;
-    if (typeof valor !== 'string' && typeof valor !== 'number') return String(valor);
-    let texto = String(valor).replace(SEPARADORES, '');
-    if (texto === '') return null;
-    if (texto.startsWith('+')) texto = texto.slice(1);
-    return texto.replace(PREFIJO_BOLIVIA, '$1');
-}
-
-export const esCelularBoliviano = (texto) => typeof texto === 'string' && CELULAR_BOLIVIA.test(texto);
+// Solo se guarda un número ya escrito como lo deja leerCelular; otra cosa en el celular no se consulta.
+const esGuardable = (telefono) => typeof telefono === 'string' && leerCelular(telefono) === telefono;
 
 export function consultaInicial(guardado) {
-    const consultar = esCelularBoliviano(guardado);
+    const consultar = esGuardable(guardado);
     return { telefono: consultar ? guardado : '', consultar };
 }
 
 export function telefonoParaGuardar(telefono, recordar = true) {
-    return recordar && esCelularBoliviano(telefono) ? telefono : null;
+    return recordar && esGuardable(telefono) ? telefono : null;
 }
 
 export function armarVista({ estado, puntos, sinConexion = false, reintentar }) {

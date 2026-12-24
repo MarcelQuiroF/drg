@@ -11,7 +11,7 @@
             <label>O pega una lista
                 <textarea name="lista" rows="4" aria-describedby="carga-ayuda-lista"></textarea>
             </label>
-            <small id="carga-ayuda-lista">Un número por línea. Puedes escribir los puntos después de una coma (ej. 71234567, 10). Para restar, escríbelos con un signo menos (ej. 71234567, -10). Hasta 50 números en total.</small>
+            <small id="carga-ayuda-lista">Un número por línea. Puedes escribir los puntos después de una coma (ej. 71234567, 10). Para restar, escríbelos con un signo menos (ej. 71234567, -10). Un número extranjero va con + y el código de país, y sus puntos siempre después de una coma (ej. +54 9 11 2345 6789, 10). Hasta 50 números en total.</small>
             <label>Puntos para todos (opcional)
                 <input name="comunes" type="number" step="1" aria-describedby="carga-ayuda-comunes">
             </label>
@@ -35,7 +35,7 @@
     </section>
     <template id="carga-plantilla">
         <div class="carga-fila">
-            <label>Número <input name="telefono" type="tel"></label>
+            <label>Número <input name="telefono" type="tel" placeholder="71234567 o +54 9 11…"></label>
             <label>Puntos <input name="puntos" type="number" step="1"></label>
             <button type="button" class="btn-secondary">Quitar</button>
         </div>

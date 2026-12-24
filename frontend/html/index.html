@@ -280,7 +280,7 @@
     </template>
     <template id="plantilla-puntos-fila">
         <div class="puntos-fila">
-            <label>Celular <input type="tel" name="telefono"></label>
+            <label>Celular <input type="tel" name="telefono" placeholder="71234567 o +54 9 11…"></label>
             <label>Puntos <input type="number" name="puntos" min="1" step="1" inputmode="numeric"></label>
             <button type="button" class="btn-secondary">Quitar</button>
             <small role="status"></small>
@@ -318,7 +318,7 @@
                     <label class="descuento-canjear"><input type="checkbox" name="canjear"> Canjear Dragomonedas</label>
                     <div class="descuento-canje" hidden>
                         <label>Celular del cliente
-                            <input type="tel" name="telefono" autocomplete="off">
+                            <input type="tel" name="telefono" autocomplete="off" placeholder="71234567 o +54 9 11…">
                         </label>
                         <label>Dragomonedas
                             <input type="number" name="puntos" min="1" step="1" inputmode="numeric">

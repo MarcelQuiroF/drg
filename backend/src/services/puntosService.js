@@ -36,7 +36,7 @@ const configuracionService = require('./configuracionService');
 const { CATALOGO: CATALOGO_CONFIGURACION } = require('../config/configuracion');
 const { bloquearDiaAbierto } = require('../utils/jornada');
 const { bloquearOrden, errorConEstado } = require('../utils/orderUtils');
-const { normalizarTelefono, esCelularBoliviano } = require('../utils/telefono');
+const { leerCelular, telefonoGuardado, escribirCelular, AYUDA_CELULAR } = require('../utils/telefono');
 const { tienePermiso } = require('../config/permisos');
 const { aBs, textoBs } = require('../utils/dinero');
 
@@ -112,17 +112,14 @@ function leerMotivo(motivo) {
     return texto;
 }
 
-// ⚠ Para los puntos, solo un celular boliviano de 8 dígitos (P-27, pendiente del dueño)
-function leerCelular(valor) {
-    const telefono = normalizarTelefono(valor);
-    if (!esCelularBoliviano(telefono)) {
-        throw errorConCodigo(
-            400,
-            `El número "${valor ?? ''}" no es un celular boliviano de 8 dígitos que empieza con 6 o 7.`,
-            'NUMERO_INVALIDO'
-        );
+// El número como se guarda en cliente.telefono. Boliviano, o extranjero con + (#392, utils/telefono.js). Hacia
+// afuera (respuestas y mensajes) se escribe con escribirCelular.
+function leerTelefono(valor) {
+    const celular = leerCelular(valor);
+    if (celular === null) {
+        throw errorConCodigo(400, `El número "${valor ?? ''}" no sirve: escriba ${AYUDA_CELULAR}.`, 'NUMERO_INVALIDO');
     }
-    return telefono;
+    return telefonoGuardado(celular);
 }
 
 // Líneas de una asignación: [{ telefono, puntos }], ordenadas por número y sin números repetidos
@@ -132,14 +129,20 @@ function leerLineas(lineas) {
     }
     const vistas = new Set();
     const limpias = lineas.map((linea) => {
-        const telefono = leerCelular(linea?.telefono);
+        const telefono = leerTelefono(linea?.telefono);
         if (vistas.has(telefono)) {
-            throw errorConEstado(400, `El número ${telefono} está dos veces: júntelo en una sola línea.`);
+            throw errorConEstado(
+                400,
+                `El número ${escribirCelular(telefono)} está dos veces: júntelo en una sola línea.`
+            );
         }
         vistas.add(telefono);
         const puntos = leerEntero(linea?.puntos);
         if (puntos === null || puntos < 1) {
-            throw errorConEstado(400, `Los puntos del número ${telefono} tienen que ser un entero mayor que 0.`);
+            throw errorConEstado(
+                400,
+                `Los puntos del número ${escribirCelular(telefono)} tienen que ser un entero mayor que 0.`
+            );
         }
         return { telefono, puntos };
     });
@@ -179,7 +182,7 @@ async function leerResultado(operacionId, transaction) {
         lineas: operacion.movimientos.map((m) => ({
             movimiento_id: m.id,
             cliente_id: m.cliente_id,
-            telefono: m.Cliente?.telefono ?? null,
+            telefono: escribirCelular(m.Cliente?.telefono),
             puntos: m.puntos,
             saldo: m.saldo_resultante,
             revierte_a: m.revierte_a
@@ -286,9 +289,9 @@ async function aplicarOperacion(datos, lineas, transaction) {
         if (saldo < 0) {
             throw errorConCodigo(
                 409,
-                `El número ${linea.cliente.telefono} tiene ${linea.cliente.puntos} Dragomonedas: no alcanza para restar ${-linea.puntos}.`,
+                `El número ${escribirCelular(linea.cliente.telefono)} tiene ${linea.cliente.puntos} Dragomonedas: no alcanza para restar ${-linea.puntos}.`,
                 'SALDO_INSUFICIENTE',
-                { telefono: linea.cliente.telefono, saldo: linea.cliente.puntos }
+                { telefono: escribirCelular(linea.cliente.telefono), saldo: linea.cliente.puntos }
             );
         }
         await linea.cliente.update({ puntos: saldo }, { transaction });
@@ -340,12 +343,12 @@ async function consultarSaldos(datos = {}) {
     if (!Array.isArray(telefonos) || telefonos.length === 0 || telefonos.length > MAX_TELEFONOS_SALDO) {
         throw errorConEstado(400, `"telefonos" tiene que ser una lista de 1 a ${MAX_TELEFONOS_SALDO} números.`);
     }
-    const numeros = [...new Set(telefonos.map(leerCelular))];
+    const numeros = [...new Set(telefonos.map(leerTelefono))];
     const clientes = await Cliente.findAll({ where: { telefono: numeros }, attributes: ['telefono', 'puntos'] });
     const porTelefono = new Map(clientes.map((c) => [c.telefono, c]));
     return {
         saldos: numeros.map((telefono) => ({
-            telefono,
+            telefono: escribirCelular(telefono),
             puntos: porTelefono.get(telefono)?.puntos ?? 0,
             nuevo: !porTelefono.has(telefono)
         }))
@@ -406,7 +409,7 @@ async function asignar(datos = {}, empleadoId) {
         if (pasada) {
             throw errorConCodigo(
                 400,
-                `Se pueden dar ${topes.porNumero} Dragomonedas por número como máximo (el ${pasada.telefono} tiene ${pasada.puntos}).`,
+                `Se pueden dar ${topes.porNumero} Dragomonedas por número como máximo (el ${escribirCelular(pasada.telefono)} tiene ${pasada.puntos}).`,
                 'TOPE_DE_PUNTOS',
                 { tope: topes.porNumero }
             );
@@ -424,7 +427,7 @@ async function asignar(datos = {}, empleadoId) {
             transaction: t
         });
         if (yaRecibieron.length > 0) {
-            const numeros = yaRecibieron.map((m) => m.Cliente.telefono).sort();
+            const numeros = yaRecibieron.map((m) => escribirCelular(m.Cliente.telefono)).sort();
             throw errorConCodigo(
                 409,
                 `Ya se dieron Dragomonedas en este cobro a: ${numeros.join(', ')}.`,
@@ -448,7 +451,7 @@ async function asignar(datos = {}, empleadoId) {
  */
 async function ajustar(datos = {}, empleadoId) {
     const clave = leerClave(datos.clave);
-    const telefono = leerCelular(datos.telefono);
+    const telefono = leerTelefono(datos.telefono);
     const puntos = leerEntero(datos.puntos);
     if (puntos === null || puntos === 0 || Math.abs(puntos) > MAX_PUNTOS_AJUSTE) {
         throw errorConEstado(
@@ -468,9 +471,9 @@ async function ajustar(datos = {}, empleadoId) {
         if (!cliente) {
             throw errorConCodigo(
                 409,
-                `El número ${telefono} no tiene Dragomonedas: no hay de dónde restar.`,
+                `El número ${escribirCelular(telefono)} no tiene Dragomonedas: no hay de dónde restar.`,
                 'SALDO_INSUFICIENTE',
-                { telefono, saldo: 0 }
+                { telefono: escribirCelular(telefono), saldo: 0 }
             );
         }
         return aplicarOperacion({ clave, huella, tipo: TIPO.AJUSTE, motivo, empleadoId }, [{ cliente, puntos }], t);
@@ -595,7 +598,7 @@ async function revertirDeCobro(cobroId, empleadoId, transaction) {
  * @returns {{ telefono: string, puntos: number }} puntos > 0: las monedas que se descuentan
  */
 function leerCanje({ telefono, puntos } = {}) {
-    const numero = leerCelular(telefono);
+    const numero = leerTelefono(telefono);
     const monedas = leerEntero(puntos);
     if (monedas === null || monedas < 1 || monedas > MAX_PUNTOS_AJUSTE) {
         throw errorConEstado(400, `Las Dragomonedas del canje tienen que ser un entero de 1 a ${MAX_PUNTOS_AJUSTE}.`);
@@ -638,9 +641,9 @@ async function bloquearClienteParaCanje(telefono, puntos, transaction) {
     if (saldo < puntos) {
         throw errorConCodigo(
             409,
-            `El número ${telefono} tiene ${saldo} Dragomonedas: no alcanza para canjear ${puntos}.`,
+            `El número ${escribirCelular(telefono)} tiene ${saldo} Dragomonedas: no alcanza para canjear ${puntos}.`,
             'SALDO_INSUFICIENTE',
-            { telefono, saldo }
+            { telefono: escribirCelular(telefono), saldo }
         );
     }
     return cliente;
@@ -719,7 +722,7 @@ async function canjesDeDescuentos(descuentoIds, transaction) {
         const [movimiento] = operacion.movimientos;
         if (!movimiento) continue;
         canjes.set(operacion.descuento_id, {
-            telefono: movimiento.Cliente?.telefono ?? null,
+            telefono: escribirCelular(movimiento.Cliente?.telefono),
             puntos: -movimiento.puntos
         });
     }
@@ -903,16 +906,19 @@ function leerLineasCarga(lineas) {
     }
     const vistas = new Set();
     const limpias = lineas.map((linea) => {
-        const telefono = leerCelular(linea?.telefono);
+        const telefono = leerTelefono(linea?.telefono);
         if (vistas.has(telefono)) {
-            throw errorConEstado(400, `El número ${telefono} está dos veces: júntelo en una sola línea.`);
+            throw errorConEstado(
+                400,
+                `El número ${escribirCelular(telefono)} está dos veces: júntelo en una sola línea.`
+            );
         }
         vistas.add(telefono);
         const puntos = leerEntero(linea?.puntos);
         if (puntos === null || puntos === 0 || Math.abs(puntos) > MAX_PUNTOS_AJUSTE) {
             throw errorConEstado(
                 400,
-                `Los puntos del número ${telefono} tienen que ser un entero distinto de 0 (hasta ${MAX_PUNTOS_AJUSTE}, con signo).`
+                `Los puntos del número ${escribirCelular(telefono)} tienen que ser un entero distinto de 0 (hasta ${MAX_PUNTOS_AJUSTE}, con signo).`
             );
         }
         return { telefono, puntos };
@@ -956,7 +962,7 @@ async function cargaMasiva(datos = {}, empleado) {
             if (pasada) {
                 throw errorConCodigo(
                     400,
-                    `Se pueden sumar o restar ${configuracion.max_por_numero} Dragomonedas por número como máximo (el ${pasada.telefono} tiene ${pasada.puntos}).`,
+                    `Se pueden sumar o restar ${configuracion.max_por_numero} Dragomonedas por número como máximo (el ${escribirCelular(pasada.telefono)} tiene ${pasada.puntos}).`,
                     'TOPE_DE_PUNTOS',
                     { tope: configuracion.max_por_numero }
                 );

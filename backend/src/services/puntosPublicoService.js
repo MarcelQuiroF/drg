@@ -5,21 +5,24 @@
 // que no es cliente responde 0, igual que un cliente con saldo 0: la respuesta no revela quién es cliente.
 const { Cliente } = require('../models');
 const { errorConEstado } = require('../utils/orderUtils');
-const { normalizarTelefono, esCelularBoliviano } = require('../utils/telefono');
+const { leerCelular, telefonoGuardado } = require('../utils/telefono');
 
 /**
- * Deja el número normalizado o lanza 400 NUMERO_INVALIDO. Solo acepta texto o número: un objeto o una
- * lista nunca son un teléfono (y no se convierten a texto para "adivinar" uno).
+ * Deja el número como se guarda en la base o lanza 400 NUMERO_INVALIDO. Solo acepta texto o número: un
+ * objeto o una lista nunca son un teléfono (y no se convierten a texto para "adivinar" uno).
  * El mensaje no repite lo que mandó el cliente.
  */
 function leerTelefonoPublico(valor) {
-    const telefono = typeof valor === 'string' || typeof valor === 'number' ? normalizarTelefono(valor) : null;
-    if (!esCelularBoliviano(telefono)) {
-        const error = errorConEstado(400, 'Escribe tu número de celular de 8 dígitos.');
+    const celular = leerCelular(valor);
+    if (celular === null) {
+        const error = errorConEstado(
+            400,
+            'Escribe tu número de celular. Si es de otro país, con + y el código de país.'
+        );
         error.datos = { codigo: 'NUMERO_INVALIDO' };
         throw error;
     }
-    return telefono;
+    return telefonoGuardado(celular);
 }
 
 /** El saldo de un número ya normalizado. 0 si no existe. Solo lee. */

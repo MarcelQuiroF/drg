@@ -24,6 +24,7 @@ test('un ajuste exige motivo, celular boliviano y puntos enteros distintos de ce
     const campos = { telefono: '70017501', puntos: '2', motivo: 'Ajuste' };
     assert.throws(() => armarCorreccion('clave', null, { ...campos, motivo: ' ' }), /motivo/);
     assert.throws(() => armarCorreccion('clave', null, { ...campos, telefono: '123' }), /celular boliviano/);
+    assert.equal(armarCorreccion('clave', null, { ...campos, telefono: '+1 202 555 0123' }).telefono, '+12025550123');
     for (const puntos of ['0', '', '1.2']) {
         assert.throws(() => armarCorreccion('clave', null, { ...campos, puntos }), /entero/);
     }

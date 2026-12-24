@@ -128,6 +128,12 @@ input::placeholder {
     color: var(--texto-secundario);
 }
 
+.ayuda {
+    margin: 0;
+    color: var(--texto-secundario);
+    font-size: 0.875rem;
+}
+
 button {
     border-color: var(--dorado);
     background: var(--vino);

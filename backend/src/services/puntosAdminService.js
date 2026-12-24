@@ -4,6 +4,7 @@ const { QueryTypes, Transaction } = require('sequelize');
 const { Cliente, sequelize } = require('../models');
 const { fechaLocal, inicioDelDia, finDelDia } = require('../utils/fechas');
 const { errorConEstado } = require('../utils/orderUtils');
+const { escribirCelular, normalizarTelefono } = require('../utils/telefono');
 
 const POR_PAGINA = 20;
 const TIPOS = ['ASIGNACION', 'AJUSTE', 'CARGA_MASIVA', 'REVERSION', 'CANJE'];
@@ -45,19 +46,24 @@ async function paginar(consulta, bind, pagina, transaction) {
     return { pagina, total: Number(resultado.total), filas: resultado.filas };
 }
 
+// Una fila con `telefono`, con el número como se escribe en las Dragomonedas (#392)
+const conNumero = (fila) => ({ ...fila, telefono: escribirCelular(fila.telefono) });
+
 async function listarClientes({ busqueda, pagina }) {
+    const buscado = texto(busqueda, 'busqueda');
     const { filas, ...paginacion } = await paginar(
         `SELECT c.id, c.telefono, c.nombre, c.puntos, max(m."createdAt") AS fecha
          FROM cliente c JOIN movimiento_puntos m ON m.cliente_id = c.id
          WHERE c."deletedAt" IS NULL AND (
-             strpos(lower(c.telefono), lower($busqueda)) > 0 OR
+             strpos(c.telefono, $telefono::text) > 0 OR
              strpos(lower(c.nombre), lower($busqueda)) > 0 OR $busqueda = ''
          )
          GROUP BY c.id`,
-        { busqueda: texto(busqueda, 'busqueda') },
+        // El número se busca como se guarda: "+54 9 11" o "7123 4567" también lo encuentran
+        { busqueda: buscado, telefono: normalizarTelefono(buscado) || null },
         numeroPagina(pagina)
     );
-    const clientes = filas.map(({ fecha, ...cliente }) => ({ ...cliente, ultima_actividad: fecha }));
+    const clientes = filas.map(({ fecha, ...cliente }) => ({ ...conNumero(cliente), ultima_actividad: fecha }));
     return { ...paginacion, clientes };
 }
 
@@ -81,7 +87,7 @@ async function listarMovimientos(id, { pagina }) {
                 paginaActual,
                 transaction
             );
-            return { cliente, ...paginacion, movimientos: filas };
+            return { cliente: conNumero(cliente.get()), ...paginacion, movimientos: filas };
         }
     );
 }
@@ -133,7 +139,7 @@ async function listarOperaciones({ desde, hasta, empleado_id: empleadoId, tipo, 
         { bind: { ids: filas.map(({ id }) => id) }, type: QueryTypes.SELECT }
     );
     const porOperacion = new Map(filas.map(({ id }) => [id, []]));
-    for (const { operacion_id: id, ...linea } of lineas) porOperacion.get(id).push(linea);
+    for (const { operacion_id: id, ...linea } of lineas) porOperacion.get(id).push(conNumero(linea));
     return {
         ...paginacion,
         empleados,
