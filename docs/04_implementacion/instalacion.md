@@ -127,7 +127,7 @@ Estas contraseñas están publicadas en el repositorio: **sirven solo para desar
 
 ### Instalar y probar la caja (#285)
 
-1. Instala las dependencias del backend. Express publica Font Awesome Free 6.7.2, Poppins de Fontsource 5.2.7 y Chart.js 4.6.3 bajo `/vendor/`. Sus licencias acompañan a los paquetes en `backend/node_modules/@fortawesome/fontawesome-free/LICENSE.txt` y `backend/node_modules/@fontsource/poppins/LICENSE`.
+1. Instala las dependencias del backend. Express publica Font Awesome Free 6.7.2, Inter de Fontsource 5.3.2 y Chart.js 4.6.3 bajo `/vendor/`. Sus licencias acompañan a los paquetes en `backend/node_modules/@fortawesome/fontawesome-free/LICENSE.txt` y `backend/node_modules/@fontsource/inter/LICENSE`.
 2. En la PC del local, abre el sistema por HTTPS en el perfil del navegador que usará la caja. En desarrollo también se admite `localhost` como contexto seguro. Como administrador entra en **Sin internet** y pulsa **Marcar este navegador como caja**. Acepta el almacenamiento persistente si el navegador pregunta. Si lo deniega, comprueba que se vea la advertencia.
 3. Espera que se active `/html/sw.js` y aparezca la hora de la foto. Instala la aplicación desde el menú del navegador si lo permite. La dirección inicial es `/html/index.html`. Mantén la sesión iniciada. El inicio de sesión requiere red.
 4. En las herramientas del navegador comprueba que la foto de IndexedDB (`drg-caja`) cambie cada 30 segundos y tras una acción. Incluye el desfase estimado en milisegundos entre servidor y navegador. Comprueba que no haya solicitudes a Google Fonts, cdnjs ni jsDelivr, errores de CSP ni respuestas de la API en Cache Storage.

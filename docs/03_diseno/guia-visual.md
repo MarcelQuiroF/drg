@@ -1,5 +1,7 @@
 # Guía visual de DRG – Mesa Dragón
 
+> **Rediseño (#398 a #406).** Marcelo rediseñó el sistema en Figma (diciembre 2026), en modo claro y oscuro. La base (colores, letra, botones, ventanas, menú y animaciones) ya es la de esta guía; cada pantalla se termina de pasar en su issue.
+
 Cómo se ve el sistema y por qué. Es la referencia para cualquier pantalla nueva: los valores están en `frontend/css/base/variables.css` y esta guía explica para qué sirve cada uno. La organización de los archivos CSS está en [`estilos-frontend.md`](estilos-frontend.md).
 
 > **Créditos del diseño original.** La identidad visual sale de las primeras pantallas del frontend, diseñadas por **Alex Quispe** (menú lateral y cabecera de `index.html`, tarjetas de mesas de `mesas.html` y toma de pedidos de `productos.html`; commit `29146c6`, "Cajero", 10/12/2025). Esta guía no las rediseña: unifica el resto del sistema con ellas. Ver [`creditos.md`](../01_negocio/creditos.md).
@@ -10,32 +12,44 @@ Las tres pantallas de referencia no usaban los mismos colores para lo mismo. Cua
 
 | Referencia | Qué se tomó |
 |------------|-------------|
-| `index.html` (estructura) | Menú lateral blanco, cabecera, fuente Poppins, azul pizarra `#3f435d` (`--pizarra-azulada`) para texto secundario |
-| `mesas.html` | Rojo `#d11d22`, tarjetas con borde suave, colores de estado de mesa |
+| `index.html` (estructura) | Menú lateral, cabecera |
+| `mesas.html` | El rojo como color de marca, tarjetas con borde suave, colores de estado de mesa |
 | `productos.html` | Tarjetas blancas con borde, botones redondeados |
 
 Capturas (estado actual): ![Mesas](img/guia-visual/mesas.png) ![Productos](img/guia-visual/productos.png)
 
 ## Paleta
 
-Contraste medido con la fórmula WCAG 2.1 (AA pide 4.5:1 para texto normal).
+Hay dos temas. Los dos usan los mismos nombres de variable: una hoja escribe `var(--color-panel)` y el modo oscuro cambia solo. Los fondos van de atrás hacia adelante: página, paneles y tarjetas.
 
-| Uso | Variable | Valor | Contraste |
-|-----|----------|-------|-----------|
-| **Primario** (marca, botones de acción, enlaces activos) | `--color-primario` | `#d11d22` | 5.4:1 con texto blanco |
-| Primario al pasar el cursor | `--color-primario-hover` | `#a8161b` | 7.5:1 con blanco |
-| Primario muy oscuro (pulsado, bordes) | `--color-primario-oscuro` | `#7f1115` | — |
-| **Error** (mensajes, acciones destructivas, validación) | `--color-error` / `--color-error-fondo` | `#b91c1c` sobre `#fdecec` | 5.7:1 (texto sobre su fondo), 6.5:1 con blanco |
-| **Éxito** (pago correcto, activo, aprobado) | `--color-exito` / `--color-exito-fondo` | `#2e7d32` / `#e8f5e9` | 5.1:1 con blanco; texto `--color-exito-oscuro` `#1b5e20` sobre el fondo: 7.0:1 |
-| Fondo de la aplicación | `--color-bg` | `#f4f5f8` (casi blanco) | — |
-| Superficie (tarjetas, modales) | `--color-surface` | `#ffffff` | — |
-| Texto principal | `--color-text-primary` | `#000000` | 19:1 sobre el fondo |
-| Texto secundario / botones neutros | `--color-text-secondary` · `--pizarra-azulada` | `#3f435d` | 9.7:1 con blanco |
-| Texto sobre mesas en uso/reservada | `--color-texto-estado` | `#111111` | 6.6:1 sobre beige, 8.4:1 sobre celeste |
+| Uso | Variable | Claro | Oscuro |
+|-----|----------|-------|--------|
+| Fondo de la página | `--color-bg` | `#f1ebe3` | `#000000` |
+| Paneles: menú, ventanas, columnas laterales | `--color-panel` | `#e8e0d6` | `#1b1b1d` |
+| Tarjetas | `--color-surface` | `#ffffff` | `#0d0d0d` |
+| Campos | `--color-campo` | `#ffffff` | `#0d0d0d` |
+| Bordes y líneas | `--color-border` | `#cdbcab` | `#565656` |
+| Botón neutro (y al pasar el cursor) | `--color-neutro` / `--color-neutro-hover` | `#cdbcab` / `#c0ac99` | `#565656` / `#666666` |
+| Texto | `--color-text-primary` | `#1b1b1d` | `#ffffff` |
+| Texto secundario | `--color-text-secondary`, `--color-texto-tenue` | `#685d57` | `#9a9a9a` |
 
-Por qué **el error no es el mismo rojo que el primario**: si ambos fueran iguales, un botón normal ("Guardar") y un aviso de fallo se verían igual. El error es un rojo más oscuro y se usa casi siempre con su fondo rosado.
+El rojo de marca es el mismo en los dos temas:
 
-Los neutros siguen la escala `--gris-N` (de oscuro a claro) y el modo oscuro redefine solo las variables `--color-*` de la estructura (`body.dark-mode`).
+| Uso | Variable | Valor |
+|-----|----------|-------|
+| **Primario** (marca, botones de acción, sección activa del menú) | `--color-primario` | `#cf2026` (5.4:1 con texto blanco) |
+| Primario al pasar el cursor | `--color-primario-hover` | `#a8191e` |
+
+**Estados.** Para *rellenar* (un botón verde, un fondo de aviso) se usan `--color-exito` / `--color-exito-fondo` y `--color-error` / `--color-error-fondo`, iguales en los dos temas. Para *escribir* sobre el fondo del tema se usan las variables que terminan en `-texto`:
+
+| Estado | Variable | Claro | Oscuro |
+|--------|----------|-------|--------|
+| Aviso, ocupado, lo que falta | `--color-aviso-texto` | `#8f4a00` | `#ff9823` |
+| Información, reserva | `--color-info-texto` | `#0a5f8f` | `#1f9ee8` |
+| Éxito, disponible, pagado | `--color-exito-texto` | `#08703a` | `#00de60` |
+| Error | `--color-error-texto` | `#b91c1c` | `#ff6b6b` |
+
+`frontend/tests/estilos.test.js` mide el contraste (WCAG 2.1 AA, 4.5:1) de cada texto sobre cada fondo en los dos temas. El texto secundario claro es un poco más oscuro que en el Figma (`#6e625c`), porque sobre los paneles no llegaba a 4.5:1.
 
 ### Estados de mesa
 
@@ -49,15 +63,33 @@ Son los únicos colores fuera de la paleta de marca y se mantienen porque repres
 
 ## Tipografía
 
-**Poppins**, la única fuente del sistema (se carga en `css/base/fuentes.css`, pesos 100 a 900). Antes había tres más: Roboto en "Día cerrado", Montserrat en el login (declarada pero nunca cargada, así que el navegador usaba Arial) y Arial en las mesas. Salvo el ticket impreso (`--fuente-ticket`, monoespaciada a propósito) y el reloj de asistencia (`--fuente-monoespaciada`), todo el texto usa `var(--fuente-base)`.
+**Inter**, la única fuente del sistema (se carga en `css/base/fuentes.css`, pesos 100 a 900, servida por la propia app desde `/vendor/inter/`). Salvo el ticket impreso (`--fuente-ticket`, monoespaciada a propósito) y el reloj de asistencia (`--fuente-monoespaciada`), todo el texto usa `var(--fuente-base)`.
 
 ## Componentes
 
-- **Botones:** `btn-primary` (rojo primario, esquinas redondeadas, texto blanco), con variantes `btn-verde` (éxito), `btn-azul-gris` (acción neutra) y los botones del pie de la pantalla de productos, en azul pizarra que se vuelve rojo al pasar el cursor. Un botón destructivo usa `--color-error`.
-- **Tarjetas:** fondo blanco o `--color-bg`, borde de 1 px, radio 10–16 px y sombra suave (`--negro-a10`). No se separan por color de fondo sino por borde y sombra.
-- **Formularios:** campos blancos con borde gris; la etiqueta va arriba; el error de un campo, en `--color-error`.
+- **Formas:** campos `--radio-campo` (10 px), botones y tarjetas `--radio-boton` / `--radio-tarjeta` (12 px), ventanas `--radio-ventana` (16 px).
+- **Botones:** `btn-primary` (rojo, texto blanco) para la acción principal y `btn-secondary` (neutro) para cancelar o lo secundario. `btn-verde` (éxito) se mantiene. Un botón destructivo usa `--color-error`.
+- **Ventanas y avisos:** fondo `--color-panel`, título arriba, sin cabeceras de color.
+- **Menú lateral:** fondo `--color-panel`; la sección activa, en rojo con texto blanco.
+- **Tarjetas:** fondo `--color-surface`, separadas del fondo por color más que por borde.
+- **Formularios:** fondo `--color-campo`; la etiqueta va arriba; el error de un campo, en `--color-error-texto`.
 - **Íconos:** solo Font Awesome 6.7 (ver `estilos-frontend.md`).
-- **Modales y avisos:** cabecera blanca con título en negro o, para avisos de error, `--color-error`; botón principal en rojo primario.
+
+## Animaciones
+
+En un sistema de trabajo una animación confirma que algo pasó; no decora ni hace esperar. El Figma son pantallas fijas y no las define, así que estas son las reglas (acordadas con Marcelo el 24/12/2026). Los valores están en `variables.css`.
+
+| Regla | Cómo |
+|-------|------|
+| Botones y menú: 150 ms | `--duracion-boton`, `--transicion-boton` |
+| Ventanas y paneles: 200 ms | `--duracion-ventana` |
+| Sin rebotes | `--curva-animacion` (`ease-out`) |
+| Al pasar el mouse cambia el tono | Sin moverse ni crecer |
+| Al presionar se hunde apenas | `transform: scale(var(--escala-pulsado))` |
+| Al guardar o cobrar se ve que está trabajando | `aria-busy="true"` en el botón: muestra un giro y no admite otro clic |
+| Se apagan si la persona pidió menos movimiento | `prefers-reduced-motion`, en `componentes/accesibilidad.css` |
+
+`aria-busy` queda definido aquí y cada pantalla lo conecta en su issue del rediseño.
 
 ## Pantallas de entrada (login, "Día cerrado", catálogo de juegos)
 
