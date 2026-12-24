@@ -10,6 +10,7 @@ const { juego, mesaLibre } = require('../soporte/datos');
 const { Juego, sequelize } = require('../../src/models');
 const crearTamano = require('../../src/migrations/20261208130000-crear-tamano-juego');
 const pasarPrecios = require('../../src/migrations/20261208140000-pasar-precios-de-juegos-a-tamanos');
+const quitarPrecio = require('../../src/migrations/20261224150000-quitar-precio-de-juego');
 
 const qi = sequelize.getQueryInterface();
 const filas = async (sql, replacements) => (await sequelize.query(sql, { replacements }))[0];
@@ -50,6 +51,8 @@ beforeAll(async () => {
     expect(prestamo.status).toBe(201);
     cobradosAntes = await preciosCobrados();
     expect(cobradosAntes).toEqual([[prestamo.body.id, 25]]);
+    // #158 borró juego.precio: se baja primero, como haría db:migrate:undo, y la última prueba la vuelve a subir
+    await quitarPrecio.down(qi, Sequelize);
 });
 
 test('down de las dos migraciones devuelve a cada juego del seed el precio de su tamaño', async () => {
@@ -149,4 +152,11 @@ test('down falla y no cambia nada si un juego quedó sin precio ni tamaño', asy
     // La transacción se deshizo entera: los tamaños y las asignaciones siguen
     expect(await filas('SELECT id FROM tamano_juego')).toHaveLength(4);
     expect(await precioEsObligatorio()).toBe(false);
+});
+
+test('la base queda migrada, como estaba: #158 vuelve a borrar juego.precio', async () => {
+    await quitarPrecio.up(qi, Sequelize);
+    expect(
+        await filas("SELECT 1 FROM information_schema.columns WHERE table_name = 'juego' AND column_name = 'precio'")
+    ).toHaveLength(0);
 });

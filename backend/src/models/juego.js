@@ -10,9 +10,8 @@ module.exports = (sequelize, DataTypes) => {
         'Juego',
         {
             nombre: { type: DataTypes.STRING(100), allowNull: false, validate: { ...largoMaximo(100, 'El nombre') } },
-            // El precio del préstamo sale del tamaño (#37, ADR-007). La columna juego.precio sigue en la
-            // base hasta el paso 4 del ADR, pero el modelo ya no la declara: si algún código la pidiera,
-            // fallaría en las pruebas en lugar de mostrar un precio que no se cobra.
+            // El precio del préstamo sale del tamaño (#37, ADR-007): el juego no tiene precio propio. Todavía
+            // admite nulos porque el catálogo inicial se carga sin tamaños (P-36); pasa a obligatorio en #158.
             tamano_id: { type: DataTypes.INTEGER, allowNull: true },
             jugadores_min: {
                 type: DataTypes.INTEGER,
