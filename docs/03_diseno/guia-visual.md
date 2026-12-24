@@ -65,6 +65,8 @@ La pantalla de Mesas (#403) tiene una columna por estado. El color va en el tít
 
 ### App del personal: pantallas del mesero (#405)
 
+**Qué modo se ve** (#404). En la web de caja y administración, el que se eligió con el botón, que se recuerda en ese equipo (también al recargar, al cerrar sesión y al volver a entrar). Si nadie eligió, el del equipo. Lo aplica `js/tema.js` antes del primer dibujo, para que no haya un destello del otro modo.
+
 La app de pedidos sigue el modo claro u oscuro del celular (`frontend/pedidos/tema.js`) y cambia sola si el celular cambia. Las mesas, las etiquetas de estado y los avisos usan un fondo suave con el texto del mismo estado encima. `estilos.test.js` también mide ese contraste.
 
 | Estado | Fondo | Texto | Dónde |
@@ -137,7 +139,7 @@ En un sistema de trabajo una animación confirma que algo pasó; no decora ni ha
 
 ## Pantallas de entrada (login, "Día" y catálogo de juegos)
 
-El login y la pantalla del día tienen modo claro y oscuro (rediseño, #400). Como son páginas aparte, sin el botón de modo, siguen el modo del equipo (`js/tema.js`); recordar el modo elegido en la caja es #404. El recuadro del login lleva un contorno para separarlo del fondo, sobre todo en claro, y usa una foto del dragón del local (`assets/imagenes/dragon-entrada.jpg`), que en pantallas angostas se oculta. El catálogo de juegos se revisa en su propia issue.
+El login y la pantalla del día tienen modo claro y oscuro (rediseño, #400). Como son páginas aparte, no tienen el botón de modo: usan el que se eligió en la caja. El recuadro del login lleva un contorno para separarlo del fondo, sobre todo en claro, y usa una foto del dragón del local (`assets/imagenes/dragon-entrada.jpg`), que en pantallas angostas se oculta. El catálogo de juegos se revisa en su propia issue.
 
 ## Cómo agregar un color o un componente
 

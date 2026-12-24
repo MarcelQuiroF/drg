@@ -91,7 +91,6 @@ async function habilitarMenuPuntos() {
 document.addEventListener('DOMContentLoaded', async () => {
     const sidebar = document.getElementById('sidebar');
     const menuBtn = document.getElementById('menu-btn');
-    const darkModeBtn = document.getElementById('dark-mode-btn');
     const menusItemsDropDown = document.querySelectorAll('.menu-item-dropdown');
     const menusItemsStatic = document.querySelectorAll('.menu-item-static');
 
@@ -207,7 +206,6 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     document.getElementById('logout-btn')?.addEventListener('click', cerrarSesion);
 
-    darkModeBtn?.addEventListener('click', () => document.body.classList.toggle('dark-mode'));
     menuBtn?.addEventListener('click', () => sidebar.classList.toggle('minimize'));
     iniciarMenuMovil(sidebar);
     iniciarAccesibilidad();
