@@ -277,6 +277,7 @@ footer p { margin-top: 25px; color: #7f6d66; font-size: 11px; }
 .detailGrid small { color: var(--muted); font-size: 10px; }
 .genreChips { display: flex; flex-wrap: wrap; gap: 7px; margin: 9px 0 22px; }
 .genreChips span { padding: 7px 11px; border: 1px solid var(--line); border-radius: 99px; color: var(--text); font-size: 11px; }
+.rulesLink { display: flex; align-items: center; justify-content: center; min-height: 48px; margin-bottom: 12px; font-weight: 700; text-decoration: underline; }
 .gameDescription { margin: 9px 0 24px; color: var(--muted); font-size: 13px; line-height: 1.65; }
 
 .sheetIntro { margin-bottom: 24px; color: #c9bede; font-size: 13px; line-height: 1.55; }

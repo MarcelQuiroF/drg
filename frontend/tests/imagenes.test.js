@@ -1,5 +1,4 @@
-// Fotos de productos y juegos (#96): una sola función y una sola carpeta para el POS, el panel del
-// admin y el catálogo de clientes.
+// Fotos de productos y juegos (#96): una sola función y una sola carpeta para el POS y el panel del admin.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
@@ -27,8 +26,8 @@ test('una imagen subida, una URL o una ruta ya armada se usan tal cual', () => {
     }
 });
 
-test('las tres pantallas usan rutaImagen y ninguna arma la ruta a mano', () => {
-    for (const archivo of ['js/catalogoCliente.js', 'js/modules/productos.js', 'js/modules/adminProductos.js']) {
+test('el POS y el panel usan rutaImagen sin armar la ruta a mano', () => {
+    for (const archivo of ['js/modules/productos.js', 'js/modules/adminProductos.js']) {
         const codigo = readFileSync(new URL(`../${archivo}`, import.meta.url), 'utf8');
         assert.match(codigo, /rutaImagen\(/, `${archivo} no usa rutaImagen`);
         assert.doesNotMatch(codigo, /assets\/(imagenes|productos)\/\$\{/, `${archivo} arma la ruta a mano`);

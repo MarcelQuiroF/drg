@@ -20,7 +20,7 @@ test('la lista que recibe el worker cubre la caja y excluye el login y los worke
     for (const carpeta of ['html', 'css', 'js']) {
         for (const archivo of fs.readdirSync(path.join(raiz, carpeta), { recursive: true })) {
             if (!/\.(html|css|js|webmanifest)$/.test(archivo)) continue;
-            if (['login.html', 'login.js', 'catalogo.html', 'catalogoCliente.js', 'sw.js'].includes(archivo)) continue;
+            if (['login.html', 'login.js', 'sw.js'].includes(archivo)) continue;
             expect(archivos).toContain('/' + carpeta + '/' + archivo.replaceAll('\\', '/'));
         }
     }

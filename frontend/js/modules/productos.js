@@ -337,7 +337,7 @@ const renderizarCatalogo = (contenedor, items, esJuego) => {
             tipoActual = 'bebida';
         }
 
-        // Misma función que el admin y el catálogo de clientes (#96)
+        // Misma función que el admin (#96)
         img.src = rutaImagen(p.imagen, IMAGENES_DEFECTO[tipoActual]);
 
         img.onerror = () => {

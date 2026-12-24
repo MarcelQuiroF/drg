@@ -13,7 +13,7 @@ flowchart LR
         L[login.html]
         I["index.html<br/>mesero y cajero"]
         A["indexAdmin.html<br/>administrador"]
-        C["catalogo.html<br/>clientes, sin sesión"]
+        C["Landing React<br/>clientes, sin sesión"]
     end
     subgraph "Servidor Node.js (un solo proceso)"
         S["express.static<br/>frontend/"]
@@ -23,8 +23,9 @@ flowchart LR
     DB[(PostgreSQL)]
     CDN["CDN externo<br/>Chart.js"]
 
-    L & I & A & C -- "HTML, CSS, JS" --> S
-    L & I & A & C -- "fetch + JWT" --> API
+    L & I & A -- "HTML, CSS, JS" --> S
+    C -- "GET /publico/catalogo" --> API
+    L & I & A -- "fetch + JWT" --> API
     API --> ORM --> DB
     I & A -. "se descargan de internet" .-> CDN
 ```
@@ -133,13 +134,13 @@ sequenceDiagram
 | `html/login.html` | Todos | `js/login.js`: guarda el token y redirige según el rol |
 | `html/index.html` | MESERO y CAJERO | `js/main.js` + vistas de mesas, toma de pedidos, impresión de comandas, reservas, clientes y asistencia |
 | `html/indexAdmin.html` | ADMIN | `js/main.js` + vistas de administración y dashboard (Chart.js) |
-| `html/catalogo.html` | Clientes (por QR), sin sesión | `js/catalogoCliente.js` (módulo ES desde #23), que llama a la API con una URL relativa (#14) |
+| `landing/` (React) | Clientes por QR, sin sesión | `src/catalog.ts` consulta `GET /api/v1/publico/catalogo` para el menú y los juegos activos. La ficha revalida el enlace HTTP o HTTPS antes de mostrar «Ver reglas». |
 | `html/cerrado.html` | Todos | Pantalla de "día cerrado" |
 
 ### 3.2 SPA casera
 
 - `cargarHTML(ruta, callback)` (`js/utils.js`) detiene el auto-refresco, trae una de las **21 vistas parciales** de `html/` (los otros 5 archivos son las páginas de la tabla anterior) con `fetch`, la inserta con `innerHTML` en `#cuerpo` y llama a la función `init…()` del módulo.
-- Los **12 módulos** de `js/modules/` (mesas, productos, órdenes, reservas, clientes, asistencia, impresión, admin…) arman la interfaz con plantillas de texto e `innerHTML`. Desde #23 todo dato de la API pasa por `escaparHTML()` (`js/utils.js`) y una regla de ESLint lo exige; el catálogo solo abre enlaces `http(s)` (`urlSegura()`).
+- Los **12 módulos** de `js/modules/` (mesas, productos, órdenes, reservas, clientes, asistencia, impresión, admin…) arman la interfaz con plantillas de texto e `innerHTML`. Desde #23 todo dato de la API pasa por `escaparHTML()` (`js/utils.js`) y una regla de ESLint lo exige.
 - `js/api.js` tiene `authFetch()`, que agrega el token y vuelve al login ante un 401.
 - `iniciarAutoRefresco()` vuelve a pedir los datos de la vista cada 30 segundos y se detiene al cambiar de vista.
 - El estado compartido vive en variables de los módulos (por ejemplo `ORDEN_ACTUAL_ID`) y en `sessionStorage` (`mesaSeleccionada`).
@@ -149,7 +150,7 @@ sequenceDiagram
 
 - 16 hojas de estilo; cada vista parcial trae la suya con un `<link>`, y las hojas se van acumulando. Hay cuatro `:root` con variables distintas que se pisan entre sí (#71, #72).
 - Chart.js se carga **desde internet** (#194). Font Awesome y Poppins los sirve la propia app desde `/vendor/` (#285).
-- **Imágenes:** las fotos de productos y juegos están en `frontend/assets/imagenes/` y `assets/productos/` tiene solo las imágenes por defecto (`default-*.png`). `producto.imagen` y `juego.imagen` guardan el nombre del archivo (o una URL, o la imagen subida como `data:`). Las tres pantallas que las muestran (POS, panel del admin y catálogo de clientes) arman la ruta con `rutaImagen()` de `utils.js` (#96).
+- **Imágenes:** las fotos de productos y juegos están en `frontend/assets/imagenes/` y `assets/productos/` tiene solo las imágenes por defecto (`default-*.png`). `producto.imagen` y `juego.imagen` guardan el nombre del archivo (o una URL, o la imagen subida como `data:`). El POS y el panel del admin arman la ruta con `rutaImagen()` de `utils.js` (#96).
 
 ## 4. Configuración y entorno
 

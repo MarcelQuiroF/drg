@@ -601,6 +601,10 @@ La PWA vive en el repo (`frontend/puntos/`) y la sirve la misma app: **no hay na
 - ⚠ **Comprobar cuando se mergee la PWA (I-9):** abrir `https://puntos.<dominio>/puntos/` con las herramientas del navegador (pestaña *Red*) y ver que **todo** lo que pide (fuentes, logo, íconos, `manifest`) está bajo `/puntos/`. Si pide algo fuera de esa carpeta, aparecerá como 404 y hay que agregar su `location` en el bloque de `puntos.`.
 - El enlace para los clientes (un QR en la mesa o en la caja, o un botón en la landing) es `https://puntos.<dominio>/puntos/`.
 
+### Destinos de los QR (#58)
+
+Usar el dominio HTTPS de la landing pública. El **QR de la mesa** apunta al menú de comida en `https://<dominio>/#menu`. El catálogo de juegos se abre en `https://<dominio>/#juegos`. Ambos funcionan sin sesión. Antes de imprimir, abrir cada dirección en un celular y comprobar que, al terminar de cargar los juegos, se mantiene visible la sección elegida.
+
 ## 8. Firewall en dos capas
 
 Dos capas independientes: si una se configura mal un día, la otra sigue protegiendo.

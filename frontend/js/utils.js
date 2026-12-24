@@ -142,10 +142,8 @@ export const cerrarNotificacion = () => {
     }
 };
 
-// Fotos de productos y juegos (#96): una sola carpeta y una sola función para las tres pantallas
-// que las muestran (POS, panel del admin y catálogo de clientes). Antes el catálogo las buscaba en
-// assets/productos/ y el POS y el admin en assets/imagenes/: la misma foto se veía en un lado y
-// daba 404 en el otro. assets/productos/ queda solo para las imágenes por defecto.
+// Fotos de productos y juegos (#96): el POS y el panel comparten la carpeta de imágenes.
+// assets/productos/ queda solo para las imágenes por defecto.
 export const CARPETA_IMAGENES = '../assets/imagenes/';
 
 // imagen: lo que guarda la base (un nombre de archivo, una URL, una ruta o una imagen data:).

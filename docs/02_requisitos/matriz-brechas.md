@@ -22,14 +22,14 @@
 | Pagos y caja | 8 | — | 1 | — | 1 |
 | Reservas y clientes | 5 | 1 | — | — | — |
 | Productos | 5 | — | — | 1 | — |
-| Juegos | 3 | — | 1 | 1 | — |
+| Juegos | 4 | — | — | 1 | — |
 | Catálogo público y configuración | 4 | — | — | — | — |
 | Empleados y asistencia | 5 | — | — | — | — |
 | Reportes | 3 | 1 | — | 2 | — |
 | Seguridad y auditoría | 2 | — | 2 | 2 | — |
 | Dragomonedas | 4 | — | 1 | — | — |
 | PWA del personal | 1 | — | 2 | — | — |
-| **Total (71 requisitos funcionales)** | **53** | **2** | **9** | **6** | **1** |
+| **Total (71 requisitos funcionales)** | **54** | **2** | **8** | **6** | **1** |
 
 De los 14 requisitos no funcionales, 6 están cumplidos y 8 a medias. RF-04, RF-05, RF-16 (reemplazado por RF-64) y RF-19 se descartaron y no se cuentan. No existe RF-75.
 
@@ -44,7 +44,6 @@ De los 14 requisitos no funcionales, 6 están cumplidos y 8 a medias. RF-04, RF-
 | Mesa que sigue "reservada" (#157), aviso al abrir (#49) y bloqueo 1 h antes (#51) | RF-28, RF-06, RN-12 | Concurrencia |
 | Panel: mesas ocupadas y atrasos | RF-47 | No |
 | Aviso de "Listo" con la app minimizada, y probar el sonido en celulares reales | RF-65 | No |
-| Enlace a las reglas, QR de mesa y retirar `catalogo.html` (#58) | RF-40, RN-13 | No |
 
 Además quedan el despliegue del negocio (RNF-01, RNF-02, datos base de #197) los de prioridad futura (RF-32, RF-39, RF-48, RF-53), lo que depende del dueño (RF-74 y el formato extranjero de RN-23) y los requisitos no funcionales a medias (#68, #73, #74).
 
@@ -125,7 +124,7 @@ Además quedan el despliegue del negocio (RNF-01, RNF-02, datos base de #197) lo
 | RF-57 | ✅ | Tamaños con precio y color; la línea ya pedida conserva su precio. ⚠ Falta cargar qué tamaño es cada juego y su color (P-36) | Hacer obligatorio el tamaño: #158 |
 | RF-38 | ✅ | Cada préstamo se registra en la mesa con su hora y se cobra | — |
 | RF-39 | ❌ | No hay lectura de códigos (prioridad baja) | #59 (futuro) |
-| RF-40 | 🟡 | La landing muestra los juegos activos y el menú, con búsqueda y filtros. No enlaza las reglas y no hay QR por mesa preparado. La pantalla antigua `catalogo.html` sigue en el repo y muestra también los desactivados | #58 |
+| RF-40 | ✅ | La landing ofrece búsqueda, filtros, jugadores, tiempo, edad y «Ver reglas» si hay enlace. El QR de mesa abre `/#menu` y el de juegos `/#juegos` (#58). ⚠ Falta cargar el enlace de cada juego e imprimir los QR con el dominio | — |
 
 ### Catálogo público y configuración
 
@@ -230,7 +229,7 @@ Además quedan el despliegue del negocio (RNF-01, RNF-02, datos base de #197) lo
 | RN-10 | ✅ | Confirma quien tenga el permiso, por rol o por empleado (ADR-017). ⚠ De momento puede confirmar su propia llegada (valor de prueba) |
 | RN-11 | ✅ | El reporte acumula por mes (valor de prueba) |
 | RN-12 | 🟡 | Las reservas se separan 2 h, pero la mesa pasa a "reservada" 30 min antes, no 1 h, y se puede abrir una orden en ella (#51) |
-| RN-13 | ⚠ | La landing muestra solo juegos activos; `catalogo.html` todavía muestra todos |
+| RN-13 | ✅ | Solo se publican juegos activos. El listado interno y el detalle requieren sesión y `catalogo.ver` (#58) |
 | RN-14 | ✅ | No se registra un QR mayor al total |
 | RN-15 | ✅ | Mover exige mesa libre y sin reserva próxima |
 | RN-16 | ✅ | Mesero y cajero comparten permisos, con las diferencias de `permisos.md` |

@@ -54,7 +54,8 @@ export const textoOpcional = (texto) => {
 };
 
 // Campos nuevos de un juego, listos para el cuerpo del POST/PUT.
-export const camposNuevosDeJuego = ({ descripcion, dificultad, edadMinima, tiempoMinimo }) => ({
+export const camposNuevosDeJuego = ({ descripcion, dificultad, edadMinima, tiempoMinimo, enlace }) => ({
+    enlace: textoOpcional(enlace),
     descripcion: textoOpcional(descripcion),
     dificultad: dificultad ? dificultad : null,
     edad_minima: enteroOpcional(edadMinima),

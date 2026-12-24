@@ -686,6 +686,7 @@ Administración de la ludoteca disponible para préstamo y consumo en salón.
 
 | Campo | Qué es | Regla (400 si no se cumple) |
 |-------|--------|-----------------------------|
+| `enlace` | Enlace a las reglas | URL absoluta HTTP o HTTPS de hasta 255 caracteres. Vacío o `null` lo borra. Omitirlo en `PUT` conserva el valor |
 | `descripcion` | Texto para la ficha del juego en la landing | Hasta 1000 caracteres |
 | `dificultad` | Qué tan difícil es | `FACIL`, `MEDIO`, `MEDIO_DIFICIL` o `DIFICIL` (las de la landing). Se guarda normalizada: `"Medio-difícil"` → `MEDIO_DIFICIL`. `null` o `""` = por confirmar |
 | `edad_minima` | Edad mínima recomendada, en años | Entero de 0 a 99 (`"8+"` → 400) |
@@ -696,7 +697,7 @@ Un texto vacío en cualquiera de ellos se guarda como `null`. Las categorías de
 ### Listar Todos los Juegos
 
 * **Ruta:** `GET /api/v1/juegos`
-* **Acceso:** **Público (Sin Token)**
+* **Acceso:** sesión y `catalogo.ver` (401 sin sesión válida, 403 sin permiso).
 * **Respuesta Exitosa (200 OK):**
 ```json
 [
@@ -727,7 +728,7 @@ Un texto vacío en cualquiera de ellos se guarda como `null`. Las categorías de
 ### Obtener Juego por ID
 
 * **Ruta:** `GET /api/v1/juegos/:id`
-* **Acceso:** **Público (Sin Token)**
+* **Acceso:** sesión y `catalogo.ver` (401 sin sesión válida, 403 sin permiso).
 * **Respuesta Exitosa (200 OK):**
 ```json
 {
@@ -2714,7 +2715,7 @@ En ambos POST se comprueba el permiso `importacion.usar` antes de leer el archiv
 * **Ruta:** `POST /api/v1/importacion/juegos`
 * **Acceso:** `ADMIN`
 * **Cuerpo:** `multipart/form-data` con el archivo en el campo `archivoExcel`.
-* **Columnas del Excel:** `nombre`, `tamano`, `jugadores_min`, `jugadores_max`, `tiempo_partida`, `enlace`, `imagen`, `categoria_id`. Obligatorias: `nombre`, `tamano`, `jugadores_min`, `jugadores_max` y `categoria_id`, que tiene que ser de tipo `JUEGO` (#216; una de productos → `400` con la fila, como en productos). Las plantillas todavía no traen los campos de la landing (descripción, dificultad, edad y tiempo mínimo).
+* **Columnas del Excel:** `nombre`, `tamano`, `jugadores_min`, `jugadores_max`, `tiempo_partida`, `enlace`, `imagen`, `categoria_id`. Obligatorias: `nombre`, `tamano`, `jugadores_min`, `jugadores_max` y `categoria_id`, que tiene que ser de tipo `JUEGO` (#216; una de productos → `400` con la fila, como en productos). El `enlace` es opcional y sigue las mismas reglas que en el alta. Un valor inválido devuelve 400 con la fila y cancela toda la importación. Las plantillas todavía no traen los campos de la landing (descripción, dificultad, edad y tiempo mínimo).
 * **`tamano` (#37, D2):** el **nombre** del tamaño (por ejemplo `Mediano`), sin distinguir mayúsculas ni espacios sobrantes; el precio del juego sale de ahí. Un tamaño que no existe o está desactivado → `400` con la fila (*"El tamaño "Enorme" de la fila 3 no existe."*).
 * **Planilla vieja:** si alguna fila trae la columna `precio`, responde `400` y explica que el precio ahora sale del tamaño (antes, si faltaba el precio se guardaba 0).
 * **Respuesta Exitosa (200 OK):**
@@ -2898,16 +2899,17 @@ La PWA se abre en `/puntos/` y puede instalarse desde el navegador. Su cáscara 
 Los juegos y el menú que muestra la landing de la página web (ADR-013). Es una ruta **anónima y de solo lectura**, en `routes/publicoRoute.js` junto a la consulta del saldo, pero a diferencia de ella no toca datos de clientes: es el mismo catálogo que ve cualquiera que abra la página.
 
 * **Ruta:** `GET /api/v1/publico/catalogo` (también responde `HEAD`). **Sin sesión**: no lleva `Authorization` y no pide permiso (fila en [permisos.md](permisos.md)). Cualquier otro método responde `404` y ningún dato.
-* **Qué incluye:** los juegos y los productos con `activado = true` que no están borrados. ⚠ Que un juego desactivado no se muestre es **valor de prueba** (P-39): P-18 y RN-13 dicen que el catálogo por QR muestra todos los juegos, y falta decidir si la página hace lo mismo.
-* **Respuesta (200 OK):** una **lista fija de campos** (se copian uno por uno; un campo nuevo de `juego` o `producto` no sale a internet hasta que se agregue a propósito). No trae ids, tamaño, precio de préstamo, zona, enlace, fechas ni nada del personal.
+* **Qué incluye:** solo juegos y productos activos y sin borrar (RN-13, P-18). El QR de mesa abre `/#menu` y el de juegos abre `/#juegos`.
+* **Respuesta (200 OK):** una **lista fija de campos** (se copian uno por uno; un campo nuevo de `juego` o `producto` no sale a internet hasta que se agregue a propósito). No trae ids, tamaño, precio de préstamo, zona, fechas ni nada del personal.
 ```json
 {
   "juegos": [{ "nombre": "Pandemic", "imagen": "/img/pandemic.webp", "jugadores_min": 2, "jugadores_max": 4,
                "tiempo_min": 45, "tiempo_max": 60, "dificultad": "MEDIO_DIFICIL", "edad_minima": 8,
-               "generos": ["Cooperativo"], "descripcion": "…" }],
+               "enlace": "https://example.org/reglas", "generos": ["Cooperativo"], "descripcion": "…" }],
   "menu": [{ "categoria": "Pizzas", "nombre": "Draco clásica", "descripcion": "…", "precio": "50.00", "disponible": true }]
 }
 ```
+  * `enlace` contiene una URL HTTP o HTTPS o `null` si falta o es inválida, incluso para datos antiguos.
   * `juegos` va ordenado por nombre. `tiempo_min` es la duración mínima de la partida (puede ser `null`) y `tiempo_max` es `tiempo_partida`. `dificultad` es `FACIL`, `MEDIO`, `MEDIO_DIFICIL`, `DIFICIL` o `null` (por confirmar). `edad_minima`, `descripcion` e `imagen` pueden ser `null`. `generos` son los nombres de sus categorías, por orden alfabético (lista vacía si no tiene).
   * Los productos activos agotados siguen en el menú con `disponible: false`.
   * `menu` va ordenado por categoría y nombre; los productos sin categoría van al final con `categoria: null`. Si un producto tuviera varias categorías se usa la primera por orden alfabético. `precio` es texto con dos decimales, como en el resto de la API.

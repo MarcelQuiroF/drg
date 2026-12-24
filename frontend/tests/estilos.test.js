@@ -107,9 +107,9 @@ test('las familias de fuente salen de las variables', () => {
 });
 
 test('un selector no se define en dos hojas que se cargan en la misma página', () => {
-    // login, cerrado y catálogo son páginas aparte: cada una carga solo la suya. admin.css solo se carga
+    // login y cerrado son páginas aparte: cada una carga solo la suya. admin.css solo se carga
     // en indexAdmin.html y le da su aspecto al panel pisando estas clases compartidas a propósito.
-    const PAGINAS_APARTE = ['vistas/login.css', 'vistas/cerrado.css', 'vistas/catalogo.css'];
+    const PAGINAS_APARTE = ['vistas/login.css', 'vistas/cerrado.css'];
     const PISADOS_POR_ADMIN = new Set([
         '.contenido',
         '.modal-header',

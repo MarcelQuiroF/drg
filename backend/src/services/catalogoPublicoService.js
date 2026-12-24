@@ -3,6 +3,7 @@
 // Catálogo público (#218, I-5 del plan de #213): lo que la landing muestra sin sesión, los juegos y el
 // menú. Cada campo se copia a mano (lista blanca): un campo que se agregue después a Juego o a Producto
 // NO sale a internet hasta que se escriba aquí. Por eso no se devuelve el modelo ni su toJSON.
+const { enlacePublico } = require('../utils/enlaceReglas');
 const { Juego, Producto, Categoria } = require('../models');
 
 // Solo el nombre de la categoría; sin la tabla intermedia
@@ -17,6 +18,7 @@ function juegoPublico(juego) {
     return {
         nombre: juego.nombre,
         imagen: juego.imagen,
+        enlace: enlacePublico(juego.enlace),
         jugadores_min: juego.jugadores_min,
         jugadores_max: juego.jugadores_max,
         // tiempo_partida es la duración máxima; la mínima es opcional (#216)
@@ -44,8 +46,7 @@ function itemDelMenu(producto) {
 
 /**
  * Juegos y productos activos (Sequelize ya deja fuera los borrados: los dos modelos son paranoid).
- * ⚠ Que un juego desactivado no se vea en la landing es valor de prueba (P-39): P-18 y RN-13 dicen que
- * el catálogo por QR muestra todos los juegos.
+ * RN-13 (P-18): el cliente solo ve juegos activos, también al entrar por QR.
  */
 async function obtenerCatalogoPublico() {
     const [juegos, productos] = await Promise.all([

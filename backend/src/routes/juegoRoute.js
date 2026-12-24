@@ -4,10 +4,9 @@ const juegoController = require('../controllers/juegoController');
 const { authenticate } = require('../middlewares/authMiddleware');
 const { requierePermiso } = require('../middlewares/permisoMiddleware');
 
-router.get('/', juegoController.listar);
-
-router.get('/:id', juegoController.obtenerPorId);
 router.use(authenticate);
+router.get('/', requierePermiso('catalogo.ver'), juegoController.listar);
+router.get('/:id', requierePermiso('catalogo.ver'), juegoController.obtenerPorId);
 
 router.post('/', requierePermiso('catalogo.gestionar'), juegoController.crear);
 router.put('/:id', requierePermiso('catalogo.gestionar'), juegoController.actualizar);

@@ -85,6 +85,9 @@ const setupEventListeners = () => {
             // Un juego no tiene precio propio: se elige su tamaño (#37)
             const grupoPrecio = document.getElementById('grupo-precio');
             if (grupoPrecio) grupoPrecio.style.display = esJuego ? 'none' : '';
+            const grupoEnlace = document.getElementById('grupo-enlace');
+            grupoEnlace.style.display = esJuego ? '' : 'none';
+            document.getElementById('prod-enlace').disabled = !esJuego;
             const grupoTamano = document.getElementById('grupo-tamano');
             if (grupoTamano) grupoTamano.style.display = esJuego ? '' : 'none';
         };
@@ -210,7 +213,7 @@ const renderInventory = () => {
                 JUEGO: '../assets/productos/default-game.png'
             }[item.category] || '../assets/productos/default-burger.png';
 
-        // Misma función que el POS y el catálogo de clientes (#96)
+        // Misma función que el POS (#96)
         img.src = rutaImagen(item.imagen, imgDefault);
 
         img.onerror = () => {
@@ -452,6 +455,7 @@ const openModal = (item = null) => {
     setVal('prod-jug-max', item?.jugadores_max || 4);
     setVal('prod-tiempo', item?.tiempo_partida || 30);
     renderSelectorDificultad(item?.type === 'juego' ? item.dificultad : null);
+    setVal('prod-enlace', item?.type === 'juego' ? (item.enlace ?? '') : '');
     setVal('prod-edad-minima', item?.type === 'juego' ? (item.edad_minima ?? '') : '');
     setVal('prod-tiempo-min', item?.type === 'juego' ? (item.tiempo_partida_min ?? '') : '');
 
@@ -511,6 +515,7 @@ const handleSave = async () => {
         Object.assign(
             data,
             camposNuevosDeJuego({
+                enlace: document.getElementById('prod-enlace').value,
                 descripcion: descripcionTexto,
                 dificultad: document.getElementById('prod-dificultad')?.value,
                 edadMinima: document.getElementById('prod-edad-minima')?.value,

@@ -1,3 +1,4 @@
+const { validarEnlace } = require('../utils/enlaceReglas');
 const xlsx = require('xlsx');
 const { bloquearNombres, validarDuplicado } = require('../services/productoService');
 const { Producto, Juego, Categoria, sequelize } = require('../models');
@@ -112,7 +113,7 @@ async function importarJuegos(req, res, next) {
                     jugadores_min,
                     jugadores_max,
                     tiempo_partida,
-                    enlace,
+                    enlace: validarEnlace(enlace, filaReal),
                     imagen
                 },
                 { transaction: t }

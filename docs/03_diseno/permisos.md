@@ -12,7 +12,7 @@
 | `MESERO` | Toma pedidos, maneja mesas y reservas, y también cobra y abre el día | `index.html` |
 | `COCINA` | Prepara la comida (#200) | La PWA del personal (`/pedidos/`). El login de la web la manda ahí |
 | `CAFETERIA` | Prepara las bebidas (#200) | La PWA del personal (`/pedidos/`). El login de la web la manda ahí |
-| Público | Cliente del café, sin sesión | `catalogo.html` (catálogo de juegos por QR) |
+| Público | Cliente del café, sin sesión | Landing en `/#menu` y `/#juegos` |
 
 `COCINA` y `CAFETERIA` (#200) solo saben si el día está abierto y ven y preparan las comandas: no ven órdenes, mesas, cobros ni precios (mínimo privilegio). Hasta #200 cocina y cafetería no usaban el sistema y solo recibían la comanda impresa (P-10); la pantalla de cocina es parte de la PWA del personal (ADR-012, propuesto en #198). ⚠ Si alguien trabaja en las dos zonas o el cajero también prepara bebidas, pendiente de definir con el dueño (P-30). El rol es texto en la base: agregar estos dos no llevó migración. Desde #204, cada uno **ve y prepara solo su zona** (`ZONAS_QUE_PREPARA` en `config/zonasProducto.js`, lo impone el servicio de comandas); el ADMIN prepara todas, y el mesero y el cajero ven todas y no preparan.
 
@@ -40,7 +40,7 @@ Las rutas no se protegen por **rol**, sino por **permiso** (ADR-008): cada ruta 
 
 | Permiso | Qué permite | CAJERO | MESERO | COCINA | CAFETERIA | PWA (`pedidos`) |
 |---------|-------------|:------:|:------:|:------:|:---------:|:---------------:|
-| `catalogo.ver` | Ver productos | ✅ | ✅ | ❌ | ❌ | ✅ |
+| `catalogo.ver` | Ver productos y juegos | ✅ | ✅ | ❌ | ❌ | ✅ |
 | `productos.disponibilidad` | Marcar y desmarcar productos agotados | ❌ | ❌ | ❌ | ❌ | ❌ |
 | `catalogo.gestionar` | Crear, editar y borrar productos, juegos y categorías, y crear, editar y desactivar tamaños de juego | ❌ | ❌ | ❌ | ❌ | ❌ |
 | `espacio.ver` | Ver pisos y mesas | ✅ | ✅ | ❌ | ❌ | ✅ |
@@ -143,7 +143,7 @@ La columna **Permiso** dice qué permiso pide la ruta (ver el catálogo): `🌐 
 
 | Método | Ruta | Permiso | ADMIN | CAJERO | MESERO | COCINA | CAFETERIA | Notas |
 |--------|------|---------|:-----:|:------:|:------:|:------:|:---------:|-------|
-| GET | `/categorias` | 🌐 público | 🌐 | 🌐 | 🌐 | 🌐 | 🌐 | La usa el catálogo de clientes |
+| GET | `/categorias` | 🌐 público | 🌐 | 🌐 | 🌐 | 🌐 | 🌐 | La landing recibe los géneros en `/publico/catalogo` |
 | POST | `/categorias` | `catalogo.gestionar` | ✅ | ❌ | ❌ | ❌ | ❌ | |
 | PUT | `/categorias/:id` | `catalogo.gestionar` | ✅ | ❌ | ❌ | ❌ | ❌ | Solo el nombre (#56) |
 | DELETE | `/categorias/:id` | `catalogo.gestionar` | ✅ | ❌ | ❌ | ❌ | ❌ | |
@@ -153,8 +153,8 @@ La columna **Permiso** dice qué permiso pide la ruta (ver el catálogo): `🌐 
 | PUT | `/productos/:id` | `catalogo.gestionar` | ✅ | ❌ | ❌ | ❌ | ❌ | Ídem |
 | PUT | `/productos/:id/disponibilidad` | `productos.disponibilidad` | ✅ | ❌ | ❌ | ❌ | ❌ | RF-33 |
 | DELETE | `/productos/:id` | `catalogo.gestionar` | ✅ | ❌ | ❌ | ❌ | ❌ | Ídem |
-| GET | `/juegos` | 🌐 público | 🌐 | 🌐 | 🌐 | 🌐 | 🌐 | Catálogo de clientes. Qué juegos mostrar: P-18 (#58) |
-| GET | `/juegos/:id` | 🌐 público | 🌐 | 🌐 | 🌐 | 🌐 | 🌐 | |
+| GET | `/juegos` | `catalogo.ver` | ✅ | ✅ | ✅ | ❌ | ❌ | |
+| GET | `/juegos/:id` | `catalogo.ver` | ✅ | ✅ | ✅ | ❌ | ❌ | |
 | POST | `/juegos` | `catalogo.gestionar` | ✅ | ❌ | ❌ | ❌ | ❌ | |
 | PUT | `/juegos/:id` | `catalogo.gestionar` | ✅ | ❌ | ❌ | ❌ | ❌ | |
 | DELETE | `/juegos/:id` | `catalogo.gestionar` | ✅ | ❌ | ❌ | ❌ | ❌ | |

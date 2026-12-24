@@ -180,12 +180,12 @@ describe('Juegos con tamaño en lugar de precio', () => {
         expect(j.tamano).toMatchObject({ id: t.id, nombre: 'Para respuesta', color: '#3949AB' });
         expect(Number(j.precio)).toBe(21);
 
-        const publico = (await anonimo.get('/juegos')).body.find((x) => x.id === j.id);
-        expect(publico.tamano).toMatchObject({ nombre: 'Para respuesta', color: '#3949AB' });
-        expect(Number(publico.precio)).toBe(21);
+        const listado = (await admin.get('/juegos')).body.find((x) => x.id === j.id);
+        expect(listado.tamano).toMatchObject({ nombre: 'Para respuesta', color: '#3949AB' });
+        expect(Number(listado.precio)).toBe(21);
 
         expect((await cambiarPrecio(t, 23)).status).toBe(200);
-        expect(Number((await anonimo.get(`/juegos/${j.id}`)).body.precio)).toBe(23);
+        expect(Number((await admin.get(`/juegos/${j.id}`)).body.precio)).toBe(23);
     });
 
     test('POST /juegos con precio responde 400 y no crea el juego', async () => {
@@ -345,6 +345,16 @@ describe('Importación de juegos por Excel (D2: columna tamano con el nombre)', 
         tiempo_partida: 30,
         categoria_id: categoriaId,
         ...datos
+    });
+
+    test('Excel admite reglas y señala la fila de un enlace inválido', async () => {
+        const enlace = 'https://example.org/reglas';
+        const nombre = 'Excel reglas';
+        expect((await importar([fila({ nombre, enlace })])).status).toBe(200);
+        expect((await Juego.findOne({ where: { nombre } })).enlace).toBe(enlace);
+        const res = await importar([fila({ enlace: 'javascript:alert(1)' })]);
+        expect(res.status).toBe(400);
+        expect(res.body.message).toMatch(/fila 2/i);
     });
 
     test('una fila con tamano "importable" (sin distinguir mayúsculas) queda en ese tamaño', async () => {

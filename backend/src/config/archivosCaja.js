@@ -5,7 +5,7 @@ const { readdirSync, readFileSync } = require('node:fs');
 const path = require('node:path');
 const { dependencies } = require('../../package.json');
 
-const excluir = new Set(['sw.js', 'archivos-caja.js', 'login.html', 'login.js', 'catalogo.html', 'catalogoCliente.js']);
+const excluir = new Set(['sw.js', 'archivos-caja.js', 'login.html', 'login.js']);
 
 function recursosCaja(raiz) {
     const archivos = [];
