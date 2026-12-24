@@ -91,9 +91,9 @@ En un sistema de trabajo una animación confirma que algo pasó; no decora ni ha
 
 `aria-busy` queda definido aquí y cada pantalla lo conecta en su issue del rediseño.
 
-## Pantallas de entrada (login, "Día cerrado", catálogo de juegos)
+## Pantallas de entrada (login, "Día" y catálogo de juegos)
 
-Se mantienen sobre fondo oscuro a propósito: son las pantallas de afuera (el login y el catálogo que ve el cliente) y la de "Día cerrado", donde el logo luce más. Comparten los mismos colores de marca, error y éxito y la misma tipografía. ⚠ Pendiente de definir con el dueño (10/12): si prefiere que también sean blancas.
+El login y la pantalla del día tienen modo claro y oscuro (rediseño, #400). Como son páginas aparte, sin el botón de modo, siguen el modo del equipo (`js/tema.js`); recordar el modo elegido en la caja es #404. El recuadro del login lleva un contorno para separarlo del fondo, sobre todo en claro, y usa una foto del dragón del local (`assets/imagenes/dragon-entrada.jpg`), que en pantallas angostas se oculta. El catálogo de juegos se revisa en su propia issue.
 
 ## Cómo agregar un color o un componente
 

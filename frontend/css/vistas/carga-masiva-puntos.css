@@ -1,89 +1,157 @@
-[data-vista="carga-masiva-puntos"] #carga-masiva-puntos {
-    gap: 16px;
+/* Carga masiva de Dragomonedas (rediseño, #400): el formulario en una tarjeta y la revisión al lado. */
+[data-vista='carga-masiva-puntos'] #carga-masiva-puntos {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+    align-content: start;
+    align-items: start;
+    gap: 8px 16px;
     min-width: 0;
     color: var(--color-text-primary);
 }
 
-[data-vista="carga-masiva-puntos"] #carga-formulario,
-[data-vista="carga-masiva-puntos"] #carga-resumen {
-    width: min(100%, 720px);
+[data-vista='carga-masiva-puntos'] #carga-formulario,
+[data-vista='carga-masiva-puntos'] #carga-estado,
+[data-vista='carga-masiva-puntos'] #carga-error {
+    grid-column: 1;
 }
 
-[data-vista="carga-masiva-puntos"] #carga-campos,
-[data-vista="carga-masiva-puntos"] #carga-filas {
+[data-vista='carga-masiva-puntos'] #carga-formulario {
+    padding: 20px;
+    border-radius: var(--radio-ventana);
+    background-color: var(--color-surface);
+}
+
+[data-vista='carga-masiva-puntos'] #carga-campos,
+[data-vista='carga-masiva-puntos'] #carga-filas {
     display: grid;
     gap: 12px;
 }
 
-[data-vista="carga-masiva-puntos"] #carga-campos {
+[data-vista='carga-masiva-puntos'] #carga-campos {
     min-width: 0;
-    padding: 16px;
-    border: 1px solid var(--color-border);
-    border-radius: 8px;
+    margin: 0;
+    padding: 0;
+    border: 0;
 }
 
-[data-vista="carga-masiva-puntos"] #carga-agregar {
+[data-vista='carga-masiva-puntos'] legend {
+    margin-bottom: 12px;
+    font-weight: 700;
+}
+
+[data-vista='carga-masiva-puntos'] small {
+    color: var(--color-text-secondary);
+}
+
+[data-vista='carga-masiva-puntos'] #carga-agregar {
     justify-self: start;
+    margin: 0;
 }
 
-[data-vista="carga-masiva-puntos"] .carga-fila,
-[data-vista="carga-masiva-puntos"] .carga-acciones {
+[data-vista='carga-masiva-puntos'] .carga-fila,
+[data-vista='carga-masiva-puntos'] .carga-acciones {
     display: flex;
     flex-wrap: wrap;
     align-items: end;
     gap: 8px;
 }
 
-[data-vista="carga-masiva-puntos"] .carga-acciones {
-    margin-top: 12px;
+[data-vista='carga-masiva-puntos'] .carga-acciones {
+    margin-top: 16px;
 }
 
-[data-vista="carga-masiva-puntos"] .carga-acciones .btn-primary {
+[data-vista='carga-masiva-puntos'] .carga-acciones button {
+    flex: 1;
     width: auto;
+    margin: 0;
 }
 
-[data-vista="carga-masiva-puntos"] #carga-formulario label {
+[data-vista='carga-masiva-puntos'] #carga-formulario label {
     display: grid;
     gap: 4px;
+    font-size: 0.85rem;
+    color: var(--color-text-secondary);
 }
 
-[data-vista="carga-masiva-puntos"] #carga-formulario input,
-[data-vista="carga-masiva-puntos"] #carga-formulario textarea {
+[data-vista='carga-masiva-puntos'] #carga-formulario input,
+[data-vista='carga-masiva-puntos'] #carga-formulario textarea {
+    box-sizing: border-box;
     max-width: 100%;
-    padding: 8px;
-    border: 1px solid var(--color-border);
-    border-radius: 6px;
-    background: var(--color-bg);
+    padding: 10px 12px;
+    border: 1px solid transparent;
+    border-radius: var(--radio-campo);
+    background-color: var(--color-panel);
     color: var(--color-text-primary);
     font: inherit;
+    font-size: 1rem;
 }
 
-[data-vista="carga-masiva-puntos"] .carga-fila input {
-    width: 10rem;
+body.dark-mode[data-vista='carga-masiva-puntos'] #carga-formulario input,
+body.dark-mode[data-vista='carga-masiva-puntos'] #carga-formulario textarea {
+    border-color: var(--color-border);
 }
 
-[data-vista="carga-masiva-puntos"] #carga-formulario button:disabled {
+[data-vista='carga-masiva-puntos'] .carga-fila label:first-child {
+    flex: 1;
+}
+
+[data-vista='carga-masiva-puntos'] .carga-fila input {
+    width: 100%;
+    min-width: 8rem;
+}
+
+[data-vista='carga-masiva-puntos'] .carga-fila button {
+    margin: 0;
+}
+
+[data-vista='carga-masiva-puntos'] #carga-formulario button:disabled {
     opacity: 0.55;
     cursor: default;
 }
 
-[data-vista="carga-masiva-puntos"] #carga-error {
-    color: var(--color-error);
+[data-vista='carga-masiva-puntos'] #carga-error {
+    color: var(--color-error-texto);
 }
 
-[data-vista="carga-masiva-puntos"] #carga-masiva-puntos p:empty {
+[data-vista='carga-masiva-puntos'] #carga-masiva-puntos p:empty {
     display: none;
 }
 
-[data-vista="carga-masiva-puntos"] #carga-resumen table {
+[data-vista='carga-masiva-puntos'] #carga-resumen {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+    min-width: 0;
+    overflow-x: auto;
+    padding: 20px;
+    border-radius: var(--radio-ventana);
+    background-color: var(--color-panel);
+}
+
+[data-vista='carga-masiva-puntos'] #carga-resumen h2 {
+    margin: 0;
+    font-size: 1.05rem;
+}
+
+[data-vista='carga-masiva-puntos'] #carga-resumen table {
     width: 100%;
     border-collapse: collapse;
     margin-top: 8px;
 }
 
-[data-vista="carga-masiva-puntos"] #carga-resumen th,
-[data-vista="carga-masiva-puntos"] #carga-resumen td {
+[data-vista='carga-masiva-puntos'] #carga-resumen th,
+[data-vista='carga-masiva-puntos'] #carga-resumen td {
     padding: 8px;
     border-bottom: 1px solid var(--color-border);
     text-align: left;
+}
+
+@media screen and (max-width: 900px) {
+    [data-vista='carga-masiva-puntos'] #carga-masiva-puntos {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    [data-vista='carga-masiva-puntos'] #carga-resumen {
+        grid-column: 1;
+        grid-row: auto;
+    }
 }
