@@ -1,59 +1,39 @@
-/* Botones: primario, secundario, "+" y el grupo de botones inferior (.botones). */
+/*
+ * Botones: primario, secundario, "+" y el grupo de botones inferior (.botones).
+ * El movimiento es el mismo en todos (#398): al pasar el mouse cambia el tono y al presionar se hunde apenas.
+ */
 
 .botones {
     display: flex;
     justify-content: space-between;
-    margin-top: 10px;
-    transition:
-        transform 0.2s,
-        box-shadow 0.2s;
+    gap: 8px;
+    margin-top: 30px;
     color: var(--user-bg-color);
 }
 
 .botones button {
-    background-color: var(--pizarra-azulada);
-    color: var(--blanco);
-    transition:
-        transform 0.2s,
-        box-shadow 0.2s;
+    width: 48%;
+    padding: 12px 16px;
+    border: none;
+    border-radius: var(--radio-boton);
+    background-color: var(--color-neutro);
+    color: var(--color-text-primary);
+    font-weight: bold;
+    cursor: pointer;
+    transition: var(--transicion-boton);
 }
 
 .botones button:hover {
-    background-color: var(--color-primario);
-    transition: 0.3s;
-    transform: translateY(-3px);
-    box-shadow: 0 4px 8px var(--negro-a20);
+    background-color: var(--color-neutro-hover);
 }
 
-.botones {
-    display: flex;
-    justify-content: space-between;
-    margin-top: 30px;
-}
-
-.botones button {
-    width: 48%;
-    padding: 10px 15px;
-    border: none;
-    font-weight: bold;
-    cursor: pointer;
-    transition: background-color 0.3s;
-    color: var(--blanco);
-    border-radius: 0;
-}
-
-.botones .confirmar {
-    background-color: var(--color-primario);
-}
-
-.botones .confirmar:hover {
-    background-color: var(--color-primario-hover);
-}
-
+.botones .confirmar,
 .botones .atras {
     background-color: var(--color-primario);
+    color: var(--blanco);
 }
 
+.botones .confirmar:hover,
 .botones .atras:hover {
     background-color: var(--color-primario-hover);
 }
@@ -62,21 +42,24 @@
     background-color: var(--color-primario);
     color: var(--blanco);
     border: none;
-    padding: 10px 20px;
-    border-radius: 6px;
+    padding: 12px 20px;
+    border-radius: var(--radio-boton);
     cursor: pointer;
     font-weight: bold;
     width: 100%;
+    transition: var(--transicion-boton);
 }
 
 .btn-secondary {
-    background-color: var(--gris-10);
-    color: var(--blanco);
+    background-color: var(--color-neutro);
+    color: var(--color-text-primary);
     border: none;
-    padding: 10px 20px;
-    border-radius: 6px;
+    padding: 12px 20px;
+    border-radius: var(--radio-boton);
     cursor: pointer;
+    font-weight: bold;
     margin-right: 10px;
+    transition: var(--transicion-boton);
 }
 
 .btn-plus {
@@ -84,7 +67,25 @@
     color: var(--blanco);
     border: none;
     padding: 0 15px;
-    border-radius: 6px;
+    border-radius: var(--radio-boton);
     font-weight: bold;
     cursor: pointer;
+    transition: var(--transicion-boton);
+}
+
+/* Sobre un color lleno el tono cambia oscureciendo: sirve igual para las variantes verde o azul */
+.btn-primary:hover,
+.btn-plus:hover {
+    filter: brightness(0.9);
+}
+
+.btn-secondary:hover {
+    background-color: var(--color-neutro-hover);
+}
+
+.botones button:active:not(:disabled),
+.btn-primary:active:not(:disabled),
+.btn-secondary:active:not(:disabled),
+.btn-plus:active:not(:disabled) {
+    transform: scale(var(--escala-pulsado));
 }
