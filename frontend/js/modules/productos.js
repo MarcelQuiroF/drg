@@ -14,7 +14,7 @@ import { abrirMoverOrden } from './moverOrden.js';
 import { abrirModalCobro, cerrarModalCobro } from './cobrar.js';
 import { abrirDialogoDescuento } from './descuento.js';
 import { descuentosDeLinea, descuentosGenerales, textoDescuento, tipoDeItem } from '../descuento.js';
-import { pintarEtiquetaTamano } from '../tamanos.js';
+import { pintarEtiquetaTamano, textoPrecioCarta } from '../tamanos.js';
 import { generarClave } from '../puntos.js';
 import { abrirConfirmandoReserva } from '../reservaMesa.js';
 import { preguntarReserva } from './preguntarReserva.js';
@@ -328,7 +328,7 @@ const renderizarCatalogo = (contenedor, items, esJuego) => {
 
         clon.querySelector('.nombre-producto').textContent = p.nombre;
         // En un juego, `precio` es el de su tamaño (#37): lo que se cobra al prestarlo ahora
-        clon.querySelector('.precio-producto').textContent = `Bs ${p.precio}`;
+        clon.querySelector('.precio-producto').textContent = textoPrecioCarta(p, esJuego);
         pintarEtiquetaTamano(clon.querySelector('.etiqueta-tamano'), esJuego ? p.tamano : null);
 
         const img = clon.querySelector('.img-producto');
