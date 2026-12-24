@@ -39,6 +39,12 @@ export function celdasDeLaOrden(orden, fecha) {
     ];
 }
 
+// Convierte el texto de un estado ("Abierta") en su etiqueta de color
+export function marcarEstado(elemento) {
+    const clave = Object.keys(ESTADOS).find((k) => ESTADOS[k] === elemento.textContent);
+    if (clave) elemento.className = `estado-orden estado-${clave}`;
+}
+
 const $ = (id) => document.getElementById(id);
 
 // Todo entra con textContent: los nombres los escribe una persona
@@ -55,6 +61,7 @@ function pintarFilas({ fecha, ordenes }) {
                 celda.append(linea);
             }
         }
+        marcarEstado(fila.cells[3].firstChild); // columna Estado
     }
 }
 

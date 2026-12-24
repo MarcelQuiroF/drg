@@ -1,7 +1,7 @@
 // Historial de cierres en el panel (#347): qué se muestra de lo guardado en cada cierre.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { celdasDelDia, montosDelCierre, textosDeReapertura } from '../js/modules/adminCierres.js';
+import { claseDeDiferencia, celdasDelDia, montosDelCierre, textosDeReapertura } from '../js/modules/adminCierres.js';
 
 const jornada = {
     fecha: '2026-12-20',
@@ -77,4 +77,11 @@ test('un día reabierto muestra quién, por qué y el cierre anterior', () => {
         texto.anterior,
         /^Cierre anterior \(Beto · 19:00\): efectivo Bs 20\.00 · QR Bs 0\.00 · contado No se anotó/
     );
+});
+
+test('la columna Diferencia se pinta según si cuadra; sin arqueo, sin color', () => {
+    assert.equal(claseDeDiferencia({ caja: { diferencia: 0 } }), 'cuadra');
+    assert.equal(claseDeDiferencia({ caja: { diferencia: -10 } }), 'no-cuadra');
+    assert.equal(claseDeDiferencia({ caja: { diferencia: null } }), '');
+    assert.equal(claseDeDiferencia({ efectivo: 5 }), '');
 });

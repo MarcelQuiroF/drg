@@ -130,6 +130,7 @@
     /* Fondos tenues para botones de estado (anular, agotado): el texto va con la variable "-texto" */
     --color-error-suave: #fbe3e3;
     --color-aviso-suave: #fcebd2;
+    --color-exito-suave: #dff3e6;
 
     /* Accesibilidad (RNF-09, #74): texto secundario legible (4.5:1 o más) y contorno del foco */
     --color-texto-tenue: #685d57;
@@ -181,6 +182,7 @@ body.dark-mode {
 
     --color-error-suave: #341213;
     --color-aviso-suave: #3b2407;
+    --color-exito-suave: #0b2a17;
 
     --color-texto-tenue: #9a9a9a;
     --color-foco: #38b6ff;

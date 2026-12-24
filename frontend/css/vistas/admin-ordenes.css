@@ -3,7 +3,7 @@
     flex-direction: column;
     gap: 12px;
     min-width: 0;
-    padding: 20px 40px;
+    padding: 8px 20px 32px;
 }
 
 .contenido-ordenes-dia .filtros-descuentos {
@@ -44,6 +44,30 @@
 #op-resultado h2 {
     font-size: 1.15rem;
     margin: 20px 0 8px;
+}
+
+/* Estado de una orden: etiqueta de color; el texto dice el estado, no depende solo del color */
+.estado-orden {
+    display: inline-block;
+    padding: 3px 12px;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.estado-ABIERTA {
+    background: var(--color-aviso-suave);
+    color: var(--color-aviso-texto);
+}
+
+.estado-PARCIAL {
+    background: var(--color-panel);
+    color: var(--color-info-texto);
+}
+
+.estado-COBRADA {
+    background: var(--color-exito-suave);
+    color: var(--color-exito-texto);
 }
 
 @media (max-width: 600px) {

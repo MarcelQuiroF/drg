@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calcularRango, textoMesas, listaAtrasosHTML } from '../js/modules/adminDashboard.js';
+import { calcularRango, textoMesas, listaAtrasosHTML, etiquetasDeFechas } from '../js/modules/adminDashboard.js';
 
 test('el panel muestra la ocupación y los descuentos por empleado con nombres seguros', () => {
     assert.equal(textoMesas({ ocupadas: 2, total: 7 }), '2 de 7');
@@ -30,3 +30,8 @@ for (const [modo, hoy, inicio, fin] of [
         assert.deepEqual(calcularRango(modo, new Date(hoy + 'T23:30:00-04:00')), { inicio, fin });
     });
 }
+
+test('las fechas de las gráficas se abrevian y llevan el año solo si el rango abarca varios', () => {
+    assert.deepEqual(etiquetasDeFechas(['2026-12-08', '2026-12-18']), ['8 dic', '18 dic']);
+    assert.deepEqual(etiquetasDeFechas(['2026-12-31', '2027-01-01']), ['31 dic 2026', '1 ene 2027']);
+});
