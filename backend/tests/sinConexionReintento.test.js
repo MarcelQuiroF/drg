@@ -274,7 +274,7 @@ describe('reintentar donde decía la caja', () => {
 
         expect(await reintentarOk(orden)).toMatchObject({ estado: 'APLICADA', operaciones: 3, avisos: 0 });
         const creada = await Orden.findOne({ where: { clave: orden } });
-        expect(creada).toMatchObject({ finalizado: true, total: '30.00' });
+        expect(creada).toMatchObject({ finalizado: true, total: '30.00', abierta_por: mesero.id });
         expect((await Pedido.findOne({ where: { orden_id: creada.id } })).empleado_id).toBe(mesero.id);
         expect((await Cobro.findOne({ where: { orden_id: creada.id } })).registrado_por).toBe(cajero.id);
     });
@@ -303,7 +303,13 @@ describe('MESA_OCUPADA: aplicar en otra mesa', () => {
 
         expect(await reintentarOk(orden, { mesa_id: otra.id })).toMatchObject({ estado: 'APLICADA', operaciones: 2 });
         const creada = await Orden.findOne({ where: { clave: orden } });
-        expect(creada).toMatchObject({ mesa_id: otra.id, finalizado: false, total: '20.00' });
+        // #46: la abrió quien estaba en la caja, no el administrador que reintenta
+        expect(creada).toMatchObject({
+            mesa_id: otra.id,
+            finalizado: false,
+            total: '20.00',
+            abierta_por: mesero.id
+        });
         expect((await Mesa.findByPk(otra.id)).estado).toBe(1);
 
         const filas = await filasDe(orden);
@@ -383,6 +389,8 @@ describe('MESA_OCUPADA: aplicar en otra orden abierta', () => {
         expect(res).toMatchObject({ estado: 'APLICADA', orden_id: enLinea.id, operaciones: 5, avisos: 1 });
         // No se abrió otra orden, y la línea que ya estaba no cambió
         expect(await Orden.count({ where: { clave: orden }, paranoid: false })).toBe(0);
+        // #46: la orden elegida sigue a nombre de quien la abrió en línea, no de la sesión de la caja
+        expect((await Orden.findByPk(enLinea.id)).abierta_por).toBe(cajero.id);
         const lineas = await ContenedorProducto.findAll({ where: { orden_id: enLinea.id }, order: [['id', 'ASC']] });
         expect(lineas.map((l) => [l.cantidad, l.pedido_id !== null])).toEqual([
             [1, false],

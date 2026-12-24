@@ -1,6 +1,6 @@
 # Matriz de permisos por rol y endpoint
 
-> **24/12/2026 · Versión 0.17** · Issues #9, #25, #34, #38, #39, #200, #204, #230, #231, #249, #298, #302, #331, #335, #346 y #347 · Requisitos RF-22, RF-43, RF-44, RF-52, RF-58, RF-64, RF-72, RN-10, RN-16 y RN-17 · ADR-008, ADR-014, ADR-015, ADR-016 y ADR-017.
+> **24/12/2026 · Versión 0.18** · Issues #9, #25, #34, #38, #39, #46, #200, #204, #230, #231, #249, #298, #302, #331, #335, #346 y #347 · Requisitos RF-13, RF-22, RF-43, RF-44, RF-52, RF-58, RF-64, RF-72, RN-10, RN-16 y RN-17 · ADR-008, ADR-014, ADR-015, ADR-016 y ADR-017.
 > Dice **qué puede hacer cada rol en cada endpoint** de la API (`/api/v1`). Es la especificación: las pruebas de `backend/tests/auth/` se generan desde este documento y fallan si el código no coincide (ver *Cómo se mantiene esta matriz*).
 
 ## Roles
@@ -64,7 +64,7 @@ Las rutas no se protegen por **rol**, sino por **permiso** (ADR-008): cada ruta 
 | `asistencia.aprobar` | Confirmar o anular asistencias (con firma) | ✅ | ❌ ⚠ | ❌ | ❌ | ❌ |
 | `asistencia.quitar_descuento` | Quitar y restaurar el descuento de un atraso, una falta o un permiso | ❌ | ❌ | ❌ | ❌ | ❌ |
 | `empleados.gestionar` | Crear y editar empleados y horarios | ❌ | ❌ | ❌ | ❌ | ❌ |
-| `reportes.ver` | Ver el dashboard, el reporte mensual de asistencias y los cierres de caja anteriores | ❌ | ❌ | ❌ | ❌ | ❌ |
+| `reportes.ver` | Ver el dashboard, el reporte mensual de asistencias, los cierres de caja anteriores y las órdenes de cada día con quién las abrió y cobró | ❌ | ❌ | ❌ | ❌ | ❌ |
 | `configuracion.editar` | Cambiar los tiempos de reserva y otros valores | ✅ | ✅ | ❌ | ❌ | ❌ |
 | `configuracion.cobro` | Cambiar cómo se cobran los juegos y el precio de la entrada, y ver el historial de la configuración | ❌ | ❌ | ❌ | ❌ | ❌ |
 | `configuracion.asistencias` | Cambiar cuánto descuentan los atrasos, las faltas y los permisos | ❌ | ❌ | ❌ | ❌ | ❌ |
@@ -291,6 +291,7 @@ Desde #36 no existe el módulo `/pagos` (`GET`, `POST /pagos` y `DELETE /pagos/:
 |--------|------|---------|:-----:|:------:|:------:|:------:|:---------:|-------|
 | GET | `/reportes/asistencias` | `reportes.ver` | ✅ | ❌ | ❌ | ❌ | ❌ | RF-45 |
 | GET | `/reportes/dashboard` | `reportes.ver` | ✅ | ❌ | ❌ | ❌ | ❌ | RF-51 |
+| GET | `/reportes/ordenes` | `reportes.ver` | ✅ | ❌ | ❌ | ❌ | ❌ | RF-13 (#46): órdenes de un día con quién abrió y quién cobró cada una, solo lectura |
 | GET | `/descuentos` | `descuentos.controlar` | ✅ | ❌ | ❌ | ❌ | ❌ | RF-49: control de los descuentos, que no tienen tope ni autorización (RN-06, #39) |
 | GET | `/configuracion` | solo sesión | ✅ | ✅ | ✅ | ✅ | ✅ | Reservas lee los tiempos. El panel del ADMIN usa el catálogo en Configuración (#232) para editar reservas y cobro, consultar el historial y enlazar a Dragomonedas |
 | PUT | `/configuracion` | `configuracion.editar` | ✅ | ✅ | ✅ | ❌ | ❌ | RN-16: el cajero y el mesero ajustan los tiempos de reserva desde su pantalla. **T2 deja de ser un bug.** Desde #25 valida los valores: enteros ≥ 0 y solo claves que existen (400). Solo las claves de reservas: las `puntos_*` (#164), las del cobro (#230) y las del cierre (#346) responden 400 aunque las mande el ADMIN, porque tienen su propia ruta |
@@ -379,3 +380,4 @@ Antes de #25 las rutas se protegían por rol con `authorize([...])` y algunas no
 | 0.15 | 23/12/2026 | #335: permiso `configuracion.asistencias` (solo ADMIN) con `GET` y `PUT /configuracion/asistencias`, que reemplazan a `GET /configuracion/descuentos-atraso`; `POST /asistencias` ya no pide las credenciales del empleado |
 | 0.16 | 23/12/2026 | #347: `GET /jornadas/cierres` con `reportes.ver` (solo ADMIN; se amplía su descripción) |
 | 0.17 | 24/12/2026 | #346: permiso `configuracion.cierre` (solo ADMIN) y `PUT /configuracion/cierre` |
+| 0.18 | 24/12/2026 | #46: `GET /reportes/ordenes` con `reportes.ver` (solo ADMIN; se amplía su descripción) |

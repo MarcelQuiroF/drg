@@ -71,6 +71,8 @@ db.Mesa.belongsTo(db.Piso, { foreignKey: 'piso_id' });
 
 db.Mesa.hasMany(db.Orden, { foreignKey: 'mesa_id' });
 db.Orden.belongsTo(db.Mesa, { foreignKey: 'mesa_id' });
+// Quién abrió la orden (#46, RF-13)
+db.Orden.belongsTo(db.Empleado, { as: 'abridor', foreignKey: 'abierta_por' });
 
 db.Orden.hasMany(db.ContenedorProducto, { foreignKey: 'orden_id' });
 db.ContenedorProducto.belongsTo(db.Orden, { foreignKey: 'orden_id' });

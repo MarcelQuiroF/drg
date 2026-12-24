@@ -47,8 +47,9 @@ const { Op } = require('sequelize');
 // #282 (ADR-016, decisión 14): con `clave`, un reintento (respuesta perdida, doble clic) responde la
 // orden que ya abrió, con `repetido: true`, en lugar de "la mesa ya está ocupada". La misma clave en
 // otra mesa es 409 CLAVE_USADA. Devuelve { orden, repetido }.
-// usuarioId se guardará en la orden con #46 (RF-13)
-async function crearOrden(mesaId, usuarioId, { clave: claveRecibida } = {}) {
+// `empleadoId` es quien la abre, de la sesión (#46, RF-13). Un reintento no lo cambia: la orden la abrió el
+// primer pedido.
+async function crearOrden(mesaId, empleadoId, { clave: claveRecibida } = {}) {
     const clave = leerClaveIdempotencia(claveRecibida, 'de la orden');
     const huella = clave ? huellaIdempotencia({ mesa: Number(mesaId) }) : null;
     const revisar = (t) => buscarOrdenRepetida(clave, huella, t);
@@ -57,7 +58,7 @@ async function crearOrden(mesaId, usuarioId, { clave: claveRecibida } = {}) {
         clave,
         restriccion: 'orden_clave_unica',
         revisar,
-        trabajo: (t) => abrirOrden(mesaId, { clave, huella, revisar }, t)
+        trabajo: (t) => abrirOrden(mesaId, { empleadoId, clave, huella, revisar }, t)
     });
 }
 
@@ -72,7 +73,7 @@ async function buscarOrdenRepetida(clave, huella, transaction) {
     return { orden, repetido: true };
 }
 
-async function abrirOrden(mesaId, { clave, huella, revisar }, t) {
+async function abrirOrden(mesaId, { empleadoId, clave, huella, revisar }, t) {
     await bloquearDiaAbierto(t);
     const mesa = await Mesa.findByPk(mesaId, { transaction: t, lock: t.LOCK.UPDATE });
     if (!mesa) throw errorConEstado(404, 'La mesa no existe.');
@@ -112,6 +113,7 @@ async function abrirOrden(mesaId, { clave, huella, revisar }, t) {
     const nuevaOrden = await Orden.create(
         {
             mesa_id: mesa.id,
+            abierta_por: empleadoId,
             total: 0,
             finalizado: false,
             modo_juegos: modo,
@@ -214,7 +216,7 @@ async function eliminarOrden(id, empleado = {}) {
             await Descuento.destroy({ where: { id: { [Op.in]: descuentoIds } }, transaction: t });
         }
 
-        // ⚠ Quién borró la orden no queda registrado: no hay bitácora todavía (#46, #66, P-21)
+        // ⚠ Quién borró la orden no queda registrado: no hay bitácora todavía (#66, P-21)
         await Mesa.update({ estado: 0 }, { where: { id: orden.mesa_id }, transaction: t });
         // Las monedas vuelven en la misma transacción, con los clientes bloqueados al final (orden de
         // AGENTS.md: jornada → orden → mesa → cliente)
@@ -720,7 +722,7 @@ async function moverOrden(ordenId, mesaDestinoId) {
             throw errorConEstado(409, `La mesa de destino tiene una reserva a las ${hora}.`);
         }
 
-        // ⚠ Quién movió la orden no queda registrado: no hay bitácora todavía (#46, #66)
+        // ⚠ Quién movió la orden no queda registrado: no hay bitácora todavía (#66)
         const origen = mesas[orden.mesa_id];
         await orden.update({ mesa_id: destinoId }, { transaction: t });
         await destino.update({ estado: 1 }, { transaction: t });

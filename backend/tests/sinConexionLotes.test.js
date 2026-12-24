@@ -189,6 +189,8 @@ describe('una orden hecha entera sin internet', () => {
         expect(body.operaciones[0].ids).toEqual({ [orden]: creada.id });
         expect(creada).toMatchObject({ finalizado: true, total: '46.00', mesa_id: mesa.id });
         expect(creada.createdAt.toISOString()).toBe(operaciones[0].ocurrio_en);
+        // #46: a nombre de la sesión de la caja, como el pedido y el cobro de abajo, no de quien sube (⚠ P-51)
+        expect(creada.abierta_por).toBe(mesero.id);
         expect(creada.cobrada_en.toISOString()).toBe(operaciones[5].ocurrio_en);
         // Nunca ocupó la mesa (decisión 9)
         expect((await Mesa.findByPk(mesa.id)).estado).toBe(0);

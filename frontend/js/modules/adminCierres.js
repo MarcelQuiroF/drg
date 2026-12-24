@@ -12,7 +12,7 @@ const fechaCorta = (fecha) => fecha.split('-').reverse().join('/');
 const nombre = (empleado) => empleado?.nombre ?? '—';
 
 // "Ana · 22:10". Si fue otro día (se cerró pasada la medianoche), lleva también la fecha.
-function quienYCuando(empleado, instante, fecha) {
+export function quienYCuando(empleado, instante, fecha) {
     const dia = fechaLocalISO(new Date(instante));
     const otroDia = dia === fecha ? '' : `${fechaCorta(dia)} `;
     return `${nombre(empleado)} · ${otroDia}${horaLocal(new Date(instante))}`;

@@ -361,7 +361,8 @@ const APLICAR = {
     // ⚠ Decisión a revisar: no marca sola la llegada de una reserva (la llegada automática usa la hora del
     // servidor); el cajero la marca al volver.
     // La mesa (`ctx.mesa`) es la de la caja o la que eligió el administrador al reintentar (#302). Si
-    // eligió otra orden, no se abre ninguna: lo que sigue se aplica en esa.
+    // eligió otra orden, no se abre ninguna: lo que sigue se aplica en esa, que conserva quién la abrió.
+    // ⚠ P-51: queda a nombre de la sesión que estaba en la caja, como sus pedidos, descuentos y cobros (#46).
     async ABRIR_ORDEN(op, ctx, hora, avisos) {
         if (ctx.enOtraOrden) return { [op.orden]: (await ordenAbierta(ctx)).id };
         const { mesa } = ctx;
@@ -374,6 +375,7 @@ const APLICAR = {
         ctx.orden = await Orden.create(
             {
                 mesa_id: mesa.id,
+                abierta_por: ctx.sesion.id,
                 total: 0,
                 finalizado: false,
                 modo_juegos: op.datos.modo_juegos,
