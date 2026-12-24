@@ -90,6 +90,7 @@ describe('la respuesta', () => {
             edad_minima: 8,
             // Los géneros salen por orden alfabético, no por el orden en que se asignaron
             generos: ['Cooperativo 218', 'Estrategia 218'],
+            enlace: null,
             descripcion: 'Salven al mundo.'
         });
         expect(res.body.menu.find((p) => p.nombre === 'Pizza 218')).toEqual({
@@ -102,6 +103,19 @@ describe('la respuesta', () => {
         });
     });
 
+    test.each([
+        ['https://example.org/reglas', 'https://example.org/reglas'],
+        ['http://example.org/', 'http://example.org/'],
+        ['javascript:alert(1)', null],
+        ['https://', null],
+        ['/relativo', null]
+    ])('filtra el enlace almacenado %s (#58)', async (enlace, esperado) => {
+        const juego = await crearJuego({ nombre: 'Reglas ' + enlace });
+        await Juego.update({ enlace }, { where: { id: juego.id } });
+        const res = await pedir();
+        expect(res.body.juegos.find((j) => j.nombre === juego.nombre).enlace).toBe(esperado);
+    });
+
     test('los campos que la landing no necesita no salen: se compara la lista exacta de claves', async () => {
         await crearJuego({ nombre: 'Claves 218' });
         await crearProducto({ nombre: 'Claves producto 218' });
@@ -112,6 +126,7 @@ describe('la respuesta', () => {
         expect(Object.keys(res.body).sort()).toEqual(['juegos', 'menu']);
         expect(Object.keys(juego).sort()).toEqual(
             [
+                'enlace',
                 'descripcion',
                 'dificultad',
                 'edad_minima',
@@ -128,16 +143,7 @@ describe('la respuesta', () => {
 
         // Y, por si alguien agrega un campo a la lista, nada interno aparece en ningún lugar del texto
         const texto = JSON.stringify(res.body);
-        for (const interno of [
-            'tamano',
-            'precio_prestamo',
-            'activado',
-            'zona',
-            'enlace',
-            'createdAt',
-            'deletedAt',
-            '"id"'
-        ]) {
+        for (const interno of ['tamano', 'precio_prestamo', 'activado', 'zona', 'createdAt', 'deletedAt', '"id"']) {
             expect(texto).not.toContain(interno);
         }
     });

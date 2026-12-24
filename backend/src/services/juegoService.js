@@ -1,3 +1,4 @@
+const { validarEnlace } = require('../utils/enlaceReglas');
 const { Juego, Categoria, TamanoJuego, sequelize } = require('../models');
 const { obtenerTamanoAsignable } = require('./tamanoJuegoService');
 const { verificarCategorias } = require('./categoriaService');
@@ -21,9 +22,10 @@ async function guardarCategorias(juego, idsCategorias, transaction) {
 // Juego y categorías se guardan juntos: si algo falla no queda un juego a medias (#24).
 // El tamaño tiene que existir y estar activo (#37); el precio sale de él.
 async function crearJuego(datos, idsCategorias = []) {
+    const enlace = validarEnlace(datos.enlace);
     const nuevoJuego = await sequelize.transaction(async (t) => {
         const tamano = await obtenerTamanoAsignable(datos.tamano_id, t);
-        const juego = await Juego.create({ ...datos, tamano_id: tamano.id }, { transaction: t });
+        const juego = await Juego.create({ ...datos, enlace, tamano_id: tamano.id }, { transaction: t });
         if (idsCategorias) await guardarCategorias(juego, idsCategorias, t);
         return juego;
     });
@@ -66,7 +68,6 @@ async function actualizarJuego(id, datos, idsCategorias) {
             'imagen',
             'tiempo_partida',
             'activado',
-            'enlace',
             'descripcion',
             'dificultad',
             'edad_minima',
@@ -74,6 +75,7 @@ async function actualizarJuego(id, datos, idsCategorias) {
         ]) {
             if (datos[campo] !== undefined) cambios[campo] = datos[campo];
         }
+        if (datos.enlace !== undefined) cambios.enlace = validarEnlace(datos.enlace);
         if (datos.tamano_id !== undefined) {
             const tamano = await obtenerTamanoAsignable(datos.tamano_id, t);
             cambios.tamano_id = tamano.id;
