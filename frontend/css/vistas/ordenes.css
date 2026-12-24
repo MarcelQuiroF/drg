@@ -7,12 +7,12 @@
 }
 
 .orden-card {
-    background: var(--blanco);
-    border-radius: 15px;
+    background: var(--color-surface);
+    color: var(--color-text-primary);
+    border-radius: var(--radio-tarjeta);
     padding: 20px;
-    box-shadow: 0 4px 15px var(--negro-a10);
     cursor: pointer;
-    transition: transform 0.2s;
+    transition: var(--transicion-boton);
     display: flex;
     flex-direction: column;
     justify-content: space-between;
@@ -20,7 +20,11 @@
 }
 
 .orden-card:hover {
-    transform: translateY(-5px);
+    filter: brightness(0.96);
+}
+
+body.dark-mode .orden-card:hover {
+    filter: brightness(1.6);
 }
 
 /* Textos y Colores */
@@ -31,11 +35,11 @@
 }
 .orden-id {
     font-weight: 800;
-    color: var(--gris-7);
+    color: var(--color-text-primary);
 }
 .orden-badge {
-    background: var(--azul-fondo);
-    color: var(--azul-oscuro);
+    background: color-mix(in srgb, var(--color-info-texto) 16%, transparent);
+    color: var(--color-info-texto);
     padding: 4px 10px;
     border-radius: 20px;
     font-size: 0.8em;
@@ -48,12 +52,12 @@
 }
 .orden-icon {
     font-size: 2.5em;
-    color: var(--color-error);
+    color: var(--color-aviso-texto);
     margin-bottom: 10px;
 }
 .orden-mesa {
     margin: 5px 0;
-    color: var(--gris-5);
+    color: var(--color-text-primary);
     font-size: 1.2em;
 }
 .orden-hora {
@@ -62,7 +66,7 @@
 }
 
 .orden-footer {
-    border-top: 1px solid var(--gris-21);
+    border-top: 1px solid var(--color-border);
     padding-top: 15px;
     display: flex;
     justify-content: space-between;
@@ -70,7 +74,7 @@
 .monto-total {
     font-weight: 800;
     font-size: 1.3em;
-    color: var(--color-exito);
+    color: var(--color-exito-texto);
 }
 
 /* Mensaje vacío */

@@ -1,5 +1,5 @@
 import { authFetch } from '../api.js';
-import { cargarHTML, mostrarNotificacion, ZONA_HORARIA } from '../utils.js';
+import { cargarHTML, mostrarNotificacion, trabajando, ZONA_HORARIA } from '../utils.js';
 import { generarClave } from '../puntos.js';
 import { ZONAS, armarDesmarcado, armarImpresion, lineasDeZona, mensajeDeError, textoTipo } from '../comanda.js';
 import { cargarProductosPage } from './productos.js';
@@ -31,9 +31,11 @@ const initImpresion = async () => {
         cargarProductosPage(MESA_ID_ORIGEN);
     });
     for (const { zona, id } of ZONAS) {
-        document.getElementById(`btn-print-${id}`)?.addEventListener('click', () => imprimir([zona]));
+        const boton = document.getElementById(`btn-print-${id}`);
+        boton?.addEventListener('click', () => trabajando(boton, () => imprimir([zona])));
     }
-    document.getElementById('btn-print-todo')?.addEventListener('click', () => imprimir(ZONAS.map((z) => z.zona)));
+    const todo = document.getElementById('btn-print-todo');
+    todo?.addEventListener('click', () => trabajando(todo, () => imprimir(ZONAS.map((z) => z.zona))));
 
     try {
         const resOrden = await authFetch(`/ordenes/${ORDEN_ID}`);
@@ -127,7 +129,7 @@ function dibujarSeleccion(zona, id) {
             boton.className = 'btn-desmarcar';
             boton.textContent = 'Desmarcar';
             boton.title = 'Vuelve a dejar pendiente lo impreso de este producto, para reimprimirlo';
-            boton.addEventListener('click', () => desmarcar(linea));
+            boton.addEventListener('click', () => trabajando(boton, () => desmarcar(linea)));
             li.appendChild(boton);
         }
         lista.appendChild(li);

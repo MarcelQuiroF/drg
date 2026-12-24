@@ -283,3 +283,82 @@ dialog.dialogo-descuento [hidden] {
 .descuento-acciones .btn-primary {
     width: auto;
 }
+
+/* Rediseño #399: título con línea, alcance como dos botones y acciones del mismo ancho */
+.puntos-tras-cobro h2,
+.dialogo-descuento h2 {
+    margin-bottom: 14px;
+    padding-bottom: 14px;
+    border-bottom: 2px solid var(--color-border);
+    font-size: 1.4rem;
+}
+
+.descuento-alcance {
+    flex-wrap: nowrap;
+}
+
+.dialogo-descuento .descuento-alcance label {
+    position: relative;
+    flex: 1;
+    justify-content: center;
+    padding: 12px 8px;
+    border-radius: var(--radio-campo);
+    background-color: var(--color-surface);
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.descuento-alcance input {
+    position: absolute;
+    opacity: 0;
+}
+
+.dialogo-descuento .descuento-alcance label:has(input:checked) {
+    background-color: var(--color-primario);
+    color: var(--blanco);
+}
+
+.dialogo-descuento .descuento-alcance label:has(input:disabled) {
+    cursor: default;
+    opacity: 0.5;
+}
+
+.descuento-alcance label:has(input:focus-visible) {
+    outline: 3px solid var(--color-foco);
+    outline-offset: 2px;
+}
+
+.descuento-canjear input {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--color-primario);
+}
+
+.dialogo-descuento .descuento-saldo,
+.dialogo-descuento .descuento-canje-valor {
+    color: var(--color-exito-texto);
+}
+
+.puntos-tras-cobro .puntos-agregar {
+    width: 100%;
+}
+
+.puntos-acciones,
+.descuento-acciones {
+    gap: 10px;
+}
+
+.puntos-acciones button,
+.descuento-acciones button,
+.puntos-acciones .btn-primary,
+.descuento-acciones .btn-primary {
+    flex: 1;
+    margin: 0;
+}
+
+.puntos-fila label {
+    display: grid;
+    gap: 6px;
+    font-size: 0.85rem;
+    color: var(--color-text-secondary);
+}

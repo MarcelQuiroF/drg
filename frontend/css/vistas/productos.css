@@ -1,220 +1,230 @@
-/* Vista Productos (toma de pedido, cuenta, cobro y mover orden). */
+/* Vista Productos (toma de pedido, cuenta, cobro y mover orden). Rediseño #399. */
 
-body.dark-mode .producto-card:hover,
-body.dark-mode .agregar-descuento:hover {
-    background-color: var(--gris-7);
+body[data-vista='productos'] .contenido {
+    flex-direction: row;
+    gap: 16px;
+    padding: 12px;
+    min-height: 0;
 }
 
+/* --- Catálogo --- */
 .barra-principal {
-    width: 30%;
+    flex: 1;
+    min-width: 0;
     display: flex;
     flex-direction: column;
-    padding: 10px;
-    box-sizing: border-box;
-    border: 2px solid var(--gris-medio);
+    gap: 16px;
 }
 
-.barra-principal .titulo {
-    color: var(--color-text-primary);
-    font-size: 22px;
-    font-weight: bold;
-    align-self: center;
-    margin-bottom: 10px;
-}
-
-.cuerpo-productos {
-    width: 70%;
-    border-left: 2px solid var(--gris-17);
+.barra-herramientas {
     display: flex;
-    flex-direction: column;
-    padding: 10px;
-    box-sizing: border-box;
-}
-
-.lista-productos {
-    padding: 10px;
-    flex-grow: 1;
-    overflow-y: auto;
-    margin-top: 10px;
-}
-
-.producto-card {
-    display: flex;
-    width: 100%;
+    flex-wrap: wrap;
+    justify-content: space-between;
     gap: 10px;
-    border: 1px solid var(--gris-14);
-    border-radius: 8px;
-    padding: 10px;
-    margin-bottom: 10px;
+}
+
+.barra-busqueda {
+    flex: 0 1 420px;
+    display: flex;
     align-items: center;
-    cursor: pointer;
-    transition:
-        transform 0.2s,
-        box-shadow 0.2s;
+    gap: 14px;
+    min-height: 46px;
+    padding: 0 16px;
+    border: 1px solid transparent;
+    border-radius: var(--radio-campo);
+    background: var(--color-panel);
+    color: var(--color-text-primary);
 }
 
-.producto-card:hover {
-    background-color: var(--gris-13);
-    transition: 0.3s;
-    transform: translateY(-3px);
-    box-shadow: 0 4px 8px var(--negro-a20);
+.barra-busqueda:focus-within {
+    border-color: var(--color-primario);
 }
 
-.producto-img {
-    width: 60px;
-    height: 60px;
-    object-fit: cover;
+.barra-busqueda .input {
+    flex: 1;
+}
+
+.input-busqueda {
+    width: 100%;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--color-text-primary);
+    font-size: 0.95rem;
+}
+
+/* El fondo general de los campos en modo oscuro no vale para el buscador: va sobre su propia caja */
+body.dark-mode .barra-busqueda .input-busqueda {
+    background: transparent;
 }
 
 .botones-categoria {
     display: flex;
-    flex-direction: row;
     gap: 10px;
 }
 
 .btn-categoria {
-    width: 100%;
-    height: 50px;
     display: flex;
     justify-content: center;
     align-items: center;
-    font-size: 26px;
-    border-radius: 10px;
-    border: 1px solid var(--gris-13);
+    gap: 10px;
+    min-width: 130px;
+    min-height: 46px;
+    padding: 0 16px;
+    border: none;
+    border-radius: var(--radio-campo);
+    background: var(--color-panel);
+    color: var(--color-text-primary);
+    font-weight: 700;
     cursor: pointer;
-    transition:
-        transform 0.2s,
-        box-shadow 0.2s;
+    transition: var(--transicion-boton);
+}
+
+.btn-categoria i {
+    font-size: 1.1rem;
 }
 
 .btn-categoria:hover {
-    background-color: var(--gris-13);
-    transition: 0.3s;
-    transform: translateY(-3px);
-    box-shadow: 0 4px 8px var(--negro-a20);
+    background: var(--color-neutro);
 }
 
-.barra-busqueda {
-    display: flex;
-    align-items: center;
-    margin-top: 15px;
-    border: 1px solid var(--gris-13);
-    border-radius: 10px;
-    padding: 5px 10px;
+.btn-categoria.active {
+    background: var(--color-primario);
+    color: var(--blanco);
 }
 
-.input-busqueda {
+.lista-productos {
     flex: 1;
-    border: none;
-    outline: none;
-    font-size: 16px;
+    min-height: 0;
+    overflow-y: auto;
 }
 
-.input input {
+#productos-container {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 12px;
+}
+
+.producto-card {
+    position: relative;
+    display: flex;
+    justify-content: center;
     width: 100%;
+    min-height: 220px;
+    padding: 18px 12px;
+    border-radius: var(--radio-tarjeta);
+    background: var(--color-surface);
+    color: var(--color-text-primary);
+    cursor: pointer;
+    transition: var(--transicion-boton);
 }
 
-.cuerpo-productos {
-    flex-grow: 1;
+.producto-card:hover {
+    filter: brightness(0.96);
+}
+
+body.dark-mode .producto-card:hover {
+    filter: brightness(1.6);
+}
+
+.producto-info {
     display: flex;
     flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    text-align: center;
+}
+
+.nombre-producto {
+    font-size: 1rem;
+}
+
+.precio-producto {
+    color: var(--color-aviso-texto);
+    font-weight: 800;
+}
+
+/* --- Panel de la orden --- */
+.cuerpo-productos {
+    flex: 0 0 clamp(340px, 32%, 480px);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    padding: 14px;
+    border-radius: var(--radio-ventana);
+    background: var(--color-panel);
+    color: var(--color-text-primary);
+    overflow-y: auto;
+}
+
+.titulo-mesa {
+    padding: 6px 10px 18px;
+    border-bottom: 3px dashed var(--color-border);
+    font-size: 1.9rem;
+    font-weight: 800;
 }
 
 .contenedor-productos-mesa {
-    flex-grow: 1;
+    flex: 1;
+    min-height: 130px;
     overflow-y: auto;
-    height: 70vh;
+    padding-block: 8px;
+}
+
+#mesa-productos:empty::after {
+    content: 'Todavía no hay pedidos en esta mesa.';
+    display: block;
+    padding: 24px 0;
+    text-align: center;
+    font-size: 0.9rem;
+    color: var(--color-text-secondary);
 }
 
 .contenedor-control {
+    position: relative;
     display: flex;
     flex-direction: column;
-    margin-top: 10px;
+    gap: 12px;
 }
 
-.agregar-descuento {
-    color: var(--color-text-primary);
+.fila-modo {
     display: flex;
-    width: 100%;
+    align-items: center;
     justify-content: space-between;
-    cursor: pointer;
-    border: 2px solid var(--gris-medio);
-    padding: 5px;
-    margin-bottom: 10px;
-    border-radius: 7px;
-    transition:
-        transform 0.2s,
-        box-shadow 0.2s;
+    gap: 10px;
 }
 
-.agregar-descuento:hover {
-    background-color: var(--gris-13);
-    transition: 0.3s;
-    transform: translateY(-3px);
-    box-shadow: 0 4px 8px var(--negro-a20);
-}
-
-.agregar-descuento i {
-    align-self: center;
-    font-size: 20px;
-    padding: 0px 10px 0px 0px;
-}
-
-.contenedor-informacion {
-    border: 2px solid var(--gris-medio);
-    border-radius: 6px;
-    padding: 4px 10px;
-    font-weight: bold;
-}
-
-.informacion-total {
-    color: var(--color-text-primary);
-    display: flex;
-    justify-content: space-between;
-}
-
-/* --- Estilos propios de la vista (antes productos.css). Van bajo [data-vista] porque redefinen clases compartidas (botones, modales, avisos). --- */
 [data-vista='productos'] .notepad-bar-container {
-    margin-bottom: 10px;
-    width: 100%;
-    display: flex;
-    justify-content: flex-end;
+    margin-left: auto;
 }
 
 [data-vista='productos'] .btn-estilo-bar {
-    width: 10%;
-    height: 45px;
-    background-color: var(--color-surface);
-    border: 2px solid var(--gris-medio);
-    border-radius: 7px;
-    margin-left: auto;
-    display: block;
-    align-items: center;
-    justify-content: center;
+    width: 46px;
+    height: 46px;
+    border: none;
+    border-radius: var(--radio-campo);
+    background: var(--color-surface);
+    color: var(--color-text-primary);
+    font-size: 1.1rem;
     cursor: pointer;
-    transition: background 0.3s;
+    transition: var(--transicion-boton);
 }
 
 [data-vista='productos'] .btn-estilo-bar:hover {
-    background-color: var(--color-bg);
-}
-
-[data-vista='productos'] .btn-estilo-bar i {
-    font-size: 1.2rem;
-    color: var(--color-text-primary);
+    background: var(--color-neutro);
 }
 
 [data-vista='productos'] #notepad-modal {
-    position: fixed;
-    top: 5%;
-    right: 2.5%;
-    width: 300px;
-    background: var(--color-surface);
-    box-shadow: 0 4px 15px var(--negro-a30);
-    border-radius: 10px;
-    z-index: 2000;
     display: none;
-    border: 1px solid var(--gris-17);
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: 0;
+    right: 0;
+    z-index: 2000;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radio-tarjeta);
+    background: var(--color-panel);
+    box-shadow: 0 4px 15px var(--negro-a30);
 }
 
 [data-vista='productos'] #notepad-modal.notepad-visible {
@@ -222,57 +232,147 @@ body.dark-mode .agregar-descuento:hover {
 }
 
 [data-vista='productos'] .notepad-content {
-    padding: 15px;
+    padding: 14px;
 }
 
 [data-vista='productos'] .close-btn {
-    font-size: 24px;
-    font-weight: bold;
-    color: var(--color-texto-tenue);
-    cursor: pointer;
-    line-height: 1;
-    transition: color 0.2s;
     display: inline-block;
-}
-
-[data-vista='productos'] .notepad-header,
-[data-vista='productos'] .modal-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    width: 100%;
-}
-
-[data-vista='productos'] .notepad-header h3 {
-    margin: 0;
-    font-size: 1.1rem;
-    color: var(--color-text-primary);
+    font-size: 26px;
+    line-height: 1;
+    color: var(--color-text-secondary);
+    cursor: pointer;
 }
 
 [data-vista='productos'] .close-btn:hover {
     color: var(--color-primario);
 }
 
-[data-vista='productos'] #notepad-textarea {
+[data-vista='productos'] .notepad-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+}
+
+[data-vista='productos'] .notepad-header h3 {
+    font-size: 1rem;
+}
+
+[data-vista='productos'] #notepad-textarea,
+[data-vista='productos'] #comment-textarea {
     width: 100%;
-    height: 150px;
-    border: 1px solid var(--gris-19);
-    border-radius: 4px;
-    padding: 8px;
+    height: 100px;
+    padding: 10px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radio-campo);
+    background: var(--color-campo);
+    color: var(--color-text-primary);
     resize: none;
 }
 
+/* Modo de cobro de los juegos (#233): píldora junto a las notas */
+.modo-orden {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    min-height: 46px;
+    padding: 0 20px;
+    border-radius: 999px;
+    background: var(--color-surface);
+    font-size: 0.9rem;
+}
+
+.modo-orden[hidden] {
+    display: none;
+}
+
+.modo-orden-boton {
+    border: none;
+    background: transparent;
+    color: var(--color-info-texto);
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.agregar-descuento {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 50px;
+    border-radius: var(--radio-boton);
+    background-color: var(--color-neutro);
+    color: var(--color-text-primary);
+    font-size: 1.1rem;
+    cursor: pointer;
+    transition: var(--transicion-boton);
+}
+
+/* .boton-plano quita el fondo con :where(); aquí manda la clase */
+.agregar-descuento:hover {
+    background-color: var(--color-neutro-hover);
+}
+
+.contenedor-informacion {
+    border-top: 2px solid var(--color-border);
+    font-weight: bold;
+}
+
+.informacion-total {
+    display: flex;
+    justify-content: space-between;
+    padding: 20px 14px 4px;
+    font-size: 1.3rem;
+    font-weight: 800;
+}
+
+[data-vista='productos'] .contenedor-informacion .botones {
+    flex-wrap: wrap;
+    margin-top: 24px;
+}
+
+[data-vista='productos'] .contenedor-informacion .botones button {
+    flex: 1 1 40%;
+    width: auto;
+    min-height: 52px;
+    font-size: 1rem;
+}
+
+[data-vista='productos'] .contenedor-informacion .botones .cobrar {
+    flex-basis: 100%;
+    background: var(--color-primario);
+    color: var(--blanco);
+}
+
+[data-vista='productos'] .contenedor-informacion .botones .cobrar:hover {
+    background: var(--color-primario-hover);
+}
+
+.liberar {
+    width: 100%;
+    min-height: 46px;
+    border: none;
+    border-radius: var(--radio-boton);
+    background: color-mix(in srgb, var(--color-primario) 16%, transparent);
+    color: var(--color-error-texto);
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.liberar[hidden] {
+    display: none;
+}
+
+/* --- Ventanas de la vista (las comparte con modales.css el nombre de clase, no el aspecto) --- */
 [data-vista='productos'] .modal-overlay-hidden {
     display: none;
 }
 [data-vista='productos'] .modal-overlay-visible {
     display: block;
     position: fixed;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    background: var(--negro-a50);
+    inset: 0;
+    background: var(--negro-a60);
     z-index: 2500;
 }
 
@@ -285,59 +385,68 @@ body.dark-mode .agregar-descuento:hover {
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
-    width: 400px;
-    background: var(--color-surface);
-    border-radius: 12px;
-    box-shadow: 0 10px 25px var(--negro-a40);
+    width: min(95%, 460px);
+    padding: 0;
+    border-radius: var(--radio-ventana);
+    background: var(--color-panel);
+    color: var(--color-text-primary);
+    box-shadow: 0 10px 30px var(--negro-a40);
     z-index: 9999;
+    animation: fundido var(--duracion-ventana) var(--curva-animacion);
+}
+
+@keyframes fundido {
+    from {
+        opacity: 0;
+    }
 }
 
 [data-vista='productos'] .modal-content {
-    padding: 20px;
+    padding: 24px;
 }
 
-[data-vista='productos'] #comment-textarea {
-    width: 100%;
-    height: 100px;
-    padding: 10px;
-    border: 1px solid var(--gris-19);
-    border-radius: 6px;
-    resize: none;
-    margin-bottom: 15px;
+/* modales.css ya les da margen por id a estas dos ventanas: sin esto quedaba doble */
+[data-vista='productos'] #delete-modal,
+[data-vista='productos'] #notification-modal {
+    width: min(95%, 460px);
+    padding: 0;
+}
+
+[data-vista='productos'] .modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding-bottom: 14px;
+    margin-bottom: 16px;
+    border-bottom: 2px solid var(--color-border);
+}
+
+[data-vista='productos'] .modal-header h3 {
+    font-size: 1.4rem;
 }
 
 [data-vista='productos'] .modal-footer {
     display: flex;
-    justify-content: flex-end;
+    flex-wrap: wrap;
     gap: 10px;
+    margin-top: 16px;
 }
 
-[data-vista='productos'] .btn-primary {
-    background: var(--gris-7);
-    color: var(--blanco);
-    border: none;
-    padding: 8px 16px;
-    border-radius: 4px;
-    cursor: pointer;
-}
-[data-vista='productos'] .btn-secondary {
-    background: var(--color-bg);
-    color: var(--color-text-primary);
-    border: 1px solid var(--gris-17);
-    padding: 8px 16px;
-    border-radius: 4px;
-    cursor: pointer;
+[data-vista='productos'] .modal-footer button {
+    flex: 1 1 0;
+    margin: 0;
 }
 
 [data-vista='productos'] .btn-danger {
+    padding: 12px 20px;
+    border: none;
+    border-radius: var(--radio-boton);
     background: var(--color-primario);
     color: var(--blanco);
-    border: none;
-    padding: 8px 16px;
-    border-radius: 4px;
-    cursor: pointer;
     font-weight: bold;
-    transition: background 0.2s;
+    cursor: pointer;
+    transition: var(--transicion-boton);
 }
 
 [data-vista='productos'] .btn-danger:hover {
@@ -345,44 +454,34 @@ body.dark-mode .agregar-descuento:hover {
 }
 
 [data-vista='productos'] #delete-modal-message {
-    margin-bottom: 20px;
-    color: var(--color-text-primary);
     line-height: 1.4;
-}
-
-[data-vista='productos'] #delete-modal-message b,
-[data-vista='productos'] #delete-modal-message strong {
-    color: var(--color-text-primary);
-}
-
-[data-vista='productos'] .fa-triangle-exclamation {
-    margin-right: 5px;
 }
 
 [data-vista='productos'] .modal-form-group {
     display: flex;
     flex-direction: column;
-    margin-bottom: 15px;
+    margin-bottom: 14px;
 }
 
 [data-vista='productos'] .modal-form-group label {
-    font-size: 0.9em;
-    font-weight: bold;
-    color: var(--color-text-primary);
-    margin-bottom: 5px;
+    font-size: 0.85rem;
+    color: var(--color-text-secondary);
+    margin-bottom: 6px;
 }
 
-[data-vista='productos'] .modal-form-group select,
 [data-vista='productos'] .modal-form-group input {
-    padding: 10px;
-    border: 1px solid var(--gris-17);
-    border-radius: 6px;
+    width: 100%;
+    min-width: 0;
+    padding: 12px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radio-campo);
+    background: var(--color-campo);
+    color: var(--color-text-primary);
     font-size: 1em;
 }
 
-[data-vista='productos'] .modal-form-group select:focus,
 [data-vista='productos'] .modal-form-group input:focus {
-    border-color: var(--gris-7);
+    border-color: var(--color-primario);
     outline: none;
 }
 
@@ -392,45 +491,21 @@ body.dark-mode .agregar-descuento:hover {
 
 [data-vista='productos'] .error-text-visible {
     display: block;
-    color: var(--color-primario);
-    background-color: var(--color-error-fondo);
-    border: 1px solid var(--color-primario);
-    padding: 8px;
-    border-radius: 4px;
+    color: var(--color-error-texto);
+    background: color-mix(in srgb, var(--color-primario) 14%, transparent);
+    padding: 10px;
+    border-radius: var(--radio-campo);
     font-size: 0.85em;
-    margin-bottom: 15px;
+    margin-bottom: 14px;
     text-align: center;
     font-weight: bold;
 }
 
-[data-vista='productos'] #btn-confirm-payment:disabled {
-    background-color: var(--gris-17) !important;
-    color: var(--gris-10) !important;
-    transform: none !important;
-    box-shadow: none !important;
-    cursor: not-allowed;
-}
-
-[data-vista='productos'] .payment-complete-animation {
-    animation: pulse-green 1.5s infinite;
-}
-
-@keyframes pulse-green {
-    0% {
-        box-shadow: 0 0 0 0 var(--color-exito-a40);
-    }
-    70% {
-        box-shadow: 0 0 0 10px var(--color-exito-a00);
-    }
-    100% {
-        box-shadow: 0 0 0 0 var(--color-exito-a00);
-    }
-}
 /* Mover la orden a otra mesa (#38) */
 [data-vista='productos'] .mover-orden-fondo {
     position: fixed;
     inset: 0;
-    background: var(--negro-a45);
+    background: var(--negro-a60);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -438,40 +513,56 @@ body.dark-mode .agregar-descuento:hover {
 }
 
 [data-vista='productos'] .mover-orden {
-    background: var(--color-surface);
-    color: var(--color-text-primary);
-    border-radius: 12px;
-    padding: 20px 24px;
-    width: min(360px, 90vw);
     display: flex;
     flex-direction: column;
     gap: 10px;
+    width: min(420px, 92vw);
+    padding: 24px;
+    border-radius: var(--radio-ventana);
+    background: var(--color-panel);
+    color: var(--color-text-primary);
+    animation: fundido var(--duracion-ventana) var(--curva-animacion);
+}
+
+[data-vista='productos'] .mover-orden h3 {
+    padding-bottom: 14px;
+    border-bottom: 2px solid var(--color-border);
+    font-size: 1.3rem;
+}
+
+[data-vista='productos'] .mover-orden label {
+    font-size: 0.85rem;
+    color: var(--color-text-secondary);
 }
 
 [data-vista='productos'] .mover-orden select {
-    padding: 8px;
-    border-radius: 8px;
-    border: 1px solid var(--gris-17);
+    padding: 12px;
+    border-radius: var(--radio-campo);
+    border: 1px solid var(--color-border);
+    background: var(--color-campo);
+    color: var(--color-text-primary);
     font-size: 1rem;
 }
 
 [data-vista='productos'] .mover-orden-error {
-    color: var(--color-primario);
-    margin: 0;
+    color: var(--color-error-texto);
 }
 
 [data-vista='productos'] .mover-orden-botones {
     display: flex;
-    justify-content: flex-end;
     gap: 10px;
+    margin-top: 6px;
 }
 
 [data-vista='productos'] .mover-orden-botones button {
-    padding: 8px 16px;
-    border-radius: 8px;
+    flex: 1;
+    padding: 12px;
     border: none;
-    cursor: pointer;
+    border-radius: var(--radio-boton);
+    background: var(--color-neutro);
+    color: var(--color-text-primary);
     font-weight: 700;
+    cursor: pointer;
 }
 
 [data-vista='productos'] #mover-orden-confirmar {
@@ -485,56 +576,71 @@ body.dark-mode .agregar-descuento:hover {
 }
 
 /* Cobrar por persona (#36) */
-[data-vista='productos'] .informacion-falta {
-    color: var(--color-error);
-    display: flex;
-    justify-content: space-between;
-    font-size: 0.9em;
+.informacion-falta {
+    padding: 12px;
+    border-radius: var(--radio-campo);
+    background: color-mix(in srgb, var(--color-aviso-texto) 14%, transparent);
+    color: var(--color-aviso-texto);
+    text-align: center;
+    font-size: 0.9rem;
+    font-weight: 600;
 }
-[data-vista='productos'] .informacion-falta[hidden] {
+.informacion-falta[hidden] {
     display: none;
 }
 [data-vista='productos'] .modal-cobro {
-    max-width: 460px;
     max-height: 92vh;
     overflow-y: auto;
 }
+[data-vista='productos'] #payment-modal {
+    width: min(95%, 560px);
+}
 [data-vista='productos'] .cobro-resumen {
     display: flex;
-    justify-content: space-between;
-    gap: 8px;
-    margin-bottom: 12px;
+    gap: 12px;
+    margin-bottom: 14px;
     text-align: center;
 }
 [data-vista='productos'] .cobro-resumen > div {
     flex: 1;
-    background: var(--color-bg);
-    border-radius: 6px;
-    padding: 6px;
+    padding: 12px 6px;
+    border-radius: var(--radio-tarjeta);
+    background: var(--color-surface);
 }
 [data-vista='productos'] .cobro-resumen span {
     display: block;
-    font-size: 0.8em;
+    font-size: 0.8rem;
     color: var(--color-text-secondary);
+}
+[data-vista='productos'] .cobro-resumen strong {
+    font-size: 1.3rem;
+}
+[data-vista='productos'] #cobro-pagado {
+    color: var(--color-exito-texto);
+}
+[data-vista='productos'] #cobro-falta {
+    color: var(--color-aviso-texto);
 }
 [data-vista='productos'] .cobro-modos {
     display: flex;
-    gap: 4px;
-    margin-bottom: 12px;
+    gap: 8px;
+    margin-bottom: 14px;
 }
 [data-vista='productos'] .cobro-modo {
     flex: 1;
-    padding: 6px;
-    border: 1px solid var(--gris-17);
-    background: var(--blanco);
-    border-radius: 4px;
+    padding: 12px 6px;
+    border: none;
+    border-radius: var(--radio-campo);
+    background: var(--color-surface);
+    color: var(--color-text-primary);
+    font-size: 0.85rem;
+    font-weight: 700;
     cursor: pointer;
-    font-size: 0.85em;
+    transition: var(--transicion-boton);
 }
 [data-vista='productos'] .cobro-modo.activo {
-    background: var(--gris-7);
+    background: var(--color-primario);
     color: var(--blanco);
-    border-color: var(--gris-7);
 }
 [data-vista='productos'] .cobro-panel[hidden],
 [data-vista='productos'] #cobro-panel-pago[hidden],
@@ -542,291 +648,263 @@ body.dark-mode .agregar-descuento:hover {
     display: none;
 }
 [data-vista='productos'] .cobro-ayuda {
-    font-size: 0.85em;
-    margin: 0 0 6px;
+    margin-bottom: 8px;
+    font-size: 0.85rem;
     color: var(--color-text-secondary);
 }
 [data-vista='productos'] .cobro-item {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 4px 0;
-    border-bottom: 1px solid var(--gris-21);
-    font-size: 0.9em;
+    gap: 8px;
+    padding: 6px 0;
+    font-size: 0.9rem;
 }
 [data-vista='productos'] .cobro-item select {
-    width: 64px;
+    padding: 6px 8px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radio-campo);
+    background: var(--color-campo);
+    color: var(--color-text-primary);
 }
 [data-vista='productos'] .cobro-item-pagado {
     color: var(--color-texto-tenue);
 }
 [data-vista='productos'] .cobro-a-cobrar {
-    text-align: center;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
     margin: 12px 0;
 }
-[data-vista='productos'] .cobro-a-cobrar span {
-    font-size: 0.9em;
-    color: var(--color-text-secondary);
-}
 [data-vista='productos'] .cobro-a-cobrar h2 {
-    margin: 4px 0;
-    color: var(--color-text-primary);
+    font-size: 1.2rem;
+    color: var(--color-aviso-texto);
 }
-[data-vista='productos'] .cobro-info {
-    margin-top: 10px;
-    padding: 10px;
-    border-radius: 8px;
-    background: var(--color-bg);
-    border: 1px solid var(--gris-21);
+[data-vista='productos'] .cobro-campos {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
 }
 [data-vista='productos'] .cobro-info > div {
     display: flex;
     justify-content: space-between;
-    font-size: 0.95em;
+    padding: 2px 0;
+    font-size: 0.95rem;
 }
 [data-vista='productos'] .cobro-subtitulo {
-    margin: 14px 0 6px;
-    font-size: 0.95em;
+    margin: 14px 0 8px;
+    font-size: 1rem;
 }
 [data-vista='productos'] .cobro-lista {
     list-style: none;
-    padding: 0;
-    margin: 0;
-    font-size: 0.85em;
+    font-size: 0.85rem;
 }
 [data-vista='productos'] .cobro-lista li {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 4px 0;
-    border-bottom: 1px solid var(--gris-21);
-    gap: 6px;
+    gap: 8px;
+    margin-bottom: 8px;
+    padding: 8px 8px 8px 12px;
+    border-radius: var(--radio-campo);
+    background: var(--color-surface);
 }
 [data-vista='productos'] .btn-anular-cobro {
-    background: none;
-    border: 1px solid var(--color-error);
-    color: var(--color-error);
-    border-radius: 4px;
-    padding: 2px 8px;
+    padding: 6px 16px;
+    border: none;
+    border-radius: var(--radio-campo);
+    background: color-mix(in srgb, var(--color-primario) 16%, transparent);
+    color: var(--color-error-texto);
+    font-weight: 700;
     cursor: pointer;
 }
-[data-vista='productos'] .btn-cobrar-confirmar {
-    background-color: var(--color-exito);
+[data-vista='productos'] .btn-anular-cobro[data-confirmar='si'] {
+    background: var(--color-primario);
+    color: var(--blanco);
 }
 [data-vista='productos'] .btn-cobrar-confirmar:disabled {
     opacity: 0.5;
     cursor: not-allowed;
 }
 [data-vista='productos'] .error-text-visible.cobro-aviso-ok {
-    color: var(--color-exito);
-    background-color: var(--color-exito-fondo);
-    border-color: var(--color-exito);
+    color: var(--color-exito-texto);
+    background: color-mix(in srgb, var(--color-exito-texto) 14%, transparent);
 }
 
 /* Etiqueta de color del tamaño del juego (#37). El color de fondo lo pone el JS (tamanos.js). */
 [data-vista='productos'] .producto-card .etiqueta-tamano {
-    display: inline-block;
-    margin-top: 4px;
-    padding: 1px 8px;
-    border-radius: 10px;
-    font-size: 0.7em;
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    padding: 3px 14px;
+    border-radius: 999px;
+    font-size: 0.72rem;
     font-weight: 700;
     border: 1px solid var(--negro-a15);
 }
 
-/* Plantilla de la cuenta (la lista de ítems de la orden) y estados de la lista de productos */
 .img-producto {
-    width: 80px;
-    height: 80px;
+    width: 120px;
+    height: 120px;
     object-fit: cover;
-    margin-bottom: 10px;
-    border-radius: 10px;
+    /* Las imágenes por defecto son íconos negros: sobre la tarjeta oscura no se veían */
+    background: var(--gris-23);
+    border-radius: var(--radio-tarjeta);
 }
 
 .producto-card .detalle-juego {
-    font-size: 0.7em;
-    color: var(--color-texto-tenue);
-    margin-top: 5px;
+    font-size: 0.8rem;
+    color: var(--color-text-secondary);
 }
 
+/* Líneas de la orden */
 .item-orden {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 12px 0;
-    border-bottom: 1px solid var(--gris-22);
-    font-size: 0.95em;
+    gap: 8px;
+    padding: 9px 4px;
 }
 
 .item-orden-izquierda {
     display: flex;
     align-items: center;
-    max-width: 65%;
+    gap: 10px;
+    min-width: 0;
 }
 
 .item-orden-textos {
     display: flex;
     flex-direction: column;
+    min-width: 0;
 }
 
 .item-orden-derecha {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
 }
 
-.item-orden .btn-restar {
-    color: var(--color-primario);
+.item-orden .btn-restar,
+.item-orden .btn-sumar {
+    color: var(--color-text-primary);
+    font-size: 1.35rem;
     cursor: pointer;
-    margin-right: 8px;
-    font-size: 1.1em;
 }
 
 .item-orden .item-texto {
-    color: var(--color-text-primary);
+    font-size: 0.95rem;
+    font-weight: 700;
 }
 
 .item-orden .item-comentario-texto {
-    color: var(--naranja);
-    font-size: 0.8em;
-    font-style: italic;
-}
-
-.item-orden .btn-sumar {
-    color: var(--color-primario);
-    cursor: pointer;
-    margin-right: 8px;
-    font-size: 1.1em;
+    color: var(--color-text-secondary);
+    font-size: 0.8rem;
 }
 
 .item-orden .btn-comentario {
     cursor: pointer;
-    color: var(--color-texto-tenue);
-    font-size: 1.1em;
+    color: var(--color-text-secondary);
+    font-size: 1.15rem;
 }
 
 .item-orden .btn-comentario.con-comentario {
-    color: var(--naranja);
+    color: var(--color-aviso-texto);
 }
 
 .item-orden .item-subtotal {
-    font-weight: bold;
+    min-width: 5.5em;
+    text-align: right;
+    font-size: 1.05rem;
+    font-weight: 800;
+    white-space: nowrap;
 }
 
-.item-orden .item-descuento-texto {
-    color: var(--color-exito);
-    font-style: italic;
+.item-orden.item-descuento {
+    padding-block: 4px;
 }
 
+.item-orden .item-descuento-texto,
 .item-orden .item-descuento-precio {
-    color: var(--color-exito);
+    color: var(--color-exito-texto);
+    font-size: 0.85rem;
+    font-weight: 500;
+}
+
+.item-orden.item-canje .item-descuento-texto,
+.item-orden.item-canje .item-descuento-precio {
+    color: var(--color-aviso-texto);
 }
 
 .item-orden .btn-quitar-descuento {
-    color: var(--color-error);
+    color: var(--color-text-secondary);
     cursor: pointer;
-    margin-right: 10px;
+}
+
+.item-orden .btn-quitar-descuento:hover {
+    color: var(--color-error-texto);
 }
 
 .cuenta-separador {
-    border-top: 1px dashed var(--gris-17);
-    margin: 10px 0;
+    border-top: 1px solid var(--color-border);
+    margin: 8px 0;
 }
 
-.productos-cargando {
-    text-align: center;
-    width: 100%;
-}
-
+.productos-cargando,
 .productos-vacio {
+    grid-column: 1 / -1;
     padding: 20px;
     text-align: center;
 }
 
-#payment-change-display.vuelto-positivo {
-    color: var(--color-exito);
-}
-
+#payment-change-display.vuelto-positivo,
 #payment-change-display.vuelto-cero {
-    color: var(--color-text-primary);
-}
-
-body[data-vista='productos'] .contenido {
-    flex-direction: row;
-}
-
-/* Modo de cobro de los juegos de la orden (#233): franja arriba de la lista */
-.modo-orden {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 8px 10px;
-    margin-bottom: 8px;
-    border: 1px solid var(--gris-19);
-    border-radius: 8px;
-    font-size: 0.9em;
-    font-weight: 600;
-    color: var(--color-text-primary);
-}
-
-.modo-orden[hidden] {
-    display: none;
-}
-
-.modo-orden-boton {
-    padding: 4px 10px;
-    border: 1px solid var(--color-primario);
-    border-radius: 6px;
-    background: transparent;
-    color: var(--color-primario);
-    font-size: 0.9em;
-    cursor: pointer;
-}
-
-.modo-orden-boton:hover {
-    background: var(--color-primario-a10);
+    color: var(--color-exito-texto);
 }
 
 /* La tarjeta "Entrada por persona" que reemplaza el catálogo de juegos en modo entrada (#233) */
 .entrada-card {
+    grid-column: 1 / -1;
+    justify-self: center;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 10px;
-    padding: 16px;
-    border: 1px solid var(--gris-14);
-    border-radius: 8px;
-    margin-bottom: 10px;
+    gap: 14px;
+    width: min(100%, 400px);
+    margin-top: 40px;
+    padding: 32px 28px;
+    border-radius: var(--radio-tarjeta);
+    background: var(--color-surface);
 }
 
 .entrada-contador {
     display: flex;
     align-items: center;
-    gap: 16px;
+    gap: 36px;
+    margin-block: 14px;
 }
 
 .entrada-btn {
-    width: 40px;
-    height: 40px;
-    border: 1px solid var(--color-primario);
-    border-radius: 50%;
-    background: transparent;
-    color: var(--color-primario);
-    font-size: 1.4em;
-    line-height: 1;
+    width: 64px;
+    height: 64px;
+    border: none;
+    border-radius: var(--radio-boton);
+    background: var(--color-panel);
+    color: var(--color-text-primary);
+    font-size: 1.6rem;
     cursor: pointer;
+    transition: var(--transicion-boton);
 }
 
 .entrada-btn:hover {
-    background: var(--color-primario-a10);
+    background: var(--color-neutro);
 }
 
 .entrada-numero {
     min-width: 2ch;
-    font-size: 1.6em;
-    font-weight: 700;
+    font-size: 2.6rem;
+    font-weight: 800;
     text-align: center;
 }
 
@@ -839,59 +917,65 @@ body[data-vista='productos'] .contenido {
 [data-vista='productos'] .cobro-descuentos {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    margin-bottom: 12px;
+    gap: 8px;
+    margin-bottom: 14px;
 }
 [data-vista='productos'] .cobro-descuentos-lista {
-    margin: 0;
     padding-inline-start: 1.2em;
-    color: var(--color-exito);
-    font-size: 0.85em;
+    color: var(--color-exito-texto);
+    font-size: 0.85rem;
 }
 [data-vista='productos'] .cobro-descuentos .btn-secondary {
-    align-self: flex-start;
+    width: 100%;
+    margin: 0;
 }
 [data-vista='productos'] .cobro-item-descuento {
     display: block;
-    padding: 2px 0 4px 12px;
-    color: var(--color-exito);
-    font-style: italic;
+    padding: 0 0 4px 12px;
+    color: var(--color-exito-texto);
 }
 
 /* Celular y tablet (RNF-03, #73): el catálogo y la orden van uno debajo del otro. */
 @media screen and (max-width: 900px) {
     body[data-vista='productos'] .contenido {
         flex-direction: column;
-        gap: 12px;
     }
 
-    .barra-principal,
     .cuerpo-productos {
+        flex: none;
+        overflow: visible;
+    }
+
+    .barra-busqueda {
+        flex: 1 1 100%;
+    }
+
+    .botones-categoria {
         width: 100%;
     }
 
-    .cuerpo-productos {
-        border-left: 0;
-        padding: 0;
+    .btn-categoria {
+        flex: 1;
+        min-width: 0;
+        gap: 6px;
+        padding: 0 8px;
     }
 
     .lista-productos {
         max-height: 55dvh;
-        padding: 4px;
+    }
+
+    #productos-container {
+        grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    }
+
+    .img-producto {
+        width: 90px;
+        height: 90px;
     }
 
     .contenedor-productos-mesa {
-        height: auto;
         overflow: visible;
-    }
-
-    .item-orden {
-        gap: 8px;
-    }
-
-    .item-orden-izquierda {
-        min-width: 0;
-        max-width: none;
     }
 
     .item-orden .btn-restar,
@@ -907,34 +991,30 @@ body[data-vista='productos'] .contenido {
         margin: 0;
     }
 
-    .agregar-descuento {
-        min-height: 44px;
-        align-items: center;
+    .item-orden-izquierda {
+        gap: 4px;
     }
 
-    [data-vista='productos'] .btn-estilo-bar {
-        width: 44px;
+    .item-orden-derecha {
+        gap: 2px;
     }
 
-    .barra-busqueda .input {
-        flex: 1;
+    .item-orden .item-subtotal {
+        min-width: 0;
+    }
+}
+
+/* El panel ocupa el alto de la pantalla y cada columna se desplaza sola */
+@media screen and (min-width: 901px) {
+    body[data-vista='productos'] .cuerpo {
+        height: 100vh;
+        padding: 0 8px 0 28px;
     }
 
-    [data-vista='productos'] .modal-footer {
-        flex-wrap: wrap;
-    }
-
-    [data-vista='productos'] .modal-footer button {
-        flex: 1 0 auto;
-    }
-
-    .contenedor-informacion .botones {
-        flex-wrap: wrap;
-        gap: 8px;
-    }
-
-    .contenedor-informacion .botones button {
-        width: auto;
-        flex: 1 1 40%;
+    /* El botón de modo oscuro tapaba "Cobrar": en esta vista va arriba, junto al título de la mesa */
+    body[data-vista='productos'] .dark-mode-btn {
+        top: 30px;
+        bottom: auto;
+        right: 34px;
     }
 }
