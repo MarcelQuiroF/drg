@@ -163,6 +163,19 @@ test('el cliente de Pedidos usa su propio token, revalida las consultas y conser
     }
 });
 
+test('un error de la API trae los contadores de la comanda y la línea rechazada', async ({ mock }) => {
+    const comanda = { cantidad: 2, pendiente: 0, preparando: 0, listo: 0, entregado: 2 };
+    mock.method(globalThis, 'fetch', async () =>
+        Response.json({ message: 'Cambió', codigo: 'COMANDA_CAMBIO', comanda, linea: 1 }, { status: 409 })
+    );
+    await assert.rejects(pedirApi('/comandas/1/entregar', { datos: { cantidad: 1 } }), {
+        estado: 409,
+        codigo: 'COMANDA_CAMBIO',
+        comanda,
+        linea: 1
+    });
+});
+
 test('un POST colgado vence a los 10 s como fallo de red y se envía una sola vez', async ({ mock }) => {
     mock.timers.enable({ apis: ['setTimeout'] });
     const fetch = mock.method(
@@ -293,7 +306,17 @@ test('el worker actualiza la cáscara desde la red, la recupera sin conexión y 
         .map(([, url]) => url)
         .concat(
             manifest.icons.map(({ src }) => src),
-            ['api.js', 'consulta.js', 'logica.js', 'sonidoListos.js', 'avisos.js', '/js/reservaMesa.js']
+            [
+                'api.js',
+                'consulta.js',
+                'logica.js',
+                'mesero.js',
+                'meseroLogica.js',
+                'carrito.js',
+                'sonidoListos.js',
+                'avisos.js',
+                '/js/reservaMesa.js'
+            ]
         )) {
         assert.ok(recursos.has(new URL(ruta, alcance).href), ruta);
     }
