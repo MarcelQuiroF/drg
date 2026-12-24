@@ -17,62 +17,65 @@
     color: var(--color-text-secondary);
 }
 
+.reservas-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
 .btn-config-icon {
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
     width: 45px;
     height: 45px;
-    border-radius: 10px;
+    border: 0;
+    border-radius: var(--radio-boton);
+    background-color: var(--color-panel);
+    color: var(--color-text-primary);
     cursor: pointer;
-    color: var(--color-text-secondary);
-    transition: all 0.3s ease;
+    transition: var(--transicion-boton);
 }
 
 .btn-config-icon:hover {
-    background: var(--color-bg);
-    color: var(--color-text-primary);
-    transform: rotate(45deg);
+    background-color: var(--color-neutro);
+}
+
+/* La lista va en una tarjeta; las filas no llevan borde y se resaltan al pasar el cursor */
+[data-vista='reservar'] .table-wrapper {
+    padding: 8px 20px 20px;
+    border-radius: var(--radio-ventana);
+    background-color: var(--color-surface);
+    overflow-x: auto;
 }
 
 .dragon-table {
     width: 100%;
     border-collapse: separate;
-    border-spacing: 0 8px;
+    border-spacing: 0 4px;
 }
 
 .dragon-table th {
-    padding: 15px;
+    padding: 14px 15px;
     text-align: left;
     color: var(--color-text-secondary);
     font-size: 0.85rem;
-    text-transform: uppercase;
-    letter-spacing: 1px;
-}
-
-.dragon-table tr {
-    transition: transform 0.2s ease;
-}
-
-.dragon-table tbody tr:hover {
-    transform: scale(1.01);
+    font-weight: 500;
 }
 
 .dragon-table td {
-    padding: 15px;
-    background: var(--color-surface);
+    padding: 14px 15px;
     color: var(--color-text-primary);
-    border-top: 1px solid var(--color-border);
-    border-bottom: 1px solid var(--color-border);
+    transition: var(--transicion-boton);
 }
 
 .dragon-table td:first-child {
-    border-left: 1px solid var(--color-border);
-    border-radius: 12px 0 0 12px;
+    border-radius: var(--radio-boton) 0 0 var(--radio-boton);
 }
 
 .dragon-table td:last-child {
-    border-right: 1px solid var(--color-border);
-    border-radius: 0 12px 12px 0;
+    border-radius: 0 var(--radio-boton) var(--radio-boton) 0;
+}
+
+.dragon-table tbody tr:hover td {
+    background-color: var(--color-panel);
 }
 
 .client-info-cell {
@@ -87,69 +90,70 @@
 
 .client-phone {
     font-size: 0.8rem;
-    color: var(--color-exito);
-    font-family: var(--fuente-ticket);
+    color: var(--color-text-secondary);
 }
 
 .hour-tag {
-    font-weight: 700;
-    padding: 6px 12px;
-    border-radius: 6px;
-    background: var(--color-bg);
     display: inline-block;
-    transition: all 0.3s ease;
+    padding: 4px 12px;
+    border-radius: 20px;
+    background-color: var(--color-panel);
+    font-weight: 700;
 }
 
 .hour-tag.time-tolerance {
-    color: var(--blanco) !important;
-    background-color: var(--color-primario) !important;
-    box-shadow: 0 0 10px var(--color-primario-a40);
+    background-color: var(--color-primario);
+    color: var(--blanco);
 }
 
 .hour-tag.time-early {
-    color: var(--blanco) !important;
-    background-color: var(--azul-mesa-reservada) !important;
-    box-shadow: 0 0 10px var(--azul-mesa-reservada-a40);
+    background-color: var(--azul-mesa-reservada);
+    color: var(--color-texto-estado);
 }
 
 .btn-nueva-reserva-dragon {
+    height: 45px;
+    padding: 0 22px;
+    border: 0;
+    border-radius: var(--radio-boton);
     background-color: var(--color-primario);
     color: var(--blanco);
-    border: none;
-    padding: 15px 35px;
-    font-size: 1rem;
     font-weight: 600;
-    border-radius: 10px;
     cursor: pointer;
-    transition: all 0.3s ease;
-    box-shadow: 0 4px 15px var(--color-primario-a30);
+    transition: var(--transicion-boton);
 }
 
 .btn-nueva-reserva-dragon:hover {
     background-color: var(--color-primario-hover);
-    transform: translateY(-2px);
-} /* Reservas: cantidad de personas mayor a la capacidad de la mesa (#40) */
+}
+
+.btn-nueva-reserva-dragon:active,
+.btn-config-icon:active {
+    transform: scale(var(--escala-pulsado));
+}
+
+/* Reservas: cantidad de personas mayor a la capacidad de la mesa (#40) */
 .aviso-capacidad:not([hidden]) {
     display: block;
     margin-top: 4px;
-    color: var(--ambar-oscuro);
+    color: var(--color-aviso-texto);
 }
 
 .supera-capacidad {
-    color: var(--ambar-oscuro);
+    color: var(--color-aviso-texto);
     cursor: help;
 }
 
 .dragon-table i.btn-editar {
     cursor: pointer;
-    color: var(--color-exito);
+    color: var(--color-exito-texto);
     font-size: 1.2rem;
     margin-right: 15px;
 }
 
 .dragon-table i.btn-eliminar {
     cursor: pointer;
-    color: var(--color-primario);
+    color: var(--color-error-texto);
     font-size: 1.2rem;
 }
 
@@ -168,8 +172,13 @@
         min-height: 44px;
     }
 
-    .btn-nueva-reserva-dragon {
-        width: 100%;
+    .reservas-header-container {
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    [data-vista='reservar'] .table-wrapper {
+        padding: 8px;
     }
 }
 
