@@ -116,7 +116,7 @@ Código: `backend/src/middlewares/catalogoPublico.js`. **`LANDING_ORIGINS` es un
 ## 4. CORS y cabeceras de seguridad (#179, S-2)
 
 - **CORS:** solo los orígenes de `CORS_ORIGINS`; por defecto, `localhost` y `127.0.0.1` en el `PORT`. La web propia no lo necesita (se sirve desde la misma API). Un valor inválido detiene el arranque. La ruta del catálogo público tiene su propio CORS con `LANDING_ORIGINS` (sección 3.1). Código: `config/cors.js`.
-- **helmet con CSP** (`config/seguridad.js`): scripts solo propios y de jsDelivr, sin `inline` ni `onclick="…"`; hojas, fuentes, manifiestos y service workers solo del propio origen; `connect-src 'self'`; `frame-ancestors 'none'`; `object-src 'none'`. Un CDN nuevo se agrega en ese archivo.
+- **helmet con CSP** (`config/seguridad.js`): scripts solo propios (Chart.js se sirve desde `/vendor/`, #194), sin `inline` ni `onclick="…"`; hojas, fuentes, manifiestos y service workers solo del propio origen; `connect-src 'self'`; `frame-ancestors 'none'`; `object-src 'none'`. Un CDN nuevo se agrega en ese archivo.
 - **HSTS y redirección a HTTPS:** los pone Nginx, no la app (si no, saldrían dos cabeceras). `trust proxy` está limitado a `loopback` para que `req.ip` sea la IP real que pasa Nginx.
 
 ## 5. Nginx (guía de despliegue, sección 6)

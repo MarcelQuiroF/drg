@@ -23,7 +23,10 @@ function recursosCaja(raiz) {
         hash.update(readFileSync(path.join(raiz, ruta)));
     }
     // Los recursos de npm se distribuyen con versiones exactas. Otras dependencias no afectan a la caja.
-    hash.update(dependencies['@fortawesome/fontawesome-free']).update(dependencies['@fontsource/poppins']);
+    for (const paquete of ['@fortawesome/fontawesome-free', '@fontsource/poppins', 'chart.js']) {
+        hash.update(dependencies[paquete]);
+    }
+    archivos.push('/vendor/chartjs/chart.umd.min.js');
     archivos.push('/vendor/fontawesome/css/all.min.css');
     for (const fuente of ['brands-400', 'regular-400', 'solid-900', 'v4compatibility']) {
         archivos.push('/vendor/fontawesome/webfonts/fa-' + fuente + '.woff2');

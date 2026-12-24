@@ -27,6 +27,7 @@ test('la lista que recibe el worker cubre la caja y excluye el login y los worke
     expect(archivos).toContain('/assets/iconos/caja-192.png');
     expect(archivos).toContain('/vendor/fontawesome/css/all.min.css');
     expect(archivos).toContain('/vendor/poppins/latin-400.css');
+    expect(archivos).toContain('/vendor/chartjs/chart.umd.min.js');
     expect(
         archivos.filter((ruta) => /\/(login\.(html|js)|sw\.js|archivos-caja\.js)$|^\/(api|puntos|pedidos)\//.test(ruta))
     ).toEqual([]);
