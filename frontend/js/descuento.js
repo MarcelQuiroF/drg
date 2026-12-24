@@ -29,14 +29,49 @@ export function lineasParaDescuento(cuenta) {
         .map((l) => ({ tipo: l.tipo, id: l.id, texto: `${l.cantidad} x ${l.nombre}` }));
 }
 
+// { porcentaje } o { monto }, para un descuento que no es un canje
+function leerValor(tipo, valor) {
+    const texto = String(valor ?? '').trim();
+    const numero = Number(texto.replace(',', '.'));
+    if (texto === '' || !Number.isFinite(numero) || numero <= 0) {
+        throw new Error('Ingrese un valor válido, mayor que 0.');
+    }
+    if (tipo === 'P') {
+        if (!Number.isInteger(numero) || numero > 100) throw new Error('El porcentaje es un número entero de 1 a 100.');
+        return { porcentaje: numero };
+    }
+    if (Math.round(numero * 100) / 100 !== numero) throw new Error('El monto tiene como máximo 2 decimales.');
+    return { monto: numero };
+}
+
+/**
+ * Lo que valen las monedas de un canje, para mostrarlo mientras se escribe (#382): "1 Dragomoneda = 20.00 Bs", o
+ * "2 Dragomonedas = 40.00 Bs". Es solo para la pantalla: lo que se descuenta lo calcula el servidor, que avisa si las
+ * monedas valen más de lo que queda por pagar.
+ * @param {number} valorBs        cuenta.dragomonedas.valor_bs (GET /ordenes/:id/cuenta)
+ * @param {string|number} puntos  lo escrito en el campo de Dragomonedas
+ */
+export function textoValorCanje(valorBs, puntos) {
+    const monedas = Number(puntos);
+    const cantidad = Number.isSafeInteger(monedas) && monedas > 0 && monedas <= MONEDAS_MAXIMAS ? monedas : 1;
+    // En centavos, para que 3 × 0.10 sea 0.30
+    const valor = (Math.round(Number(valorBs) * 100) * cantidad) / 100;
+    return `${cantidad} ${cantidad === 1 ? 'Dragomoneda' : 'Dragomonedas'} = ${bs(valor)} Bs`;
+}
+
+// Los 409 que avisan algo y se aplican igual con un segundo clic (`confirmar`): el descuento deja la cuenta en 0
+// (#39), o las monedas del canje valen más de lo que descuentan (#382)
+const CODIGOS_QUE_SE_CONFIRMAN = ['DESCUENTO_SUPERA_TOTAL', 'CANJE_CON_SOBRANTE'];
+export const seConfirma = (codigo) => CODIGOS_QUE_SE_CONFIRMAN.includes(codigo);
+
 /**
  * Valida el diálogo y arma el pedido: POST /ordenes/:id/descuento, o POST /ordenes/:id/canjes si se canjean
  * Dragomonedas. Lanza un Error con el mensaje para mostrar si algo está mal escrito (el servidor vuelve a
  * validar todo).
  * @param {object} p
  * @param {number} p.ordenId
- * @param {'P'|'M'} p.tipo        porcentaje o monto en Bs
- * @param {string} p.valor
+ * @param {'P'|'M'} [p.tipo]      porcentaje o monto en Bs. En un canje no cuenta: el servidor calcula los Bs (#382)
+ * @param {string} [p.valor]
  * @param {string} p.motivo
  * @param {{ tipo: string, id: number }|null} [p.item]   la línea, o null para toda la cuenta
  * @param {{ telefono: string, puntos: string|number }|null} [p.canje]   null si no se canjea
@@ -45,22 +80,7 @@ export function lineasParaDescuento(cuenta) {
  * @returns {{ ruta: string, cuerpo: object }}
  */
 export function armarPedido({ ordenId, tipo, valor, motivo, item = null, canje = null, clave, confirmar = false }) {
-    const numero = Number(
-        String(valor ?? '')
-            .trim()
-            .replace(',', '.')
-    );
-    if (String(valor ?? '').trim() === '' || !Number.isFinite(numero) || numero <= 0) {
-        throw new Error('Ingrese un valor válido, mayor que 0.');
-    }
-    const cuerpo = {};
-    if (tipo === 'P') {
-        if (!Number.isInteger(numero) || numero > 100) throw new Error('El porcentaje es un número entero de 1 a 100.');
-        cuerpo.porcentaje = numero;
-    } else {
-        if (Math.round(numero * 100) / 100 !== numero) throw new Error('El monto tiene como máximo 2 decimales.');
-        cuerpo.monto = numero;
-    }
+    const cuerpo = canje ? {} : leerValor(tipo, valor);
 
     const texto = String(motivo ?? '').trim();
     if (texto.length < MOTIVO_MINIMO) throw new Error(`El motivo es obligatorio (mín. ${MOTIVO_MINIMO} caracteres).`);
