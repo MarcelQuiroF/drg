@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -23,14 +23,15 @@
     <link rel="stylesheet" href="../css/componentes/utilidades.css">
     <link rel="manifest" href="caja.webmanifest">
     <link rel="stylesheet" href="../css/componentes/caja.css">
+    <link rel="stylesheet" href="../css/componentes/accesibilidad.css">
     <script type="module" src="../js/caja.js"></script>
 </head>
 
 <body class="app">
-    <div class="dark-mode-btn" id="dark-mode-btn">
+    <button type="button" class="dark-mode-btn boton-plano" id="dark-mode-btn" aria-label="Cambiar entre modo claro y oscuro">
         <i class='fa-solid fa-moon icono-negro'></i> 
         <i class='fa-solid fa-sun icono-negro'></i> 
-    </div>
+    </button>
 
     <button type="button" class="abrir-menu" id="abrir-menu" aria-label="Abrir el menú" aria-controls="sidebar" aria-expanded="false">
         <i class="fa-solid fa-bars"></i>
@@ -39,9 +40,9 @@
 
     <div class="sidebar" id="sidebar">
         <div class="header">
-            <div class="menu-btn" id="menu-btn">
+            <button type="button" class="menu-btn boton-plano" id="menu-btn" aria-label="Encoger o agrandar el menú">
                 <i class='fa-solid fa-caret-left icono-negro'></i>
-            </div>
+            </button>
             <div class="brand">
                 <img src="../assets/iconos/iconoDragon.png" alt="logo">
                 <span>MESA DRAGÓN</span>
@@ -96,9 +97,9 @@
                     <span class="name" id="user-name">Cargando...</span>
                     <span class="email" id="user-role">...</span>
                 </div>
-                <div class="user-icon" id="logout-btn">
+                <button type="button" class="user-icon boton-plano" id="logout-btn" aria-label="Cerrar sesión">
                     <i class='fa-solid fa-right-from-bracket'></i> 
-                </div>
+                </button>
             </div>
         </div>
     </div>
@@ -111,7 +112,7 @@
         <div class="modal-content">
             <div class="modal-header">
                 <h3 id="notification-title">Notificación</h3>
-                <span id="close-notification-modal" class="close-btn">&times;</span>
+                <button type="button" id="close-notification-modal" class="close-btn boton-plano" aria-label="Cerrar">&times;</button>
             </div>
             <div class="modal-body">
                 <p id="notification-message" class="mensaje-modal"></p>
@@ -126,7 +127,7 @@
         <div class="modal-content">
             <div class="modal-header">
                 <h3>Confirmar Eliminación</h3>
-                <span id="close-delete-modal" class="close-btn">&times;</span>
+                <button type="button" data-foco id="close-delete-modal" class="close-btn boton-plano" aria-label="Cerrar">&times;</button>
             </div>
             <div class="modal-body">
                 <p id="delete-modal-message"></p>
@@ -141,31 +142,31 @@
         <div class="modal-content ancho-max-500">
             <div class="modal-header">
                 <h3 id="reserva-modal-titulo">Nueva Reserva</h3>
-                <span id="close-reserva-modal" class="close-btn">&times;</span>
+                <button type="button" id="close-reserva-modal" class="close-btn boton-plano" aria-label="Cerrar">&times;</button>
             </div>
             <div class="modal-body">
                 <div class="formulario-reserva">
                     <div class="form-group">
-                        <label>Cliente</label>
+                        <label for="cliente-search">Cliente</label>
                         <div class="input-group">
                             <div class="searchable-select-container">
                                 <input type="text" id="cliente-search" placeholder="Escribe nombre o teléfono..." autocomplete="off">
                                 <input type="hidden" id="cliente-select-id"> <div id="cliente-options-results" class="search-results-hidden">
                                     </div>
                             </div>
-                            <button id="btn-crear-cliente-reserva" class="btn-plus">+</button>
+                            <button id="btn-crear-cliente-reserva" class="btn-plus" aria-label="Cliente nuevo">+</button>
                         </div>
                     </div>
 
                     <div class="form-row">
                         <div class="form-group">
-                            <label>Piso</label>
+                            <label for="piso-select">Piso</label>
                             <select id="piso-select">
                                 <option value="">Todos</option>
                             </select>
                         </div>
                         <div class="form-group">
-                            <label>Mesa</label>
+                            <label for="mesa-select-form">Mesa</label>
                             <select id="mesa-select-form">
                                 <option value="">Seleccione...</option>
                             </select>
@@ -174,11 +175,11 @@
 
                     <div class="form-row">
                         <div class="form-group">
-                            <label>Fecha</label>
+                            <label for="fecha-reserva">Fecha</label>
                             <input type="date" id="fecha-reserva">
                         </div>
                         <div class="form-group">
-                            <label>Hora</label>
+                            <label for="hora-reserva">Hora</label>
                             <input type="time" id="hora-reserva">
                         </div>
                     </div>
@@ -202,20 +203,20 @@
         <div class="modal-content">
             <div class="modal-header">
                 <h3>Nuevo Cliente</h3>
-                <span id="close-cliente-modal" class="close-btn">&times;</span>
+                <button type="button" id="close-cliente-modal" class="close-btn boton-plano" aria-label="Cerrar">&times;</button>
             </div>
             <div class="modal-body">
                 <div class="form-group">
-                    <label>Nombre Completo</label>
+                    <label for="new-nombre">Nombre Completo</label>
                     <input type="text" id="new-nombre" placeholder="Ej: Juan Perez">
                 </div>
                 <div class="form-row">
                     <div class="form-group">
-                        <label>CI / NIT</label>
+                        <label for="new-ci">CI / NIT</label>
                         <input type="text" id="new-ci" placeholder="1234567">
                     </div>
                     <div class="form-group">
-                        <label>Teléfono</label>
+                        <label for="new-telf">Teléfono</label>
                         <input type="text" id="new-telf" placeholder="70012345">
                     </div>
                 </div>
@@ -231,21 +232,21 @@
         <div class="modal-content ancho-max-450">
             <div class="modal-header modal-cabecera-azul-gris">
                 <h3>Tiempos de reserva (minutos)</h3>
-                <span id="close-settings-modal" class="close-btn">&times;</span>
+                <button type="button" id="close-settings-modal" class="close-btn boton-plano" aria-label="Cerrar">&times;</button>
             </div>
             <div class="modal-body">
                 <div class="form-group">
-                    <label>Tolerancia de la reserva</label>
+                    <label for="input-tolerancia">Tolerancia de la reserva</label>
                     <input type="number" id="input-tolerancia" placeholder="Ej: 30">
                     <small>Si el cliente no llega en este tiempo, la reserva vence y la mesa se libera.</small>
                 </div>
                 <div class="form-group mt-15">
-                    <label>Separación entre reservas</label>
+                    <label for="input-ventana-bloqueo">Separación entre reservas</label>
                     <input type="number" id="input-ventana-bloqueo" placeholder="Ej: 120">
                     <small>Tiempo mínimo entre dos reservas de la misma mesa.</small>
                 </div>
                 <div class="form-group mt-15">
-                    <label>Bloqueo antes de la reserva</label>
+                    <label for="input-ventana-llegada">Bloqueo antes de la reserva</label>
                     <input type="number" id="input-ventana-llegada" placeholder="Ej: 60">
                     <small>Cuánto antes la mesa pasa a reservada. Si en ese tiempo se abre una orden en ella, el sistema pregunta si es el cliente de la reserva.</small>
                 </div>

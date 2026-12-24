@@ -57,7 +57,7 @@
     font-size: 1.2em;
 }
 .orden-hora {
-    color: var(--gris-12);
+    color: var(--color-texto-tenue);
     font-size: 0.9em;
 }
 
@@ -77,13 +77,13 @@
 .ordenes-vacio {
     grid-column: 1/-1;
     text-align: center;
-    color: var(--gris-12);
+    color: var(--color-texto-tenue);
     margin-top: 50px;
     font-size: 1.2em;
 }
 
 .ordenes-cargando {
-    color: var(--gris-12);
+    color: var(--color-texto-tenue);
     grid-column: 1 / -1;
     text-align: center;
 }

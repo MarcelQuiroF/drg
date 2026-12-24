@@ -60,6 +60,7 @@
 .dragon-table td {
     padding: 15px;
     background: var(--color-surface);
+    color: var(--color-text-primary);
     border-top: 1px solid var(--color-border);
     border-bottom: 1px solid var(--color-border);
 }

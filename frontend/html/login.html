@@ -7,6 +7,7 @@
     <link rel="stylesheet" href="../css/base/variables.css">
     <link rel="stylesheet" href="../css/base/fuentes.css">
     <link rel="stylesheet" href="../css/vistas/login.css">
+    <link rel="stylesheet" href="../css/componentes/accesibilidad.css">
 </head>
 <body class="pagina-login">
     <div class="contenedorLogin">
@@ -18,10 +19,10 @@
 
             <form id="loginForm">
                 <div class="input-group">
-                    <input type="text" id="ci" placeholder="Cédula de Identidad" required>
+                    <input aria-label="Cédula de identidad" type="text" id="ci" placeholder="Cédula de Identidad" required>
                 </div>
                 <div class="input-group">
-                    <input type="password" id="password" placeholder="Contraseña" required>
+                    <input aria-label="Contraseña" type="password" id="password" placeholder="Contraseña" required>
                 </div>
                 
                 <div class="options">

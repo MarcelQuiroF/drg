@@ -1,0 +1,35 @@
+/* Accesibilidad básica (RNF-09, #74). Se enlaza al final de cada pantalla. */
+
+/* Los botones que antes eran <i>, <span> o <div>: sin el aspecto de botón del navegador. Con :where() la
+   regla pesa cero, así que la clase de cada uno (.mesa-card, .close-btn…) sigue mandando. */
+:where(.boton-plano) {
+    appearance: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: inherit;
+    text-align: inherit;
+    cursor: pointer;
+}
+
+/* Foco visible con teclado. !important porque varias hojas quitan el contorno con selectores más específicos. */
+:focus-visible {
+    outline: 3px solid var(--color-foco) !important;
+    outline-offset: 2px;
+}
+
+/* Los resultados de la búsqueda de cliente ocupan todo el ancho, como cuando eran un <div> */
+button.search-option-item {
+    display: block;
+    width: 100%;
+}
+
+/* Modo oscuro: los campos usan el fondo del tema (algunas hojas lo dejaban blanco con la letra blanca) */
+body.dark-mode input:not([type='radio'], [type='checkbox'], [type='file']),
+body.dark-mode select,
+body.dark-mode textarea {
+    background-color: var(--color-surface);
+    color: var(--color-text-primary);
+}

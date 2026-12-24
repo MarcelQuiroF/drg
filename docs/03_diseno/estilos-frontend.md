@@ -30,6 +30,14 @@ Orden de enlace en cada HTML: `base/` → Font Awesome → `componentes/` → `v
 - En una tabla `.tabla-fichas`, cada `<td>` lleva `data-label` con el nombre de su columna.
 - Lo que se toca con el dedo mide al menos 44 × 44 px.
 
+## Accesibilidad básica (RNF-09, #74)
+
+- **Todo lo que se pulsa es un `<button>`** (o un enlace). Si antes era un ícono o una tarjeta, lleva la clase `boton-plano` (`componentes/accesibilidad.css`) para no verse como botón, y `aria-label` si no tiene texto.
+- **Todo campo tiene etiqueta:** un `<label>` que lo envuelve o con `for`, o `aria-label`.
+- **Ventanas:** `js/accesibilidad.js` reconoce las que usan `custom-modal-visible`. Mete el foco, no deja salir con Tab, cierra con Escape pulsando su `.close-btn` (o `[data-cerrar]`) y devuelve el foco. `data-foco` marca dónde empieza. Una ventana nueva puede ser un `<dialog>` con `showModal()`, que ya lo hace solo.
+- **Foco visible:** no se quita con `outline: none`; el contorno sale de `--color-foco`.
+- **Texto secundario:** `--color-texto-tenue`, que se lee en modo claro y oscuro (4.5:1).
+
 ## Cómo agregar estilos
 
 - ¿Lo usan varias pantallas? → `componentes/`. ¿Una sola? → su hoja en `vistas/`.

@@ -287,11 +287,11 @@ const renderCategoryResults = (texto) => {
     const opcionesHTML = filtered
         .map((c) => {
             const editarHTML = botonEditarHTML(c);
-            return `<div class="category-option" data-id="${Number(c.id)}" data-nombre="${escaparHTML(c.nombre)}" data-tipo="${escaparHTML(c.tipo)}">${escaparHTML(c.nombre)} ${editarHTML}</div>`;
+            return `<div class="category-option" role="button" tabindex="0" data-id="${Number(c.id)}" data-nombre="${escaparHTML(c.nombre)}" data-tipo="${escaparHTML(c.tipo)}">${escaparHTML(c.nombre)} ${editarHTML}</div>`;
         })
         .join('');
     const crearHTML = puedeCrear
-        ? `<div class="category-option" data-crear="${escaparHTML(nombreNuevo)}"><i class="fa-solid fa-plus"></i> Crear categoría "${escaparHTML(nombreNuevo)}"</div>`
+        ? `<div class="category-option" role="button" tabindex="0" data-crear="${escaparHTML(nombreNuevo)}"><i class="fa-solid fa-plus"></i> Crear categoría "${escaparHTML(nombreNuevo)}"</div>`
         : '';
     resultsDiv.innerHTML = opcionesHTML + crearHTML || '<div class="category-option">No hay resultados</div>';
 

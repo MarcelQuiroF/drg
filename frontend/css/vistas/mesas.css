@@ -221,7 +221,9 @@
 }
 
 .mesa-reloj-container:hover::after,
-.mesa-reloj-container:hover::before {
+.mesa-reloj-container:hover::before,
+.mesa-card:focus-visible .mesa-reloj-container::after,
+.mesa-card:focus-visible .mesa-reloj-container::before {
     opacity: 1;
     visibility: visible;
     transform: translateY(0);
@@ -255,7 +257,7 @@
 .mesas-vacio {
     padding: 20px;
     text-align: center;
-    color: var(--gris-texto);
+    color: var(--color-texto-tenue);
 }
 
 @media screen and (max-width: 900px) {

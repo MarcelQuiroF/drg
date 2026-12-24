@@ -31,7 +31,7 @@
 | PWA del personal | 2 | — | 1 | — | — |
 | **Total (71 requisitos funcionales)** | **61** | **0** | **5** | **4** | **1** |
 
-De los 14 requisitos no funcionales, 6 están cumplidos y 8 a medias. RF-04, RF-05, RF-16 (reemplazado por RF-64) y RF-19 se descartaron y no se cuentan. No existe RF-75.
+De los 14 requisitos no funcionales, 7 están cumplidos y 7 a medias. RF-04, RF-05, RF-16 (reemplazado por RF-64) y RF-19 se descartaron y no se cuentan. No existe RF-75.
 
 ## Lo que falta
 
@@ -41,7 +41,7 @@ De los 14 requisitos no funcionales, 6 están cumplidos y 8 a medias. RF-04, RF-
 | Permisos editables desde el panel (#87) | RF-58, RF-22 | Migración y seguridad |
 | Aviso de "Listo" con la app minimizada, y probar el sonido en celulares reales | RF-65 | No |
 
-Además quedan el despliegue del negocio (RNF-01, RNF-02, datos base de #197) los de prioridad futura (RF-32, RF-39, RF-48, RF-53), lo que depende del dueño (RF-74 y el formato extranjero de RN-23) y los requisitos no funcionales a medias (#68, #74 y probar la web en celular y tablet reales, RNF-03).
+Además quedan el despliegue del negocio (RNF-01, RNF-02, datos base de #197) los de prioridad futura (RF-32, RF-39, RF-48, RF-53), lo que depende del dueño (RF-74 y el formato extranjero de RN-23) y los requisitos no funcionales a medias (#68 y probar la web en celular y tablet reales, RNF-03).
 
 ## Detalle
 
@@ -192,8 +192,8 @@ Además quedan el despliegue del negocio (RNF-01, RNF-02, datos base de #197) lo
 | RNF-05 | ✅ | Hora de Bolivia en todo el sistema (#27) | — |
 | RNF-06 | ✅ | Contraseñas con hash; no se muestran ni se registran | — |
 | RNF-07 | 🟡 | `npm run respaldo:restaurar` compara tabla por tabla, y una prueba automática restaura en cada corrida. Probado el 24/12/2026 con la guía en Ubuntu 24.04. Falta repetirlo en el servidor real antes de la entrega | #75 |
-| RNF-08 | 🟡 | La API sirve a la caja y a la PWA y está documentada; las respuestas y errores no son del todo uniformes | #68 |
-| RNF-09 | 🟡 | Interfaz en español y pantallas oscuras pedidas; falta la accesibilidad básica | #74 |
+| RNF-08 | 🟡 | La API sirve a la caja y a la PWA y está documentada; los errores ya son uniformes (formato y códigos únicos) y falta unificar el formato de las respuestas de éxito | #68 |
+| RNF-09 | ✅ | Interfaz en español, pantallas oscuras pedidas y, en la web de caja y administración, campos con etiqueta, acciones usables con teclado, ventanas que se cierran con Escape y foco visible. No se revisó con un lector de pantalla ni se repasaron las PWA | — |
 | RNF-10 | ✅ | Guías de instalación y despliegue. Nadie más que el equipo las ha seguido | — |
 | RNF-11 | 🟡 | La caja abre sin internet, toma órdenes, imprime, cobra y descuenta, y sube todo sin duplicar; los conflictos se resuelven en el panel. La [prueba de corte](../05_pruebas/prueba-de-corte.md) pasó en un navegador; falta con la PC y la impresora del local | [Guía de papel](../04_implementacion/guia-papel-sin-internet.md) para lo que no cubre |
 | RNF-12 | ✅ | Registro de accesos por día, sin datos personales, que se borra a la semana (#192) | — |

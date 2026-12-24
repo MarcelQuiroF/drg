@@ -1,3 +1,4 @@
+import { iniciarAccesibilidad } from './accesibilidad.js';
 import { iniciarMenuMovil } from './menuMovil.js';
 import { authFetch, cerrarSesion } from './api.js';
 import { cerrarNotificacion } from './utils.js';
@@ -209,6 +210,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     darkModeBtn?.addEventListener('click', () => document.body.classList.toggle('dark-mode'));
     menuBtn?.addEventListener('click', () => sidebar.classList.toggle('minimize'));
     iniciarMenuMovil(sidebar);
+    iniciarAccesibilidad();
 
     menusItemsDropDown.forEach((menuItem) =>
         menuItem.addEventListener('click', () => {
