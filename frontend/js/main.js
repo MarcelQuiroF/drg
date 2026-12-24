@@ -20,6 +20,7 @@ import { initAdminDescuentos } from './modules/adminDescuentos.js';
 import { initAdminPuntos } from './modules/adminPuntos.js';
 import { initAdminConfiguracion } from './modules/adminConfiguracion.js';
 import { initAdminSinConexion } from './modules/adminSinConexion.js';
+import { initAdminCierres } from './modules/adminCierres.js';
 
 const token = localStorage.getItem('token_drg');
 const rol = localStorage.getItem('usuario_rol');
@@ -92,6 +93,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     if (path.includes('indexAdmin.html')) {
         cargarHTML('../html/admin-registros.html', initAdminDashboard);
+
+        // #347: historial de cierres de caja
+        document.getElementById('menu-admin-cierres')?.addEventListener('click', () => {
+            cargarHTML('../html/admin-cierres.html', initAdminCierres);
+        });
 
         document.getElementById('menu-admin-asistencias')?.addEventListener('click', () => {
             cargarHTML('../html/admin-asistencias.html', initAdminAsistencias);
