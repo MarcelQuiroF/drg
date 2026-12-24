@@ -98,6 +98,12 @@ Responde "¿quién entró, qué falló, desde cuándo y desde dónde?". Una lín
 
 **Lo que no cubre:** si "Salir" se pulsa sin conexión, la app borra la suscripción del celular, pero la sesión vale en el servidor hasta que vence, como en la sección 2.1.
 
+## 2.4 Registro de errores (RNF-06, #70)
+
+Para cada respuesta 5xx, Pino escribe en la salida estándar el método, el patrón de ruta, el estado y, si hay sesión, el id y el rol del empleado. Se conservan el tipo de error, la traza técnica y las causas. De PostgreSQL solo se extraen SQLSTATE, restricción, tabla y columna.
+
+Se registran mensajes de `TypeError`, `ReferenceError`, `RangeError`, errores con estado 5xx explícito, fallos del sistema y diagnósticos de respaldo escritos por la aplicación. Se enmascaran los JWT y las secuencias de cinco o más dígitos. Se excluyen los mensajes de base de datos y de `SyntaxError`, la salida de programas externos, las consultas SQL y sus valores, el cuerpo, los parámetros de la petición, las cabeceras y las cookies. En producción, mantén desactivado `SQL_LOG` y usa `NODE_ENV=production`. En desarrollo la respuesta al cliente incluye la traza original.
+
 ## 3. Consulta pública del saldo de Dragomonedas (#170)
 
 Es la única ruta sin sesión que lee datos de clientes (`/api/v1/publico/puntos`).

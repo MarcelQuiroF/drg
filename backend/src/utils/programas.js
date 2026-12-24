@@ -4,6 +4,7 @@
 const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
+const { errorDeRespaldo } = require('./detalleError');
 
 const LARGO_DEL_ERROR = 500;
 
@@ -27,7 +28,8 @@ function correr(programa, argumentos, { env = {}, limiteMs } = {}) {
             if (salida.length < LARGO_DEL_ERROR) salida += trozo;
         });
         proceso.on('error', (error) => {
-            reject(new Error(error.code === 'ENOENT' ? `No se encontró el programa ${nombre}.` : error.message));
+            if (error.code === 'ENOENT') return reject(errorDeRespaldo(`No se encontró el programa ${nombre}.`));
+            reject(errorDeRespaldo(error.message, `No se pudo ejecutar ${nombre}: ${error.code}`));
         });
         // Al detener un script, los programas que lanzó pueden seguir con stderr abierto y 'close' no llegaría
         proceso.on('exit', (_codigo, senal) => senal && proceso.stderr.destroy());
@@ -36,7 +38,8 @@ function correr(programa, argumentos, { env = {}, limiteMs } = {}) {
             const motivo = senal
                 ? 'se detuvo antes de terminar o tardó demasiado'
                 : salida.trim().slice(0, LARGO_DEL_ERROR);
-            reject(new Error(`${nombre} falló: ${motivo || `código ${codigo}`}`));
+            const diagnostico = `${nombre} falló: ${senal ? motivo : `código ${codigo}`}`;
+            reject(errorDeRespaldo(motivo ? `${nombre} falló: ${motivo}` : diagnostico, diagnostico));
         });
     });
 }

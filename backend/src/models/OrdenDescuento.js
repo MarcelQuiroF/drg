@@ -21,15 +21,7 @@ module.exports = (sequelize, DataTypes) => {
             tableName: 'orden_descuento',
             paranoid: true,
             deletedAt: 'deletedAt',
-            timestamps: true,
-            hooks: {
-                beforeCreate: (registro) => {
-                    console.log(`Creando relación orden ${registro.orden_id} - descuento ${registro.descuento_id}`);
-                },
-                beforeDestroy: (registro) => {
-                    console.log(`Soft delete relación orden ${registro.orden_id} - descuento ${registro.descuento_id}`);
-                }
-            }
+            timestamps: true
         }
     );
 

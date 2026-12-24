@@ -1,3 +1,5 @@
+const logger = require('../config/logger');
+const { detalleError } = require('../utils/detalleError');
 const httpCodes = require('../utils/httpCodes');
 
 // Índices únicos que son reglas de negocio: violarlos es un conflicto (409) con un mensaje claro,
@@ -25,10 +27,24 @@ function notFoundHandler(req, res, next) {
     next(error);
 }
 
+// Al salir del router, Express ya restauró baseUrl. Solo los prefijos de montaje
+// son estáticos. Sustituimos todos los segmentos de la ruta por su patrón.
+function rutaDelRegistro(req) {
+    const patron = req.route?.path;
+    if (typeof patron !== 'string') return;
+    const segmentos = req.originalUrl.split('?')[0].split('/').filter(Boolean);
+    const cantidad = patron.split('/').filter(Boolean).length;
+    const base = segmentos.slice(0, segmentos.length - cantidad).join('/');
+    return '/' + [base, patron.slice(1)].filter(Boolean).join('/');
+}
+
 function errorHandler(err, req, res, next) {
     let statusCode = err.status || httpCodes.INTERNAL_SERVER_ERROR.code;
 
-    let errorMessage = err.message || httpCodes.INTERNAL_SERVER_ERROR.message;
+    let errorMessage =
+        statusCode === httpCodes.INTERNAL_SERVER_ERROR.code
+            ? httpCodes.INTERNAL_SERVER_ERROR.message
+            : err.message || httpCodes.INTERNAL_SERVER_ERROR.message;
 
     const reglaUnica = err.name === 'SequelizeUniqueConstraintError' && REGLAS_UNICAS[err.parent?.constraint];
 
@@ -41,6 +57,20 @@ function errorHandler(err, req, res, next) {
     } else if (err.name === 'SequelizeDatabaseError') {
         statusCode = httpCodes.INTERNAL_SERVER_ERROR.code;
         errorMessage = 'Error en la base de datos.';
+    }
+
+    if (statusCode >= 500 && statusCode < 600) {
+        logger.error(
+            {
+                metodo: req.method,
+                ruta: rutaDelRegistro(req),
+                status: statusCode,
+                empleadoId: req.empleado?.id,
+                rol: req.empleado?.rol,
+                error: detalleError(err)
+            },
+            'Error del servidor'
+        );
     }
 
     // Cabeceras que el error pide (Retry-After del 429 de los intentos de login, #174)

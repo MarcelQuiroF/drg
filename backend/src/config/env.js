@@ -9,6 +9,8 @@ const { leerClaves: leerClavesDeAvisos } = require('./avisos');
 // (npm start, sequelize-cli o un script suelto). Las variables que ya
 // existen en el entorno tienen prioridad sobre las del archivo.
 require('dotenv').config({ path: path.resolve(__dirname, '..', '..', '.env'), quiet: true });
+// El logger lee LOG_LEVEL después de cargar .env.
+const logger = require('./logger');
 
 // Zona horaria del negocio (#27). Se fija aquí, en el primer archivo que cargan el servidor,
 // sequelize-cli y las pruebas, para que no dependa de cómo esté configurada la PC o el CI (que
@@ -59,7 +61,7 @@ function validarEntorno() {
     leerClavesDeAvisos();
 
     if (process.env.DATABASE_URL2) {
-        console.warn('Aviso: DATABASE_URL2 ya no se usa. La aplicación se conecta con DATABASE_URL.');
+        logger.warn('Aviso: DATABASE_URL2 ya no se usa. La aplicación se conecta con DATABASE_URL.');
     }
 }
 

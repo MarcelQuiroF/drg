@@ -32,7 +32,7 @@ Los errores de la API tienen la forma `{ success: false, status, message, ...dat
 
 Pendiente (#391): la importación por Excel responde **400** también ante un fallo inesperado.
 
-Los códigos habituales son **400** para datos inválidos, **401** para credenciales o sesión inválidas o ausentes, **403** para acceso denegado, **404** para un recurso inexistente, **409** para un conflicto con el estado actual, **413** para un cuerpo demasiado grande, **415** para un tipo de contenido no admitido, **429** para demasiadas solicitudes y **500** para un fallo inesperado.
+Los códigos habituales son **400** para datos inválidos, **401** para credenciales o sesión inválidas o ausentes, **403** para acceso denegado, **404** para un recurso inexistente, **409** para un conflicto con el estado actual, **413** para un cuerpo demasiado grande, **415** para un tipo de contenido no admitido, **429** para demasiadas solicitudes y **500** para un fallo inesperado. En un 500, `message` es «Error interno del servidor.» o «Error en la base de datos.» para `SequelizeDatabaseError`.
 
 ## Errores de sesión y permisos (todas las rutas protegidas)
 
@@ -1838,7 +1838,7 @@ Cuánto descuentan los atrasos, una falta y un permiso (RN-01, RF-44). Reemplaza
   }
 ]
 ```
-* Claves: `minutos_tolerancia` (30, RN-02), `ventana_llegada` (60, RN-12: cuánto antes se aparta la mesa) y `ventana_bloqueo` (120, RN-12: separación entre reservas) de reservas; `modo_cobro_juegos` (`TAMANO` o `ENTRADA`) y `precio_entrada` (`10.00`, ⚠ valor de prueba, P-35) del cobro; `avisar_comida_sin_entregar` (`SI` o `NO`; `SI`, ⚠ valor de prueba, P-60) del cierre del día; y las tres `puntos_*` de las Dragomonedas (sección 20). Si a la base le falta una clave que el código necesita, la ruta que la usa responde `500` con un mensaje que pide correr las migraciones: ya no hay valores de respaldo en el código (antes la tolerancia caía en 20 min, contra los 30 de RN-02).
+* Claves: `minutos_tolerancia` (30, RN-02), `ventana_llegada` (60, RN-12: cuánto antes se aparta la mesa) y `ventana_bloqueo` (120, RN-12: separación entre reservas) de reservas; `modo_cobro_juegos` (`TAMANO` o `ENTRADA`) y `precio_entrada` (`10.00`, ⚠ valor de prueba, P-35) del cobro; `avisar_comida_sin_entregar` (`SI` o `NO`; `SI`, ⚠ valor de prueba, P-60) del cierre del día; y las tres `puntos_*` de las Dragomonedas (sección 20). Si a la base le falta una clave que el código necesita, la ruta que la usa responde `500` y el registro del servidor pide correr las migraciones (#70): ya no hay valores de respaldo en el código (antes la tolerancia caía en 20 min, contra los 30 de RN-02).
 
 ### Actualización Masiva de Configuraciones
 * **Ruta:** `PUT /api/v1/configuracion`
@@ -1931,7 +1931,7 @@ Cuánto descuentan los atrasos, una falta y un permiso (RN-01, RF-44). Reemplaza
 * `copia_externa.estado`: `SUBIDA`, `FALLO` (con `error`), `SIN_CONFIGURAR` o `PENDIENTE` (se está subiendo, o se cortó). Que falle la copia no invalida el respaldo: el `POST` responde `201` igual.
 * `atrasado`: el último tiene más de 26 horas (un día y un margen), o no hay ninguno.
 * `ultimo_error`: `{ "fecha", "origen", "mensaje" }` del último intento fallido. Vuelve a `null` con el siguiente que sale bien.
-* **Errores:** `403` sin el permiso; `409` `RESPALDOS_SIN_CONFIGURAR` o `RESPALDO_EN_CURSO` (solo el `POST`); `500` si no se pudo hacer, con el motivo.
+* **Errores:** `403` sin el permiso; `409` `RESPALDOS_SIN_CONFIGURAR` o `RESPALDO_EN_CURSO` (solo el `POST`); `500` si no se pudo hacer (el motivo queda en `ultimo_error` del `GET` y en el registro del servidor, #70).
 
 
 ## 10. Módulo de Categorías (`/api/v1/categorias`)

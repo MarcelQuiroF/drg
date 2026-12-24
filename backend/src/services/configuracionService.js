@@ -89,7 +89,9 @@ function normalizar(clave, valor) {
 // Una clave que el código pide y no está en la base es un error del despliegue (falta correr las
 // migraciones), no de quien usa la pantalla: responde 500 con un mensaje que dice qué hacer.
 function faltaLaClave(clave) {
-    return new Error(
+    // Con `status` explícito el registro de errores conserva el mensaje (#70)
+    return errorConEstado(
+        500,
         `Falta la clave de configuración "${clave}" en la base. Corra las migraciones (npm run db:preparar).`
     );
 }

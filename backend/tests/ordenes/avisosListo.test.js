@@ -12,6 +12,7 @@ const { CELULARES_POR_EMPLEADO } = require('../../src/services/avisosService');
 const { validarEntorno } = require('../../src/config/env');
 const notificacionPush = require('../../src/utils/notificacionPush');
 const reloj = require('../../src/utils/reloj');
+const logger = require('../../src/config/logger');
 
 const CONTRASENIA = 'una-contrasenia';
 const { publicKey, privateKey } = webPush.generateVAPIDKeys();
@@ -331,6 +332,7 @@ describe('Si el servicio de notificaciones falla', () => {
 
     test('un error en un celular no afecta a los demás ni a la suscripción', async () => {
         const [uno, otro] = [await conAvisos(), await conAvisos()];
+        const error = jest.spyOn(logger, 'error').mockImplementation(() => {});
         enviar.mockImplementation(async ({ endpoint }) => {
             if (endpoint === uno.datos.endpoint) throw Object.assign(new Error('caído'), { statusCode: 503 });
         });
@@ -338,7 +340,7 @@ describe('Si el servicio de notificaciones falla', () => {
         expect(avisados()).toEqual([uno.datos.endpoint, otro.datos.endpoint].sort());
         expect(await SuscripcionAviso.count()).toBe(2);
         // El registro no lleva la dirección del celular
-        const registrado = JSON.stringify(console.error.mock.calls);
+        const registrado = JSON.stringify(error.mock.calls);
         expect(registrado).toContain('fcm.googleapis.com (503)');
         expect(registrado).not.toContain(uno.datos.endpoint);
     });

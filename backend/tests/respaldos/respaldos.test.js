@@ -10,6 +10,7 @@ const { Client } = require('pg');
 const { comoRol, USUARIOS } = require('../soporte/api');
 const { sequelize, Cliente } = require('../../src/models');
 const { validarEntorno } = require('../../src/config/env');
+const logger = require('../../src/config/logger');
 const programas = require('../../src/utils/programas');
 const reloj = require('../../src/utils/reloj');
 const respaldoService = require('../../src/services/respaldoService');
@@ -182,8 +183,14 @@ describe('Crear un respaldo (RF-54)', () => {
     test('si falla: 500, queda anotado, los anteriores siguen y el siguiente bueno borra el error', async () => {
         await admin.post('/respaldos').expect(201);
         process.env.PG_BIN_DIR = path.join(carpeta, 'no-existe');
+        const registro = jest.spyOn(logger, 'error');
         const res = await admin.post('/respaldos').expect(500);
-        expect(res.body.message).toMatch(/No se encontró el programa pg_dump/);
+        const llamadas = registro.mock.calls;
+        registro.mockRestore();
+        expect(llamadas.some(([datos]) => datos.error.cause?.mensaje === 'No se encontró el programa pg_dump.')).toBe(
+            true
+        );
+        expect(res.body.message).toBe('Error interno del servidor.');
         const { body } = await admin.get('/respaldos').expect(200);
         expect(body).toMatchObject({ guardados: 1, ultimo_error: { origen: 'MANUAL' } });
         expect(archivos().filter((a) => a.endsWith('.parcial'))).toEqual([]);

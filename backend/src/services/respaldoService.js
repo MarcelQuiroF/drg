@@ -4,6 +4,8 @@
 //
 // Lo que se sabe de cada respaldo va en un .json al lado del archivo y no en una tabla: si se pierde la base,
 // esa información tiene que seguir ahí, y una tabla volvería al pasado al restaurar.
+const logger = require('../config/logger');
+const { detalleError, errorDeRespaldo } = require('../utils/detalleError');
 const fs = require('fs');
 const path = require('path');
 const { Client } = require('pg');
@@ -125,7 +127,7 @@ async function copiarFuera(archivo, { subir, llave }) {
         await programas.correr(subir, [cifrado], { limiteMs: 5 * UN_MINUTO_MS });
         return { estado: 'SUBIDA' };
     } catch (error) {
-        console.error('No se pudo guardar la copia fuera del servidor:', error.message);
+        logger.error({ error: detalleError(error) }, 'No se pudo guardar la copia fuera del servidor');
         return { estado: 'FALLO', error: error.message };
     } finally {
         fs.rmSync(cifrado, { force: true });
@@ -209,7 +211,12 @@ async function crear(origen) {
     } catch (error) {
         if (error.status === 409) throw error;
         anotarError(configuracion.carpeta, origen, error);
-        throw new Error(`No se pudo hacer el respaldo. ${error.message}`, { cause: error });
+        // El detalle del programa va en la causa, sin su salida; aquí solo el aviso
+        const fallo = errorDeRespaldo(
+            `No se pudo hacer el respaldo. ${error.message}`,
+            'No se pudo hacer el respaldo.'
+        );
+        throw Object.assign(fallo, { cause: error });
     } finally {
         if (conCandado) await cliente.query('SELECT pg_advisory_unlock($1)', [CANDADO]).catch(() => {});
         await cliente.end().catch(() => {});
@@ -218,7 +225,7 @@ async function crear(origen) {
 }
 
 function anotarError(carpeta, origen, error) {
-    console.error('No se pudo hacer el respaldo:', error.message);
+    logger.error({ error: detalleError(error) }, 'No se pudo hacer el respaldo');
     try {
         escribirJson(path.join(carpeta, ARCHIVO_DE_ERROR), {
             fecha: reloj.ahora().toISOString(),
@@ -227,7 +234,7 @@ function anotarError(carpeta, origen, error) {
         });
     } catch (otro) {
         // La carpeta no se puede escribir. El panel avisa igual cuando el último pase de un día
-        console.error('Tampoco se pudo anotar el error del respaldo:', otro.message);
+        logger.error({ error: detalleError(otro) }, 'Tampoco se pudo anotar el error del respaldo');
     }
 }
 
@@ -238,7 +245,7 @@ function anotarError(carpeta, origen, error) {
 function respaldarAlCerrar() {
     if (!process.env.RESPALDOS_DIR?.trim()) return;
     crear('CIERRE').catch((error) => {
-        if (error.status === 409) console.warn(`Sin respaldo al cerrar el día: ${error.message}`);
+        if (error.status === 409) logger.warn(`Sin respaldo al cerrar el día: ${error.message}`);
     });
 }
 

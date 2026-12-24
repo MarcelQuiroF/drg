@@ -1,4 +1,5 @@
 'use strict';
+const logger = require('../../src/config/logger');
 
 // Registro de accesos (RNF-12, #192): qué eventos deja, qué datos no pueden aparecer y cuándo se borra.
 // Se lee el archivo de verdad (en la carpeta temporal de soporte/entorno.js), no un simulacro.
@@ -175,6 +176,9 @@ describe('Datos que nunca aparecen', () => {
         for (const metodo of ['log', 'error', 'warn', 'info']) {
             jest.spyOn(console, metodo).mockImplementation((...partes) => consola.push(partes.map(String).join(' ')));
         }
+        for (const metodo of ['trace', 'debug', 'error', 'warn', 'info', 'fatal']) {
+            jest.spyOn(logger, metodo).mockImplementation((...partes) => consola.push(JSON.stringify(partes)));
+        }
         const { ci, contrasenia } = USUARIOS.CAJERO;
         const { body } = await login(USUARIOS.CAJERO);
         await login({ ci, contrasenia: MALA });
@@ -245,21 +249,21 @@ describe('Una semana y se borra (RNF-12)', () => {
     });
 
     test('sin carpeta todavía, limpiar no falla', () => {
-        const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+        const error = jest.spyOn(logger, 'error').mockImplementation(() => {});
         borrarAccesosViejos();
         expect(error).not.toHaveBeenCalled();
     });
 });
 
 test('si no se puede escribir el registro, el empleado entra igual', async () => {
-    const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const error = jest.spyOn(logger, 'error').mockImplementation(() => {});
     jest.spyOn(fs, 'appendFileSync').mockImplementation(() => {
-        throw new Error('ENOSPC: no space left on device');
+        throw Object.assign(new Error('ENOSPC: no space left on device'), { code: 'ENOSPC' });
     });
     expect((await login(USUARIOS.CAJERO)).status).toBe(200);
     expect(error).toHaveBeenCalledWith(
-        expect.stringContaining('registro de accesos'),
-        expect.stringContaining('ENOSPC')
+        expect.objectContaining({ error: expect.objectContaining({ codigo: 'ENOSPC' }) }),
+        expect.stringContaining('registro de accesos')
     );
 });
 

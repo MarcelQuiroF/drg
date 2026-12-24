@@ -20,7 +20,10 @@ async function vigentes({ transaction } = {}) {
     const filas = await DescuentoAtraso.findAll({ transaction });
     for (const motivo of SIN_LLEGADA) {
         if (!filas.some((f) => f.motivo === motivo)) {
-            throw new Error(`Falta el descuento de ${motivo} en la base. Corra las migraciones (npm run db:preparar).`);
+            throw errorConEstado(
+                500,
+                `Falta el descuento de ${motivo} en la base. Corra las migraciones (npm run db:preparar).`
+            );
         }
     }
     return filas;

@@ -8,6 +8,8 @@ const { empleadoTienePermiso, permiteElAlcance } = require('../config/permisos')
 const notificacionPush = require('../utils/notificacionPush');
 const { errorConEstado } = require('../utils/orderUtils');
 const reloj = require('../utils/reloj');
+const logger = require('../config/logger');
+const { detalleError } = require('../utils/detalleError');
 
 const ALCANCE = 'pedidos';
 // Valores técnicos. Un aviso de hace más de 10 minutos ya no sirve: mejor que no llegue.
@@ -113,7 +115,7 @@ async function enviarA(suscripcion, contenido, opciones) {
         }
         // Sin la dirección del celular: con ella se le puede escribir
         const servicio = new URL(suscripcion.endpoint).hostname;
-        console.error(`Aviso de "Listo": falló ${servicio} (${error.statusCode ?? error.message}).`);
+        logger.error(`Aviso de "Listo": falló ${servicio} (${error.statusCode ?? error.code ?? error.name}).`);
     }
 }
 
@@ -141,7 +143,7 @@ async function avisarListo(comanda) {
     try {
         await enviarListo(comanda);
     } catch (error) {
-        console.error('Aviso de "Listo": no se pudo enviar.', error.message);
+        logger.error({ error: detalleError(error) }, 'Aviso de "Listo": no se pudo enviar.');
     }
 }
 
