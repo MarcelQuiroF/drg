@@ -63,7 +63,21 @@ La pantalla de Mesas (#403) tiene una columna por estado. El color va en el tít
 
 ⚠ Las 2 horas son un valor de prueba, pendiente de definir con el dueño (`MINUTOS_MESA_LARGA`, en `frontend/js/mesasDelSalon.js`).
 
-La app del personal todavía usa los fondos anteriores hasta su issue del rediseño: beige `--beige-mesa-en-uso` y celeste `--azul-mesa-reservada`, con texto casi negro (`--color-texto-estado`) porque el blanco no llega a 3:1.
+### App del personal: pantallas del mesero (#405)
+
+La app de pedidos sigue el modo claro u oscuro del celular (`frontend/pedidos/tema.js`) y cambia sola si el celular cambia. Las mesas, las etiquetas de estado y los avisos usan un fondo suave con el texto del mismo estado encima. `estilos.test.js` también mide ese contraste.
+
+| Estado | Fondo | Texto | Dónde |
+|--------|-------|-------|-------|
+| Aviso | `--color-aviso-tinte` | `--color-aviso-texto` | Mesa ocupada, línea pendiente, envío en duda |
+| Información | `--color-info-tinte` | `--color-info-texto` | Mesa reservada, línea en preparación, versión nueva |
+| Éxito | `--color-exito-tinte` | `--color-exito-texto` | Mesa libre, línea lista, *Deshacer* |
+| Error | `--color-error-tinte` | `--color-error-texto` | *Quitar de la orden*, *Liberar mesa*, *Cerrar sesión* |
+| Opción elegida | `--color-elegido-tinte` | `--color-elegido-texto` | Categorías del menú y notas rápidas |
+
+Se usa con una mano: las tres pestañas y los botones principales quedan abajo y siempre a la vista, y todo lo que se toca mide 44 px o más. El tiempo de *Por entregar* cuenta desde el pedido, porque el sistema no guarda cuándo quedó listo cada plato, y no cambia de color: ⚠ desde cuántos minutos una entrega está atrasada queda pendiente de definir con el dueño. La pantalla de cocina y cafetería tiene su propia issue (#406).
+
+![Por entregar, mesas y pedido, en oscuro y claro](img/guia-visual/app-mesero.png)
 
 ## Tipografía
 

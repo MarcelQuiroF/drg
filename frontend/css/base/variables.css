@@ -77,7 +77,6 @@
     --naranja: #e67e22;
     --ambar-oscuro: #b26a00;
     --ambar: #d97706;
-    --beige-mesa-en-uso: #b29374;
     --amarillo-suave: #ffd27a;
 
     /* Sombras y velos (negro, blanco y colores con transparencia) */
@@ -135,6 +134,16 @@
     --color-exito-texto: #08703a;
     --color-error-texto: #b91c1c;
 
+    /* Fondos suaves de estado (#405): etiquetas, avisos y tarjetas de mesa de la app del personal. Encima va el texto
+       del mismo estado o el texto normal */
+    --color-aviso-tinte: #fbe6c4;
+    --color-info-tinte: #dbeefa;
+    --color-exito-tinte: #d9f0e0;
+    --color-error-tinte: #f8dcdc;
+    /* Opción marcada en una fila de opciones chicas (categorías, notas) */
+    --color-elegido-tinte: #fbe6c4;
+    --color-elegido-texto: #8f4a00;
+
     /* Accesibilidad (RNF-09, #74): texto secundario legible (4.5:1 o más) y contorno del foco */
     --color-texto-tenue: #685d57;
     --color-foco: #1565c0;
@@ -182,6 +191,13 @@ body.dark-mode {
     --color-info-texto: #1f9ee8;
     --color-exito-texto: #00de60;
     --color-error-texto: #ff6b6b;
+
+    --color-aviso-tinte: #402609;
+    --color-info-tinte: #072637;
+    --color-exito-tinte: #002610;
+    --color-error-tinte: #331411;
+    --color-elegido-tinte: #4b2622;
+    --color-elegido-texto: #e3b563;
 
     --color-texto-tenue: #9a9a9a;
     --color-foco: #38b6ff;

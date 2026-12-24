@@ -47,6 +47,62 @@ export function ponerComentario(carrito, indice, texto) {
     };
 }
 
+// ⚠ Lista de prueba, pendiente de definir con el dueño (#405).
+export const NOTAS_RAPIDAS = Object.freeze(['Sin cebolla', 'Sin hielo', 'Para llevar']);
+
+const SEPARADOR = ', ';
+const partesDe = (texto) =>
+    String(texto)
+        .split(',')
+        .map((parte) => parte.trim())
+        .filter(Boolean);
+const unirNotas = (rapidas, libre) => [...rapidas, libre].filter(Boolean).join(SEPARADOR);
+
+// El servidor guarda un solo comentario por línea: las notas rápidas van primero, separadas por comas. Aquí se
+// vuelven a separar para saber qué botones están marcados.
+export function separarNotas(comentario) {
+    const partes = partesDe(comentario);
+    return {
+        rapidas: NOTAS_RAPIDAS.filter((nota) => partes.includes(nota)),
+        libre: partes.filter((parte) => !NOTAS_RAPIDAS.includes(parte)).join(SEPARADOR)
+    };
+}
+
+export function alternarNota(carrito, indice, nota) {
+    const linea = carrito.lineas[indice];
+    if (!linea || !NOTAS_RAPIDAS.includes(nota)) return carrito;
+    const { rapidas, libre } = separarNotas(linea.comentario);
+    const elegidas = NOTAS_RAPIDAS.filter((n) => (n === nota ? !rapidas.includes(n) : rapidas.includes(n)));
+    const comentario = unirNotas(elegidas, libre);
+    // Cortar la nota escrita para que entre la rápida la dejaría a medias
+    return comentario.length > MAX_COMENTARIO ? carrito : ponerComentario(carrito, indice, comentario);
+}
+
+export function ponerNotaLibre(carrito, indice, texto) {
+    const linea = carrito.lineas[indice];
+    if (!linea) return carrito;
+    const escritas = partesDe(texto);
+    const rapidas = separarNotas(linea.comentario).rapidas.filter((nota) => !escritas.includes(nota));
+    return ponerComentario(carrito, indice, unirNotas(rapidas, String(texto)));
+}
+
+// Letras que quedan para la nota escrita, descontando las rápidas
+export const largoNotaLibre = (comentario) => {
+    const { rapidas } = separarNotas(comentario);
+    return MAX_COMENTARIO - rapidas.reduce((suma, nota) => suma + nota.length + SEPARADOR.length, 0);
+};
+
+export const cantidadDe = (carrito, productoId) =>
+    carrito.lineas.reduce((suma, linea) => suma + (linea.producto_id === productoId ? linea.cantidad : 0), 0);
+
+// "−" del catálogo: baja primero la línea sin comentario, que es la que sumó "+"; si no hay, la última del producto.
+export function quitarProducto(carrito, productoId) {
+    const esSuya = (linea) => linea.producto_id === productoId;
+    const sinNota = carrito.lineas.findIndex((linea) => esSuya(linea) && !linea.comentario);
+    const indice = sinNota >= 0 ? sinNota : carrito.lineas.findLastIndex(esSuya);
+    return cambiarCantidad(carrito, indice, -1);
+}
+
 export const unidades = (carrito) => carrito.lineas.reduce((suma, { cantidad }) => suma + cantidad, 0);
 
 // Une las líneas iguales (mismo producto y mismo comentario), como lo hace el servidor, para avisar

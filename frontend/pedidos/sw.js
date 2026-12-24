@@ -5,6 +5,7 @@ const alcance = new URL(self.registration.scope);
 const cascara = [
     'index.html',
     'estilos.css',
+    'tema.js',
     'pedidos.js',
     'sonidoListos.js',
     'avisos.js',
@@ -21,8 +22,10 @@ const cascara = [
     '/css/componentes/botones.css',
     '/css/componentes/formularios.css',
     '/css/componentes/modales.css',
+    '/css/componentes/accesibilidad.css',
     '/js/utils.js',
     '/js/reservaMesa.js',
+    '/puntos/img/logo.webp',
     '/puntos/img/icono-192.png',
     '/puntos/img/icono-512.png',
     '/puntos/img/icono-maskable-512.png',

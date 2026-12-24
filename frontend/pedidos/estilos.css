@@ -15,6 +15,11 @@ body[data-vista="pedidos"] {
     font-size: 1rem;
 }
 
+/* Sin el zoom de doble toque: sumar rápido con "+" no puede agrandar la pantalla */
+[data-vista="pedidos"] button {
+    touch-action: manipulation;
+}
+
 [data-vista="pedidos"] button:disabled {
     opacity: 0.65;
     cursor: default;
@@ -50,20 +55,39 @@ body[data-vista="pedidos"] {
     margin-top: 1rem;
 }
 
-.pedidosPrincipal [role="status"] {
-    background: var(--color-surface);
+.pedidosMensajes {
+    display: grid;
+    gap: 0.5rem;
+}
+
+.pedidosMensajes p {
+    background: var(--color-panel);
     border-left: 4px solid var(--color-primario);
+    border-radius: var(--radio-campo);
     padding: 0.85rem 1rem;
-    max-width: 70ch;
 }
 
 .pedidosPanel.formulario-reserva {
     max-width: 26rem;
     margin-inline: auto;
-    padding: 1.25rem;
+    padding: 1.25rem 0.5rem;
+}
+
+.pedidosPanel h2 {
+    font-size: 1.5rem;
+}
+
+body[data-vista="pedidos"] .pedidosPanel input,
+body[data-vista="pedidos"] .pedidosDialogo input,
+body[data-vista="pedidos"] .pedidosDialogo select {
+    min-height: 48px;
     background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: 0.75rem;
+}
+
+.pedidosLogo {
+    width: 10rem;
+    height: auto;
+    margin-inline: auto;
 }
 
 .pedidosTarjetas {
@@ -135,181 +159,777 @@ body[data-vista="pedidos"] {
 }
 
 .pedidosAviso {
-    border-left-color: var(--color-exito) !important;
-    background: var(--color-exito-fondo) !important;
-    color: var(--color-exito-oscuro);
-    font-weight: 700;
+    border-left-color: var(--color-exito-texto) !important;
+    background: var(--color-exito-tinte) !important;
+    color: var(--color-exito-texto);
+    font-weight: 600;
 }
 
 .pedidosDialogo {
-    width: min(95vw, 26rem);
+    width: min(calc(100vw - 2rem), 26rem);
+    margin: auto;
     padding: 0;
-    border: 1px solid var(--color-border);
-    border-radius: 0.75rem;
-    background: var(--color-surface);
+    border: none;
+    border-radius: var(--radio-ventana);
+    background: var(--color-panel);
     color: var(--color-text-primary);
 }
 
-.pedidosDialogo::backdrop {
+.pedidosDialogo .pedidosAcciones button {
+    flex: 1;
+    margin: 0;
+}
+
+.pedidosDialogo::backdrop,
+.meseroHoja::backdrop {
     background: var(--negro-a60);
 }
 
 .pedidosDialogo .formulario-reserva {
-    padding: 1.25rem;
+    margin: 0;
+    padding: 1.5rem;
+}
+
+/*
+ * Pantallas del mesero (#405, Figma: "v2 · Mesero"). Se usan con una mano: lo que más se toca va abajo, en la barra de
+ * pestañas o en el pie, y los dos quedan siempre a la vista.
+ */
+.pedidosPrincipal.conMesero {
+    --alto-pestanas: 4.5rem;
+
+    max-width: 44rem;
+    min-height: 100dvh;
+    margin-inline: auto;
+    padding: 1.25rem 1rem 1rem;
+    display: flex;
+    flex-direction: column;
+}
+
+.conMesero .pedidosMensajes {
+    position: sticky;
+    top: 0.5rem;
+    z-index: 2;
+}
+
+#mesero:not([hidden]) {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin-top: 0;
+}
+
+.conMesero .pedidosMensajes:has(p:not(:empty)) ~ #mesero {
+    margin-top: 0.75rem;
+}
+
+.conMesero:has(~ .meseroPestanas:not([hidden])) {
+    padding-bottom: calc(var(--alto-pestanas) + 1rem);
 }
 
 .meseroCabecera {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.75rem;
-    margin-bottom: 0.75rem;
-}
-
-.meseroCabecera .btn-secondary {
-    margin-right: 0;
-}
-
-.meseroPiso + .meseroPiso {
-    margin-top: 1.25rem;
-}
-
-.meseroMesas {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
-    gap: 0.75rem;
-    margin-top: 0.5rem;
-}
-
-.meseroMesa {
-    display: flex;
-    flex-direction: column;
+    justify-content: space-between;
     align-items: flex-start;
-    gap: 0.25rem;
-    min-height: 6rem;
-    padding: 0.75rem;
-    border: 2px solid var(--color-exito);
-    border-radius: 0.75rem;
-    background: var(--color-surface);
-    color: var(--color-text-primary);
-    text-align: left;
+    gap: 0.75rem;
+}
+
+.meseroCabecera h2 {
+    font-size: 1.625rem;
+    line-height: 1.2;
+}
+
+.meseroCabecera p,
+.meseroDetalle {
+    color: var(--color-texto-tenue);
+    font-size: 0.8125rem;
+    font-weight: 400;
+}
+
+[data-vista="pedidos"] .meseroVolver {
+    flex-shrink: 0;
+    padding: 0 0.5rem;
+    border: none;
+    background: none;
+    color: var(--color-error-texto);
+    font-size: 0.875rem;
+    font-weight: 600;
     cursor: pointer;
 }
 
-.meseroMesa[data-estado="ocupada"] {
-    border-color: var(--beige-mesa-en-uso);
-    background: var(--beige-mesa-en-uso);
-    color: var(--color-texto-estado);
+.meseroVacio {
+    padding: 1.5rem 1rem;
+    border-radius: var(--radio-ventana);
+    background: var(--color-surface);
+    color: var(--color-texto-tenue);
+    text-align: center;
 }
 
-.meseroMesa[data-estado="reservada"] {
-    border-color: var(--azul-mesa-reservada);
-    background: var(--azul-mesa-reservada);
-    color: var(--color-texto-estado);
+.meseroNota {
+    padding: 0.85rem 1rem;
+    border-radius: var(--radio-tarjeta);
+    background: var(--color-info-tinte);
+    color: var(--color-info-texto);
+    font-size: 0.875rem;
+    font-weight: 600;
 }
 
-.meseroEtiqueta {
-    padding: 0.1rem 0.5rem;
-    border-radius: 1rem;
-    background: var(--amarillo-suave);
-    color: var(--color-texto-estado);
-    font-size: 0.85rem;
-    font-weight: 700;
+.meseroNota[data-tipo="aviso"] {
+    background: var(--color-aviso-tinte);
+    color: var(--color-aviso-texto);
 }
 
-.meseroEtiqueta:first-of-type {
-    background: var(--color-exito);
+.meseroPeligro {
+    min-height: 52px;
+    padding: 0 1rem;
+    border: none;
+    border-radius: var(--radio-boton);
+    background: var(--color-error-tinte);
+    color: var(--color-error-texto);
+    font-weight: 600;
+    cursor: pointer;
+    transition: var(--transicion-boton);
+}
+
+#mesero .btn-secondary,
+.meseroHoja .btn-secondary {
+    margin: 0;
+    background: var(--color-panel);
+}
+
+#mesero .btn-primary,
+.meseroHoja .btn-primary {
+    min-height: 50px;
+}
+
+.meseroHoja .btn-secondary {
+    background: var(--color-surface);
+    min-height: 50px;
+}
+
+/* Barra de abajo */
+.meseroPestanas:not([hidden]) {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 3;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    height: 4.5rem;
+    max-width: 44rem;
+    margin-inline: auto;
+    background: var(--color-panel);
+}
+
+[data-vista="pedidos"] .meseroPestanas button {
+    position: relative;
+    border: none;
+    background: none;
+    color: var(--color-texto-tenue);
+    font-size: 0.8125rem;
+    cursor: pointer;
+}
+
+[data-vista="pedidos"] .meseroPestanas [aria-current] {
+    color: var(--color-text-primary);
+    font-weight: 600;
+}
+
+.meseroPestanas [aria-current]::before {
+    content: '';
+    position: absolute;
+    inset: 0.625rem 12% auto;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--color-primario);
+}
+
+.meseroPestanas i {
+    display: inline-block;
+    width: 0.5rem;
+    height: 0.5rem;
+    margin-left: 0.35rem;
+    border-radius: 50%;
+    background: var(--color-primario);
+}
+
+/* Lo que queda fijo sobre la barra de abajo: total y botones de la orden, y la barra del pedido */
+.meseroPie {
+    position: sticky;
+    bottom: 0;
+    display: grid;
+    gap: 0.65rem;
+    margin: auto -1rem -1rem;
+    padding: 0.75rem 1rem 1rem;
+    background: var(--color-bg);
+}
+
+.conMesero:has(~ .meseroPestanas:not([hidden])) .meseroPie {
+    bottom: var(--alto-pestanas);
+}
+
+#meseroBarra {
+    background: var(--color-panel);
+}
+
+#mesero #meseroBarra .btn-primary,
+#mesero #meseroEnvio .btn-primary {
+    min-height: 56px;
+}
+
+.meseroPieBotones {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.65rem;
+}
+
+#mesero .meseroPieBotones button {
+    padding-inline: 0.9rem;
+}
+
+#meseroEnvio {
+    display: grid;
+    gap: 0.65rem;
+}
+
+#meseroEnvioEstado {
+    padding: 0.75rem 1rem;
+    border-radius: var(--radio-campo);
+    background: var(--color-aviso-tinte);
+    color: var(--color-aviso-texto);
+    font-size: 0.875rem;
+}
+
+.meseroDeshacer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.35rem 0.35rem 0.35rem 1rem;
+    border-radius: var(--radio-boton);
+    background: var(--color-exito-tinte);
+    color: var(--color-exito-texto);
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+
+.meseroDeshacer button {
+    padding: 0 1rem;
+    border: none;
+    border-radius: var(--radio-campo);
+    background: var(--color-neutro);
+    color: var(--color-text-primary);
+    font-weight: 600;
+    cursor: pointer;
+}
+
+#mesero > .meseroDeshacer {
+    position: sticky;
+    bottom: calc(var(--alto-pestanas) + 0.5rem);
+    margin-top: auto;
+}
+
+/* Por entregar */
+.meseroEntrega {
+    display: grid;
+    gap: 0.65rem;
+    padding: 1rem 1rem 1rem 1.25rem;
+    border-left: 5px solid var(--color-exito-texto);
+    border-radius: var(--radio-ventana);
+    background: var(--color-surface);
+}
+
+.meseroEntrega header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.75rem;
+}
+
+.meseroEntrega h3 {
+    font-size: 1.25rem;
+}
+
+.meseroEntrega header p {
+    flex-shrink: 0;
+    color: var(--color-texto-tenue);
+    font-size: 0.8125rem;
+    font-weight: 600;
+}
+
+.meseroEntrega ul {
+    display: grid;
+    gap: 0.5rem;
+    list-style: none;
+    font-size: 0.9375rem;
+}
+
+.meseroEntrega small {
+    display: block;
+    color: var(--color-aviso-texto);
+    font-size: 0.8125rem;
+}
+
+/* Filas de opciones: pisos, zonas y pantallas (grandes); categorías y notas (chicas) */
+.meseroOpciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.meseroOpciones button,
+.meseroCategorias button {
+    flex: 1 0 auto;
+    padding: 0 1rem;
+    border: none;
+    border-radius: var(--radio-boton);
+    background: var(--color-panel);
+    color: var(--color-text-primary);
+    font-weight: 600;
+    cursor: pointer;
+    transition: var(--transicion-boton);
+}
+
+[data-vista="pedidos"] .meseroOpciones button {
+    font-size: 0.875rem;
+}
+
+.meseroOpciones [aria-pressed="true"] {
+    background: var(--color-primario);
     color: var(--blanco);
 }
 
-.meseroCuenta {
-    display: grid;
-    gap: 0.25rem;
-    max-width: 24rem;
-    margin-top: 1rem;
-}
-
-.meseroCuenta div {
+.meseroCategorias {
     display: flex;
-    justify-content: space-between;
-}
-
-.meseroCuenta div:last-child {
-    font-size: 1.15rem;
-    font-weight: 700;
-}
-
-.meseroProductos {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
     gap: 0.5rem;
-    margin-top: 0.75rem;
+    overflow-x: auto;
+    padding: 2px;
+    scrollbar-width: none;
 }
 
-.meseroProducto {
+[data-vista="pedidos"] .meseroCategorias button {
+    background: var(--color-surface);
+    color: var(--color-texto-tenue);
+    font-size: 0.8125rem;
+    white-space: nowrap;
+}
+
+[data-vista="pedidos"] .meseroCategorias [aria-pressed="true"] {
+    background: var(--color-elegido-tinte);
+    color: var(--color-elegido-texto);
+}
+
+/* Mesas */
+.meseroMesas {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(6.25rem, 1fr));
+    gap: 0.6rem;
+}
+
+.meseroMesa {
+    --color-estado: var(--color-exito-texto);
+
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
-    gap: 0.25rem;
-    padding: 0.65rem;
-    border: 1px solid var(--color-border);
-    border-radius: 0.5rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.15rem;
+    min-width: 0;
+    min-height: 7rem;
+    padding: 0.5rem;
+    border: none;
+    border-radius: var(--radio-ventana);
+    background: var(--color-exito-tinte);
+    color: var(--color-text-primary);
+    cursor: pointer;
+    transition: var(--transicion-boton);
+}
+
+.meseroMesa[data-estado="ocupada"] {
+    --color-estado: var(--color-aviso-texto);
+
+    background: var(--color-aviso-tinte);
+}
+
+.meseroMesa[data-estado="reservada"] {
+    --color-estado: var(--color-info-texto);
+
+    background: var(--color-info-tinte);
+}
+
+.meseroMesa strong {
+    font-size: 2.125rem;
+    line-height: 1.2;
+}
+
+.meseroMesa em {
+    color: var(--color-estado);
+    font-size: 0.8125rem;
+    font-style: normal;
+    font-weight: 600;
+}
+
+.meseroMesa span {
+    max-width: 100%;
+    overflow: hidden;
+    font-size: 0.75rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.meseroReserva {
+    display: grid;
+    gap: 0.75rem;
+    padding: 1rem;
+    border-radius: var(--radio-ventana);
+    background: var(--color-info-tinte);
+}
+
+.meseroReserva h3 {
+    color: var(--color-info-texto);
+    font-size: 1.125rem;
+}
+
+/* Orden de la mesa */
+.meseroLineas,
+.meseroProductos {
+    display: grid;
+    gap: 0.6rem;
+    list-style: none;
+}
+
+.meseroLinea {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: baseline;
+    gap: 0.5rem 0.75rem;
+    width: 100%;
+    padding: 0.85rem 2.25rem 0.75rem 1rem;
+    border: none;
+    border-radius: var(--radio-tarjeta);
     background: var(--color-surface);
     color: var(--color-text-primary);
     text-align: left;
     cursor: pointer;
 }
 
-.meseroCarrito {
-    margin-top: 1.25rem;
-    padding: 1rem;
-    border: 2px solid var(--color-primario);
-    border-radius: 0.75rem;
-    background: var(--color-surface);
+.meseroLinea::after {
+    content: '›';
+    position: absolute;
+    right: 1rem;
+    bottom: 0.5rem;
+    color: var(--color-texto-tenue);
+    font-size: 1.375rem;
 }
 
-.meseroCarrito > * + * {
-    margin-top: 0.75rem;
+.meseroLinea strong {
+    font-size: 0.9375rem;
+    font-weight: 600;
 }
 
-.meseroLineaCarrito {
+.meseroLinea small {
+    color: var(--color-texto-tenue);
+    font-size: 0.75rem;
+    text-align: right;
+}
+
+.meseroEstado {
+    grid-column: 1;
+    justify-self: start;
+    min-width: 8.75rem;
+    padding: 0.2rem 0.75rem;
+    border-radius: 1rem;
+    background: var(--color-panel);
+    color: var(--color-texto-tenue);
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-align: center;
+}
+
+.meseroEstado[data-estado="listo"] {
+    background: var(--color-exito-tinte);
+    color: var(--color-exito-texto);
+}
+
+.meseroEstado[data-estado="preparando"] {
+    background: var(--color-info-tinte);
+    color: var(--color-info-texto);
+}
+
+.meseroEstado[data-estado="pendiente"] {
+    background: var(--color-aviso-tinte);
+    color: var(--color-aviso-texto);
+}
+
+.meseroTotal div {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    color: var(--color-texto-tenue);
+}
+
+.meseroTotal div:last-child dd {
+    color: var(--color-text-primary);
+    font-size: 1.625rem;
+    font-weight: 700;
+}
+
+/* Ventana de una línea: sale de abajo, al alcance del pulgar */
+.meseroHoja {
+    width: min(100vw, 44rem);
+    max-width: none;
+    max-height: 90dvh;
+    margin: auto auto 0;
+    padding: 1.5rem;
+    border: none;
+    border-radius: 1.5rem 1.5rem 0 0;
+    background: var(--color-panel);
+    color: var(--color-text-primary);
+}
+
+.meseroHoja[open] {
     display: grid;
-    gap: 0.5rem;
+    gap: 0.85rem;
+    animation: subirHoja var(--duracion-ventana) var(--curva-animacion);
 }
 
-.meseroLineaCarrito + .meseroLineaCarrito {
-    padding-top: 0.75rem;
-    border-top: 1px solid var(--color-border);
+@keyframes subirHoja {
+    from {
+        transform: translateY(2rem);
+        opacity: 0;
+    }
 }
 
-.meseroLineaCabecera {
+.meseroHoja header {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.75rem;
+}
+
+.meseroHoja .pedidosContadores div {
+    display: flex;
+    gap: 0.35rem;
+    font-size: 0.875rem;
+}
+
+.meseroHoja h2 {
+    font-size: 1.25rem;
 }
 
 .meseroCantidad {
     display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.meseroCantidad output {
+    min-width: 2rem;
+    font-weight: 700;
+    text-align: center;
+}
+
+.meseroCantidad button {
+    min-width: 44px;
+    border: none;
+    border-radius: var(--radio-boton);
+    background: var(--color-panel);
+    color: var(--color-text-primary);
+    font-weight: 600;
+    cursor: pointer;
+}
+
+[data-vista="pedidos"] .meseroHoja .meseroCantidad button {
+    min-width: 5.6rem;
+    min-height: 64px;
+    background: var(--color-surface);
+    font-size: 1.5rem;
+}
+
+.meseroHoja .meseroCantidad output {
+    font-size: 1.75rem;
+}
+
+.meseroError {
+    color: var(--color-error-texto);
+    font-weight: 600;
+}
+
+/* Pedido nuevo */
+#meseroBuscar,
+#meseroLineas input {
+    width: 100%;
+    padding: 0 0.85rem;
+    border: 1px solid transparent;
+    border-radius: var(--radio-boton);
+    background: var(--color-panel);
+    color: var(--color-text-primary);
+}
+
+[data-vista="pedidos"] ::placeholder {
+    color: var(--color-texto-tenue);
+    opacity: 1;
+}
+
+#meseroFiltros:not([hidden]) {
+    display: grid;
+    gap: 0.6rem;
+}
+
+#meseroZonas button {
+    flex: 1;
+}
+
+.meseroProductos li {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-height: 68px;
+    padding: 0.6rem 0.85rem;
+    border-radius: var(--radio-tarjeta);
+    background: var(--color-surface);
+}
+
+.meseroProductos li[data-elegido] {
+    background: var(--color-panel);
+}
+
+.meseroProductos li div {
+    flex: 1;
+    display: grid;
+    gap: 0.2rem;
+}
+
+.meseroProductos strong {
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+
+.meseroProductos span {
+    color: var(--color-aviso-texto);
+    font-size: 0.8125rem;
+}
+
+.meseroProductos output {
+    min-width: 1.5rem;
+    font-weight: 700;
+    text-align: center;
+}
+
+#mesero .meseroProductos button {
+    flex-shrink: 0;
+    width: 44px;
+    min-height: 44px;
+    padding: 0;
+    font-size: 1.125rem;
+}
+
+#mesero .meseroProductos .btn-secondary {
+    background: var(--color-neutro);
+}
+
+/* Revisar y enviar */
+#meseroLineas {
+    display: grid;
+    gap: 0.75rem;
+}
+
+.meseroRevision {
+    display: grid;
+    gap: 0.75rem;
+    padding: 0.85rem 1rem 1rem;
+    border-radius: var(--radio-tarjeta);
+    background: var(--color-surface);
+}
+
+.meseroRevision header {
+    display: flex;
+    justify-content: space-between;
     align-items: center;
     gap: 0.5rem;
 }
 
-.meseroCantidad .btn-secondary {
-    margin-right: 0;
-    min-width: 44px;
+.meseroRevision h3 {
+    font-size: 0.9375rem;
+    font-weight: 600;
 }
 
-.meseroLineaCarrito label {
-    display: grid;
-    gap: 0.25rem;
+[data-vista="pedidos"] .meseroRevision .meseroCategorias button {
+    background: var(--color-panel);
 }
 
-.meseroLineaCarrito input {
-    width: 100%;
-    padding: 0.5rem;
-    border: 1px solid var(--color-border);
-    border-radius: 0.375rem;
+[data-vista="pedidos"] .meseroRevision .meseroCategorias [aria-pressed="true"] {
+    background: var(--color-elegido-tinte);
+}
+
+/* Cuenta */
+.meseroAvisos {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+    padding: 1rem;
+    border-radius: var(--radio-ventana);
     background: var(--color-surface);
-    color: var(--color-text-primary);
+}
+
+.meseroAvisos h3 {
+    margin-bottom: 0.35rem;
+    font-size: 0.9375rem;
+    font-weight: 600;
+}
+
+/* El área de toque es de 44 px; lo que se ve, de 26 */
+.meseroInterruptor {
+    position: relative;
+    flex-shrink: 0;
+    width: 48px;
+    border: none;
+    background: none;
+    cursor: pointer;
+}
+
+.meseroInterruptor::before {
+    content: '';
+    position: absolute;
+    inset: 9px 0;
+    border-radius: 13px;
+    background: var(--color-neutro);
+    transition: background-color var(--duracion-boton) var(--curva-animacion);
+}
+
+.meseroInterruptor::after {
+    content: '';
+    position: absolute;
+    top: 11px;
+    left: 2px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--blanco);
+    transition: transform var(--duracion-boton) var(--curva-animacion);
+}
+
+.meseroInterruptor[aria-checked="true"]::before {
+    background: var(--color-exito-texto);
+}
+
+.meseroInterruptor[aria-checked="true"]::after {
+    transform: translateX(22px);
+}
+
+.meseroVersion {
+    min-height: 60px;
+    padding: 0 1rem;
+    border: none;
+    border-radius: var(--radio-tarjeta);
+    background: var(--color-info-tinte);
+    color: var(--color-info-texto);
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.meseroSalir {
+    margin-top: auto;
 }

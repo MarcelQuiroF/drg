@@ -2,31 +2,47 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
     agregarProducto,
+    alternarNota,
     borrarCarritos,
     cambiarCantidad,
+    cantidadDe,
     carritoVacio,
     cuerpoDelEnvio,
     envioIncierto,
     guardarCarrito,
+    largoNotaLibre,
     leerCarrito,
     lineasDelPedido,
+    MAX_COMENTARIO,
     MAX_UNIDADES,
+    NOTAS_RAPIDAS,
     nuevaClave,
     ponerComentario,
+    ponerNotaLibre,
     prepararEnvio,
+    quitarProducto,
+    separarNotas,
     unidades
 } from '../pedidos/carrito.js';
 import {
-    accionesDeEntrega,
     agruparMesas,
     avisosListos,
+    categoriasDeZona,
     datosDeDescuento,
     edicionDeLinea,
+    entregarLineas,
     esMesero,
     esperaMesero,
+    estadoDeLinea,
+    filtrarProductos,
+    importeDelCarrito,
     lineasDeOrden,
     listosPorComanda,
-    textoAvisoListos
+    porEntregar,
+    textoAvisoListos,
+    textoEdicion,
+    textoEntrega,
+    textoEspera
 } from '../pedidos/meseroLogica.js';
 import { pantallas } from '../pedidos/logica.js';
 import { permisosDe } from '../../backend/src/config/permisos.js';
@@ -199,19 +215,20 @@ test('agrupa las mesas por piso con su estado y lo que cocina tiene listo', () =
         { id: 2, nombre: 'Terraza', numero: 2, activo: true },
         { id: 1, nombre: 'Planta baja', numero: 1, activo: true }
     ];
+    const reserva = { hora: '2026-12-24T23:30:00Z', cliente: 'Ana' };
     const mesas = [
         { id: 12, nombre: 'Mesa 12', numero: 12, estado: 0, piso_id: 1, activo: true },
-        { id: 10, nombre: 'Mesa 10', numero: 10, estado: 0, piso_id: 1, activo: true },
-        { id: 20, nombre: 'Mesa 20', numero: 20, estado: 3, piso_id: 2, activo: true },
+        // Con una orden abierta está ocupada, diga lo que diga `estado`
+        { id: 10, nombre: 'Mesa 10', numero: 10, estado: 0, piso_id: 1, activo: true, orden_abierta: { id: 7 } },
+        { id: 20, nombre: 'Mesa 20', numero: 20, estado: 3, piso_id: 2, activo: true, Reservas: [reserva] },
         { id: 30, nombre: 'Mesa 30', numero: 30, estado: 0, piso_id: null, activo: true },
         { id: 31, nombre: 'Apagada', numero: 31, estado: 0, piso_id: 1, activo: false }
     ];
-    const ordenes = [{ id: 7, mesa_id: 10 }];
     const comandas = [
         { mesa: { id: 10 }, pendiente: 1, preparando: 2, listo: 3 },
         { mesa: { id: 10 }, pendiente: 0, preparando: 0, listo: 1 }
     ];
-    const grupos = agruparMesas(pisos, mesas, ordenes, comandas);
+    const grupos = agruparMesas(pisos, mesas, comandas);
     assert.deepEqual(
         grupos.map(({ piso, mesas: lista }) => [piso.nombre, lista.map(({ mesa }) => mesa.numero)]),
         [
@@ -222,10 +239,10 @@ test('agrupa las mesas por piso con su estado y lo que cocina tiene listo', () =
     );
     const [mesa10, mesa12] = grupos[0].mesas;
     assert.equal(mesa10.estado, 'ocupada');
-    assert.equal(mesa10.ordenId, 7);
     assert.deepEqual([mesa10.pendiente, mesa10.preparando, mesa10.listo], [1, 2, 4]);
     assert.equal(mesa12.estado, 'libre');
     assert.equal(grupos[1].mesas[0].estado, 'reservada');
+    assert.equal(grupos[1].mesas[0].reserva, reserva);
 });
 
 test('el aviso de "Listo" compara con la consulta anterior', () => {
@@ -272,14 +289,300 @@ test('las líneas de la orden usan los nombres de estado de la API', () => {
     });
 });
 
-test('Entregar ofrece lo que está listo, y Deshacer solo unos segundos', () => {
-    const linea = { listo: 2, entregado: 1 };
-    assert.deepEqual(accionesDeEntrega(linea), [{ texto: 'Entregar', cantidad: 2, deshacer: false }]);
-    assert.deepEqual(accionesDeEntrega({ listo: 0, entregado: 0 }), []);
-    const deshacer = { cantidad: 1, vence: 1000 };
-    assert.equal(accionesDeEntrega(linea, deshacer, 999).at(-1).texto, 'Deshacer');
-    assert.equal(accionesDeEntrega(linea, deshacer, 1000).length, 1);
-    assert.equal(accionesDeEntrega({ listo: 0, entregado: 0 }, deshacer, 0).length, 0);
+// ---- Por entregar (#405) ----
+
+const comanda = (id, ordenId, minutos, cambios = {}) => ({
+    id,
+    orden_id: ordenId,
+    mesa: { id: ordenId * 10, nombre: `Mesa ${ordenId}` },
+    producto: { nombre: `Producto ${id}` },
+    cantidad: 2,
+    pendiente: 0,
+    preparando: 0,
+    listo: 1,
+    entregado: 0,
+    pedido_en: new Date(Date.UTC(2026, 11, 24, 20, minutos)).toISOString(),
+    orden_pagada: false,
+    ...cambios
+});
+
+test('las líneas de la orden no cambian de lugar aunque la API las traiga en otro orden', () => {
+    const items = [{ id: 9 }, { id: 3 }, { id: 5 }];
+    assert.deepEqual(
+        lineasDeOrden(items).map(({ id }) => id),
+        [3, 5, 9]
+    );
+    assert.equal(items[0].id, 9);
+});
+
+test('"Por entregar" junta lo listo de cada orden y pone lo más viejo arriba', () => {
+    const comandas = [
+        comanda(1, 7, 30),
+        comanda(2, 5, 10, { listo: 0, preparando: 2 }),
+        comanda(3, 5, 25),
+        comanda(4, 7, 5),
+        comanda(5, 6, 20, { orden_pagada: true }),
+        comanda(6, 8, 1, { listo: 0, entregado: 2 })
+    ];
+    const tarjetas = porEntregar(comandas);
+    assert.deepEqual(
+        tarjetas.map(({ ordenId, lineas }) => [ordenId, lineas.map(({ id }) => id)]),
+        [
+            [7, [4, 1]],
+            [6, [5]],
+            [5, [3]]
+        ]
+    );
+    assert.equal(tarjetas[0].desde, comandas[3].pedido_en);
+    assert.equal(tarjetas[1].pagada, true);
+    // La lista de la consulta no se reordena: la usan las otras pantallas
+    assert.equal(comandas[0].id, 1);
+});
+
+test('dos órdenes de la misma mesa van en tarjetas aparte, y el piso solo sale si hay más de uno', () => {
+    const mesa = { id: 4, nombre: 'Mesa 4' };
+    const comandas = [comanda(1, 1, 0, { mesa, orden_pagada: true }), comanda(2, 2, 9, { mesa })];
+    const mesas = [{ id: 4, piso_id: 2 }];
+    const pisos = [
+        { id: 1, nombre: 'Planta baja' },
+        { id: 2, nombre: 'Terraza' }
+    ];
+    assert.deepEqual(
+        porEntregar(comandas, mesas, pisos).map(({ ordenId, piso }) => [ordenId, piso]),
+        [
+            [1, 'Terraza'],
+            [2, 'Terraza']
+        ]
+    );
+    assert.equal(porEntregar(comandas, mesas, pisos.slice(1))[0].piso, '');
+    assert.equal(porEntregar([comanda(3, 3, 0, { mesa: null })], mesas, pisos)[0].piso, '');
+});
+
+test('el tiempo se cuenta desde el pedido, que es lo que guarda el sistema', () => {
+    const ahora = Date.UTC(2026, 11, 24, 20, 0);
+    const hace = (minutos) => textoEspera(new Date(ahora - minutos * 60_000).toISOString(), ahora);
+    assert.equal(hace(0), 'recién pedido');
+    assert.equal(hace(7), 'pedido hace 7 min');
+    assert.equal(hace(65), 'pedido hace 1 h 05 min');
+});
+
+// Como POST /comandas/:id/entregar: mueve las unidades solo si alcanzan; si no, 409 con los contadores de ahora
+function servidorFalso(filas) {
+    const estado = new Map(filas.map((fila) => [fila.id, { ...fila }]));
+    const pedidas = [];
+    const entregar = ({ deshacer = false } = {}) =>
+        async function entregarUna({ id, cantidad }) {
+            pedidas.push(id);
+            await null;
+            const fila = estado.get(id);
+            if (!fila) throw Object.assign(new Error('No existe'), { estado: 404, codigo: 'COMANDA_NO_EXISTE' });
+            if (fila.error) throw fila.error;
+            const [de, a] = deshacer ? ['entregado', 'listo'] : ['listo', 'entregado'];
+            if (fila[de] < cantidad) {
+                const error = new Error('La comanda cambió');
+                throw Object.assign(error, { estado: 409, codigo: 'COMANDA_CAMBIO', comanda: { ...fila } });
+            }
+            fila[de] -= cantidad;
+            fila[a] += cantidad;
+            return { comanda: { ...fila } };
+        };
+    return { estado, pedidas, entregar };
+}
+
+const enPantalla = (id, nombre, cantidad = 1, entregado = 0) => ({ id, nombre, cantidad, entregado });
+const trio = [enPantalla(1, 'Café', 2), enPantalla(2, 'Pizza'), enPantalla(3, 'Jugo')];
+const filasDelTrio = (cambios = {}) =>
+    [1, 2, 3].map((id) => ({ id, listo: id === 1 ? 2 : 1, entregado: 0, ...cambios[id] }));
+
+test('"Entregar mesa" marca todas las líneas listas, de a una, y no molesta con avisos', async () => {
+    const servidor = servidorFalso(filasDelTrio());
+    const resultado = await entregarLineas(trio, servidor.entregar());
+    assert.deepEqual(servidor.pedidas, [1, 2, 3]);
+    assert.deepEqual(resultado.hechas, trio);
+    assert.deepEqual(resultado.contadores.get(1), { id: 1, listo: 0, entregado: 2 });
+    assert.equal(textoEntrega('Mesa 4', resultado), '');
+});
+
+test('si una línea falla, las demás quedan entregadas y se dice cuál falló', async () => {
+    // Cocina no llegó a tener la pizza: alguien la devolvió a preparación
+    const servidor = servidorFalso(filasDelTrio({ 2: { listo: 0, preparando: 1 } }));
+    const resultado = await entregarLineas(trio, servidor.entregar());
+    assert.deepEqual(servidor.pedidas, [1, 2, 3]);
+    assert.deepEqual(
+        resultado.hechas.map(({ id }) => id),
+        [1, 3]
+    );
+    assert.equal(servidor.estado.get(1).entregado, 2);
+    assert.equal(servidor.estado.get(3).entregado, 1);
+    assert.equal(resultado.contadores.get(2).preparando, 1);
+    assert.equal(
+        textoEntrega('Mesa 4', resultado),
+        'Mesa 4. No se entregó: Pizza (cambió mientras tanto). Lo demás quedó entregado.'
+    );
+});
+
+test('una línea que ya no existe no frena a las demás', async () => {
+    const servidor = servidorFalso(filasDelTrio().slice(1));
+    const resultado = await entregarLineas(trio, servidor.entregar());
+    assert.equal(resultado.hechas.length, 2);
+    assert.match(textoEntrega('Mesa 4', resultado), /Café \(ya no está en la orden\)/);
+});
+
+test('dos personas entregan la misma mesa a la vez: cada unidad se entrega una sola vez y nadie ve un error falso', async () => {
+    const servidor = servidorFalso(filasDelTrio());
+    const [una, otra] = await Promise.all([
+        entregarLineas(trio, servidor.entregar()),
+        entregarLineas([...trio].reverse(), servidor.entregar())
+    ]);
+    for (const [id, total] of [
+        [1, 2],
+        [2, 1],
+        [3, 1]
+    ]) {
+        assert.deepEqual([servidor.estado.get(id).listo, servidor.estado.get(id).entregado], [0, total]);
+        const quienes = [una, otra].filter(({ hechas }) => hechas.some((linea) => linea.id === id));
+        assert.equal(quienes.length, 1, `la línea ${id} la entregó una sola persona`);
+    }
+    for (const { hechas, yaEntregadas, fallidas } of [una, otra]) {
+        assert.equal(hechas.length + yaEntregadas.length, 3);
+        assert.deepEqual(fallidas, []);
+    }
+    const tarde = await entregarLineas(trio, servidor.entregar());
+    assert.equal(textoEntrega('Mesa 4', tarde), 'Mesa 4. Otra persona ya entregó: Café, Pizza, Jugo.');
+});
+
+test('si la otra persona entregó solo una parte, la línea sigue pendiente y se avisa', async () => {
+    // Se veían 2 cafés listos; la otra persona llevó 1: falta 1 y no se puede decir que ya está
+    const servidor = servidorFalso(filasDelTrio({ 1: { listo: 1, entregado: 1 } }));
+    const resultado = await entregarLineas(trio.slice(0, 1), servidor.entregar());
+    assert.equal(resultado.fallidas[0].motivo, 'cambió mientras tanto');
+    assert.deepEqual(resultado.yaEntregadas, []);
+    assert.equal(servidor.estado.get(1).listo, 1);
+});
+
+test('si se corta la señal, para y dice qué líneas quedaron sin confirmar', async () => {
+    const corte = Object.assign(new Error('Sin conexión'), { sinConexion: true });
+    const servidor = servidorFalso(filasDelTrio({ 2: { error: corte } }));
+    const resultado = await entregarLineas(trio, servidor.entregar());
+    assert.deepEqual(servidor.pedidas, [1, 2]);
+    assert.equal(resultado.corte, corte);
+    assert.equal(
+        textoEntrega('Mesa 4', resultado),
+        'Mesa 4. Sin confirmar: Pizza, Jugo. Revisa la lista antes de repetir. Lo demás quedó entregado.'
+    );
+});
+
+test('con el día cerrado o la sesión vencida no insiste; con un error suelto del servidor sigue con las demás', async () => {
+    for (const error of [{ estado: 409, codigo: 'DIA_CERRADO' }, { estado: 401 }]) {
+        const servidor = servidorFalso(filasDelTrio({ 1: { error: Object.assign(new Error('x'), error) } }));
+        const resultado = await entregarLineas(trio, servidor.entregar());
+        assert.deepEqual(servidor.pedidas, [1]);
+        assert.equal(resultado.sinConfirmar.length, 3);
+    }
+    const servidor = servidorFalso(filasDelTrio({ 1: { error: Object.assign(new Error('x'), { estado: 502 }) } }));
+    const resultado = await entregarLineas(trio, servidor.entregar());
+    assert.equal(resultado.corte, null);
+    // Pudo guardarse antes del error: no se afirma que falló
+    assert.match(textoEntrega('Mesa 4', resultado), /Sin confirmar: Café\. .* Lo demás quedó entregado\./);
+});
+
+test('deshacer devuelve solo lo que se entregó, y si cerró la sesión a mitad no sigue', async () => {
+    const servidor = servidorFalso(filasDelTrio({ 2: { listo: 0 } }));
+    const { hechas } = await entregarLineas(trio, servidor.entregar());
+    const vuelta = await entregarLineas(hechas, servidor.entregar({ deshacer: true }), { deshacer: true });
+    assert.deepEqual([servidor.estado.get(1).listo, servidor.estado.get(3).listo], [2, 1]);
+    assert.equal(textoEntrega('Mesa 4', vuelta, true), '');
+
+    // Ya se había deshecho desde otro celular: los contadores no cuentan como "otra persona ya entregó"
+    const repetida = await entregarLineas(hechas, servidor.entregar({ deshacer: true }), { deshacer: true });
+    assert.equal(repetida.fallidas.length, 2);
+    assert.match(textoEntrega('Mesa 4', repetida, true), /^Mesa 4\. No se pudo deshacer: Café/);
+
+    const cortada = servidorFalso(filasDelTrio());
+    await entregarLineas(trio, cortada.entregar(), { seguir: () => cortada.pedidas.length < 1 });
+    assert.deepEqual(cortada.pedidas, [1]);
+});
+
+test('una línea muestra el estado que más importa ahora, y cuántas unidades son si no son todas', () => {
+    const linea = (cambios) => ({ cantidad: 3, pendiente: 0, preparando: 0, listo: 0, entregado: 0, ...cambios });
+    assert.deepEqual(estadoDeLinea(linea({ listo: 3 })), { clave: 'listo', texto: 'Listo para entregar' });
+    assert.equal(estadoDeLinea(linea({ listo: 1, entregado: 2 })).texto, '1 de 3 · Listo para entregar');
+    assert.equal(estadoDeLinea(linea({ preparando: 1, pendiente: 2 })).texto, '1 de 3 · En preparación');
+    assert.equal(estadoDeLinea(linea({ pendiente: 1, entregado: 2 })).clave, 'pendiente');
+    assert.equal(estadoDeLinea(linea({ entregado: 3 })).texto, 'Entregado');
+});
+
+// ---- Catálogo y notas (#405) ----
+
+const catalogo = [
+    { id: 1, nombre: 'Café Latte', zona: 'CAFETERIA', precio: '18.10', Categoria: [{ id: 2, nombre: 'Calientes' }] },
+    { id: 2, nombre: 'Jugo', zona: 'CAFETERIA', precio: '0.20', Categoria: [{ id: 1, nombre: 'Bebidas' }] },
+    { id: 3, nombre: 'Pizza', zona: 'COCINA', precio: '55.00', Categoria: [{ id: 3, nombre: 'Comida' }] },
+    { id: 4, nombre: 'Tarta de café', zona: 'COCINA', precio: '20.00' }
+];
+const ids = (lista) => lista.map(({ id }) => id);
+
+test('el catálogo se filtra por zona y categoría; la búsqueda mira todo el menú, sin importar tildes', () => {
+    assert.deepEqual(
+        categoriasDeZona(catalogo, 'CAFETERIA').map(({ nombre }) => nombre),
+        ['Bebidas', 'Calientes']
+    );
+    assert.deepEqual(ids(filtrarProductos(catalogo, { zona: 'CAFETERIA' })), [1, 2]);
+    assert.deepEqual(ids(filtrarProductos(catalogo, { zona: 'CAFETERIA', categoriaId: 2 })), [1]);
+    // Un producto sin categoría sale en "Todo"
+    assert.deepEqual(ids(filtrarProductos(catalogo, { zona: 'COCINA' })), [3, 4]);
+    assert.deepEqual(ids(filtrarProductos(catalogo, { zona: 'COCINA', categoriaId: 3, busqueda: ' CAFE ' })), [1, 4]);
+});
+
+test('el importe del carrito suma en centavos y no se inventa si falta un precio', () => {
+    let carrito = agregarProducto(carritoVacio(), catalogo[0]);
+    carrito = cambiarCantidad(agregarProducto(carrito, catalogo[1]), 0, 2);
+    assert.equal(importeDelCarrito(carrito, catalogo), 54.5);
+    assert.equal(importeDelCarrito(carrito, catalogo.slice(1)), null);
+});
+
+test('"−" del catálogo baja primero la línea sin nota, y luego la última que se anotó', () => {
+    let carrito = ponerComentario(agregarProducto(carritoVacio(), cafe), 0, 'Sin hielo');
+    carrito = agregarProducto(carrito, cafe);
+    assert.equal(cantidadDe(carrito, cafe.id), 2);
+    carrito = quitarProducto(carrito, cafe.id);
+    assert.deepEqual(
+        carrito.lineas.map(({ comentario }) => comentario),
+        ['Sin hielo']
+    );
+    assert.deepEqual(quitarProducto(carrito, cafe.id).lineas, []);
+    assert.equal(quitarProducto(carrito, 999), carrito);
+});
+
+test('las notas rápidas y la nota escrita comparten el comentario sin pisarse', () => {
+    const [cebolla, hielo] = NOTAS_RAPIDAS;
+    const nota = (carrito) => carrito.lineas[0].comentario;
+    let carrito = ponerNotaLibre(agregarProducto(carritoVacio(), cafe), 0, 'bien caliente');
+    carrito = alternarNota(alternarNota(carrito, 0, hielo), 0, cebolla);
+    assert.equal(nota(carrito), `${cebolla}, ${hielo}, bien caliente`);
+    assert.deepEqual(separarNotas(nota(carrito)), { rapidas: [cebolla, hielo], libre: 'bien caliente' });
+    carrito = alternarNota(carrito, 0, cebolla);
+    assert.equal(nota(carrito), `${hielo}, bien caliente`);
+    assert.equal(nota(ponerNotaLibre(carrito, 0, '')), hielo);
+    // Escribir a mano una rápida no la repite
+    assert.equal(nota(ponerNotaLibre(carrito, 0, hielo)), hielo);
+    assert.equal(alternarNota(carrito, 0, 'inventada'), carrito);
+});
+
+test('las notas nunca pasan del límite del servidor ni cortan lo escrito', () => {
+    const [cebolla, hielo] = NOTAS_RAPIDAS;
+    let carrito = alternarNota(agregarProducto(carritoVacio(), cafe), 0, cebolla);
+    const largo = largoNotaLibre(carrito.lineas[0].comentario);
+    carrito = ponerNotaLibre(carrito, 0, 'x'.repeat(largo));
+    assert.equal(carrito.lineas[0].comentario.length, MAX_COMENTARIO);
+    assert.equal(alternarNota(carrito, 0, hielo), carrito);
+});
+
+test('con un envío en duda tampoco se cambian las notas ni se quita desde el catálogo', () => {
+    const { carrito } = prepararEnvio(agregarProducto(carritoVacio(), cafe), () => 'k');
+    assert.equal(alternarNota(carrito, 0, NOTAS_RAPIDAS[0]), carrito);
+    assert.equal(ponerNotaLibre(carrito, 0, 'x'), carrito);
+    assert.equal(quitarProducto(carrito, cafe.id), carrito);
 });
 
 test('el descuento exige valor y motivo, y arma el cuerpo que espera la API', () => {
@@ -314,14 +617,14 @@ test('el mesero consulta cada 6 s, cada 15 s con el día cerrado y espera más t
 
 test('se puede quitar y cambiar lo que sigue Pendiente; lo empezado por cocina no', () => {
     const linea = (cantidad, empezadas) => ({ cantidad, empezadas });
-    // Todo pendiente: se baja, se sube y se quita.
-    assert.deepEqual(edicionDeLinea(linea(3, 0)), { puedeBajar: true, puedeSubir: true, puedeQuitar: true });
-    // Con 1 unidad no hay "−": se usa "Quitar".
-    assert.equal(edicionDeLinea(linea(1, 0)).puedeBajar, false);
+    // Todo pendiente: se baja, se sube y se quita. A 0 no se baja: para eso está "Quitar".
+    assert.deepEqual(edicionDeLinea(linea(3, 0)), { minimo: 1, maximo: 50, puedeQuitar: true });
     // 3 unidades, 1 en preparación: baja hasta 1 (lo empezado), pero la línea no se quita.
-    assert.deepEqual(edicionDeLinea(linea(3, 1)), { puedeBajar: true, puedeSubir: true, puedeQuitar: false });
+    assert.deepEqual(edicionDeLinea(linea(3, 1)), { minimo: 1, maximo: 50, puedeQuitar: false });
+    assert.match(textoEdicion(linea(3, 1)), /empezó 1 de 3/);
     // 2 unidades, las 2 empezadas: no baja ni se quita; sí se puede pedir más.
-    assert.deepEqual(edicionDeLinea(linea(2, 2)), { puedeBajar: false, puedeSubir: true, puedeQuitar: false });
-    // El tope es el mismo que al armar un pedido.
-    assert.equal(edicionDeLinea(linea(50, 0)).puedeSubir, false);
+    assert.deepEqual(edicionDeLinea(linea(2, 2)), { minimo: 2, maximo: 50, puedeQuitar: false });
+    assert.match(textoEdicion(linea(2, 2)), /no se puede bajar ni quitar/);
+    // Una línea que ya pasaba del tope (se cargó en la caja) no se recorta sola al abrirla.
+    assert.equal(edicionDeLinea(linea(60, 0)).maximo, 60);
 });

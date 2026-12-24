@@ -1,6 +1,6 @@
 import { escaparHTML, horaLocal } from '../js/utils.js';
 import { guardarToken, leerToken, pedirApi } from './api.js';
-import { crearAvisos, TEXTOS } from './avisos.js';
+import { crearAvisos } from './avisos.js';
 import { crearConsulta } from './consulta.js';
 import {
     accionesDe,
@@ -32,9 +32,8 @@ const meseroRaiz = document.getElementById('mesero');
 const avisoListos = document.getElementById('avisoListos');
 const mostrarAvisoListos = crearAviso((mensaje) => (avisoListos.textContent = mensaje));
 const sonidoListos = crearSonidoListos();
-const avisosCelular = document.getElementById('avisosCelular');
-const avisosTexto = document.getElementById('avisosTexto');
-const avisosActivar = document.getElementById('avisosActivar');
+const cabecera = document.querySelector('.pedidosCabecera');
+const principal = document.querySelector('.pedidosPrincipal');
 // Avisos de "Listo" con la app minimizada (#386)
 const avisos = crearAvisos({
     pedir: (ruta, datos) => pedirApi(ruta, { token: sesion?.token, datos }),
@@ -56,7 +55,9 @@ const consulta = crearConsulta(consultar, () =>
 const TITULOS = { MESAS: 'Mesas', ...ZONAS };
 const mesero = crearMesero({
     raiz: meseroRaiz,
+    pestanas: document.getElementById('pestanas'),
     dialogo: document.getElementById('dialogoDescuento'),
+    hoja: document.getElementById('dialogoLinea'),
     almacen: sessionStorage,
     sesion: () => sesion,
     pausar: () => consulta.pausar(),
@@ -71,7 +72,13 @@ const mesero = crearMesero({
         avisos.limpiar();
     },
     manejarError: (error, actual) => manejarError(error, actual),
-    pedirApi
+    pedirApi,
+    avisosCelular: () => avisos.estado(),
+    cambiarAvisos,
+    hayVersion: () => Boolean(trabajadorEnEspera),
+    actualizarVersion,
+    elegirZona,
+    salir: salirDeLaCuenta
 });
 
 function reanudarConsulta(retardo) {
@@ -137,23 +144,21 @@ function mostrar() {
     salir.hidden = !sesion;
     const cerrado = sesion?.abierto === false;
     reintentar.hidden = !sesion || (!cerrado && !sesion.error);
-    actualizar.hidden = cerrado || !trabajadorEnEspera;
     const enMesas = sesion?.zona === 'MESAS';
+    // En las pantallas del mesero, salir, cambiar de pantalla y actualizar están en su pestaña Cuenta (#405)
+    const enMesero = Boolean(sesion?.abierto && enMesas);
+    cabecera.hidden = enMesero;
+    principal.classList.toggle('conMesero', enMesero);
+    actualizar.hidden = cerrado || enMesero || !trabajadorEnEspera;
     tablero.hidden = !sesion?.abierto || !sesion.zonas?.length || enMesas;
-    meseroRaiz.hidden = !sesion?.abierto || !enMesas;
+    meseroRaiz.hidden = !enMesero;
     if (!sesion) {
         estado.textContent = '';
-        avisosCelular.hidden = true;
         tarjetas.replaceChildren();
         tarjetasAnterioresHTML = undefined;
-        meseroRaiz.replaceChildren();
+        mesero.limpiar();
         return;
     }
-    // Solo en la lista de mesas: en la orden y en el pedido le quitaría lugar a lo que se está haciendo
-    const textoAvisos = sesion.abierto && enMesas && sesion.mesero.pantalla === 'mesas' && TEXTOS[avisos.estado()];
-    avisosCelular.hidden = !textoAvisos;
-    avisosTexto.textContent = textoAvisos || '';
-    avisosActivar.hidden = avisos.estado() !== 'ofrecer';
     const sinPantalla = sesion.abierto && sesion.zonas?.length === 0;
     let mensaje = '';
     if (cerrado) {
@@ -168,12 +173,12 @@ function mostrar() {
     }
     if (estado.textContent !== mensaje) estado.textContent = mensaje;
     const opciones = sesion.zonas ?? [];
-    zonas.hidden = !sesion.abierto || opciones.length < 2;
+    zonas.hidden = !sesion.abierto || opciones.length < 2 || enMesero;
     for (const boton of zonas.querySelectorAll('button')) {
         boton.hidden = !opciones.includes(boton.dataset.zona);
         boton.setAttribute('aria-pressed', String(boton.dataset.zona === sesion.zona));
     }
-    if (enMesas && sesion.abierto) {
+    if (enMesero) {
         mesero.dibujar(sesion);
         return;
     }
@@ -230,6 +235,7 @@ async function consultar(signal) {
                 cerrarSesion('Vuelve a iniciar sesión en Pedidos.');
                 return;
             }
+            actual.empleado = empleado;
             actual.zonas = [...(esMesero(permisos) ? ['MESAS'] : []), ...pantallas(permisos, empleado.rol)];
             if (actual.zonas.length === 1) actual.zona = actual.zonas[0];
             // Sin await: la pantalla de mesas no espera a los avisos
@@ -297,29 +303,40 @@ ingreso.addEventListener('submit', async (evento) => {
     }
 });
 
-salir.addEventListener('click', () => {
+function salirDeLaCuenta() {
     // El servidor cierra la sesión (#191). No se espera: el celular vuelve al ingreso enseguida, y si no hay
     // conexión el token vale hasta que vence.
     if (sesion) pedirApi('/auth/logout', { token: sesion.token, metodo: 'POST' }).catch(() => {});
     cerrarSesion();
-});
+}
+salir.addEventListener('click', salirDeLaCuenta);
 reintentar.addEventListener('click', () => reanudarConsulta());
-avisosActivar.addEventListener('click', async () => {
-    avisosActivar.disabled = true;
-    const resultado = await avisos.activar();
-    avisosActivar.disabled = false;
+
+let cambiandoAvisos = false;
+async function cambiarAvisos() {
+    if (cambiandoAvisos) return;
+    cambiandoAvisos = true;
+    // Sin ninguna espera antes: iPhone solo acepta pedir el permiso como respuesta directa a un toque
+    const resultado = await (avisos.estado() === 'activo' ? avisos.desactivar() : avisos.activar());
+    cambiandoAvisos = false;
     if (resultado) mostrarAviso(resultado, 8000);
-});
-zonas.addEventListener('click', (evento) => {
-    const zona = evento.target.closest('button')?.dataset.zona;
+}
+
+function elegirZona(zona) {
     if (!sesion?.abierto || !sesion.zonas.includes(zona) || sesion.zona === zona) return;
     consulta.pausar();
     sesion = { ...sesion, zona, lineas: [], deshacer: new Map(), cargada: false, bloqueada: true, moviendo: false };
     mesero.ocultar(sesion);
+    // Al volver de cocina se empieza por lo que hay que entregar, no por la pestaña Cuenta donde se cambió
+    sesion.mesero.pantalla = 'entregar';
     mostrarAvisoListos('');
     mostrarAviso('');
     mostrar();
     reanudarConsulta();
+}
+zonas.addEventListener('click', (evento) => {
+    const zona = evento.target.closest('button')?.dataset.zona;
+    if (zona) elegirZona(zona);
 });
 
 tarjetas.addEventListener('click', async (evento) => {
@@ -393,14 +410,15 @@ window.addEventListener('offline', () => {
 
 let trabajadorEnEspera;
 let recargar = false;
+function actualizarVersion() {
+    recargar = true;
+    trabajadorEnEspera?.postMessage('ACTUALIZAR');
+}
 if ('serviceWorker' in navigator) {
     navigator.serviceWorker.addEventListener('controllerchange', () => {
         if (recargar) location.reload();
     });
-    actualizar.addEventListener('click', () => {
-        recargar = true;
-        trabajadorEnEspera?.postMessage('ACTUALIZAR');
-    });
+    actualizar.addEventListener('click', actualizarVersion);
     navigator.serviceWorker
         .register('/pedidos/sw.js', { scope: '/pedidos/' })
         .then((registro) => {
@@ -408,7 +426,7 @@ if ('serviceWorker' in navigator) {
                 // En la primera instalación no hay una versión anterior.
                 if (!registro.active || !registro.waiting) return;
                 trabajadorEnEspera = registro.waiting;
-                actualizar.hidden = sesion?.abierto === false;
+                mostrar();
             }
             avisarActualizacion();
             registro.addEventListener('updatefound', () => {
