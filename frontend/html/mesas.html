@@ -2,27 +2,29 @@
     <div class="tituloCabecera">
         <p>Mesas</p>
     </div>
-    <div class="informacion">
-        <div class="contenedorMesa">
-            <img src="../assets/imagenes/imagenMesaCeleste.png" alt="Imagen Mesa">
-            <p>RESERVADAS</p>
-        </div>
-        <div class="contenedorMesa">
-            <img src="../assets/imagenes/imagenMesaBeige.png" alt="Imagen Mesa">
-            <p>EN USO</p>
-        </div>
-        <div class="contenedorMesa">
-            <img src="../assets/imagenes/imagenMesa.svg" alt="Imagen Mesa">
-            <p>DISPONIBLE</p>
-        </div>
-        <select aria-label="Piso" class="dropDownPiso">
-            <option value="1">Piso 1</option>
-            <option value="2">Piso 2</option>
-            <option value="3">Piso 3</option>
-        </select>
+    <div class="mesas-controles">
+        <label class="mesas-buscador">
+            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+            <input type="search" id="buscar-mesa" aria-label="Buscar mesa" placeholder="Buscar mesa..." autocomplete="off">
+        </label>
+        <select aria-label="Piso" class="dropDownPiso"></select>
     </div>
 </div>
 
 <div class="contenido">
-    <div id="mesas-container"></div>
+    <p id="mesas-aviso" class="mesas-aviso" role="status" hidden></p>
+    <div class="mesas-columnas" id="mesas-columnas">
+        <section class="mesas-columna mesas-ocupadas" aria-labelledby="titulo-ocupadas">
+            <h2 class="mesas-titulo" id="titulo-ocupadas">Ocupadas <span class="mesas-conteo"></span></h2>
+            <div class="mesas-lista" data-columna="ocupadas"></div>
+        </section>
+        <section class="mesas-columna mesas-reservadas" aria-labelledby="titulo-reservadas">
+            <h2 class="mesas-titulo" id="titulo-reservadas">Reservadas <span class="mesas-conteo"></span></h2>
+            <div class="mesas-lista" data-columna="reservadas"></div>
+        </section>
+        <section class="mesas-columna mesas-disponibles" aria-labelledby="titulo-disponibles">
+            <h2 class="mesas-titulo" id="titulo-disponibles">Disponibles <span class="mesas-conteo"></span></h2>
+            <div class="mesas-lista" data-columna="disponibles"></div>
+        </section>
+    </div>
 </div>
