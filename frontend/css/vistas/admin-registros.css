@@ -145,7 +145,7 @@
 }
 
 .kpi-card .kpi-detalle {
-    color: var(--gris-10);
+    color: var(--color-text-secondary);
     font-size: 0.85em;
     margin-top: 5px;
 }

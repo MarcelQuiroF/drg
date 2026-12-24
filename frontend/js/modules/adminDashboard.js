@@ -99,6 +99,10 @@ const cargarDatosDashboard = async () => {
             const data = await res.json();
             actualizarKPIs(data.totales);
             actualizarEntradas(data.entradas);
+            document.getElementById('kpi-mesas').textContent = textoMesas(data.mesas);
+            document.getElementById('total-atrasos').textContent = data.atrasos.cantidad;
+            const atrasosHTML = listaAtrasosHTML(data.atrasos.empleados);
+            document.getElementById('lista-atrasos').innerHTML = atrasosHTML;
             dibujarGraficas(data);
             actualizarRankings(data.rankings);
         } else {
@@ -131,6 +135,20 @@ const actualizarEntradas = (entradas) => {
         `${personas} ${personas === 1 ? 'persona' : 'personas'}`;
     document.getElementById('kpi-entradas-monto').textContent = `Bs ${Number(entradas?.monto ?? 0).toFixed(2)}`;
 };
+
+export const textoMesas = ({ ocupadas, total }) => `${ocupadas} de ${total}`;
+
+export function listaAtrasosHTML(empleados) {
+    if (!empleados.length) return '<li>Sin atrasos</li>';
+    return empleados
+        .map(({ nombre, cantidad, porcentaje_acumulado, monto_acumulado, quitados }) => {
+            const atrasos = `${cantidad} ${cantidad === 1 ? 'atraso' : 'atrasos'}`;
+            const quitadosTexto = quitados ? ` · ${quitados} ${quitados === 1 ? 'quitado' : 'quitados'}` : '';
+            const descuento = `Descuento: ${porcentaje_acumulado}% · Bs ${monto_acumulado.toFixed(2)}${quitadosTexto}`;
+            return `<li><span><strong>${escaparHTML(nombre)}</strong> · ${escaparHTML(atrasos)}<br>${escaparHTML(descuento)}</span></li>`;
+        })
+        .join('');
+}
 
 const actualizarRankings = (rankings) => {
     const renderLista = (id, arr, labelUnidad) => {
