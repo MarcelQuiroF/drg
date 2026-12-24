@@ -1,187 +1,131 @@
+/* Inicio de sesión (rediseño, #400): foto del local a la izquierda y formulario a la derecha. */
 body.pagina-login {
-    font-family: var(--fuente-base);
+    box-sizing: border-box;
     display: flex;
     justify-content: center;
     align-items: center;
     min-height: 100vh;
-    background-color: var(--gris-4);
     margin: 0;
+    padding: 24px;
+    font-family: var(--fuente-base);
+    background-color: var(--color-bg);
+    color: var(--color-text-primary);
 }
 
 .contenedorLogin {
     display: flex;
-    width: 1070px;
-    height: 575px;
-    border-radius: 30px;
+    width: 100%;
+    max-width: 1040px;
+    min-height: 620px;
+    /* El contorno separa el recuadro del fondo, sobre todo en claro (pedido de Marcelo) */
+    border: 2px solid var(--color-border);
+    border-radius: 24px;
     overflow: hidden;
+    background-color: var(--color-surface);
     box-shadow: 0 10px 30px var(--negro-a10);
 }
 
+.branding-section {
+    position: relative;
+    flex: 0 0 56%;
+}
+
+.foto-entrada {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
 .seccionFormulario {
-    flex: 0 0 58%;
-    background-color: var(--blanco);
-    padding: 60px 50px;
+    flex: 1;
     display: flex;
     flex-direction: column;
     justify-content: center;
+    padding: 40px 48px;
+}
+
+.dragon-logo {
+    align-self: center;
+    width: 150px;
+    margin-bottom: 32px;
 }
 
 .title {
-    margin-top: -10px;
+    margin: 0 0 8px;
     text-align: center;
-    font-size: 1.8em;
+    font-size: 1.35rem;
+    font-weight: 400;
+}
+
+.title strong {
+    color: var(--color-primario);
     font-weight: 700;
-    margin-bottom: 5px;
-    color: var(--gris-7);
+}
+
+/* Sobre el fondo oscuro, el rojo de marca no llega al contraste AA como texto */
+body.dark-mode .title strong {
+    color: var(--color-error-texto);
 }
 
 .subtitle {
-    max-width: 60%;
+    margin: 0 0 32px;
     text-align: center;
-    margin-top: 0px;
-    margin-left: 115px;
-    font-size: 0.95em;
-    color: var(--gris-9);
-    margin-bottom: 35px;
+    font-size: 0.85rem;
+    color: var(--color-text-secondary);
 }
 
 .input-group {
-    margin-bottom: 20px;
-}
-
-input[type='text'],
-input[type='password'] {
-    width: 60%;
-    margin-top: -5px;
-    margin-left: 115px;
-    padding: 18px 15px;
-    border: 1px solid var(--gris-19);
-    border-radius: 8px;
-    box-sizing: border-box;
-    font-size: 0.85em;
-    outline: none;
-    transition: border-color 0.2s;
-}
-
-input[type='text']:focus,
-input[type='password']:focus {
-    border-color: var(--gris-6);
-}
-
-.options {
     display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 30px;
-    font-size: 0.9em;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 20px;
+    font-size: 0.85rem;
+    color: var(--color-text-secondary);
 }
 
-.forgot-password {
-    margin-top: 0px;
-    color: var(--azul-mesa-reservada);
-    text-decoration: none;
-    font-weight: 600;
-    margin-left: 120px;
-    text-decoration: underline;
+.input-group input {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 14px 20px;
+    border: 1px solid transparent;
+    border-radius: 24px;
+    background-color: var(--color-panel);
+    color: var(--color-text-primary);
+    font: inherit;
+    font-size: 1rem;
 }
 
-.btn {
-    width: 80%;
-    padding: 18px;
-    border: none;
-    border-radius: 5px;
-    font-size: 1.1em;
-    font-weight: bold;
-    cursor: pointer;
-    transition: background-color 0.3s;
-    margin-bottom: 15px;
+.input-group input::placeholder {
+    color: var(--color-text-secondary);
+}
+
+body.dark-mode .input-group input {
+    border-color: var(--color-border);
 }
 
 .primary-btn {
-    width: 55%;
-    height: 45px;
-    margin-left: 130px;
-    margin-right: auto;
-    display: flex;
-    align-items: center;
+    display: block;
+    min-width: 200px;
+    margin: 12px auto 0;
+    padding: 14px 28px;
+    border: 0;
+    border-radius: 24px;
     background-color: var(--color-primario);
     color: var(--blanco);
-    border-radius: 30px;
-    justify-content: center;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    transition: var(--transicion-boton);
 }
 
 .primary-btn:hover {
     background-color: var(--color-primario-hover);
 }
 
-.google-btn {
-    width: 55%;
-    height: 45px;
-    margin-top: -10px;
-    margin-left: 130px;
-    background-color: var(--blanco);
-    color: var(--negro);
-    border: 1px solid var(--negro);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 30px;
-}
-
-.google-btn:hover {
-    background-color: var(--gris-16);
-}
-
-.google-icon {
-    width: 20px;
-    height: 20px;
-    margin-right: 15px;
-}
-
-.separator {
-    text-align: center;
-    color: var(--gris-13);
-    margin: 20px 0;
-    margin-top: -5px;
-    margin-left: 130px;
-    margin-right: 140px;
-    position: relative;
-    font-size: 0.9em;
-}
-.separator::before,
-.separator::after {
-    content: '';
-    position: absolute;
-    top: 50%;
-    width: 45%;
-    height: 1px;
-    background: var(--gris-20);
-}
-.separator::before {
-    left: 0;
-}
-.separator::after {
-    right: 0;
-}
-
-.branding-section {
-    flex: 0 0 45%;
-    background-color: var(--negro);
-    color: var(--blanco);
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    display: center;
-    align-items: center;
-    text-align: center;
-    position: relative;
-}
-
-.dragon-logo {
-    margin-right: 120px;
-    width: 110%;
-    height: auto;
-    max-width: 350px;
+.primary-btn:active {
+    transform: scale(var(--escala-pulsado));
 }
 
 /* Motivo por el que se volvió al login, por ejemplo una sesión vencida (#26) */
@@ -195,52 +139,22 @@ input[type='password']:focus {
     font-size: 0.95rem;
 }
 
-/* Celular y tablet (RNF-03, #73): el formulario ocupa el ancho y el logo queda arriba. */
+/* Celular y tablet (RNF-03, #73): queda solo el formulario, a todo el ancho. */
 @media screen and (max-width: 900px) {
     body.pagina-login {
         padding: 12px;
     }
 
     .contenedorLogin {
-        flex-direction: column-reverse;
-        width: 100%;
         max-width: 480px;
-        height: auto;
-    }
-
-    .seccionFormulario {
-        flex: none;
-        padding: 28px 20px;
-    }
-
-    .subtitle {
-        max-width: none;
-        margin-left: 0;
-    }
-
-    input[type='text'],
-    input[type='password'] {
-        width: 100%;
-        margin-left: 0;
-        font-size: 16px;
-    }
-
-    .forgot-password {
-        margin-left: 0;
-    }
-
-    .primary-btn {
-        width: 100%;
-        margin-left: 0;
+        min-height: 0;
     }
 
     .branding-section {
-        flex: none;
-        padding: 16px;
+        display: none;
     }
 
-    .dragon-logo {
-        width: 140px;
-        margin-right: 0;
+    .seccionFormulario {
+        padding: 32px 20px;
     }
 }
