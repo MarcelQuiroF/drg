@@ -3,22 +3,57 @@ const xlsx = require('xlsx');
 const { bloquearNombres, validarDuplicado } = require('../services/productoService');
 const { Producto, Juego, Categoria, sequelize } = require('../models');
 const httpCodes = require('../utils/httpCodes');
+const AppError = require('../utils/AppError');
 const { ZONAS_PRODUCTO, normalizarZona } = require('../config/zonasProducto');
 const { buscarPorNombre: buscarTamanoPorNombre } = require('../services/tamanoJuegoService');
+
+function datoInvalido(mensaje) {
+    return new AppError(httpCodes.BAD_REQUEST.code, mensaje);
+}
+
+function errorImportacion(error, fila) {
+    // Solo una operación de fila puede atribuir el fallo a la planilla, nunca el inicio o el commit.
+    if (fila !== undefined) {
+        if (error.status === 400 || error.status === 409) return datoInvalido(error.message);
+        if (error.name === 'SequelizeValidationError' || error.name === 'SequelizeUniqueConstraintError') return error;
+        // SQLSTATE 22: PostgreSQL rechazó el valor por su tipo, rango o longitud.
+        if (error.name === 'SequelizeDatabaseError' && error.parent?.code?.startsWith('22')) {
+            return datoInvalido(
+                `Dato inválido en la fila ${fila}. Revise el tipo, el rango y la longitud de los valores.`
+            );
+        }
+    }
+    const { code, message } = httpCodes.INTERNAL_SERVER_ERROR;
+    return Object.assign(new Error(message, { cause: error }), { status: code });
+}
+
+async function informarFallo(t, error, fila, next) {
+    if (t && !t.finished) {
+        try {
+            await t.rollback();
+        } catch {
+            // Si también falla la reversión, conservar la causa original para el registro.
+            return next(errorImportacion(error));
+        }
+    }
+    next(errorImportacion(error, fila));
+}
 
 // Un juego solo lleva categorías de juegos y un producto solo de productos (#216), también al importar
 function exigirTipo(categoria, tipo, filaReal) {
     if (categoria.tipo === tipo) return;
     const deQue = { JUEGO: 'de juegos', PRODUCTO: 'de productos' };
-    throw new Error(
+    throw datoInvalido(
         `La categoría con ID ${categoria.id} ("${categoria.nombre}") es ${deQue[categoria.tipo]}; ` +
             `use una ${deQue[tipo]} (Fila ${filaReal}).`
     );
 }
 
 async function importarProductos(req, res, next) {
-    const t = await sequelize.transaction();
+    let t;
+    let filaReal;
     try {
+        t = await sequelize.transaction();
         const rows = req.filasExcel;
 
         // Todos los nombres de la planilla se bloquean al empezar (#273): un alta o una importación
@@ -29,17 +64,17 @@ async function importarProductos(req, res, next) {
         );
 
         for (const [index, row] of rows.entries()) {
-            const filaReal = index + 2; // +1 del encabezado, +1 porque el array empieza en 0
+            filaReal = index + 2; // +1 del encabezado, +1 porque el array empieza en 0
             const { nombre, zona, precio, imagen, categoria_id } = row;
 
             if (!nombre || !categoria_id) {
-                throw new Error(`Faltan datos obligatorios (nombre o categoria_id) en la fila ${filaReal}.`);
+                throw datoInvalido(`Faltan datos obligatorios (nombre o categoria_id) en la fila ${filaReal}.`);
             }
 
             // La zona es una lista cerrada (#32): antes se importaba cualquier texto y el producto
             // no aparecía en el POS
             if (!ZONAS_PRODUCTO.includes(normalizarZona(zona))) {
-                throw new Error(
+                throw datoInvalido(
                     `La zona "${zona ?? ''}" de la fila ${filaReal} no es válida: use ${ZONAS_PRODUCTO.join(' o ')}.`
                 );
             }
@@ -47,7 +82,7 @@ async function importarProductos(req, res, next) {
             // Verificar si la categoría existe
             const categoria = await Categoria.findByPk(categoria_id, { transaction: t });
             if (!categoria) {
-                throw new Error(`La categoría con ID ${categoria_id} no existe (Fila ${filaReal}).`);
+                throw datoInvalido(`La categoría con ID ${categoria_id} no existe (Fila ${filaReal}).`);
             }
             exigirTipo(categoria, 'PRODUCTO', filaReal);
 
@@ -58,35 +93,36 @@ async function importarProductos(req, res, next) {
             await nuevoProducto.addCategoria(categoria_id, { transaction: t });
         }
 
+        filaReal = undefined;
         await t.commit();
         res.status(httpCodes.OK.code).json({ message: 'Productos importados con éxito.' });
     } catch (error) {
-        await t.rollback();
-        error.status = httpCodes.BAD_REQUEST.code;
-        next(error);
+        await informarFallo(t, error, filaReal, next);
     }
 }
 
 async function importarJuegos(req, res, next) {
-    const t = await sequelize.transaction();
+    let t;
+    let filaReal;
     try {
+        t = await sequelize.transaction();
         const rows = req.filasExcel;
 
         for (const [index, row] of rows.entries()) {
-            const filaReal = index + 2;
+            filaReal = index + 2;
             const { nombre, tamano, jugadores_min, jugadores_max, tiempo_partida, enlace, imagen, categoria_id } = row;
 
             // Desde #37 el precio sale del tamaño: una planilla vieja con la columna precio se rechaza
             // entera, para que nadie crea que se importaron sus precios
             if (Object.prototype.hasOwnProperty.call(row, 'precio')) {
-                throw new Error(
+                throw datoInvalido(
                     `La planilla tiene la columna "precio" (fila ${filaReal}): el precio de un juego ahora sale de su tamaño. ` +
                         'Descargue la plantilla nueva y escriba en la columna "tamano" el nombre del tamaño (por ejemplo "Mediano").'
                 );
             }
 
             if (!nombre || !tamano || !jugadores_min || !jugadores_max || !categoria_id) {
-                throw new Error(
+                throw datoInvalido(
                     `Faltan datos obligatorios en la fila ${filaReal}. Revisa nombre, tamano, min/max jugadores y categoria_id.`
                 );
             }
@@ -94,15 +130,15 @@ async function importarJuegos(req, res, next) {
             // D2 (decisión de Marcelo, 08/12/2026): el tamaño va por su NOMBRE, sin distinguir mayúsculas
             const tamanoJuego = await buscarTamanoPorNombre(tamano, t);
             if (!tamanoJuego) {
-                throw new Error(`El tamaño "${tamano}" de la fila ${filaReal} no existe.`);
+                throw datoInvalido(`El tamaño "${tamano}" de la fila ${filaReal} no existe.`);
             }
             if (!tamanoJuego.activo) {
-                throw new Error(`El tamaño "${tamanoJuego.nombre}" de la fila ${filaReal} está desactivado.`);
+                throw datoInvalido(`El tamaño "${tamanoJuego.nombre}" de la fila ${filaReal} está desactivado.`);
             }
 
             const categoria = await Categoria.findByPk(categoria_id, { transaction: t });
             if (!categoria) {
-                throw new Error(`La categoría con ID ${categoria_id} no existe (Fila ${filaReal}).`);
+                throw datoInvalido(`La categoría con ID ${categoria_id} no existe (Fila ${filaReal}).`);
             }
             exigirTipo(categoria, 'JUEGO', filaReal);
 
@@ -122,12 +158,11 @@ async function importarJuegos(req, res, next) {
             await nuevoJuego.addCategoria(categoria_id, { transaction: t });
         }
 
+        filaReal = undefined;
         await t.commit();
         res.status(httpCodes.OK.code).json({ message: 'Juegos importados con éxito.' });
     } catch (error) {
-        await t.rollback();
-        error.status = httpCodes.BAD_REQUEST.code;
-        next(error);
+        await informarFallo(t, error, filaReal, next);
     }
 }
 
