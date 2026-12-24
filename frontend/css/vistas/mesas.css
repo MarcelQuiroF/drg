@@ -1,277 +1,269 @@
-/* Vista Mesas: cabecera con la leyenda, selector de piso y tarjetas de mesas. */
+/* Vista Mesas (#403): tres columnas por estado, con buscador y selector de piso. */
 
-.contenedorMesa {
+[data-vista='mesas'] .cabezeraCuerpo {
+    gap: 24px;
+    padding: 28px 0 24px;
+}
+
+[data-vista='mesas'] .tituloCabecera {
+    font-size: 2rem;
+}
+
+[data-vista='mesas'] .contenido {
+    padding: 0 0 24px;
+}
+
+.mesas-controles {
+    flex: 0 1 716px;
     display: flex;
-    justify-content: flex-end;
+    gap: 16px;
+}
+
+.mesas-buscador {
+    flex: 1;
+    min-width: 0;
+    display: flex;
     align-items: center;
-    padding: 0px 0px;
+    gap: 10px;
+    padding: 0 20px;
+    border-radius: var(--radio-campo);
+    background-color: var(--color-panel);
+    color: var(--color-text-secondary);
 }
 
-.contenedorMesa img {
-    width: 70px;
-    height: 50px;
-    overflow: hidden;
+/* El contorno del foco va en el recuadro entero, no solo en la parte donde se escribe */
+.mesas-buscador:focus-within {
+    outline: 3px solid var(--color-foco);
+    outline-offset: 2px;
 }
 
-.contenedorMesa p {
-    font-size: 1.2em;
-    font-weight: 700;
+/* Los selectores con body[data-vista] le ganan al fondo de los campos del modo oscuro (accesibilidad.css) */
+body[data-vista='mesas'] .mesas-buscador input#buscar-mesa {
+    flex: 1;
+    min-width: 0;
+    height: 46px;
+    border: 0;
+    outline: none !important;
+    background: none;
     color: var(--color-text-primary);
-    padding: 0px 15px;
+    font: inherit;
+    font-size: 0.875rem;
 }
 
-.dropDownPiso {
-    appearance: none;
-    -webkit-appearance: none;
-    -moz-appearance: none;
-
-    border: none;
-    border-radius: 8px;
-
-    background-color: var(--color-primario);
-    color: var(--blanco);
-    font-family: var(--fuente-base);
-    font-size: 16px;
-    font-weight: bold;
-
-    padding: 10px 50px 10px 15px;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23FFFFFF' width='24px' height='24px'%3E%3Cpath d='M7 10l5 5 5-5z'/%3E%3C/svg%3E");
-    background-repeat: no-repeat;
-    background-position: right 10px center;
-    background-size: 35px 35px;
+.mesas-buscador input::placeholder {
+    color: var(--color-text-secondary);
+    opacity: 1;
 }
 
-.dropDownPiso:focus {
-    outline: none;
-}
-
-.dropDownPiso:hover {
-    filter: brightness(1.1);
+body[data-vista='mesas'] .dropDownPiso {
+    flex: 0 0 200px;
+    height: 46px;
+    padding: 0 20px;
+    border: 0;
+    border-radius: var(--radio-campo);
+    background-color: var(--color-panel);
+    color: var(--color-text-primary);
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
     cursor: pointer;
-    background-color: var(--color-primario);
+    transition: var(--transicion-boton);
 }
 
-#mesas-container {
+.mesas-columnas {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-    gap: 20px;
-    padding: 0;
-    margin-top: 0px;
+    grid-template-columns: minmax(0, 760fr) minmax(0, 348fr) minmax(0, 344fr);
+    gap: 24px;
+    align-items: start;
+}
+
+.mesas-columnas[hidden] {
+    display: none;
+}
+
+/* El color de cada estado, para su título, su número y su línea */
+.mesas-ocupadas {
+    --color-columna: var(--color-aviso-texto);
+}
+
+.mesas-reservadas {
+    --color-columna: var(--color-info-texto);
+}
+
+.mesas-disponibles {
+    --color-columna: var(--color-exito-texto);
+}
+
+.mesas-titulo {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 15px;
+    padding-bottom: 6px;
+    border-bottom: 3px solid var(--color-columna);
+    color: var(--color-columna);
+    font-size: 1.25rem;
+    font-weight: 600;
+}
+
+.mesas-conteo {
+    font-size: 1.625rem;
+    font-weight: 700;
+}
+
+.mesas-lista {
+    display: grid;
+    gap: 10px;
+}
+
+.mesas-ocupadas .mesas-lista {
+    /* Dos por fila como máximo (el 34% no deja entrar una tercera); una sola si no entran de 230px */
+    grid-template-columns: repeat(auto-fill, minmax(min(max(230px, 34%), 100%), 1fr));
+    column-gap: 12px;
 }
 
 .mesa-card {
-    padding: 15px;
-    border: 1px solid var(--gris-19);
-    border-radius: 5px;
-    box-shadow: 1px 1px 3px var(--negro-a10);
-    background-color: var(--blanco);
-
+    position: relative;
     display: flex;
-    flex-direction: column;
-    min-height: 200px;
-    transition:
-        transform 0.2s,
-        box-shadow 0.2s;
-    cursor: pointer;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 12px;
+    width: 100%;
+    padding: 14px 18px;
+    border-radius: var(--radio-tarjeta);
+    background-color: var(--color-surface);
+    color: var(--color-text-primary);
+    transition: var(--transicion-boton);
 }
+
 .mesa-card:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 4px 8px var(--negro-a20);
+    background-color: var(--color-panel);
 }
 
-.estado-1 {
-    background-color: var(--color-bg);
-    border-color: var(--gris-19);
-    color: var(--color-text-primary);
-}
-.estado-1 .mesa-header {
-    color: var(--color-text-primary);
+.mesa-card:active {
+    transform: scale(var(--escala-pulsado));
 }
 
-.mesa-header {
-    font-weight: bold;
-    font-size: 1em;
-    padding-bottom: 10px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
+.mesas-ocupadas .mesa-card,
+.mesas-reservadas .mesa-card {
+    min-height: 104px;
 }
 
-.estado-2 {
-    background-color: var(--beige-mesa-en-uso);
-    border-color: var(--beige-mesa-en-uso);
-    color: var(--color-texto-estado);
-}
-.estado-2 .mesa-header,
-.estado-2 .mesa-nombre,
-.estado-2 .capacidad-texto {
-    color: var(--color-texto-estado);
-}
-
-.estado-3 {
-    background-color: var(--azul-mesa-reservada);
-    border-color: var(--azul-mesa-reservada);
-    color: var(--color-texto-estado);
-}
-.estado-3 .mesa-header,
-.estado-3 .mesa-nombre,
-.estado-3 .capacidad-texto {
-    color: var(--color-texto-estado);
-}
-
-.mesa-header {
-    font-weight: bold;
-    font-size: 1em;
-    padding-bottom: 10px;
-}
-
-.mesa-cuerpo {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    flex-grow: 1;
-}
-
-.mesa-icono {
-    width: 150px;
-    height: 120px;
-    object-fit: contain;
-}
-
-.mesa-footer {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding-top: 10px;
-    margin-top: 5px;
-    border-top: 1px solid var(--color-text-secondary);
-}
-
-.estado-2 .mesa-footer,
-.estado-3 .mesa-footer {
-    border-top: 1px solid var(--color-tooltip-bg);
+.mesas-disponibles .mesa-card {
+    min-height: 60px;
+    align-content: center;
 }
 
 .mesa-nombre {
+    font-size: 1.0625rem;
     font-weight: 600;
-    font-size: 1.1em;
-    margin: 0;
 }
 
-.mesa-capacidad {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    font-size: 0.9em;
-    margin: 0;
+/* El número y el tiempo llenan su línea: el total siempre empieza en la de abajo */
+.mesas-ocupadas .mesa-nombre {
+    flex: 1 0 calc(100% - 9rem);
 }
 
-.icono-persona {
-    width: 26px;
-    height: 26px;
-    align-items: center;
-    justify-content: center;
+.mesas-disponibles .mesa-nombre {
+    font-size: 1.125rem;
 }
 
-.mesa-reloj-container {
-    position: relative;
-    cursor: help;
-    font-size: 1.1rem;
-    transition: transform 0.2s;
+.mesa-lateral {
+    color: var(--color-text-secondary);
+    font-size: 0.9375rem;
 }
 
-.mesa-reloj-container:hover {
-    transform: scale(1.2);
+.mesa-lateral.mesa-larga {
+    color: var(--color-aviso-texto);
+    font-weight: 600;
 }
 
-.mesa-reloj-container::after {
-    content: attr(data-tooltip);
+.mesa-principal {
+    font-size: 1.875rem;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.mesas-reservadas .mesa-nombre,
+.mesas-reservadas .mesa-principal,
+.mesa-detalle,
+.mesas-disponibles .mesa-proxima {
+    flex-basis: 100%;
+}
+
+.mesa-detalle {
+    color: var(--color-text-secondary);
+    font-size: 0.8125rem;
+    overflow-wrap: anywhere;
+}
+
+.mesa-proxima {
+    color: var(--color-info-texto);
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+
+/* Las próximas reservas, al señalar la tarjeta o llegar a ella con el teclado */
+.mesa-reservas {
+    display: none;
     position: absolute;
-    top: 130%;
+    top: calc(100% + 4px);
+    left: 0;
     right: 0;
-    background-color: var(--gris-7);
-    color: var(--blanco);
-    padding: 6px 10px;
-    border-radius: 6px;
-    font-size: 0.75rem;
-    white-space: nowrap;
-    font-weight: normal;
-
-    opacity: 0;
-    visibility: hidden;
-    transition:
-        opacity 0.3s,
-        transform 0.3s;
-    transform: translateY(-10px);
-    z-index: 100;
-    box-shadow: 0 4px 6px var(--negro-a30);
-}
-
-.mesa-reloj-container::before {
-    content: '';
-    position: absolute;
-    top: 115%;
-    right: 8px;
-    border: 6px solid transparent;
-    border-bottom-color: var(--gris-7);
-    opacity: 0;
-    visibility: hidden;
-    transition: opacity 0.3s;
-    z-index: 100;
-}
-
-.mesa-reloj-container:hover::after,
-.mesa-reloj-container:hover::before,
-.mesa-card:focus-visible .mesa-reloj-container::after,
-.mesa-card:focus-visible .mesa-reloj-container::before {
-    opacity: 1;
-    visibility: visible;
-    transform: translateY(0);
-}
-
-.mesa-reloj-container::after {
-    content: attr(data-tooltip);
-    position: absolute;
-    top: 130%;
-    right: 0;
-    background-color: var(--gris-7);
-    color: var(--blanco);
-    padding: 8px 12px;
-    border-radius: 6px;
-    font-size: 0.8rem;
-
-    white-space: pre;
-
-    line-height: 1.4;
-    text-align: left;
-    opacity: 0;
-    visibility: hidden;
-    transition:
-        opacity 0.3s,
-        transform 0.3s;
-    transform: translateY(-10px);
-    z-index: 100;
+    z-index: 10;
+    flex-direction: column;
+    gap: 6px;
+    padding: 14px 18px;
+    border-radius: var(--radio-tarjeta);
+    background-color: var(--color-panel);
     box-shadow: 0 4px 10px var(--negro-a40);
+    font-size: 0.875rem;
+    pointer-events: none;
+    animation: aparecer-reservas var(--duracion-ventana) var(--curva-animacion);
 }
 
-.mesas-vacio {
+.mesa-card:hover .mesa-reservas,
+.mesa-card:focus-visible .mesa-reservas {
+    display: flex;
+}
+
+.mesa-reservas-titulo {
+    font-weight: 600;
+}
+
+.mesa-reservas-linea {
+    color: var(--color-info-texto);
+    overflow-wrap: anywhere;
+}
+
+@keyframes aparecer-reservas {
+    from {
+        opacity: 0;
+    }
+}
+
+.mesas-aviso {
     padding: 20px;
     text-align: center;
     color: var(--color-texto-tenue);
 }
 
 @media screen and (max-width: 900px) {
-    .contenedorMesa img {
-        width: 36px;
-        height: 26px;
+    .mesas-controles {
+        flex: 1 1 100%;
+        flex-wrap: wrap;
     }
 
-    .contenedorMesa p {
-        font-size: 0.8em;
-        padding: 0 0 0 4px;
+    .mesas-buscador {
+        flex: 2 1 200px;
     }
 
-    #mesas-container {
-        grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
+    body[data-vista='mesas'] .dropDownPiso {
+        flex: 1 0 140px;
+    }
+
+    .mesas-columnas {
+        grid-template-columns: minmax(0, 1fr);
     }
 }

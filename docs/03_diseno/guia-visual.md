@@ -53,13 +53,17 @@ El rojo de marca es el mismo en los dos temas:
 
 ### Estados de mesa
 
-| Estado | Color | Variable |
-|--------|-------|----------|
-| Disponible | blanco con borde | `--color-surface` |
-| En uso | beige `#b29374` | `--beige-mesa-en-uso` |
-| Reservada | celeste `#38b6ff` | `--azul-mesa-reservada` |
+La pantalla de Mesas (#403) tiene una columna por estado. El color va en el título, el número y la línea de la columna; las tarjetas son iguales para todas, con fondo `--color-surface`. El estado también se lee en el título, así que no depende solo del color.
 
-Son los únicos colores fuera de la paleta de marca y se mantienen porque representan un estado, no la identidad (son los mismos de los íconos de la leyenda). El blanco sobre estos dos fondos no llega a 3:1, por eso el texto de las tarjetas en uso y reservada es casi negro (`--color-texto-estado`).
+| Columna | Variable |
+|---------|----------|
+| Ocupadas (y el tiempo de una mesa que lleva 2 horas o más abierta) | `--color-aviso-texto` |
+| Reservadas (y la próxima reserva de cualquier mesa) | `--color-info-texto` |
+| Disponibles | `--color-exito-texto` |
+
+⚠ Las 2 horas son un valor de prueba, pendiente de definir con el dueño (`MINUTOS_MESA_LARGA`, en `frontend/js/mesasDelSalon.js`).
+
+La app del personal todavía usa los fondos anteriores hasta su issue del rediseño: beige `--beige-mesa-en-uso` y celeste `--azul-mesa-reservada`, con texto casi negro (`--color-texto-estado`) porque el blanco no llega a 3:1.
 
 ## Tipografía
 

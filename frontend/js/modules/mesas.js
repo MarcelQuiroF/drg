@@ -1,193 +1,133 @@
 import { authFetch } from '../api.js';
-import { activarMenu, cargarHTML, iniciarAutoRefresco, escaparHTML } from '../utils.js';
+import { activarMenu, iniciarAutoRefresco } from '../utils.js';
+import { agruparPorEstado, buscarMesas, datosDeTarjeta, descripcionDeTarjeta } from '../mesasDelSalon.js';
 import { cargarProductosPage } from './productos.js';
 
-const mapEstadoBackendAFrontend = (estado) => {
-    if (estado === 0) return 1;
-    if (estado === 1) return 2;
-    if (estado === 3) return 3;
-    return 1;
-};
+const SEGUNDOS_REFRESCO = 15;
 
-const obtenerImagenPorEstado = (estadoFront) =>
-    ({
-        1: '../assets/imagenes/imagenMesa.svg',
-        2: '../assets/imagenes/imagenMesaBeige.png',
-        3: '../assets/imagenes/imagenMesaCeleste.png'
-    })[estadoFront] || '../assets/imagenes/imagenMesa.svg';
+// Lo último que respondió el servidor: buscar filtra esto, sin volver a pedirlo
+let mesasDelPiso = [];
+let ahora = new Date();
 
-const obtenerEstadoTexto = (estadoFront) =>
-    ({
-        1: 'Disponible',
-        2: 'En uso',
-        3: 'Reservado'
-    })[estadoFront] || 'Desconocido';
-
-export const cargarMesasPage = () => {
-    cargarHTML('../html/mesas.html', () => {
-        initMesas();
-
-        iniciarAutoRefresco(actualizarSoloMesasSilencioso, 15);
-    });
-};
-
-const actualizarSoloMesasSilencioso = async () => {
-    const select = document.querySelector('.dropDownPiso');
-    if (!select) return;
-
-    const pisoId = select.value;
-    if (pisoId) {
-        await cargarMesas(pisoId);
-    }
-};
+const selectorDePiso = () => document.querySelector('.dropDownPiso');
 
 export const initMesas = () => {
+    mesasDelPiso = [];
+    document.getElementById('buscar-mesa')?.addEventListener('input', pintar);
     cargarPisos();
+    // El total y el tiempo abierta cambian solos: sin esto la pantalla mostraría datos viejos
+    iniciarAutoRefresco(cargarMesas, SEGUNDOS_REFRESCO);
 };
 
 const cargarPisos = async () => {
     try {
         const response = await authFetch('/pisos?activo=true');
-        if (response && response.ok) {
-            const pisos = await response.json();
-            const select = document.querySelector('.dropDownPiso');
+        if (!response?.ok) return;
+        const pisos = await response.json();
+        const select = selectorDePiso();
+        if (!select) return;
 
-            if (!select) return;
-
-            select.innerHTML = '';
-
-            pisos.sort((a, b) => a.numero - b.numero);
-
-            if (pisos.length === 0) {
-                const option = document.createElement('option');
-                option.text = 'Sin pisos';
-                select.add(option);
-                return;
-            }
-
-            pisos.forEach((piso) => {
-                const option = document.createElement('option');
-                option.value = piso.id;
-                option.text = piso.nombre;
-                select.add(option);
-            });
-
-            select.value = pisos[0].id;
-            cargarMesas(pisos[0].id);
-
-            select.addEventListener('change', (e) => {
-                cargarMesas(e.target.value);
-            });
+        if (pisos.length === 0) {
+            select.replaceChildren(new Option('Sin pisos', ''));
+            avisar('No hay pisos activos.');
+            return;
         }
+        pisos.sort((a, b) => a.numero - b.numero);
+        select.replaceChildren(...pisos.map((piso) => new Option(piso.nombre, piso.id)));
+        select.addEventListener('change', cargarMesas);
+        await cargarMesas();
     } catch (error) {
         console.error('Error cargando pisos:', error);
     }
 };
 
-const cargarMesas = async (pisoId) => {
+const cargarMesas = async () => {
+    const pisoId = selectorDePiso()?.value;
+    if (!pisoId) return;
     try {
-        const response = await authFetch(`/mesas?piso_id=${pisoId}&activo=true`);
-        if (response && response.ok) {
-            const mesas = await response.json();
-            renderizarMesas(mesas);
-        }
+        const response = await authFetch(`/mesas?piso_id=${encodeURIComponent(pisoId)}&activo=true`);
+        if (!response?.ok) return;
+        const mesas = await response.json();
+        // Si mientras tanto se eligió otro piso o se salió de la pantalla, esta respuesta ya no sirve
+        if (selectorDePiso()?.value !== pisoId) return;
+        mesasDelPiso = mesas;
+        ahora = new Date(response.headers.get('Date') ?? Date.now());
+        pintar();
     } catch (error) {
         console.error('Error cargando mesas:', error);
     }
 };
 
-const actualizarContadoresMesas = (mesas) => {
-    const estados = mesas.map((m) => mapEstadoBackendAFrontend(m.estado));
-    const conteos = estados.reduce(
-        (acc, est) => {
-            acc[est] = (acc[est] || 0) + 1;
-            return acc;
-        },
-        { 1: 0, 2: 0, 3: 0 }
+function avisar(texto) {
+    const aviso = document.getElementById('mesas-aviso');
+    if (aviso.textContent !== texto) aviso.textContent = texto;
+    aviso.hidden = !texto;
+    document.getElementById('mesas-columnas').hidden = Boolean(texto);
+}
+
+function pintar() {
+    const columnas = document.getElementById('mesas-columnas');
+    if (!columnas) return;
+
+    const encontradas = buscarMesas(mesasDelPiso, document.getElementById('buscar-mesa').value);
+    if (mesasDelPiso.length === 0) return avisar('No hay mesas en este piso.');
+    if (encontradas.length === 0) return avisar('Ninguna mesa de este piso coincide con la búsqueda.');
+    avisar('');
+
+    // El refresco automático vuelve a pintar las tarjetas: con teclado no se debe perder la mesa elegida
+    const conFoco = columnas.contains(document.activeElement) ? document.activeElement.id : null;
+    const grupos = agruparPorEstado(encontradas);
+    for (const lista of columnas.querySelectorAll('.mesas-lista')) {
+        const columna = lista.dataset.columna;
+        lista.replaceChildren(...grupos[columna].map((mesa) => tarjeta(mesa, columna)));
+        lista.parentElement.querySelector('.mesas-conteo').textContent = grupos[columna].length;
+    }
+    if (conFoco) document.getElementById(conFoco)?.focus();
+}
+
+// Con textContent, no innerHTML: el nombre del cliente es un dato de la API (#23)
+function trozo(clase, texto) {
+    if (!texto) return null;
+    const elemento = document.createElement('span');
+    elemento.className = clase;
+    elemento.textContent = texto;
+    return elemento;
+}
+
+function listaDeReservas({ nombre, lista }) {
+    if (lista.length === 0) return null;
+    const globo = document.createElement('span');
+    globo.className = 'mesa-reservas';
+    globo.append(
+        trozo('mesa-reservas-titulo', `${nombre} · Próximas reservas`),
+        ...lista.map((linea) => trozo('mesa-reservas-linea', linea))
+    );
+    return globo;
+}
+
+function tarjeta(mesa, columna) {
+    const datos = datosDeTarjeta(mesa, columna, ahora);
+    const boton = document.createElement('button');
+    boton.type = 'button';
+    boton.id = `mesa-${mesa.id}`;
+    boton.className = 'mesa-card boton-plano';
+    boton.setAttribute('aria-label', descripcionDeTarjeta(datos, columna));
+
+    boton.append(
+        ...[
+            trozo('mesa-nombre', datos.nombre),
+            trozo(datos.larga ? 'mesa-lateral mesa-larga' : 'mesa-lateral', datos.lateral),
+            trozo('mesa-principal', datos.principal),
+            trozo('mesa-detalle', datos.detalle),
+            trozo('mesa-proxima', datos.proxima),
+            listaDeReservas(datos)
+        ].filter(Boolean)
     );
 
-    const contenedores = document.querySelectorAll('.cabezeraCuerpo .informacion .contenedorMesa p');
-
-    if (contenedores.length >= 3) {
-        contenedores[0].textContent = `RESERVADAS: ${conteos[3]}`;
-        contenedores[1].textContent = `EN USO: ${conteos[2]}`;
-        contenedores[2].textContent = `DISPONIBLES: ${conteos[1]}`;
-    }
-};
-
-const renderizarMesas = (mesas) => {
-    const container = document.getElementById('mesas-container');
-    if (!container) return;
-
-    // El refresco automático vuelve a pintar el mapa: con teclado no se debe perder la mesa elegida
-    const conFoco = container.contains(document.activeElement) ? document.activeElement.id : null;
-
-    container.innerHTML = '';
-    actualizarContadoresMesas(mesas);
-
-    if (mesas.length === 0) {
-        container.innerHTML = `<p class="mesas-vacio">No hay mesas en este piso.</p>`;
-        return;
-    }
-
-    mesas.forEach((mesa) => {
-        const estadoVisual = mapEstadoBackendAFrontend(mesa.estado);
-        const mesaDiv = document.createElement('button');
-
-        mesaDiv.type = 'button';
-        mesaDiv.className = `mesa-card boton-plano estado-${estadoVisual}`;
-        mesaDiv.id = `mesa-${mesa.id}`;
-
-        const reservasFuturas = mesa.Reservas || [];
-        let relojHTML = '';
-        let reservasTexto = '';
-
-        if (reservasFuturas.length > 0) {
-            const listaHoras = reservasFuturas
-                .map((res) => {
-                    const d = new Date(res.hora);
-                    return `• ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
-                })
-                .join('\n');
-            reservasTexto = `. Próximas reservas: ${listaHoras.replaceAll('• ', '').replaceAll('\n', ', ')}`;
-
-            relojHTML = `
-                <div class="mesa-reloj-container" data-tooltip="Próximas Reservas:\n${escaparHTML(listaHoras)}">
-                    <i class="fa-solid fa-clock-rotate-left"></i>
-                </div>
-            `;
-        }
-
-        mesaDiv.innerHTML = `
-            <div class="mesa-header">
-                <span>${escaparHTML(obtenerEstadoTexto(estadoVisual))}</span>
-                ${relojHTML}
-            </div>
-            <div class="mesa-cuerpo">
-                <img src="${escaparHTML(obtenerImagenPorEstado(estadoVisual))}" alt="Mesa ${Number(mesa.id)}" class="mesa-icono">
-            </div>
-            <div class="mesa-footer">
-                <p class="mesa-nombre">Mesa ${escaparHTML(mesa.numero)}</p>
-                <div class="mesa-capacidad">
-                    <img src="../assets/iconos/iconoUsuario.png" alt="Capacidad" class="icono-persona">
-                    <span class="capacidad-texto">${escaparHTML(mesa.cantidadMaxima)}</span>
-                </div>
-            </div>
-        `;
-
-        mesaDiv.setAttribute(
-            'aria-label',
-            `Mesa ${mesa.numero}, ${obtenerEstadoTexto(estadoVisual)}, capacidad ${mesa.cantidadMaxima}${reservasTexto}`
-        );
-
-        mesaDiv.addEventListener('click', () => {
-            sessionStorage.setItem('mesaSeleccionada', mesa.id);
-            activarMenu('menu-productos');
-            cargarProductosPage(mesa.id);
-        });
-
-        container.appendChild(mesaDiv);
+    boton.addEventListener('click', () => {
+        sessionStorage.setItem('mesaSeleccionada', mesa.id);
+        activarMenu('menu-productos');
+        cargarProductosPage(mesa.id);
     });
-
-    if (conFoco) document.getElementById(conFoco)?.focus();
-};
+    return boton;
+}

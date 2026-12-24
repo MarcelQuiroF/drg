@@ -2392,11 +2392,18 @@ Administración de la distribución física de los muebles del establecimiento. 
 "piso_id": 1,
 "cantidadMinima": 2,
 "cantidadMaxima": 6,
-"activo": true
+"activo": true,
+"Piso": { "nombre": "Planta Baja" },
+"Reservas": [
+  { "hora": "2026-12-25T00:00:00.000Z", "cantidad_personas": 4, "cliente": "Cliente de Prueba" }
+],
+"orden_abierta": { "id": 31, "total": 96.5, "abierta_en": "2026-12-24T22:55:00.000Z" }
 }
 ]
 
 ```
+* **`orden_abierta` (#403):** la orden sin cobrar de la mesa, o `null`. `total` es el mismo de `GET /ordenes/:id/cuenta`: el de la cuenta completa, con sus descuentos, **sin restar lo ya cobrado** si hay un pago parcial. `abierta_en` es cuándo se abrió.
+* **`Reservas` (#403):** las pendientes, de la más próxima a la más lejana. Incluye la de un cliente **atrasado** mientras no pase `minutos_tolerancia` (RN-02); antes solo venían las de hora futura. `cantidad_personas` y `cliente` pueden ser `null`. Del cliente va **solo el nombre**, nunca el teléfono ni el CI.
 
 ### Crear Nueva Mesa
 * **Ruta:** `POST /api/v1/mesas`
