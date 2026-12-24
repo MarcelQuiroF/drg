@@ -11,8 +11,10 @@ async function crear(req, res, next) {
         }
 
         // #282: con clave, un reintento responde 200 con la misma orden y repetido: true
+        // #49: reserva_id es la reserva que el personal confirmó; sin ella, una mesa reservada responde 409
         const { orden, repetido } = await ordenService.crearOrden(mesa_id, req.empleado.id, {
-            clave: req.body.clave
+            clave: req.body.clave,
+            reservaId: req.body.reserva_id
         });
 
         res.status(repetido ? httpCodes.OK.code : httpCodes.CREATED.code).json({

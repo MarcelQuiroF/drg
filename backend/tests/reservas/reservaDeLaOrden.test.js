@@ -1,7 +1,7 @@
 'use strict';
 
 // La orden guarda de qué reserva vino (#250, D8 del plan de #244): se llena al abrir la orden cuando
-// la reserva pasa a LLEGO, la conserva al moverse de mesa, GET /ordenes/:id la trae y la base no deja
+// el personal confirma que es ese cliente (#49) y la reserva pasa a LLEGO, la conserva al moverse de mesa, GET /ordenes/:id la trae y la base no deja
 // una reserva en dos órdenes vigentes. Las horas se calculan desde "ahora", como en reservas.test.js.
 const { comoRol } = require('../soporte/api');
 const { mesaLibre } = require('../soporte/datos');
@@ -25,18 +25,18 @@ async function reservar(mesa, hora, datos = {}) {
     return res.body;
 }
 
-async function abrirOrden(mesa) {
-    const res = await mesero.post('/ordenes').send({ mesa_id: mesa.id });
+async function abrirOrden(mesa, reserva = null) {
+    const res = await mesero.post('/ordenes').send({ mesa_id: mesa.id, reserva_id: reserva?.id });
     expect(res.status).toBe(201);
     return res.body.orden;
 }
 
 describe('Abrir la orden', () => {
-    test('con una reserva pendiente dentro de la ventana de llegada, la reserva pasa a LLEGO y la orden la guarda', async () => {
+    test('confirmada la reserva pendiente dentro de la ventana de llegada, pasa a LLEGO y la orden la guarda', async () => {
         const mesa = await mesaLibre();
         const reserva = await reservar(mesa, minutos(15));
 
-        const orden = await abrirOrden(mesa);
+        const orden = await abrirOrden(mesa, reserva);
 
         expect(orden.reserva_id).toBe(reserva.id);
         await expect(Reserva.findByPk(reserva.id)).resolves.toMatchObject({ estado: 'LLEGO' });
@@ -61,9 +61,8 @@ describe('Abrir la orden', () => {
 
     test('si alguien cancela la reserva mientras se abre la orden, la orden no la guarda ni la vuelve a LLEGO', async () => {
         // Una cancelación "lenta": la prueba bloquea la reserva y la cancela sin confirmar todavía.
-        // Sin el FOR UPDATE de registrarLlegadaAutomatica, la apertura leería la reserva PENDIENTE (la
-        // cancelación no se ve hasta el commit), esperaría solo en su UPDATE y después la pisaría con
-        // LLEGO: la orden guardaría una reserva cancelada.
+        // Sin el FOR UPDATE de registrarLlegadaConfirmada, la apertura leería la reserva PENDIENTE (la
+        // cancelación no se ve hasta el commit) y preguntaría por una reserva que ya no existe (#49).
         const mesa = await mesaLibre();
         const reserva = await reservar(mesa, minutos(15));
         const t = await sequelize.transaction();
@@ -90,7 +89,7 @@ describe('GET /ordenes/:id', () => {
     test('trae la reserva de la que vino la orden: hora, estado, personas y cliente', async () => {
         const mesa = await mesaLibre();
         const reserva = await reservar(mesa, minutos(10), { cantidad_personas: 4 });
-        const orden = await abrirOrden(mesa);
+        const orden = await abrirOrden(mesa, reserva);
 
         const res = await mesero.get(`/ordenes/${orden.id}`);
 
@@ -118,7 +117,7 @@ describe('Mover la orden', () => {
     test('al moverla a otra mesa conserva su reserva', async () => {
         const mesa = await mesaLibre();
         const reserva = await reservar(mesa, minutos(15));
-        const orden = await abrirOrden(mesa);
+        const orden = await abrirOrden(mesa, reserva);
         const destino = await mesaLibre();
 
         const res = await mesero.post(`/ordenes/${orden.id}/mover`).send({ mesa_id: destino.id });
@@ -133,7 +132,7 @@ describe('Regla en la base: una reserva, una orden vigente', () => {
     async function reservaConOrden() {
         const mesa = await mesaLibre();
         const reserva = await reservar(mesa, minutos(15));
-        const orden = await abrirOrden(mesa);
+        const orden = await abrirOrden(mesa, reserva);
         return { reserva, orden };
     }
 

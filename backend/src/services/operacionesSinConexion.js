@@ -358,8 +358,8 @@ async function comprobarEntradaEnOtraOrden(op, ctx) {
 const APLICAR = {
     // La orden se crea sin pedir que la mesa esté libre: la caja la vio libre en ese momento. Si al final
     // del grupo la orden quedó abierta, el orquestador ocupa la mesa o, si otro la ocupó, MESA_OCUPADA.
-    // ⚠ Decisión a revisar: no marca sola la llegada de una reserva (la llegada automática usa la hora del
-    // servidor); el cajero la marca al volver.
+    // ⚠ Decisión a revisar: sin internet la caja no sabe de reservas, así que no puede preguntar si es ese
+    // cliente (#49) ni marcar su llegada; el cajero la marca al volver.
     // La mesa (`ctx.mesa`) es la de la caja o la que eligió el administrador al reintentar (#302). Si
     // eligió otra orden, no se abre ninguna: lo que sigue se aplica en esa, que conserva quién la abrió.
     // ⚠ P-51: queda a nombre de la sesión que estaba en la caja, como sus pedidos, descuentos y cobros (#46).

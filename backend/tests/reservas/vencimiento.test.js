@@ -79,7 +79,7 @@ describe('Bordes con una reserva a las 20:00', () => {
         expect(await estadoDe(mesa)).toBe(LIBRE);
     });
 
-    test('abrir una orden antes de las 19:00 no toca la reserva; desde las 19:00 la marca LLEGO', async () => {
+    test('abrir una orden antes de las 19:00 no pregunta; desde las 19:00 hay que confirmar la reserva (#49)', async () => {
         const antes = await conReserva(las20);
         const desde = await conReserva(las20);
         sonLas(alas20(-60, -1));
@@ -87,7 +87,13 @@ describe('Bordes con una reserva a las 20:00', () => {
         expect(await estadoReserva(antes.reserva)).toBe('PENDIENTE');
 
         sonLas(alas20(-60));
-        expect((await api.post('/ordenes').send({ mesa_id: desde.mesa.id })).status).toBe(201);
+        const sinConfirmar = await api.post('/ordenes').send({ mesa_id: desde.mesa.id });
+        expect(sinConfirmar.status).toBe(409);
+        expect(sinConfirmar.body.codigo).toBe('MESA_RESERVADA');
+        expect(await estadoReserva(desde.reserva)).toBe('PENDIENTE');
+
+        const datos = { mesa_id: desde.mesa.id, reserva_id: desde.reserva.id };
+        expect((await api.post('/ordenes').send(datos)).status).toBe(201);
         expect(await estadoReserva(desde.reserva)).toBe('LLEGO');
     });
 });
