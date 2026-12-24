@@ -24,7 +24,7 @@ ORDER BY table_name, ordinal_position;
 - **Marcas de tiempo:** todas las tablas tienen `createdAt` y `updatedAt` (`timestamptz`, en `camelCase`). No se muestran en el diagrama.
 - **Borrado lógico:** todas las tablas menos `configuracion`, `producto_categoria` y `juego_categoria` (desde #78) y `tamano_juego` (#37: un tamaño no se borra, se desactiva) tienen `deletedAt` (Sequelize `paranoid`): borrar pone la fecha y la fila sigue en la base. Tampoco se muestra en el diagrama.
 - **Claves:** `id` entero autoincremental (`SERIAL`) en las tablas principales; clave primaria **compuesta** en las tablas intermedias (`juego_categoria`, `producto_categoria`, `orden_descuento` y las `registro_*`).
-- **Dinero** en `numeric` sin precisión fija (`orden.total`, `producto.precio`, `juego.precio`, `descuento.monto`, `contenedor_transaccion.cantidad`).
+- **Dinero** en `numeric` sin precisión fija (`orden.total`, `producto.precio`, `descuento.monto`, `contenedor_transaccion.cantidad`).
 
 ## 2. Diagrama entidad-relación
 
@@ -343,7 +343,6 @@ erDiagram
     juego {
         int id PK
         varchar nombre
-        numeric precio "NULL"
         varchar imagen "NULL"
         int jugadores_min
         int jugadores_max
@@ -456,7 +455,7 @@ erDiagram
 |-------|----------|-------|
 | `categoria` | Categorías de productos (el menú) y de juegos (los géneros) | Una sola tabla para los dos, separada por `tipo`: `JUEGO` o `PRODUCTO`, obligatorio (`CHECK categoria_tipo_valido`, #216, D5 de #213). Un juego solo lleva categorías `JUEGO` y un producto solo `PRODUCTO`: lo validan los servicios y la importación por Excel (400). La migración clasificó las que ya existían por su uso; una usada por juegos y productos a la vez quedó como `PRODUCTO` y sus juegos pasaron a una copia de tipo `JUEGO` con el mismo nombre. **Nombre único dentro de cada tipo** (#56, #274): índice único parcial `categoria_nombre_unico` sobre `(tipo, lower(btrim(nombre)))` `WHERE "deletedAt" IS NULL`, sin distinguir mayúsculas ni espacios de los bordes; el repetido responde 409. La misma palabra sí puede ser categoría de juegos y de productos (decisión de Marcelo, 17/12/2026) |
 | `producto` | Comida y bebida | `zona`: `COCINA` o `CAFETERIA` (lista cerrada desde #32: `CHECK producto_zona_valida` en la base e `isIn` en el modelo; antes texto libre, con `Barra`, `Cocina`…). Tiene **dos** booleanos, `activado` y `estado`, sin un propósito claro (#53). `descripcion` opcional, hasta 1000 caracteres (`CHECK producto_descripcion_largo`), para el menú de la landing (RF-68, #216) |
-| `juego` | Juegos de mesa | `tamano_id`: su tamaño, del que sale el precio del préstamo (#37, ADR-007); todavía admite nulos (pasa a obligatorio en el paso 4 del ADR). `precio`: el precio propio de antes de #37, ahora opcional y **sin uso** (el código no lo lee ni lo escribe; se borra en el paso 4). Jugadores mínimo y máximo, `tiempo_partida` en minutos (obligatorio, #28; desde #216 es el tiempo **máximo**), `enlace` a las reglas. Campos de la landing (RF-37, #216), todos opcionales: `descripcion` (hasta 1000 caracteres, `CHECK juego_descripcion_largo`), `dificultad` (`FACIL`, `MEDIO`, `MEDIO_DIFICIL` o `DIFICIL`, las de la landing; `NULL` = por confirmar; `CHECK juego_dificultad_valida`), `edad_minima` (0 a 99, `CHECK juego_edad_minima_valida`) y `tiempo_partida_min` (al menos 1 y no mayor que `tiempo_partida`, `CHECK juego_tiempo_min_valido`) |
+| `juego` | Juegos de mesa | `tamano_id`: su tamaño, del que sale el precio del préstamo (#37, ADR-007); todavía admite nulos, porque el catálogo inicial se carga sin tamaños (P-36, #217), y un juego sin tamaño no se presta (409). No tiene precio propio: `juego.precio` se borró en la migración `20261224150000-quitar-precio-de-juego` (#158), que se detiene si algún juego tiene precio pero no tamaño. Jugadores mínimo y máximo, `tiempo_partida` en minutos (obligatorio, #28; desde #216 es el tiempo **máximo**), `enlace` a las reglas. Campos de la landing (RF-37, #216), todos opcionales: `descripcion` (hasta 1000 caracteres, `CHECK juego_descripcion_largo`), `dificultad` (`FACIL`, `MEDIO`, `MEDIO_DIFICIL` o `DIFICIL`, las de la landing; `NULL` = por confirmar; `CHECK juego_dificultad_valida`), `edad_minima` (0 a 99, `CHECK juego_edad_minima_valida`) y `tiempo_partida_min` (al menos 1 y no mayor que `tiempo_partida`, `CHECK juego_tiempo_min_valido`) |
 | `tamano_juego` | Tamaños de juego (RF-57, #37): el precio del préstamo y el color de la etiqueta del local | `nombre` `varchar(50)` único sin distinguir mayúsculas (índice `tamano_juego_nombre_unico` sobre `lower(nombre)`), `precio` `numeric(10,2)` (`CHECK tamano_juego_precio_no_negativo`), `color` `#RRGGBB` (`CHECK tamano_juego_color_hex`) y `activo`. Sin borrado lógico: se desactiva, y no se puede desactivar mientras tenga juegos (D1, 409). Cambiar su precio no toca las órdenes: cada préstamo guarda el suyo en `contenedor_juego.precio_unitario` |
 | `producto_categoria`, `juego_categoria` | Relación N a N con `categoria` | Clave primaria compuesta y **sin** borrado lógico: quitar una categoría borra la fila, así que se puede volver a asignar (#78) |
 
@@ -583,7 +582,7 @@ Siguen sin lista de valores en la base `asistencia.estado`, `contenedor_transacc
 
 | Cambio | Issue / ADR |
 |--------|-------------|
-| `juego.tamano_id` pasa a obligatorio y se elimina `juego.precio` (paso 4 del ADR-007, después de verificar la migración de #37 con los datos reales) | #158, ADR-007 |
+| `juego.tamano_id` pasa a obligatorio (lo que falta del paso 4 del ADR-007), cuando cada juego tenga su tamaño. ⚠ pendiente de definir con el dueño (P-36) | #158, ADR-007 |
 | Vencimiento de Dragomonedas (el canje se hizo en #249) | ⚠ pendiente de definir con el dueño |
 | Tabla de tickets de impresión | ADR-006, #67 |
 

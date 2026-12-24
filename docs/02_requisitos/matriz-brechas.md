@@ -117,7 +117,7 @@ Además quedan el despliegue del negocio (RNF-01, RNF-02, datos base de #197) lo
 | Req. | Estado | Situación actual | Pendiente |
 |------|:------:|------------------|-----------|
 | RF-37 | ✅ | Todos los campos pedidos, con categorías y tamaño (#37, #216) | — |
-| RF-57 | ✅ | Tamaños con precio y color; la línea ya pedida conserva su precio. ⚠ Falta cargar qué tamaño es cada juego y su color (P-36) | Hacer obligatorio el tamaño: #158 |
+| RF-57 | ✅ | Tamaños con precio y color; la línea ya pedida conserva su precio. ⚠ Falta cargar qué tamaño es cada juego y su color (P-36) | Hacer obligatorio el tamaño cuando cada juego tenga el suyo: #158 (`juego.precio` ya se borró) |
 | RF-38 | ✅ | Cada préstamo se registra en la mesa con su hora y se cobra | — |
 | RF-39 | ❌ | No hay lectura de códigos (prioridad baja) | #59 (futuro) |
 | RF-40 | ✅ | La landing ofrece búsqueda, filtros, jugadores, tiempo, edad y «Ver reglas» si hay enlace. El QR de mesa abre `/#menu` y el de juegos `/#juegos` (#58). ⚠ Falta cargar el enlace de cada juego e imprimir los QR con el dominio | — |
