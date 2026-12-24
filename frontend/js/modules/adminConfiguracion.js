@@ -1,5 +1,6 @@
 import { authFetch } from '../api.js';
 import { fechaLocalISO, horaLocal } from '../utils.js';
+import { prepararRespaldos } from './adminRespaldos.js';
 
 export function armarReservas(claves, datos) {
     const configuraciones = claves.map((clave) => {
@@ -226,6 +227,7 @@ export async function initAdminConfiguracion() {
     });
 
     prepararAsistencias(vista);
+    prepararRespaldos(vista.querySelector('#config-respaldos'));
 
     let catalogo = [];
     let consulta = 0;

@@ -101,3 +101,15 @@
 [data-vista="admin-configuracion"] .tabla-descuentos td:first-child {
     white-space: nowrap;
 }
+
+[data-vista="admin-configuracion"] #respaldo-problemas:not(:empty) {
+    margin-top: 10px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    background: var(--color-error-fondo);
+    color: var(--color-error);
+}
+
+[data-vista="admin-configuracion"] #respaldar-ahora {
+    margin-top: 14px;
+}
