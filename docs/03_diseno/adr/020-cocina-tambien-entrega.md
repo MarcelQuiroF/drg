@@ -1,6 +1,6 @@
 # ADR-020: Cocina y cafetería también marcan "Entregado", solo lo de su zona
 
-- **Estado:** Propuesto
+- **Estado:** Aceptado
 - **Fecha:** 2026-12-24
 - **Issue:** #423
 - **Relacionado:** reemplaza en parte al [ADR-012](012-pwa-del-personal.md) (en la decisión 5, "el paso a Entregado es del mesero") · [ADR-008](008-rbac-permisos-por-accion.md) · [ADR-019](019-avisos-con-la-app-minimizada.md) · RF-64, RF-65

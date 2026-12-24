@@ -23,7 +23,7 @@ Qué es un ADR y cómo se escribe: ver [`../README.md`](../README.md#adr-archite
 | [017](017-permiso-por-empleado.md) | Excepción de un permiso por empleado, por encima del rol (autorizar asistencias) | Aceptado |
 | [018](018-valor-de-la-dragomoneda.md) | Valor de una Dragomoneda en Bs y descuento del canje calculado por el servidor (completa el ADR-015) | Aceptado |
 | [019](019-avisos-con-la-app-minimizada.md) | Avisos de "Listo" con la app minimizada o el celular bloqueado, con Web Push y claves propias (completa el ADR-012) | Aceptado |
-| [020](020-cocina-tambien-entrega.md) | Cocina y cafetería también marcan "Entregado", solo lo de su zona (en parte reemplaza al ADR-012) | Propuesto |
+| [020](020-cocina-tambien-entrega.md) | Cocina y cafetería también marcan "Entregado", solo lo de su zona (en parte reemplaza al ADR-012) | Aceptado |
 
 Los ADR 001 a 008 se escribieron en la issue #10, uno por PR, y Marcelo los aprobó el 25/11/2026 (#91). Un ADR nuevo entra como **Propuesto**. Cuando Marcelo lo aprueba en la revisión del PR, el estado se cambia a **Aceptado** (en el ADR y en esta tabla) antes del merge.
 
