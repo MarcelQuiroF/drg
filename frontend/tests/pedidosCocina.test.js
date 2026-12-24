@@ -1,6 +1,6 @@
-// Pantallas de cocina y cafetería (RF-64, #406): pestañas por estado, totales y "Todo listo" con líneas que fallan o
-// que otra persona ya movió. La lógica va sin DOM; el servidor de las pruebas repite las reglas de
-// POST /comandas/:id/preparar (backend/src/services/comandaService.js).
+// Pantallas de cocina y cafetería (RF-64, #406, #423): pestañas por estado, totales, "Todo listo" y "Entregado" con
+// líneas que fallan o que otra persona ya movió. La lógica va sin DOM; el servidor de las pruebas repite las reglas de
+// POST /comandas/:id/preparar y /entregar (backend/src/services/comandaService.js).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
@@ -12,13 +12,14 @@ import {
     nivelEspera,
     PASOS,
     pasoInverso,
+    peticionDe,
     textoHecho,
     textoMinutos,
     textoResultado,
     totalesPorProducto,
     yaSeMovio
 } from '../pedidos/logica.js';
-import { PASOS_DE_PREPARACION } from '../../backend/src/config/estadosComanda.js';
+import { PASO_DE_ENTREGA, PASOS_DE_PREPARACION } from '../../backend/src/config/estadosComanda.js';
 
 const HORA = Date.UTC(2026, 11, 24, 20, 0);
 const linea = (id, nombre, contadores = {}, otros = {}) => {
@@ -145,13 +146,31 @@ test('dos productos distintos con el mismo nombre no se suman, y dos órdenes de
 
 test('la pantalla y su Deshacer solo piden pasos que el servidor acepta', () => {
     for (const paso of Object.values(PASOS)) {
-        for (const { desde, hacia } of [paso, pasoInverso(paso)]) {
+        for (const pedido of [paso, pasoInverso(paso)]) {
+            const { desde, hacia } = pedido;
+            const { ruta, datos } = peticionDe(pedido, { id: 7, cantidad: 2 });
+            if (ruta === '/comandas/7/entregar') {
+                const deLista = datos.deshacer ? [hacia, desde] : [desde, hacia];
+                assert.deepEqual(deLista, [...PASO_DE_ENTREGA]);
+                assert.equal(datos.cantidad, 2);
+                continue;
+            }
+            assert.equal(ruta, '/comandas/7/preparar');
+            assert.deepEqual(datos, { desde, hacia, cantidad: 2 });
             assert.ok(
                 PASOS_DE_PREPARACION.some(([de, a]) => de === desde && a === hacia),
                 `${desde} → ${hacia}`
             );
         }
     }
+    assert.deepEqual(peticionDe(PASOS.entregar, { id: 7, cantidad: 2 }), {
+        ruta: '/comandas/7/entregar',
+        datos: { cantidad: 2 }
+    });
+    assert.deepEqual(peticionDe(pasoInverso(PASOS.entregar), { id: 7, cantidad: 2 }), {
+        ruta: '/comandas/7/entregar',
+        datos: { cantidad: 2, deshacer: true }
+    });
 });
 
 // Como POST /comandas/:id/preparar: mueve las unidades solo si alcanzan; si no, 409 con los contadores de ahora
@@ -313,6 +332,51 @@ test('"Volver a Haciendo" no recupera lo que el mesero ya se llevó', async () =
     const otra = await servidor.tocar(vistas.slice(1), PASOS.volver);
     assert.equal(texto(otra, PASOS.volver), 'Mesa 1. Otra persona ya lo devolvió: Tostada.');
     assert.equal(servidor.estado.get(2).preparando, 1);
+});
+
+test('"Entregado" saca la comanda de Listos sin tocar lo que falta, y se puede deshacer', async () => {
+    const lineas = [linea(1, 'Tiamat', { preparando: 1, listo: 2 }), linea(2, 'Tostada', { listo: 1 })];
+    const servidor = servidorFalso(lineas);
+    const resultado = await servidor.tocar(lineasParaMover(lineas, PASOS.entregar), PASOS.entregar);
+    assert.equal(texto(resultado, PASOS.entregar), '');
+    assert.equal(textoHecho('Mesa 1', PASOS.entregar, resultado.hechas), 'Mesa 1: 3 productos entregados');
+    const alDia = conContadores(lineas, resultado.contadores);
+    assert.deepEqual(comandasDe(alDia, 'listos'), []);
+    assert.deepEqual([alDia[0].preparando, alDia[0].entregado], [1, 2]);
+
+    const vuelta = resultado.hechas.map((item) => ({ ...item, antes: resultado.contadores.get(item.id) }));
+    const inverso = pasoInverso(PASOS.entregar);
+    const deshecho = await servidor.tocar(vuelta, inverso);
+    assert.equal(deshecho.hechas.length, 2);
+    assert.deepEqual([servidor.estado.get(1).listo, servidor.estado.get(1).entregado], [2, 0]);
+    // El mesero ya lo había deshecho: no es un error
+    const tarde = await servidor.tocar(vuelta, inverso);
+    assert.equal(texto(tarde, inverso), 'Mesa 1. Otra persona ya deshizo: Tiamat, Tostada.');
+});
+
+test('cocina y el mesero entregan lo mismo: a cocina se le dice que ya lo entregó otra persona', async () => {
+    const listas = [
+        linea(1, 'Tiamat', { listo: 2 }),
+        linea(2, 'Tostada', { listo: 1 }),
+        linea(3, 'Draco', { listo: 2 })
+    ];
+    const servidor = servidorFalso(listas);
+    // El mesero llevó todo el Tiamat y uno de los dos Draco
+    Object.assign(servidor.estado.get(1), { listo: 0, entregado: 2 });
+    Object.assign(servidor.estado.get(3), { listo: 1, entregado: 1 });
+    const resultado = await servidor.tocar(lineasParaMover(listas, PASOS.entregar), PASOS.entregar);
+    assert.equal(
+        texto(resultado, PASOS.entregar),
+        'Mesa 1. No se entregó: Draco (cambió mientras tanto). Otra persona ya entregó: Tiamat. Lo demás quedó entregado.'
+    );
+    assert.deepEqual(
+        [...servidor.estado.values()].map(({ listo, entregado }) => [listo, entregado]),
+        [
+            [0, 2],
+            [0, 1],
+            [1, 1]
+        ]
+    );
 });
 
 test('si se corta la señal, para y dice qué quedó sin confirmar', async () => {

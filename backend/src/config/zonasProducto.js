@@ -16,8 +16,8 @@ function normalizarZona(zona) {
     return String(zona).normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toUpperCase();
 }
 
-// Qué zona prepara cada rol (#204, plan de la PWA del personal §5). Cocina y cafetería ven y
-// preparan SOLO su zona; el ADMIN prepara todas. Un rol que no está aquí (mesero, cajero) ve todas
+// Qué zona prepara cada rol (#204, plan de la PWA del personal §5). Cocina y cafetería ven, preparan
+// y entregan SOLO su zona; el ADMIN prepara todas. Un rol que no está aquí (mesero, cajero) ve todas
 // las zonas, porque entrega lo de cualquiera, y no prepara ninguna. ⚠ Si el dueño dice que el cajero
 // también hace las bebidas (P-30), se agrega aquí CAJERO → ['CAFETERIA'] y se le da comandas.preparar
 // en config/permisos.js, sin tocar las rutas (entonces también vería solo cafetería en la lista).
@@ -28,7 +28,8 @@ const ZONAS_QUE_PREPARA = Object.freeze({
 
 const tieneZonaPropia = (rol) => Object.prototype.hasOwnProperty.call(ZONAS_QUE_PREPARA, rol);
 
-// Zonas de las comandas que el rol ve en la lista
+// Zonas de las comandas que el rol ve en la lista. Son también las que puede entregar (#423): nadie
+// entrega lo que no ve. No se usa zonasQuePrepara porque el mesero y el cajero entregan sin preparar.
 function zonasQueVe(rol) {
     return tieneZonaPropia(rol) ? ZONAS_QUE_PREPARA[rol] : ZONAS_PRODUCTO;
 }

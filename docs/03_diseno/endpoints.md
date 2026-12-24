@@ -2023,9 +2023,9 @@ Estado de preparación de los productos en las zonas de despacho (`COCINA` y `CA
 | `PENDIENTE` (`pendiente`) | `cantidad_recibido` | Llegó a cocina y nadie lo empezó | Automático, al pedir |
 | `PREPARANDO` (`preparando`) | `cantidad_preparando` | Alguien lo está haciendo | Cocina o cafetería, solo de su zona (`preparar`) |
 | `LISTO` (`listo`) | `cantidad_terminado` | Está para llevar a la mesa | Cocina o cafetería, solo de su zona (`preparar`) |
-| `ENTREGADO` (`entregado`) | `cantidad_enviado` | Ya está en la mesa | Mesero, cajero o admin (`entregar`) |
+| `ENTREGADO` (`entregado`) | `cantidad_enviado` | Ya está en la mesa | Mesero, cajero o admin; cocina o cafetería, solo de su zona (`entregar`, #423) |
 
-**Zonas (#204).** `COCINA` y `CAFETERIA` ven y preparan **solo su zona**; el ADMIN prepara todas; el mesero y el cajero ven todas y no preparan. El mapa está en `config/zonasProducto.js` (`ZONAS_QUE_PREPARA`). ⚠ Si el cajero también prepara bebidas, pendiente de definir con el dueño (P-30).
+**Zonas (#204, #423).** `COCINA` y `CAFETERIA` ven, preparan y entregan **solo su zona**; el ADMIN prepara y entrega todas; el mesero y el cajero ven y entregan de todas, y no preparan. El mapa está en `config/zonasProducto.js` (`ZONAS_QUE_PREPARA`). ⚠ Si el cajero también prepara bebidas, pendiente de definir con el dueño (P-30).
 
 **Concurrencia (#124, #204).** `preparar` y `entregar` bloquean la jornada (`FOR SHARE`) y después la orden (`FOR UPDATE`), como las demás rutas que cambian una orden. Además cada petición dice **desde qué estado** mueve y **cuántas** unidades: si cuando le toca ya no hay esas unidades (otro cocinero las movió, el mesero bajó la cantidad o quitó la línea), responde `409 COMANDA_CAMBIO` o `404` y no mueve nada (*compare-and-set*). Así dos toques de "Listo" sobre la misma unidad no la mueven dos veces.
 
@@ -2073,7 +2073,7 @@ Estado de preparación de los productos en las zonas de despacho (`COCINA` y `CA
 ### Entregar: de Listo a Entregado
 
 * **Ruta:** `POST /api/v1/comandas/:id/entregar`
-* **Acceso:** permiso `comandas.entregar` (ADMIN, CAJERO y MESERO; cocina y cafetería no). De cualquier zona. Está en el alcance `pedidos`.
+* **Acceso:** permiso `comandas.entregar` (todos los roles). ADMIN, CAJERO y MESERO, de cualquier zona; `COCINA` y `CAFETERIA`, solo de la suya, también para deshacer (#423, ADR-020). Está en el alcance `pedidos`.
 * **Cuerpo:** `{ "cantidad": 2 }` pasa de `LISTO` a `ENTREGADO`; `{ "cantidad": 1, "deshacer": true }`, de `ENTREGADO` a `LISTO`. `deshacer` es `true` o `false` (por defecto `false`).
 * **Respuesta Exitosa (200 OK):** `{ "comanda": { … } }`.
 
@@ -2098,11 +2098,11 @@ Cuando `preparar` deja unidades en `LISTO`, el servidor envía una notificación
 **Quién la recibe:** los empleados activos con `ordenes.ver`, `ordenes.tomar`, `comandas.ver` y `comandas.entregar` (los que ven las mesas en la PWA), de cualquier mesa, mientras siga abierta la sesión con la que se suscribieron. ⚠ Avisar solo a quien tomó el pedido: pendiente de definir con el dueño. **Qué dice:** la mesa, el plato y cuántas unidades hay listas, sin clientes, comentarios ni precios.
 
 * **Ruta:** `GET /api/v1/avisos/clave`
-* **Acceso:** permiso `comandas.entregar` (ADMIN, CAJERO y MESERO). Está en el alcance `pedidos`.
+* **Acceso:** permiso `ordenes.tomar` (ADMIN, CAJERO y MESERO; era `comandas.entregar` hasta #423). Está en el alcance `pedidos`.
 * **Respuesta Exitosa (200 OK):** `{ "clave": "BPx…" }`, la clave pública del servidor (VAPID) para `pushManager.subscribe`. `{ "clave": null }` si los avisos no están configurados: la app no los ofrece.
 
 * **Ruta:** `POST /api/v1/avisos/suscripciones`
-* **Acceso:** permiso `comandas.entregar`, solo con la sesión de la PWA.
+* **Acceso:** permiso `ordenes.tomar`, solo con la sesión de la PWA.
 * **Cuerpo:** lo que da `PushSubscription.toJSON()` en el navegador: `{ "endpoint": "https://…", "keys": { "p256dh": "…", "auth": "…" } }`.
 * **Respuesta Exitosa (200 OK):** `{ "message": "Este celular va a recibir los avisos." }`. Repetirlo no crea otra suscripción. Si el mismo celular entra con otro empleado, pasa a ser suyo. Se guardan los últimos 5 celulares de cada empleado.
 * **No hay ruta para darse de baja:** `POST /auth/logout`, desactivar al empleado y cambiar su contraseña cierran la sesión y con ella los avisos. También se cortan cuando la sesión vence.

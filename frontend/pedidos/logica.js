@@ -8,9 +8,9 @@ export const ESTADOS = {
 
 export function pantallas(permisos, rol) {
     if (!permisos.includes('comandas.ver') || !permisos.includes('comandas.preparar')) return [];
-    // El perfil no expone la zona por separado. El servidor aplica la asignación en cada petición.
-    if (permisos.includes('comandas.entregar')) return Object.keys(ZONAS);
-    return Object.hasOwn(ZONAS, rol) ? [rol] : [];
+    // El perfil no expone la zona por separado: cocina y cafetería la llevan en el rol, y quien prepara sin ser de una
+    // zona (el administrador) ve las dos. El servidor aplica la asignación en cada petición.
+    return Object.hasOwn(ZONAS, rol) ? [rol] : Object.keys(ZONAS);
 }
 
 export const nombreMesa = (mesa) => mesa?.nombre || (mesa?.numero != null ? `Mesa ${mesa.numero}` : 'Sin mesa');
@@ -124,8 +124,27 @@ export const PASOS = {
             adelantadas: 'Otra persona ya lo devolvió',
             resto: 'Lo demás volvió a Haciendo.'
         }
+    },
+    // Lo llevó a la mesa quien lo preparó (#423). El mesero también lo puede marcar, desde "Por entregar"
+    entregar: {
+        desde: 'LISTO',
+        hacia: 'ENTREGADO',
+        hecho: ['entregado', 'entregados'],
+        textos: {
+            fallo: 'No se entregó',
+            adelantadas: 'Otra persona ya entregó',
+            resto: 'Lo demás quedó entregado.'
+        }
     }
 };
+
+// La petición de un paso: entregar y su deshacer van por otra ruta y con otro permiso que preparar
+export function peticionDe({ desde, hacia }, { id, cantidad }) {
+    const ruta = `/comandas/${Number(id)}`;
+    if (hacia === 'ENTREGADO') return { ruta: `${ruta}/entregar`, datos: { cantidad } };
+    if (desde === 'ENTREGADO') return { ruta: `${ruta}/entregar`, datos: { cantidad, deshacer: true } };
+    return { ruta: `${ruta}/preparar`, datos: { desde, hacia, cantidad } };
+}
 
 // El mismo camino al revés, para "Deshacer" lo que se acaba de tocar
 export const pasoInverso = ({ desde, hacia }) => ({
@@ -159,10 +178,12 @@ export function lineasParaMover(lineas, paso) {
 /**
  * Tras un 409 COMANDA_CAMBIO: ¿lo que se pidió ya lo hizo otra persona? `ahora` son los contadores del servidor.
  * Hacia adelante se suman las unidades que ya pasaron del estado de origen, porque después de marcarse listas pueden
- * haberse entregado. Hacia atrás, si algo se entregó mientras tanto, no se puede decir que "ya volvió".
+ * haberse entregado. Hacia atrás, si algo se entregó mientras tanto, no se puede decir que "ya volvió"; y una entrega ya
+ * está deshecha si esas unidades dejaron de figurar entregadas, aunque después hayan vuelto a prepararse.
  */
 export function yaSeMovio(paso, { cantidad, antes }, ahora) {
     const [desde, hacia] = clavesDe(paso);
+    if (desde === 'entregado') return ahora.entregado <= antes.entregado - cantidad;
     const origen = ORDEN_DE_ESTADOS.indexOf(desde);
     if (ORDEN_DE_ESTADOS.indexOf(hacia) < origen) {
         return ahora.entregado === antes.entregado && ahora[hacia] >= antes[hacia] + cantidad;
@@ -178,7 +199,7 @@ export function moverComanda(lineas, paso, moverUna, seguir) {
         seguir,
         seAdelantaron: (linea, ahora) => yaSeMovio(paso, linea, ahora),
         motivo: (linea, error) =>
-            paso.desde === 'LISTO' && error.comanda?.entregado > linea.antes.entregado
+            paso.desde === 'LISTO' && paso.hacia === 'PREPARANDO' && error.comanda?.entregado > linea.antes.entregado
                 ? 'ya se entregó'
                 : motivoDeFallo(error)
     });

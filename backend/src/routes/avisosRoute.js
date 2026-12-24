@@ -6,8 +6,9 @@ const { requierePermiso } = require('../middlewares/permisoMiddleware');
 
 router.use(authenticate);
 
-// Avisos de "Listo" con la app minimizada (#386). Mismo permiso que entregar: el aviso es para quien lleva el plato.
-router.get('/clave', requierePermiso('comandas.entregar'), avisosController.clave);
-router.post('/suscripciones', requierePermiso('comandas.entregar'), avisosController.suscribir);
+// Avisos de "Listo" con la app minimizada (#386). Son para quien atiende las mesas, así que piden tomar pedidos.
+// No comandas.entregar: desde #423 también lo tienen cocina y cafetería, que son quienes marcan "Listo".
+router.get('/clave', requierePermiso('ordenes.tomar'), avisosController.clave);
+router.post('/suscripciones', requierePermiso('ordenes.tomar'), avisosController.suscribir);
 
 module.exports = router;

@@ -108,7 +108,7 @@ describe('Roles COCINA y CAFETERIA (sesión de la web)', () => {
             expect((await api.get(ruta)).status).toBe(403);
         }
         expect([...(await api.get('/empleados/perfil')).body.permisos].sort()).toEqual(
-            ['comandas.preparar', 'comandas.ver', 'dia.ver'].sort()
+            ['comandas.entregar', 'comandas.preparar', 'comandas.ver', 'dia.ver'].sort()
         );
     });
 });

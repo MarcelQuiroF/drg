@@ -11,7 +11,7 @@ router.use(authenticate);
 router.get('/', requierePermiso('comandas.ver'), comandaController.listar);
 // Pendiente, En preparación y Listo, con su deshacer: cocina y cafetería (y el ADMIN)
 router.post('/:id/preparar', requierePermiso('comandas.preparar'), comandaController.preparar);
-// De Listo a Entregado, o al revés: mesero, cajero y ADMIN
+// De Listo a Entregado, o al revés: mesero, cajero y ADMIN, de cualquier zona; cocina y cafetería, de la suya (#423)
 router.post('/:id/entregar', requierePermiso('comandas.entregar'), comandaController.entregar);
 
 module.exports = router;

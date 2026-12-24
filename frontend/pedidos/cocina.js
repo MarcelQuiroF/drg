@@ -9,6 +9,7 @@ import {
     nombreMesa,
     PASOS,
     pasoInverso,
+    peticionDe,
     textoHecho,
     textoMinutos,
     textoResultado,
@@ -22,7 +23,7 @@ const DURACION_FALLO = 12_000;
 // "Totales" se abre desde "Por hacer" y deja marcada esa pestaña, como en el diseño
 const PESTANA_DE = { hacer: 'hacer', totales: 'hacer', haciendo: 'haciendo', listos: 'listos', cuenta: 'cuenta' };
 
-// Pantallas de cocina y cafetería (RF-64, #406): una pestaña por estado, con un solo botón grande por comanda.
+// Pantallas de cocina y cafetería (RF-64, #406): una pestaña por estado, con un botón principal por comanda.
 // ctx: raiz, pestanas, sesion(), pausar(), reanudar(retardo), redibujar(), avisar(texto, ms),
 // manejarError(error, actual), pedirApi(ruta, opciones), hayVersion(), actualizarVersion(), elegirZona(zona), salir()
 export function crearCocina(ctx) {
@@ -168,14 +169,15 @@ export function crearCocina(ctx) {
                 esperaHTML: `<p>${escaparHTML(texto)}</p>`,
                 cuerpoHTML:
                     listaHTML(comanda.lineas, 'listo') +
+                    botonComandaHTML(actual, comanda, 'entregar', 'Entregado', 'btn-primary cocinaListo') +
                     botonComandaHTML(actual, comanda, 'volver', 'Volver a Haciendo', 'btn-secondary')
             });
         });
         const pieHTML = tarjetas.length
-            ? '<p class="meseroDetalle cocinaPie">Cuando el mesero lo entrega, desaparece de aquí.</p>'
+            ? '<p class="meseroDetalle cocinaPie">Si el mesero lo entrega, también desaparece de aquí.</p>'
             : '';
-        return `${cabeceraHTML('Listos', 'Esperando que el mesero los lleve')}
-            ${comandasHTML(tarjetas, 'No hay nada esperando al mesero.')}${pieHTML}`;
+        return `${cabeceraHTML('Listos', 'Márcalos cuando lleguen a la mesa')}
+            ${comandasHTML(tarjetas, 'No hay nada por entregar.')}${pieHTML}`;
     }
 
     function totalesHTML(actual) {
@@ -265,7 +267,7 @@ export function crearCocina(ctx) {
         ctx.redibujar();
     }
 
-    // Empezar, marcar listo (un plato o la comanda entera), volver y deshacer son la misma operación con otras líneas.
+    // Empezar, marcar listo (un plato o la comanda entera), entregar, volver y deshacer son la misma operación con otras líneas.
     // `lineas` sale de lo que se ve al tocar: si otra persona se adelantó, el servidor no lo mueve dos veces.
     async function mover(actual, { titulo, lineas, paso, trabajando = null }) {
         const c = actual.cocina;
@@ -274,15 +276,13 @@ export function crearCocina(ctx) {
         ctx.pausar();
         ctx.redibujar();
         try {
-            const { desde, hacia } = paso;
             const resultado = await moverComanda(
                 lineas,
                 paso,
-                ({ id, cantidad }) =>
-                    ctx.pedirApi(`/comandas/${Number(id)}/preparar`, {
-                        token: actual.token,
-                        datos: { desde, hacia, cantidad }
-                    }),
+                (linea) => {
+                    const { ruta, datos } = peticionDe(paso, linea);
+                    return ctx.pedirApi(ruta, { token: actual.token, datos });
+                },
                 () => ctx.sesion() === actual
             );
             if (ctx.sesion() !== actual) return;
@@ -336,6 +336,7 @@ export function crearCocina(ctx) {
         totales: (actual) => irA(actual, 'totales'),
         empezar: (actual, { id }) => moverTarjeta(actual, 'hacer', 'empezar', id),
         listo: (actual, { id }) => moverTarjeta(actual, 'haciendo', 'listo', id),
+        entregar: (actual, { id }) => moverTarjeta(actual, 'listos', 'entregar', id),
         volver: (actual, { id }) => moverTarjeta(actual, 'listos', 'volver', id),
         plato(actual, { id }) {
             const linea = actual.cocina.lineas.find((item) => item.id === id);

@@ -1,6 +1,6 @@
 # Matriz de permisos por rol y endpoint
 
-> **24/12/2026 · Versión 0.21** · Issues #9, #25, #34, #38, #39, #46, #47, #53, #58, #75, #200, #204, #230, #231, #249, #298, #302, #331, #335, #346, #347 y #386 · Requisitos RF-13, RF-22, RF-33, RF-43, RF-44, RF-50, RF-52, RF-58, RF-64, RF-65, RF-72, RN-10, RN-16 y RN-17 · ADR-008, ADR-014, ADR-015, ADR-016, ADR-017 y ADR-019.
+> **24/12/2026 · Versión 0.22** · Issues #9, #25, #34, #38, #39, #46, #47, #53, #58, #75, #200, #204, #230, #231, #249, #298, #302, #331, #335, #346, #347, #386 y #423 · Requisitos RF-13, RF-22, RF-33, RF-43, RF-44, RF-50, RF-52, RF-58, RF-64, RF-65, RF-72, RN-10, RN-16 y RN-17 · ADR-008, ADR-014, ADR-015, ADR-016, ADR-017, ADR-019 y ADR-020.
 > Dice **qué puede hacer cada rol en cada endpoint** de la API (`/api/v1`). Es la especificación: las pruebas de `backend/tests/auth/` se generan desde este documento y fallan si el código no coincide (ver *Cómo se mantiene esta matriz*).
 
 ## Roles
@@ -14,7 +14,7 @@
 | `CAFETERIA` | Prepara las bebidas (#200) | La PWA del personal (`/pedidos/`). El login de la web la manda ahí |
 | Público | Cliente del café, sin sesión | Landing en `/#menu` y `/#juegos` |
 
-`COCINA` y `CAFETERIA` (#200) solo saben si el día está abierto y ven y preparan las comandas: no ven órdenes, mesas, cobros ni precios (mínimo privilegio). Hasta #200 cocina y cafetería no usaban el sistema y solo recibían la comanda impresa (P-10); la pantalla de cocina es parte de la PWA del personal (ADR-012, propuesto en #198). ⚠ Si alguien trabaja en las dos zonas o el cajero también prepara bebidas, pendiente de definir con el dueño (P-30). El rol es texto en la base: agregar estos dos no llevó migración. Desde #204, cada uno **ve y prepara solo su zona** (`ZONAS_QUE_PREPARA` en `config/zonasProducto.js`, lo impone el servicio de comandas); el ADMIN prepara todas, y el mesero y el cajero ven todas y no preparan.
+`COCINA` y `CAFETERIA` (#200) solo saben si el día está abierto y ven, preparan y entregan las comandas: no ven órdenes, mesas, cobros ni precios (mínimo privilegio). Hasta #200 cocina y cafetería no usaban el sistema y solo recibían la comanda impresa (P-10); la pantalla de cocina es parte de la PWA del personal (ADR-012, propuesto en #198). ⚠ Si alguien trabaja en las dos zonas o el cajero también prepara bebidas, pendiente de definir con el dueño (P-30). El rol es texto en la base: agregar estos dos no llevó migración. Desde #204, cada uno **ve y prepara solo su zona** (`ZONAS_QUE_PREPARA` en `config/zonasProducto.js`, lo impone el servicio de comandas), y desde #423 también **entrega solo lo de su zona** (RF-64, ADR-020); el ADMIN prepara todas, y el mesero y el cajero ven y entregan de todas y no preparan.
 
 **Regla principal (RN-16, decisión de Marcelo del 25/11/2026):** el mesero y el cajero tienen **casi los mismos permisos**, porque cualquiera de los dos tiene que poder abrir el sistema y atender la caja si el otro se atrasa. Las únicas diferencias están en [*Diferencias entre CAJERO y MESERO*](#diferencias-entre-cajero-y-mesero).
 
@@ -56,7 +56,7 @@ Las rutas no se protegen por **rol**, sino por **permiso** (ADR-008): cada ruta 
 | `pagos.anular` | Anular un pago ya registrado | ✅ | ❌ ⚠ | ❌ | ❌ | ❌ |
 | `comandas.ver` | Ver las comandas | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `comandas.preparar` | Mover las comandas entre Pendiente, En preparación y Listo, con su deshacer | ❌ ⚠ | ❌ | ✅ | ✅ | ✅ |
-| `comandas.entregar` | Pasar las comandas de Listo a Entregado, con su deshacer | ✅ | ✅ | ❌ | ❌ | ✅ |
+| `comandas.entregar` | Pasar las comandas de Listo a Entregado, con su deshacer | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `clientes.gestionar` | Ver, crear y editar clientes | ✅ | ✅ | ❌ | ❌ | ❌ |
 | `clientes.eliminar` | Borrar clientes | ❌ | ❌ | ❌ | ❌ | ❌ |
 | `reservas.gestionar` | Ver, crear, editar y cancelar reservas | ✅ | ✅ | ❌ | ❌ | ❌ |
@@ -80,7 +80,7 @@ Las rutas no se protegen por **rol**, sino por **permiso** (ADR-008): cada ruta 
 | `puntos.ajustar` | Ajustar y revertir Dragomonedas y cambiar su configuración | ❌ | ❌ | ❌ | ❌ | ❌ |
 | `puntos.canjear` | Canjear Dragomonedas de un cliente como descuento y quitar ese descuento | ✅ | ✅ | ❌ | ❌ | ❌ |
 
-`comandas.ver`, `comandas.preparar` y `comandas.entregar` reemplazan a `comandas.gestionar` desde #200, porque ver, preparar y entregar los hacen personas distintas. El mesero y el cajero no preparan (**separación de funciones**: si el mesero pudiera marcar "Listo" él mismo, el estado dejaría de decir lo que dijo la cocina). ⚠ `comandas.preparar` para el cajero queda pendiente de P-30 (si también hace las bebidas).
+`comandas.ver`, `comandas.preparar` y `comandas.entregar` reemplazan a `comandas.gestionar` desde #200, porque ver, preparar y entregar no los hacen siempre las mismas personas. Entregan todos los roles: cocina y cafetería también llevan sus productos a la mesa (#423, ADR-020). El mesero y el cajero no preparan (**separación de funciones**: si el mesero pudiera marcar "Listo" él mismo, el estado dejaría de decir lo que dijo la cocina). ⚠ `comandas.preparar` para el cajero queda pendiente de P-30 (si también hace las bebidas).
 
 ⚠ `ordenes.eliminar` está pendiente de P-21; `pagos.anular` y `asistencia.aprobar` son las dos diferencias entre cajero y mesero que hay que confirmar con el dueño (ver *Diferencias entre CAJERO y MESERO*).
 
@@ -265,14 +265,14 @@ Desde #36 no existe el módulo `/pagos` (`GET`, `POST /pagos` y `DELETE /pagos/:
 |--------|------|---------|:-----:|:------:|:------:|:------:|:---------:|-------|
 | GET | `/comandas` | `comandas.ver` | ✅ | ✅ | ✅ | ✅ | ✅ | `COCINA` y `CAFETERIA` reciben **solo su zona**, aunque pidan otra, y la respuesta no trae precios (#204) |
 | POST | `/comandas/:id/preparar` | `comandas.preparar` | ✅ | ❌ | ❌ | ✅ | ✅ | Pendiente, En preparación y Listo, con su deshacer. Cocina y cafetería, solo su zona (si no, 403 `ZONA_AJENA`, lo revisa el servicio); el ADMIN, todas (#204) |
-| POST | `/comandas/:id/entregar` | `comandas.entregar` | ✅ | ✅ | ✅ | ❌ | ❌ | De Listo a Entregado, o al revés con `deshacer` (#204). Reemplaza, con `preparar`, a `POST /comandas/:id/avanzar`, que se quitó |
+| POST | `/comandas/:id/entregar` | `comandas.entregar` | ✅ | ✅ | ✅ | ✅ | ✅ | De Listo a Entregado, o al revés con `deshacer` (#204). Cocina y cafetería, solo su zona (#423; si no, 403 `ZONA_AJENA`, lo revisa el servicio); los demás, todas. Reemplaza, con `preparar`, a `POST /comandas/:id/avanzar`, que se quitó |
 
 ### Avisos de "Listo"
 
 | Método | Ruta | Permiso | ADMIN | CAJERO | MESERO | COCINA | CAFETERIA | Notas |
 |--------|------|---------|:-----:|:------:|:------:|:------:|:---------:|-------|
-| GET | `/avisos/clave` | `comandas.entregar` | ✅ | ✅ | ✅ | ❌ | ❌ | #386 (ADR-019): la clave pública para suscribir el celular, o `null` si los avisos están apagados |
-| POST | `/avisos/suscripciones` | `comandas.entregar` | ✅ | ✅ | ✅ | ❌ | ❌ | #386: suscribe el celular mientras dure su sesión. Solo desde la PWA (403 `SOLO_EN_PEDIDOS` con la sesión de la web, lo revisa el servicio) |
+| GET | `/avisos/clave` | `ordenes.tomar` | ✅ | ✅ | ✅ | ❌ | ❌ | #386 (ADR-019): la clave pública para suscribir el celular, o `null` si los avisos están apagados |
+| POST | `/avisos/suscripciones` | `ordenes.tomar` | ✅ | ✅ | ✅ | ❌ | ❌ | #386: suscribe el celular mientras dure su sesión. Solo desde la PWA (403 `SOLO_EN_PEDIDOS` con la sesión de la web, lo revisa el servicio) |
 
 ### Asistencia
 
@@ -395,3 +395,4 @@ Ninguno por ahora: los dos que había (#47 y #53) ya están en la matriz.
 | 0.19 | 24/12/2026 | Cambios que faltaban en este historial (#357): `GET /juegos` y `GET /juegos/:id` dejan de ser públicas y piden `catalogo.ver` (#58); permiso `respaldos.gestionar` (solo ADMIN) con `GET` y `POST /respaldos` (#75) |
 | 0.20 | 24/12/2026 | #47: `GET /reportes/operaciones` y `GET /reportes/operaciones/empleados` con `reportes.ver` (solo ADMIN). Salen de los endpoints previstos los de #47 y #53, que ya existen |
 | 0.21 | 24/12/2026 | #386 (ADR-019): `GET /avisos/clave` y `POST /avisos/suscripciones` con `comandas.entregar` |
+| 0.22 | 24/12/2026 | #423 (ADR-020): `COCINA` y `CAFETERIA` tienen `comandas.entregar`, solo para su zona. `GET /avisos/clave` y `POST /avisos/suscripciones` pasan a `ordenes.tomar`, para que los avisos sigan siendo de quien atiende las mesas |

@@ -27,7 +27,8 @@ const PASOS_DE_PREPARACION = Object.freeze([
     ['LISTO', 'PREPARANDO']
 ]);
 
-// Lo que mueve el mesero, el cajero o el admin (comandas.entregar): lo llevó a la mesa, o lo deshace.
+// Lo que mueve quien lo llevó a la mesa (comandas.entregar), o lo deshace: el mesero, el cajero y el admin, de
+// cualquier zona; cocina y cafetería, solo de la suya (#423).
 const PASO_DE_ENTREGA = Object.freeze(['LISTO', 'ENTREGADO']);
 
 const esPasoDePreparacion = (desde, hacia) => PASOS_DE_PREPARACION.some(([d, h]) => d === desde && h === hacia);

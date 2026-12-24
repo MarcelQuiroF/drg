@@ -75,8 +75,8 @@ const OPERACION = [
     'ordenes.eliminar',
     'ordenes.descontar',
     'ordenes.cobrar',
-    // #200: comandas.gestionar se dividió en tres. El mesero y el cajero ven y entregan, pero no
-    // preparan: si el mesero pudiera marcar "Listo", el estado dejaría de decir lo que dijo la cocina
+    // #200: comandas.gestionar se dividió en tres. El mesero y el cajero ven y entregan (de cualquier
+    // zona), pero no preparan: si el mesero pudiera marcar "Listo", el estado dejaría de decir lo que dijo la cocina
     // (separación de funciones). ⚠ Si el cajero también prepara bebidas, se define con el dueño (P-30)
     'comandas.ver',
     'comandas.entregar',
@@ -93,8 +93,9 @@ const OPERACION = [
     'puntos.canjear'
 ];
 
-// Cocina y cafetería (#200, plan de la PWA del personal §5)
-const PREPARACION = ['dia.ver', 'comandas.ver', 'comandas.preparar'];
+// Cocina y cafetería (#200, plan de la PWA del personal §5). También entregan, porque ellos mismos llevan
+// los productos a la mesa (RF-64, #423, ADR-020)
+const PREPARACION = ['dia.ver', 'comandas.ver', 'comandas.preparar', 'comandas.entregar'];
 
 // El ADMIN no figura: tiene siempre TODOS los permisos del catálogo, también los que se agreguen
 // después, y no se le puede quitar ninguno (RN-17). Un rol que no está aquí no tiene ninguno.
@@ -105,9 +106,9 @@ const PERMISOS_POR_ROL = Object.freeze({
     // servicio, #167); el mesero no la tiene (valor de prueba)
     CAJERO: Object.freeze([...OPERACION, 'pagos.anular', 'asistencia.aprobar', 'puntos.carga_masiva']),
     MESERO: Object.freeze([...OPERACION]),
-    // #200: cocina y cafetería solo saben si el día está abierto y ven y preparan las comandas. No ven
-    // órdenes, cobros ni mesas (mínimo privilegio). Qué zona prepara cada una lo impone el servidor en
-    // las rutas de comandas (la issue de comandas del plan de la PWA), no este mapa.
+    // #200: cocina y cafetería solo saben si el día está abierto y ven, preparan y entregan las comandas.
+    // No ven órdenes, cobros ni mesas (mínimo privilegio). Que cada una mueva solo lo de su zona lo impone
+    // el servicio de comandas, no este mapa.
     COCINA: Object.freeze([...PREPARACION]),
     CAFETERIA: Object.freeze([...PREPARACION])
 });

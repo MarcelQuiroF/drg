@@ -1,6 +1,6 @@
 # Matriz de brechas
 
-> **24/12/2026 · Versión 0.18.** Todas las filas se compararon con el código de `main` (commit `57f1af5`) y los cambios posteriores se revisaron hasta `de60acc`. Lo que solo se ve con el local (impresora, PC de caja, servidor del negocio) no está probado.
+> **24/12/2026 · Versión 0.19.** Todas las filas se compararon con el código de `main` (commit `57f1af5`) y los cambios posteriores se revisaron hasta `de60acc`. Lo que solo se ve con el local (impresora, PC de caja, servidor del negocio) no está probado.
 
 ## Leyenda
 
@@ -178,7 +178,7 @@ Marcelo respondió por el dueño el 24/12/2026 (#382) la duración de la sesión
 
 | Req. | Estado | Situación actual | Pendiente |
 |------|:------:|------------------|-----------|
-| RF-64 | ✅ | Cocina y cafetería ven y preparan solo su zona, también de mesas pagadas. Al cerrar el día se avisa si quedó comida sin entregar, sin impedir el cierre (#346). ⚠ El administrador puede apagar el aviso; encendido como valor de prueba (P-60) | — |
+| RF-64 | ✅ | Cocina y cafetería ven, preparan y entregan solo lo de su zona, también de mesas pagadas (#423). Al cerrar el día se avisa si quedó comida sin entregar, sin impedir el cierre (#346). ⚠ El administrador puede apagar el aviso; encendido como valor de prueba (P-60) | — |
 | RF-65 | 🟡 | El mesero toma y envía pedidos, descuenta y sigue los estados. El aviso de "Listo" se ve, vibra y suena (#338), y llega como notificación con la app minimizada o el celular bloqueado (#386) | Probar el sonido y la notificación en un Android y un iPhone reales. |
 | RF-66 | ✅ | El alcance de la sesión impide en el servidor cobrar y abrir o cerrar el día | — |
 
@@ -275,3 +275,4 @@ Los documentos del equipo se usan como fuente, pero tienen errores que no se deb
 | 0.16 | 24/12/2026 | Respuestas de Marcelo por el dueño (#382): RF-22, RF-74 y RN-23 cumplidos; RF-58 fuera de alcance; RF-72, RN-19 y RN-20 con el valor de la Dragomoneda y el tope de 5 |
 | 0.17 | 24/12/2026 | "Lo que falta": de RF-65 queda probarlo en celulares reales (#386), y RF-74 y RN-23 salen de lo pendiente del dueño, porque sus filas ya estaban cumplidas (#389). Respuestas de Marcelo del 24/12: RN-23 pasa a ⚠ (faltan los números extranjeros), RF-65 sin duda sobre a quién avisar y RNF-08 con lo que queda (#391) |
 | 0.18 | 24/12/2026 | RN-23 cumplido: celulares extranjeros en las Dragomonedas (#392) |
+| 0.19 | 24/12/2026 | RF-64: cocina y cafetería también marcan "Entregado" lo de su zona (#423). Ya figuraba como cumplido y esa parte faltaba; los conteos no cambian |
