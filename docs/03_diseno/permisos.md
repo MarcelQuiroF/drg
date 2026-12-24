@@ -75,7 +75,7 @@ Las rutas no se protegen por **rol**, sino por **permiso** (ADR-008): cada ruta 
 | `dia.abrir_cerrar` | Ver el estado del día, abrirlo y cerrarlo (con CI y contraseña) | ✅ | ✅ | ❌ | ❌ | ❌ |
 | `dia.reabrir` | Reabrir el último día cerrado (con CI, contraseña y un motivo) | ❌ ⚠ | ❌ | ❌ | ❌ | ❌ |
 | `puntos.asignar` | Asignar Dragomonedas después de un cobro y ver el saldo de un número | ✅ | ✅ | ❌ | ❌ | ❌ |
-| `puntos.carga_masiva` | Usar la carga masiva de Dragomonedas (el cajero, solo si el administrador la habilitó) | ✅ ⚠ | ❌ ⚠ | ❌ | ❌ | ❌ |
+| `puntos.carga_masiva` | Usar la carga masiva de Dragomonedas, para sumar o restar (el cajero, solo si el administrador la habilitó) | ✅ ⚠ | ❌ ⚠ | ❌ | ❌ | ❌ |
 | `puntos.ver` | Ver los saldos y el historial de Dragomonedas de los clientes, y el control de operaciones | ❌ | ❌ | ❌ | ❌ | ❌ |
 | `puntos.ajustar` | Ajustar y revertir Dragomonedas y cambiar su configuración | ❌ | ❌ | ❌ | ❌ | ❌ |
 | `puntos.canjear` | Canjear Dragomonedas de un cliente como descuento y quitar ese descuento | ✅ | ✅ | ❌ | ❌ | ❌ |
@@ -250,7 +250,7 @@ Desde #36 no existe el módulo `/pagos` (`GET`, `POST /pagos` y `DELETE /pagos/:
 | POST | `/puntos/ajustes` | `puntos.ajustar` | ✅ | ❌ | ❌ | ❌ | ❌ | Sumar o restar con un motivo (#164) |
 | POST | `/puntos/movimientos/:id/reversion` | `puntos.ajustar` | ✅ | ❌ | ❌ | ❌ | ❌ | Deshacer un movimiento, por ejemplo un número mal escrito (#164) |
 | GET | `/puntos/carga-masiva` | `puntos.carga_masiva` | ✅ | ✅ ⚠ | ❌ ⚠ | ❌ | ❌ | Si se muestra la opción "Puntos": `puede_usar` (#167) |
-| POST | `/puntos/carga-masiva` | `puntos.carga_masiva` | ✅ | ✅ ⚠ | ❌ ⚠ | ❌ | ❌ | Todo o nada, hasta 50 números. El cajero, solo con el interruptor encendido (si no, 403 `CARGA_MASIVA_DESHABILITADA`, lo revisa el servicio), solo suma y con el tope por número (⚠ P-24, P-25) (#167) |
+| POST | `/puntos/carga-masiva` | `puntos.carga_masiva` | ✅ | ✅ ⚠ | ❌ ⚠ | ❌ | ❌ | Todo o nada, hasta 50 números. El cajero, solo con el interruptor encendido (si no, 403 `CARGA_MASIVA_DESHABILITADA`, lo revisa el servicio); suma y resta (P-25, #364) con el tope por número (⚠ al restar, valor de prueba) (#167) |
 | GET | `/puntos/configuracion` | `puntos.ajustar` | ✅ | ❌ | ❌ | ❌ | ❌ | El interruptor de la carga masiva y los topes (#167) |
 | PUT | `/puntos/configuracion` | `puntos.ajustar` | ✅ | ❌ | ❌ | ❌ | ❌ | La única ruta que cambia las claves `puntos_*` (#167) |
 | GET | `/puntos/clientes` | `puntos.ver` | ✅ | ❌ | ❌ | ❌ | ❌ | Clientes vigentes con actividad, saldo y número completo (#175) |
@@ -322,7 +322,7 @@ Por RN-16 son pocas. Las dos quedan marcadas con ⚠ para confirmarlas con el du
 |--------|:------:|:------:|--------|
 | Confirmar (con su firma) o anular una asistencia (`POST /asistencias/confirmar`, `DELETE /asistencias/:id`) | ✅ | ❌ | RN-10. Es lo que trae el rol: el administrador lo cambia por empleado (#331) |
 | Anular un cobro (`DELETE /ordenes/:id/cobros/:cobroId`, antes `DELETE /pagos/:id`) | ✅ | ❌ | Ya es así hoy; corrige dinero cobrado |
-| Usar la carga masiva de Dragomonedas (`puntos.carga_masiva`, `/puntos/carga-masiva`) | ✅ ⚠ | ❌ ⚠ | Plan de puntos: el cajero, solo si el administrador la habilitó (#167) |
+| Usar la carga masiva de Dragomonedas (`puntos.carga_masiva`, `/puntos/carga-masiva`) | ✅ ⚠ | ❌ ⚠ | Plan de puntos: el cajero, solo si el administrador la habilitó (#167). Suma y resta (P-25, #364) |
 
 Lo que solo puede hacer el ADMIN (empleados, catálogo, mesas, dashboard, importación, reabrir el día y ajustar o revertir Dragomonedas) no cambia.
 

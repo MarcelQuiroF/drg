@@ -417,7 +417,7 @@ Mostrarle la lista de requisitos marcados como **I** (imprescindibles) y pedirle
 | P-22 Editar permisos desde el panel | Parcial: abrir caja y autorizar asistencias se configuran desde el panel. El resto de permisos: sin respuesta | Dueño · resto: pendiente | RF-58, RF-22, RF-43 |
 | P-23 Juegos con precio distinto al de su etiqueta | Pendiente. Mientras tanto, sin excepciones (ADR-007) | Prueba | RF-57, RN-04 |
 | P-24 Topes de las Dragomonedas | 100 puntos por número y 10 números por cobro; los topes se cambian desde el panel del administrador | Dueño | RN-19 |
-| P-25 Carga masiva: ¿el cajero resta? | El cajero **suma y resta**. Se usa para premios, torneos, una hazaña en un juego o pasar puntos de papel a digital | Dueño | RF-61 |
+| P-25 Carga masiva: ¿el cajero resta? | El cajero **suma y resta**. Se usa para premios, torneos, una hazaña en un juego o pasar puntos de papel a digital. ⚠ Tope al restar: pendiente; mientras tanto, el mismo que al sumar (#364) | Dueño · tope al restar: pendiente | RF-61 |
 | P-26 Privacidad: ¿número o PIN? | Basta el número de celular y la PWA no lo pide otra vez. El dueño aprobó el aviso de qué se guarda (respuesta "sí") | Dueño | RF-63, RN-23 |
 | P-27 Números extranjeros | Sí se aceptan turistas (números extranjeros). ⚠ Formato del número extranjero: pendiente | Dueño · formato: pendiente | RN-23 |
 | P-28 Puntos que ya existen | Se pasan a digital con la carga masiva | Dueño | RF-61 |
@@ -489,7 +489,7 @@ Lo que sigue sin respuesta del dueño. Mientras tanto rige el valor de prueba de
 |------|-----------|
 | Cortes de internet: a nombre de quién queda lo cargado, y qué hacer si la caja y un mesero abrieron la misma mesa | **P-51**, **P-53** |
 | Cortes de internet: respaldo con datos móviles, cada cuánto se corta, abrir o cerrar el día | P-47, P-48, P-50 |
-| Dragomonedas: valor en Bs, topes del canje, entrada por persona, anular un cobro con canje, formato de números extranjeros | P-43 a P-46, P-27 |
+| Dragomonedas: valor en Bs, topes del canje, entrada por persona, anular un cobro con canje, formato de números extranjeros, cuántas puede restar el cajero de una vez en la carga masiva | P-43 a P-46, P-27, P-25 |
 | Asistencia: si quien confirma puede confirmar su propia llegada (de momento sí), y si un día en que el local no abre cuenta como falta | RF-43, RF-44 |
 | Juegos: tamaño de cada juego, color de cada tamaño, precios distintos a la etiqueta y modo entrada | P-23, P-35, P-36, P-41, P-42 |
 | Menú: zona de cada categoría | P-38 |

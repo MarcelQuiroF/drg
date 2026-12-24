@@ -2934,9 +2934,9 @@ Puntos de fidelidad (plan de puntos v2). Cada cliente se identifica por su **nú
 { "clave": "1b4e28ba-2fa1-11d2-883f-0016d3cca427", "motivo": "Torneo de Catan del 12/12",
   "lineas": [ { "telefono": "71234567", "puntos": 10 }, { "telefono": "6111 2222", "puntos": 10 } ] }
 ```
-  De 1 a 50 números, sin repetir. `puntos`: entero distinto de 0 (hasta 1 000 000, con signo; restar es solo del ADMIN). `motivo`: obligatorio, hasta 200 caracteres. Un número que todavía no es cliente se crea sin nombre.
+  De 1 a 50 números, sin repetir. `puntos`: entero distinto de 0 (hasta 1 000 000, con signo: `-10` resta). `motivo`: obligatorio, hasta 200 caracteres. Un número que todavía no es cliente se crea sin nombre.
 * **Todo o nada:** una sola transacción. Si una línea falla, no se aplica ninguna (ni se crean los números nuevos del lote).
-* **Quién:** el ADMIN siempre. El CAJERO, solo con `carga_masiva_cajero` encendido (D6 del plan: un sí/no). El interruptor se lee **dentro de la transacción del lote**, no en un middleware: si el administrador lo apaga, el siguiente lote ya se rechaza.
+* **Quién:** el ADMIN siempre. El CAJERO, solo con `carga_masiva_cajero` encendido (D6 del plan: un sí/no). Los dos suman y restan (P-25; hasta #364 el CAJERO solo sumaba y restar respondía 403 `RESTA_SOLO_ADMIN`). El interruptor se lee **dentro de la transacción del lote**, no en un middleware: si el administrador lo apaga, el siguiente lote ya se rechaza.
 * No pide el día abierto: no depende de un cobro, igual que un ajuste. Bloquea a los clientes ordenados por id, así dos lotes con los mismos números en otro orden se esperan y no quedan en *deadlock*.
 * **Respuesta (201 Created):** la operación (ver arriba), de tipo `CARGA_MASIVA`, con el saldo nuevo de cada número.
 * **Errores** (en ninguno se guarda nada):
@@ -2945,9 +2945,8 @@ Puntos de fidelidad (plan de puntos v2). Cada cliente se identifica por su **nú
 |--------|--------|----------|
 | 400 | Falta la `clave` o el `motivo`; sin líneas o más de 50; un número repetido; puntos que no son un entero distinto de 0 | — |
 | 400 | Un número que no es celular boliviano | `NUMERO_INVALIDO` |
-| 400 | ⚠ El CAJERO pasa el tope por número de la asignación (`max_por_numero`, prueba: 100, P-24). Trae `tope`. El ADMIN no tiene este tope | `TOPE_DE_PUNTOS` |
+| 400 | ⚠ El CAJERO pasa el tope por número de la asignación (`max_por_numero`, prueba: 100, P-24), al sumar o al restar (⚠ tope al restar: valor de prueba, #364). Trae `tope`. El ADMIN no tiene este tope | `TOPE_DE_PUNTOS` |
 | 403 | El CAJERO, con el interruptor apagado | `CARGA_MASIVA_DESHABILITADA` |
-| 403 | ⚠ El CAJERO manda una línea que resta: solo el ADMIN resta (P-25, valor de prueba) | `RESTA_SOLO_ADMIN` |
 | 403 | El MESERO (no tiene `puntos.carga_masiva`) | — (trae `permiso`) |
 | 409 | Una línea dejaría un saldo negativo (o resta a un número que no es cliente). Trae `telefono` y `saldo` | `SALDO_INSUFICIENTE` |
 | 409 | La `clave` ya se usó con otro contenido | `CLAVE_USADA` |
@@ -2959,7 +2958,7 @@ Puntos de fidelidad (plan de puntos v2). Cada cliente se identifica por su **nú
 ```json
 { "carga_masiva_cajero": false, "max_por_numero": 100, "max_numeros": 10, "canje_modo_entrada": false }
 ```
-  `carga_masiva_cajero` es `puntos_carga_masiva_cajero` (0 o 1 en la tabla); `max_por_numero` y `max_numeros`, los topes de la asignación después del cobro (⚠ valores de prueba, P-24). `max_por_numero` también es el tope del CAJERO en la carga masiva. `canje_modo_entrada` es `puntos_canje_modo_entrada` (#249): si una orden con entrada por persona acepta canjes (⚠ D12, P-45; apagado).
+  `carga_masiva_cajero` es `puntos_carga_masiva_cajero` (0 o 1 en la tabla); `max_por_numero` y `max_numeros`, los topes de la asignación después del cobro (⚠ valores de prueba, P-24). `max_por_numero` también es el tope del CAJERO en la carga masiva, al sumar y al restar. `canje_modo_entrada` es `puntos_canje_modo_entrada` (#249): si una orden con entrada por persona acepta canjes (⚠ D12, P-45; apagado).
 * **Cuerpo de `PUT`:** uno o varios de esos valores; los que no llegan no cambian. `carga_masiva_cajero` y `canje_modo_entrada`: `true` o `false`. `max_por_numero`: entero de 1 a 1 000 000. `max_numeros`: entero de 1 a 50 (el diálogo del POS consulta los saldos de todos los números de una vez, y `POST /puntos/saldos` acepta 50 como máximo).
 * Desde #230 cada valor que cambia queda en el historial de la configuración (`GET /configuracion/cambios`, sección 9), con quién lo cambió y el valor anterior.
 * **Errores:** `400` sin valores, con un nombre que no existe o con un valor inválido (no cambia ninguno, ni los válidos que venían junto); `403` el CAJERO y el MESERO.

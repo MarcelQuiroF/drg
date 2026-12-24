@@ -246,17 +246,67 @@ describe('POST /puntos/carga-masiva', () => {
         expect(await saldoDe('73500001')).toBe(1);
     });
 
-    test('⚠ P-25: el cajero solo suma (403 RESTA_SOLO_ADMIN), aunque esté habilitado', async () => {
+    test('el cajero suma y resta en el mismo lote, y el historial guarda quién y por qué (P-25, #364)', async () => {
         await ajustar('73600001', 10);
         await habilitar(true);
-        const res = await cargar(cajero, [
-            { telefono: '73600002', puntos: 3 },
-            { telefono: '73600001', puntos: -2 }
-        ]);
+        const res = await cargar(
+            cajero,
+            [
+                { telefono: '73600002', puntos: 3 },
+                { telefono: '73600001', puntos: -4 }
+            ],
+            'Premio del torneo'
+        );
+        expect(res.status).toBe(201);
+        expect(res.body.operacion).toMatchObject({
+            tipo: 'CARGA_MASIVA',
+            motivo: 'Premio del torneo',
+            registrado_por: await idDe('2345678LP')
+        });
+        expect(res.body.lineas).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({ telefono: '73600001', puntos: -4, saldo: 6 }),
+                expect.objectContaining({ telefono: '73600002', puntos: 3, saldo: 3 })
+            ])
+        );
+        expect(await saldoDe('73600001')).toBe(6);
+        expect(await saldoDe('73600002')).toBe(3);
+    });
+
+    test('con el interruptor apagado, el cajero tampoco resta (403 CARGA_MASIVA_DESHABILITADA)', async () => {
+        await ajustar('73600003', 10);
+        const res = await cargar(cajero, [{ telefono: '73600003', puntos: -1 }]);
         expect(res.status).toBe(403);
-        expect(res.body.codigo).toBe('RESTA_SOLO_ADMIN');
-        expect(await saldoDe('73600001')).toBe(10);
-        expect(await saldoDe('73600002')).toBeNull();
+        expect(res.body.codigo).toBe('CARGA_MASIVA_DESHABILITADA');
+        expect(await saldoDe('73600003')).toBe(10);
+    });
+
+    test('el cajero no deja un saldo negativo: 409 y no cambia ninguna línea del lote', async () => {
+        await ajustar('73600004', 5);
+        await habilitar(true);
+        const res = await cargar(cajero, [
+            { telefono: '73600004', puntos: -6 },
+            { telefono: '73600005', puntos: 2 }
+        ]);
+        expect(res.status).toBe(409);
+        expect(res.body).toMatchObject({ codigo: 'SALDO_INSUFICIENTE', telefono: '73600004', saldo: 5 });
+        expect(await saldoDe('73600004')).toBe(5);
+        expect(await saldoDe('73600005')).toBeNull();
+    });
+
+    test('⚠ el tope por número del cajero también vale al restar (400 TOPE_DE_PUNTOS); el admin no lo tiene', async () => {
+        await ajustar('73600006', 300);
+        await habilitar(true);
+        const pasada = [{ telefono: '73600006', puntos: -101 }];
+        const res = await cargar(cajero, pasada);
+        expect(res.status).toBe(400);
+        expect(res.body).toMatchObject({ codigo: 'TOPE_DE_PUNTOS', tope: 100 });
+        expect(await saldoDe('73600006')).toBe(300);
+
+        // Justo en el tope, sí
+        expect((await cargar(cajero, [{ telefono: '73600006', puntos: -100 }])).status).toBe(201);
+        expect((await cargar(admin, pasada)).status).toBe(201);
+        expect(await saldoDe('73600006')).toBe(99);
     });
 
     test('⚠ P-24: el cajero tiene el tope por número (400 TOPE_DE_PUNTOS); el admin no', async () => {
@@ -369,10 +419,11 @@ describe('Carga masiva con lotes simultáneos', () => {
     test('lotes que restan del mismo saldo a la vez: solo se aplican los que alcanzan, enteros', async () => {
         await ajustar('75100001', 5);
         await ajustar('75100002', 100);
-        // Cada lote resta 2 a uno y 1 al otro: con 5 puntos alcanzan dos lotes y el resto falla entero
+        await habilitar(true);
+        // El cajero y el admin a la vez (#364). Cada lote resta 2 a uno y 1 al otro: con 5 puntos alcanzan dos lotes y el resto falla entero
         const respuestas = await Promise.all(
-            Array.from({ length: PEDIDOS }, () =>
-                cargar(admin, [
+            Array.from({ length: PEDIDOS }, (_, i) =>
+                cargar(i % 2 === 0 ? cajero : admin, [
                     { telefono: '75100002', puntos: -1 },
                     { telefono: '75100001', puntos: -2 }
                 ])

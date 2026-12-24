@@ -172,7 +172,7 @@ Además quedan el despliegue del negocio (RNF-01, RNF-02, datos base de #197) lo
 |------|:------:|------------------|-----------|
 | RF-59 | ✅ | Tras el cobro se asignan a uno o varios números, o se omite (#164) | — |
 | RF-60 | ✅ | Historial que no se edita; ajuste y reversión como movimientos nuevos; sin saldo negativo | — |
-| RF-61 | 🟡 | Carga masiva con interruptor para el cajero, pero el cajero **solo suma**: restar es del administrador, y el dueño pidió que el cajero también reste | Sin issue |
+| RF-61 | ✅ | Carga masiva con interruptor para el cajero, que suma y resta con un motivo y el tope por número (#364) | ⚠ Tope al restar (P-25) |
 | RF-62 | ✅ | Clientes con saldo, historial y control de operaciones en el panel | — |
 | RF-63 | ✅ | PWA de consulta de saldo que recuerda el número. Necesita el despliegue público | — |
 
