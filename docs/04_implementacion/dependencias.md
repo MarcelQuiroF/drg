@@ -25,7 +25,7 @@ El job **Dependencias** (`.github/workflows/ci.yml`) corre `npm audit --omit=dev
 
 | Aviso | Qué hace | Dónde se configura |
 |-------|----------|--------------------|
-| *Dependabot alerts* | Avisa de una **vulnerabilidad** nueva, sin esperar a que alguien abra un PR | ⚠ Lo activa Marcelo en *Settings → Code security* |
+| *Dependabot alerts* | Avisa de una **vulnerabilidad** nueva, sin esperar a que alguien abra un PR | *Settings → Code security*. El 24/12/2026 GitHub ya informaba alertas al hacer `git push`; ⚠ falta que Marcelo confirme que le llegan los correos |
 | *Dependabot version updates* | Abre PRs semanales con **versiones nuevas**, haya o no vulnerabilidades | `.github/dependabot.yml` |
 
 El archivo no activa las alertas: son dos cosas distintas.
