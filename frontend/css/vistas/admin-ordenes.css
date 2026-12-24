@@ -1,0 +1,30 @@
+/* Órdenes de un día (#46). La tabla y el filtro usan las clases de admin-descuentos.css. */
+.contenido.contenido-ordenes-dia {
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+    padding: 20px 40px;
+}
+
+.contenido-ordenes-dia .filtros-descuentos {
+    margin-bottom: 0;
+}
+
+/* Sin esto, en una pantalla baja la columna flex aplasta la tabla y queda con su propio scroll */
+.contenido-ordenes-dia .tabla-descuentos-contenedor {
+    flex-shrink: 0;
+}
+
+/* Sin esto, los cobros ocupan todo el ancho y las demás columnas quedan partidas en varias líneas */
+.contenido-ordenes-dia tbody td:nth-child(2) {
+    min-width: 100px;
+}
+
+.contenido-ordenes-dia tbody td:nth-child(3) {
+    min-width: 170px;
+}
+
+.contenido-ordenes-dia tbody td:nth-child(4),
+.contenido-ordenes-dia tbody td:nth-child(5) {
+    white-space: nowrap;
+}

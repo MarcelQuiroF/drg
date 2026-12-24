@@ -21,6 +21,7 @@ import { initAdminPuntos } from './modules/adminPuntos.js';
 import { initAdminConfiguracion } from './modules/adminConfiguracion.js';
 import { initAdminSinConexion } from './modules/adminSinConexion.js';
 import { initAdminCierres } from './modules/adminCierres.js';
+import { initAdminOrdenes } from './modules/adminOrdenes.js';
 
 const token = localStorage.getItem('token_drg');
 const rol = localStorage.getItem('usuario_rol');
@@ -97,6 +98,11 @@ document.addEventListener('DOMContentLoaded', async () => {
         // #347: historial de cierres de caja
         document.getElementById('menu-admin-cierres')?.addEventListener('click', () => {
             cargarHTML('../html/admin-cierres.html', initAdminCierres);
+        });
+
+        // #46: órdenes de un día, con quién abrió y quién cobró cada una
+        document.getElementById('menu-admin-ordenes')?.addEventListener('click', () => {
+            cargarHTML('../html/admin-ordenes.html', initAdminOrdenes);
         });
 
         document.getElementById('menu-admin-asistencias')?.addEventListener('click', () => {
