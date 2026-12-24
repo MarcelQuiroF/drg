@@ -40,17 +40,26 @@ export function textoConteoAnterior(reaperturas = []) {
     return `En el cierre anterior se contaron ${bs(contado)}. Cuente todo el dinero del día, también el que ya se guardó aparte.`;
 }
 
+// Una fila del aviso de comida sin entregar (#346): '2 × Nachos · Mesa 1 (Ventana) · orden 51'
+export function textoSinEntregar({ cantidad, producto, mesa, orden_id }) {
+    return `${cantidad} × ${producto.nombre} · ${mesa?.nombre ?? 'Sin mesa'} · orden ${orden_id}`;
+}
+
 /**
- * Qué avisos del servidor aceptó quien cierra. Se guardan aquí y no se deducen de qué botón se ve: con dos
+ * Qué avisos del servidor aceptó quien cierra. Se guardan aquí y no se deducen de qué botón se ve: con varios
  * avisos seguidos, al mostrar el segundo se escondía el botón del primero, el dato se perdía y el primer
  * aviso volvía a salir sin fin.
  */
 export function crearAvisos() {
     let sinConfirmar = false;
+    let sinEntregar = false;
     let diferencia = false;
     return {
         aceptarSinConfirmar() {
             sinConfirmar = true;
+        },
+        aceptarSinEntregar() {
+            sinEntregar = true;
         },
         aceptarDiferencia() {
             diferencia = true;
@@ -61,12 +70,14 @@ export function crearAvisos() {
         },
         olvidar() {
             sinConfirmar = false;
+            sinEntregar = false;
             diferencia = false;
         },
         // Lo que se agrega al cuerpo de POST /jornadas/actual/cerrar
         cuerpo(nota = '') {
             return {
                 ...(sinConfirmar && { cerrar_sin_confirmar: true }),
+                ...(sinEntregar && { cerrar_sin_entregar: true }),
                 ...(diferencia && { aceptar_diferencia: true, nota_arqueo: nota.trim() })
             };
         }

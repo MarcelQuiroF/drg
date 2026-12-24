@@ -17,4 +17,7 @@ router.get('/cambios', requierePermiso('configuracion.cobro'), configController.
 router.get('/asistencias', requierePermiso('configuracion.asistencias'), configController.obtenerDescuentos);
 router.put('/asistencias', requierePermiso('configuracion.asistencias'), configController.actualizarDescuentos);
 
+// Qué se avisa al cerrar el día (#346, RF-64): solo el ADMIN
+router.put('/cierre', requierePermiso('configuracion.cierre'), configController.actualizarCierre);
+
 module.exports = router;

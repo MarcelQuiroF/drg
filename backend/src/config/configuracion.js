@@ -13,7 +13,7 @@
 
 const TIPOS = Object.freeze({ ENTERO: 'ENTERO', DINERO: 'DINERO', OPCION: 'OPCION' });
 
-const GRUPOS = Object.freeze({ RESERVAS: 'reservas', COBRO: 'cobro', DRAGOMONEDAS: 'dragomonedas' });
+const GRUPOS = Object.freeze({ RESERVAS: 'reservas', COBRO: 'cobro', CIERRE: 'cierre', DRAGOMONEDAS: 'dragomonedas' });
 
 // Un día en minutos: ninguna ventana de reservas tiene sentido más larga
 const MAX_MINUTOS = 1440;
@@ -66,6 +66,21 @@ const CATALOGO = Object.freeze({
         minimo: 0,
         maximo: 9999.99,
         permiso: 'configuracion.cobro'
+    },
+
+    // Cierre del día (#346, RF-64). "Entregado" se marca solo en la aplicación del personal: si el local
+    // trabaja solo con la comanda impresa, el aviso saldría todos los días con todos los platos, y un aviso
+    // que sale siempre se termina ignorando. El administrador lo apaga sin cambiar el código.
+    avisar_comida_sin_entregar: {
+        grupo: GRUPOS.CIERRE,
+        tipo: TIPOS.OPCION,
+        etiqueta: 'Avisar al cerrar el día si quedó comida sin entregar',
+        regla: 'RF-64 (⚠ valor de prueba, P-60)',
+        opciones: Object.freeze([
+            Object.freeze({ valor: 'SI', etiqueta: 'Sí, avisar' }),
+            Object.freeze({ valor: 'NO', etiqueta: 'No avisar' })
+        ]),
+        permiso: 'configuracion.cierre'
     },
 
     // Dragomonedas (#164, #167): solo el administrador, con PUT /puntos/configuracion

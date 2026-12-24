@@ -11,6 +11,8 @@ const { fechaLocal } = require('../utils/fechas');
 const { resumenDeCobros } = require('./cobrosService');
 const { conflictosDeJornada } = require('./revisionSinConexionService');
 const { pendientesDesde, registrarFaltas, resumenDe } = require('./asistenciaService');
+const { sinEntregarDesde } = require('./comandaService');
+const configuracionService = require('./configuracionService');
 const { registrarAcceso } = require('../utils/registroDeAccesos');
 const { aBs, aCentavos, montoDesdeCeroEnCentavos } = require('../utils/dinero');
 const reloj = require('../utils/reloj');
@@ -158,12 +160,14 @@ async function abrir({ monto_inicial: monto, ...credenciales } = {}, origen) {
     return Jornada.findByPk(jornada.id, { include: conDetalle });
 }
 
-// `monto_contado`: el dinero que se contó en la caja (#65). Dos avisos se aceptan repitiendo la petición:
-// `cerrar_sin_confirmar: true`, las llegadas sin confirmar (RF-43), y `aceptar_diferencia: true`, que lo
-// contado no coincida con lo que debería haber (RF-23).
+// `monto_contado`: el dinero que se contó en la caja (#65). Tres avisos se aceptan repitiendo la petición:
+// `cerrar_sin_confirmar: true`, las llegadas sin confirmar (RF-43); `cerrar_sin_entregar: true`, la comida sin
+// entregar (RF-64), y `aceptar_diferencia: true`, que lo contado no coincida con lo que debería haber (RF-23).
+// Cada uno acepta solo el suyo: quien cierra manda todos los que ya aceptó.
 async function cerrar(
     {
         cerrar_sin_confirmar: aceptaAviso,
+        cerrar_sin_entregar: aceptaSinEntregar,
         monto_contado: monto,
         aceptar_diferencia: aceptaDiferencia,
         nota_arqueo: notaArqueo,
@@ -236,6 +240,23 @@ async function cerrar(
                 asistenciasSinConfirmar: sinConfirmar.map(resumenDe)
             };
             throw error;
+        }
+
+        // RF-64 (#346): avisa, no impide. El administrador lo puede apagar (⚠ P-60): "Entregado" se marca solo en
+        // la aplicación del personal. Va antes que el arqueo, que es el último: contar el dinero es lo que más
+        // cuesta repetir.
+        if (aceptaSinEntregar !== true) {
+            const { avisar_comida_sin_entregar: avisar } = await configuracionService.leer(
+                ['avisar_comida_sin_entregar'],
+                { transaction: t }
+            );
+            const sinEntregar = avisar === 'SI' ? await sinEntregarDesde(abierta.abierta_en, { transaction: t }) : [];
+            if (sinEntregar.length > 0) {
+                const unidades = sinEntregar.reduce((suma, { cantidad }) => suma + cantidad, 0);
+                const error = errorConEstado(409, `Quedó comida sin entregar: ${unidades} unidad(es).`);
+                error.datos = { codigo: 'COMIDA_SIN_ENTREGAR', comidaSinEntregar: sinEntregar };
+                throw error;
+            }
         }
 
         const cierre = reloj.ahora();

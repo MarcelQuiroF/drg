@@ -14,6 +14,10 @@ export function armarCobro(datos) {
     return { modo_cobro_juegos: datos.modo_cobro_juegos, precio_entrada: datos.precio_entrada };
 }
 
+export function armarCierre(datos) {
+    return { avisar_comida_sin_entregar: datos.avisar_comida_sin_entregar };
+}
+
 export function mostrarValor(campo, valor) {
     if (valor === null || valor === undefined) return '—';
     const opcion = campo?.opciones?.find((item) => item.valor === valor);
@@ -262,6 +266,13 @@ export async function initAdminConfiguracion() {
             armarCobro,
             actualizarHistorial,
             'Cambios guardados. Las órdenes abiertas siguen con el modo y el precio con que empezaron.'
+        );
+        prepararFormulario(
+            vista.querySelector('#config-cierre'),
+            catalogo.filter((campo) => campo.grupo === 'cierre'),
+            '/cierre',
+            armarCierre,
+            actualizarHistorial
         );
         estado.hidden = true;
     } catch (error) {

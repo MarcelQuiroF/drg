@@ -37,9 +37,10 @@ beforeEach(async () => {
 });
 
 const credenciales = (rol) => ({ ...USUARIOS[rol] });
-// El día de prueba no tiene monto inicial: se cierra con cualquier monto contado (arqueo.test.js prueba el arqueo)
+// El día de prueba no tiene monto inicial: se cierra con cualquier monto contado (arqueo.test.js prueba el arqueo) y
+// aceptando la comida sin entregar, que aquí nadie marca (comidaSinEntregar.test.js prueba ese aviso)
 const cerrar = (api, rol = 'CAJERO') =>
-    api.post('/jornadas/actual/cerrar').send({ ...credenciales(rol), monto_contado: 0 });
+    api.post('/jornadas/actual/cerrar').send({ ...credenciales(rol), monto_contado: 0, cerrar_sin_entregar: true });
 const abrir = (api, rol = 'CAJERO') => api.post('/jornadas').send({ ...credenciales(rol), monto_inicial: 0 });
 const CAJA_SIN_ARQUEO = { esperado: null, contado: 0, diferencia: null, nota: null };
 

@@ -42,7 +42,6 @@ De los 14 requisitos no funcionales, 6 están cumplidos y 8 a medias. RF-04, RF-
 | Quién abrió cada orden y operaciones por empleado (#46, #47) | RF-13, RF-50 | Migración |
 | El cajero también resta Dragomonedas | RF-61 | Saldo de puntos, con concurrencia |
 | Mesa que sigue "reservada" (#157), aviso al abrir (#49) y bloqueo 1 h antes (#51) | RF-28, RF-06, RN-12 | Concurrencia |
-| Aviso al cerrar si quedó comida sin entregar | RF-64 | Cierre del día |
 | Panel: mesas ocupadas y atrasos | RF-47 | No |
 | Aviso de "Listo" con la app minimizada, y probar el sonido en celulares reales | RF-65 | No |
 | Enlace a las reglas, QR de mesa y retirar `catalogo.html` (#58) | RF-40, RN-13 | No |
@@ -183,7 +182,7 @@ Además quedan el despliegue del negocio (RNF-01, RNF-02, datos base de #197) lo
 
 | Req. | Estado | Situación actual | Pendiente |
 |------|:------:|------------------|-----------|
-| RF-64 | 🟡 | Cocina y cafetería ven y preparan solo su zona, también de mesas pagadas. Al cerrar el día **no** se avisa si quedó comida sin entregar | Sin issue |
+| RF-64 | ✅ | Cocina y cafetería ven y preparan solo su zona, también de mesas pagadas. Al cerrar el día se avisa si quedó comida sin entregar, sin impedir el cierre (#346). ⚠ El administrador puede apagar el aviso; encendido como valor de prueba (P-60) | — |
 | RF-65 | 🟡 | El mesero toma y envía pedidos, descuenta y sigue los estados. El aviso de "Listo" se ve, vibra y suena (#338), pero no llega con la app minimizada. ⚠ Sonido sin probar en un Android y un iPhone reales | Sin issue |
 | RF-66 | ✅ | El alcance de la sesión impide en el servidor cobrar y abrir o cerrar el día | — |
 

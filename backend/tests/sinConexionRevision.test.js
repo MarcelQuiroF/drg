@@ -57,7 +57,8 @@ const pedirCafe = (orden) =>
 const cobrar = (orden, monto) => op('COBRAR', orden, { cobro: randomUUID(), pagos: [{ tipo: 'EFECTIVO', monto }] });
 
 const subir = (cuerpo) => caja.post(LOTES).send(cuerpo).expect(200);
-const cerrarDia = () => caja.post('/jornadas/actual/cerrar').send({ ...USUARIOS.CAJERO, monto_contado: 0 });
+const cerrarDia = () =>
+    caja.post('/jornadas/actual/cerrar').send({ ...USUARIOS.CAJERO, monto_contado: 0, cerrar_sin_entregar: true });
 // Las pruebas que cierran el día lo dejan abierto otra vez para las siguientes
 const reabrirDirecto = () =>
     Jornada.update({ cerrada_en: null, cerrada_por: null, resumen: null }, { where: { id: jornada.id } });

@@ -224,6 +224,22 @@ body.pagina-cerrado {
     color: var(--color-primario-suave);
 }
 
+/* Comida sin entregar (#346): si la lista es larga se desplaza sola y no empuja el botón fuera de la vista */
+#sin-entregar {
+    margin: 0;
+}
+
+#sin-entregar p {
+    margin: 0 0 10px;
+}
+
+#sin-entregar ul {
+    max-height: 165px;
+    margin: 0;
+    padding-left: 18px;
+    overflow-y: auto;
+}
+
 .error-dia {
     color: var(--color-primario);
     margin: 0;

@@ -1,6 +1,6 @@
 # Matriz de permisos por rol y endpoint
 
-> **23/12/2026 · Versión 0.15** · Issues #9, #25, #34, #38, #39, #200, #204, #230, #231, #249, #298, #302, #331 y #335 · Requisitos RF-22, RF-43, RF-44, RF-52, RF-58, RF-72, RN-10, RN-16 y RN-17 · ADR-008, ADR-014, ADR-015, ADR-016 y ADR-017.
+> **24/12/2026 · Versión 0.17** · Issues #9, #25, #34, #38, #39, #200, #204, #230, #231, #249, #298, #302, #331, #335, #346 y #347 · Requisitos RF-22, RF-43, RF-44, RF-52, RF-58, RF-64, RF-72, RN-10, RN-16 y RN-17 · ADR-008, ADR-014, ADR-015, ADR-016 y ADR-017.
 > Dice **qué puede hacer cada rol en cada endpoint** de la API (`/api/v1`). Es la especificación: las pruebas de `backend/tests/auth/` se generan desde este documento y fallan si el código no coincide (ver *Cómo se mantiene esta matriz*).
 
 ## Roles
@@ -68,6 +68,7 @@ Las rutas no se protegen por **rol**, sino por **permiso** (ADR-008): cada ruta 
 | `configuracion.editar` | Cambiar los tiempos de reserva y otros valores | ✅ | ✅ | ❌ | ❌ | ❌ |
 | `configuracion.cobro` | Cambiar cómo se cobran los juegos y el precio de la entrada, y ver el historial de la configuración | ❌ | ❌ | ❌ | ❌ | ❌ |
 | `configuracion.asistencias` | Cambiar cuánto descuentan los atrasos, las faltas y los permisos | ❌ | ❌ | ❌ | ❌ | ❌ |
+| `configuracion.cierre` | Cambiar qué se avisa al cerrar el día | ❌ | ❌ | ❌ | ❌ | ❌ |
 | `importacion.usar` | Importar desde Excel y descargar las plantillas | ❌ | ❌ | ❌ | ❌ | ❌ |
 | `dia.ver` | Saber si el día está abierto, sin montos ni quién lo abrió | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `dia.abrir_cerrar` | Ver el estado del día, abrirlo y cerrarlo (con CI y contraseña) | ✅ | ✅ | ❌ | ❌ | ❌ |
@@ -89,6 +90,8 @@ Los cuatro permisos `puntos.*` (Dragomonedas) entraron juntos en #164, aunque `p
 `puntos.canjear` (#249, D7 del plan de #244, ADR-015) es aparte de `puntos.asignar` para que el dueño pueda separar quién da y quién descuenta monedas cuando se haga #87. Lo tienen el cajero y el mesero, porque los dos cobran (RN-16), pero **no entra al alcance `pedidos`**: desde la PWA del mesero no se canjea, porque se cobra en la caja (P-31). `POST /ordenes/:id/canjes` pide `ordenes.descontar` **y** `puntos.canjear` (es un descuento y resta monedas). Quitar un descuento con canje (o borrar la orden que lo tiene) devuelve las monedas, así que también lo pide: lo revisa el servicio, porque depende del descuento, y responde 403 `CANJE_REQUIERE_PERMISO`.
 
 `asistencia.quitar_descuento` (#331, RF-44) es solo del ADMIN: cambia cuánto se le paga a una persona, así que es otra acción que confirmar llegadas (ADR-008). Lo mismo `configuracion.asistencias` (#335): cambia lo que se les descuenta a todos.
+
+`configuracion.cierre` (#346, RF-64) también es solo del ADMIN: el aviso de comida sin entregar controla a quien cierra el día, así que no lo apaga esa misma persona.
 
 **Permisos previstos** por el backlog (se agregan al catálogo cuando se implementen): `permisos.gestionar` (solo ADMIN, fijo, #87).
 
@@ -290,11 +293,12 @@ Desde #36 no existe el módulo `/pagos` (`GET`, `POST /pagos` y `DELETE /pagos/:
 | GET | `/reportes/dashboard` | `reportes.ver` | ✅ | ❌ | ❌ | ❌ | ❌ | RF-51 |
 | GET | `/descuentos` | `descuentos.controlar` | ✅ | ❌ | ❌ | ❌ | ❌ | RF-49: control de los descuentos, que no tienen tope ni autorización (RN-06, #39) |
 | GET | `/configuracion` | solo sesión | ✅ | ✅ | ✅ | ✅ | ✅ | Reservas lee los tiempos. El panel del ADMIN usa el catálogo en Configuración (#232) para editar reservas y cobro, consultar el historial y enlazar a Dragomonedas |
-| PUT | `/configuracion` | `configuracion.editar` | ✅ | ✅ | ✅ | ❌ | ❌ | RN-16: el cajero y el mesero ajustan los tiempos de reserva desde su pantalla. **T2 deja de ser un bug.** Desde #25 valida los valores: enteros ≥ 0 y solo claves que existen (400). Solo las claves de reservas: las `puntos_*` (#164) y las del cobro (#230) responden 400 aunque las mande el ADMIN, porque tienen su propia ruta |
+| PUT | `/configuracion` | `configuracion.editar` | ✅ | ✅ | ✅ | ❌ | ❌ | RN-16: el cajero y el mesero ajustan los tiempos de reserva desde su pantalla. **T2 deja de ser un bug.** Desde #25 valida los valores: enteros ≥ 0 y solo claves que existen (400). Solo las claves de reservas: las `puntos_*` (#164), las del cobro (#230) y las del cierre (#346) responden 400 aunque las mande el ADMIN, porque tienen su propia ruta |
 | PUT | `/configuracion/cobro` | `configuracion.cobro` | ✅ | ❌ | ❌ | ❌ | ❌ | #230 (ADR-014): el modo de cobro de los juegos y el precio de la entrada |
 | GET | `/configuracion/cambios` | `configuracion.cobro` | ✅ | ❌ | ❌ | ❌ | ❌ | #230: historial de la configuración, con quién cambió cada valor |
 | GET | `/configuracion/asistencias` | `configuracion.asistencias` | ✅ | ❌ | ❌ | ❌ | ❌ | #335 (RN-01, RF-44): los tramos de atraso y el descuento de una falta y de un permiso. Reemplaza a `GET /configuracion/descuentos-atraso`, que ninguna pantalla usaba |
 | PUT | `/configuracion/asistencias` | `configuracion.asistencias` | ✅ | ❌ | ❌ | ❌ | ❌ | #335: los cambia. Los registros anteriores conservan el suyo |
+| PUT | `/configuracion/cierre` | `configuracion.cierre` | ✅ | ❌ | ❌ | ❌ | ❌ | #346 (RF-64, ⚠ P-60): si se avisa de la comida sin entregar al cerrar el día |
 | POST | `/importacion/productos` | `importacion.usar` | ✅ | ❌ | ❌ | ❌ | ❌ | |
 | POST | `/importacion/juegos` | `importacion.usar` | ✅ | ❌ | ❌ | ❌ | ❌ | |
 | GET | `/importacion/plantillas/productos` | `importacion.usar` | ✅ | ❌ | ❌ | ❌ | ❌ | T17 |
@@ -374,3 +378,4 @@ Antes de #25 las rutas se protegían por rol con `authorize([...])` y algunas no
 | 0.14 | 23/12/2026 | #331 (ADR-017): excepción por empleado de `asistencia.aprobar`, permiso `asistencia.quitar_descuento` (solo ADMIN), `POST /asistencias/confirmar` (reemplaza a `PUT /asistencias/:id/aprobar`) y `PUT /asistencias/:id/descuento` |
 | 0.15 | 23/12/2026 | #335: permiso `configuracion.asistencias` (solo ADMIN) con `GET` y `PUT /configuracion/asistencias`, que reemplazan a `GET /configuracion/descuentos-atraso`; `POST /asistencias` ya no pide las credenciales del empleado |
 | 0.16 | 23/12/2026 | #347: `GET /jornadas/cierres` con `reportes.ver` (solo ADMIN; se amplía su descripción) |
+| 0.17 | 24/12/2026 | #346: permiso `configuracion.cierre` (solo ADMIN) y `PUT /configuracion/cierre` |
