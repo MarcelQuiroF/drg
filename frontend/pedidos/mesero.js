@@ -33,7 +33,6 @@ import {
     importeDelCarrito,
     lineasDeOrden,
     listosPorComanda,
-    nombreMesa,
     porEntregar,
     textoAvisoListos,
     textoEdicion,
@@ -42,11 +41,11 @@ import {
     TEXTO_MESA,
     ZONAS_PRODUCTO
 } from './meseroLogica.js';
-import { ESTADOS, ZONAS } from './logica.js';
+import { conContadores, ESTADOS, nombreMesa } from './logica.js';
+import { atributo, cabeceraHTML, conservarFoco, cuentaHTML, marcarPestanas } from './partes.js';
 
 const VIGENCIA_DESHACER = 5000;
 const DURACION_FALLO = 12_000;
-const ROLES = { MESERO: 'Mesero', CAJERO: 'Cajero', ADMIN: 'Administrador' };
 // Las pantallas que llevan la barra de abajo, y qué pestaña queda marcada en cada una
 const PESTANA_DE = { entregar: 'entregar', mesas: 'mesas', orden: 'mesas', reserva: 'mesas', cuenta: 'cuenta' };
 // Tocar rápido estos botones es sumar varias veces, no un doble toque por error
@@ -196,32 +195,8 @@ export function crearMesero(ctx) {
 
     // ---- Dibujo -------------------------------------------------------------------------
 
-    function conservarFoco(contenedor, dibujar) {
-        const activo = contenedor.contains(document.activeElement) ? document.activeElement : null;
-        const { accion, id, indice, nota } = activo?.dataset ?? {};
-        dibujar();
-        if (!accion) return;
-        [...contenedor.querySelectorAll('[data-accion]')]
-            .find(
-                ({ dataset }) =>
-                    dataset.accion === accion && dataset.id === id && dataset.indice === indice && dataset.nota === nota
-            )
-            ?.focus();
-    }
-
-    const atributo = (si, nombre) => (si ? nombre : '');
     const claveOrden = (id) => `orden-${id}`;
     const claveMesa = (id) => `mesa-${id}`;
-
-    function cabeceraHTML(titulo, detalle, accionHTML = '') {
-        return `<header class="meseroCabecera">
-            <div>
-                <h2>${escaparHTML(titulo)}</h2>
-                <p>${escaparHTML(detalle)}</p>
-            </div>
-            ${accionHTML}
-        </header>`;
-    }
 
     const volverHTML = (accion, texto) =>
         `<button type="button" class="meseroVolver" data-accion="${escaparHTML(accion)}">← ${escaparHTML(texto)}</button>`;
@@ -237,15 +212,7 @@ export function crearMesero(ctx) {
             mesas: 'Mesas',
             cuenta: 'Cuenta'
         };
-        const hayNovedad = ctx.hayVersion() || ctx.avisosCelular() === 'ofrecer';
-        for (const boton of pestanas.querySelectorAll('button')) {
-            const { id } = boton.dataset;
-            const texto = boton.querySelector('span');
-            if (texto.textContent !== textos[id]) texto.textContent = textos[id];
-            if (id === marcada) boton.setAttribute('aria-current', 'page');
-            else boton.removeAttribute('aria-current');
-            if (id === 'cuenta') boton.querySelector('i').hidden = !hayNovedad;
-        }
+        marcarPestanas(pestanas, textos, marcada, ctx.hayVersion() || ctx.avisosCelular() === 'ofrecer');
     }
 
     function deshacerHTML(actual, enOrden) {
@@ -487,8 +454,7 @@ export function crearMesero(ctx) {
         if (!hoja.open) hoja.showModal();
     }
 
-    function cuentaHTML(actual) {
-        const { nombre, rol } = actual.empleado ?? {};
+    function cuentaMeseroHTML(actual) {
         const avisos = ctx.avisosCelular();
         const conInterruptor = ['ofrecer', 'apagado', 'activo'].includes(avisos);
         const interruptorHTML = conInterruptor
@@ -504,24 +470,7 @@ export function crearMesero(ctx) {
                 ${interruptorHTML}
             </section>`
             : '';
-        const nombresDeZona = { MESAS: 'Mesas', ...ZONAS };
-        const botonesHTML = actual.zonas
-            .map(
-                (zona) => `<button type="button" data-accion="pantalla" data-id="${escaparHTML(zona)}"
-                    aria-pressed="${escaparHTML(zona === actual.zona)}">${escaparHTML(nombresDeZona[zona])}</button>`
-            )
-            .join('');
-        const zonasHTML =
-            actual.zonas.length > 1
-                ? `<h3 class="meseroDetalle">Pantalla</h3>
-                    <div class="meseroOpciones" role="group" aria-label="Pantalla">${botonesHTML}</div>`
-                : '';
-        const versionHTML = ctx.hayVersion()
-            ? '<button type="button" class="meseroVersion" data-accion="version">Hay una versión nueva: tocar para actualizar</button>'
-            : '';
-        return `${cabeceraHTML('Cuenta', [nombre, ROLES[rol] ?? rol].filter(Boolean).join(' · '))}
-            ${avisosHTML}${zonasHTML}${versionHTML}
-            <button type="button" class="meseroPeligro meseroSalir" data-accion="salir">Cerrar sesión</button>`;
+        return cuentaHTML(actual, { avisosHTML, hayVersion: ctx.hayVersion() });
     }
 
     // El pedido se dibuja por partes: el buscador y las notas no se tocan mientras se escribe en ellos.
@@ -709,7 +658,7 @@ export function crearMesero(ctx) {
         mesas: mesasHTML,
         reserva: reservaHTML,
         orden: ordenHTML,
-        cuenta: cuentaHTML
+        cuenta: cuentaMeseroHTML
     };
 
     function dibujar(actual) {
@@ -911,14 +860,8 @@ export function crearMesero(ctx) {
     // Lo que respondió el servidor de cada línea pasa a la pantalla sin esperar la próxima consulta. También a
     // `listosPrevios`: si no, deshacer una entrega sonaría como un plato recién listo.
     function ponerContadores(m, contadores) {
-        const alDia = (linea) => {
-            const nuevos = contadores.get(linea.id);
-            if (!nuevos) return linea;
-            const { cantidad, pendiente, preparando, listo, entregado } = nuevos;
-            return { ...linea, cantidad, pendiente, preparando, listo, entregado };
-        };
-        m.comandas = (m.comandas ?? []).map(alDia);
-        m.lineas = m.lineas.map(alDia);
+        m.comandas = conContadores(m.comandas ?? [], contadores);
+        m.lineas = conContadores(m.lineas, contadores);
         for (const [id, { listo }] of contadores) m.listosPrevios?.set(id, listo);
     }
 

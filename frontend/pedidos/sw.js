@@ -15,6 +15,8 @@ const cascara = [
     'carrito.js',
     'meseroLogica.js',
     'mesero.js',
+    'cocina.js',
+    'partes.js',
     'manifest.webmanifest',
     '/css/base/variables.css',
     '/css/base/reset.css',

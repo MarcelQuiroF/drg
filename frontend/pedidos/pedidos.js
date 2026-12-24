@@ -1,18 +1,8 @@
-import { escaparHTML, horaLocal } from '../js/utils.js';
 import { guardarToken, leerToken, pedirApi } from './api.js';
 import { crearAvisos } from './avisos.js';
 import { crearConsulta } from './consulta.js';
-import {
-    accionesDe,
-    agruparComandas,
-    crearAviso,
-    esperaConsulta,
-    ESTADOS,
-    minutosEspera,
-    pantallas,
-    pasoDeshacer,
-    ZONAS
-} from './logica.js';
+import { crearCocina } from './cocina.js';
+import { crearAviso, esperaConsulta, pantallas } from './logica.js';
 import { crearMesero } from './mesero.js';
 import { esMesero, esperaMesero } from './meseroLogica.js';
 import { crearSonidoListos } from './sonidoListos.js';
@@ -23,12 +13,11 @@ const estado = document.getElementById('estado');
 const aviso = document.getElementById('aviso');
 const mostrarAviso = crearAviso((mensaje) => (aviso.textContent = mensaje));
 const reintentar = document.getElementById('reintentar');
+const eleccion = document.getElementById('eleccion');
 const zonas = document.getElementById('zonas');
-const tablero = document.getElementById('tablero');
-const tituloZona = document.getElementById('tituloZona');
-const tarjetas = document.getElementById('tarjetas');
 const actualizar = document.getElementById('actualizar');
 const meseroRaiz = document.getElementById('mesero');
+const cocinaRaiz = document.getElementById('cocina');
 const avisoListos = document.getElementById('avisoListos');
 const mostrarAvisoListos = crearAviso((mensaje) => (avisoListos.textContent = mensaje));
 const sonidoListos = crearSonidoListos();
@@ -46,13 +35,11 @@ const botonIngreso = ingreso.querySelector('button');
 const contrasenia = document.getElementById('contrasenia');
 
 let sesion;
-let tarjetasAnterioresHTML;
 const consulta = crearConsulta(consultar, () =>
     sesion?.zona === 'MESAS'
         ? esperaMesero(sesion.abierto === false, sesion.fallosDeRed)
         : esperaConsulta(sesion?.abierto === false, sesion?.fallosDeRed)
 );
-const TITULOS = { MESAS: 'Mesas', ...ZONAS };
 const mesero = crearMesero({
     raiz: meseroRaiz,
     pestanas: document.getElementById('pestanas'),
@@ -80,63 +67,24 @@ const mesero = crearMesero({
     elegirZona,
     salir: salirDeLaCuenta
 });
+const cocina = crearCocina({
+    raiz: cocinaRaiz,
+    pestanas: document.getElementById('pestanasCocina'),
+    sesion: () => sesion,
+    pausar: () => consulta.pausar(),
+    reanudar: (retardo) => reanudarConsulta(retardo),
+    redibujar: () => mostrar(),
+    avisar: (mensaje, duracion) => mostrarAviso(mensaje, duracion),
+    manejarError: (error, actual) => manejarError(error, actual),
+    pedirApi,
+    hayVersion: () => Boolean(trabajadorEnEspera),
+    actualizarVersion,
+    elegirZona,
+    salir: salirDeLaCuenta
+});
 
 function reanudarConsulta(retardo) {
-    if (!document.hidden && sesion && !sesion.moviendo && !sesion.mesero?.ocupado) consulta.reanudar(retardo);
-}
-
-function lineaHTML(linea) {
-    const desactivadoHTML = sesion.bloqueada || sesion.moviendo ? 'disabled' : '';
-    const contadoresHTML = Object.entries(ESTADOS)
-        .map(([clave, texto]) => `<div><dt>${escaparHTML(texto)}</dt><dd>${escaparHTML(linea[clave])}</dd></div>`)
-        .join('');
-    const comentarioHTML = linea.comentario
-        ? `<p class="pedidosComentario"><strong>Comentario</strong> ${escaparHTML(linea.comentario)}</p>`
-        : '';
-    const botonesHTML = accionesDe(linea, sesion.deshacer.get(linea.id))
-        .map(({ texto, desde, hacia, cantidad }) => {
-            const clase = texto === 'Deshacer' ? 'btn-secondary' : 'btn-primary';
-            return `<button type="button" class="${escaparHTML(clase)}" data-id="${Number(linea.id)}"
-                data-desde="${escaparHTML(desde)}" data-hacia="${escaparHTML(hacia)}"
-                ${desactivadoHTML}>${escaparHTML(texto)} ·
-                ${escaparHTML(cantidad)} ${escaparHTML(ESTADOS[desde.toLowerCase()])}</button>`;
-        })
-        .join('');
-    const contenidoHTML = `<div class="pedidosLinea">
-        <h4>${escaparHTML(linea.producto.nombre)}</h4>
-        ${comentarioHTML}
-        <dl class="pedidosContadores">${contadoresHTML}</dl>
-        <div class="pedidosAcciones">${botonesHTML}</div>
-    </div>`;
-    return contenidoHTML;
-}
-
-function dibujarTarjetas() {
-    const contenidoHTML = agruparComandas(sesion.lineas)
-        .map(({ mesa, hora, pagada, lineas }) => {
-            const nombreMesa = mesa?.nombre || (mesa?.numero != null ? `Mesa ${Number(mesa.numero)}` : 'Sin mesa');
-            const pagadaHTML = pagada ? ' · Pagada' : '';
-            const lineasHTML = lineas.map(lineaHTML).join('');
-            return `<article class="pedidosTarjeta">
-                <header>
-                    <h3>${escaparHTML(nombreMesa)}${pagadaHTML}</h3>
-                    <p>${escaparHTML(horaLocal(hora))} · ${escaparHTML(minutosEspera(hora))} min de espera</p>
-                </header>
-                ${lineasHTML}
-            </article>`;
-        })
-        .join('');
-    if (contenidoHTML === tarjetasAnterioresHTML) return;
-    const foco = tarjetas.contains(document.activeElement) ? document.activeElement.dataset : null;
-    tarjetas.innerHTML = contenidoHTML;
-    tarjetasAnterioresHTML = contenidoHTML;
-    if (foco) {
-        [...tarjetas.querySelectorAll('button')]
-            .find(
-                ({ dataset }) => dataset.id === foco.id && dataset.desde === foco.desde && dataset.hacia === foco.hacia
-            )
-            ?.focus();
-    }
+    if (!document.hidden && sesion && !sesion.cocina?.ocupado && !sesion.mesero?.ocupado) consulta.reanudar(retardo);
 }
 
 function mostrar() {
@@ -144,57 +92,46 @@ function mostrar() {
     salir.hidden = !sesion;
     const cerrado = sesion?.abierto === false;
     reintentar.hidden = !sesion || (!cerrado && !sesion.error);
-    const enMesas = sesion?.zona === 'MESAS';
-    // En las pantallas del mesero, salir, cambiar de pantalla y actualizar están en su pestaña Cuenta (#405)
-    const enMesero = Boolean(sesion?.abierto && enMesas);
-    cabecera.hidden = enMesero;
-    principal.classList.toggle('conMesero', enMesero);
-    actualizar.hidden = cerrado || enMesero || !trabajadorEnEspera;
-    tablero.hidden = !sesion?.abierto || !sesion.zonas?.length || enMesas;
+    const abierto = Boolean(sesion?.abierto);
+    const enMesero = abierto && sesion.zona === 'MESAS';
+    const enCocina = abierto && Boolean(sesion.zona) && !enMesero;
+    // Con una pantalla elegida, salir, cambiar de pantalla y actualizar están en su pestaña Cuenta (#405, #406)
+    const conPestanas = enMesero || enCocina;
+    cabecera.hidden = conPestanas;
+    principal.classList.toggle('conPestanas', conPestanas);
+    actualizar.hidden = cerrado || conPestanas || !trabajadorEnEspera;
     meseroRaiz.hidden = !enMesero;
+    cocinaRaiz.hidden = !enCocina;
     if (!sesion) {
         estado.textContent = '';
-        tarjetas.replaceChildren();
-        tarjetasAnterioresHTML = undefined;
+        eleccion.hidden = true;
         mesero.limpiar();
+        cocina.limpiar();
         return;
     }
-    const sinPantalla = sesion.abierto && sesion.zonas?.length === 0;
+    const opciones = sesion.zonas ?? [];
     let mensaje = '';
     if (cerrado) {
         mensaje =
             'El día está cerrado. Para registrar pedidos, el cajero o el administrador tiene que abrir el día en la caja';
         if (sesion.error) mensaje += `. ${sesion.error}`;
     } else if (sesion.error) mensaje = sesion.error;
-    else if (!sesion.abierto || (sesion.zona && !sesion.cargada)) mensaje = 'Consultando pedidos…';
-    else if (sinPantalla) mensaje = 'Tu cuenta no tiene una pantalla de pedidos asignada.';
-    if (sesion.zona && sesion.cargada && !sesion.lineas.length && !mensaje && !tablero.hidden && !enMesas) {
-        mensaje = 'No hay pedidos por entregar en esta zona.';
-    }
+    else if (!abierto || (sesion.zona && !sesion.cargada)) mensaje = 'Consultando pedidos…';
+    else if (!opciones.length) mensaje = 'Tu cuenta no tiene una pantalla de pedidos asignada.';
     if (estado.textContent !== mensaje) estado.textContent = mensaje;
-    const opciones = sesion.zonas ?? [];
-    zonas.hidden = !sesion.abierto || opciones.length < 2 || enMesero;
-    for (const boton of zonas.querySelectorAll('button')) {
-        boton.hidden = !opciones.includes(boton.dataset.zona);
-        boton.setAttribute('aria-pressed', String(boton.dataset.zona === sesion.zona));
-    }
-    if (enMesero) {
-        mesero.dibujar(sesion);
-        return;
-    }
-    if (tablero.hidden) {
-        tarjetas.replaceChildren();
-        tarjetasAnterioresHTML = undefined;
-        mesero.ocultar(sesion);
-        return;
-    }
-    tituloZona.textContent = TITULOS[sesion.zona] ?? 'Elige una pantalla';
-    dibujarTarjetas();
+    // Quien puede usar más de una pantalla elige una al entrar; después la cambia en Cuenta
+    eleccion.hidden = !abierto || conPestanas || opciones.length < 2;
+    for (const boton of zonas.querySelectorAll('button')) boton.hidden = !opciones.includes(boton.dataset.zona);
+    if (enMesero) mesero.dibujar(sesion);
+    else mesero.ocultar(sesion);
+    if (enCocina) cocina.dibujar(sesion);
+    else cocina.ocultar(sesion);
 }
 
 function iniciarSesion(token) {
-    sesion = { token, lineas: [], deshacer: new Map(), bloqueada: true, fallosDeRed: 0 };
+    sesion = { token, bloqueada: true, fallosDeRed: 0 };
     mesero.iniciar(sesion);
+    cocina.iniciar(sesion);
     mostrar();
     reanudarConsulta();
 }
@@ -215,12 +152,11 @@ function cerrarSesion(motivo = '') {
 
 function cerrarDia(actual) {
     actual.abierto = false;
-    actual.lineas = [];
     actual.cargada = false;
     actual.bloqueada = true;
-    actual.deshacer.clear();
     mostrarAviso('');
     mesero.ocultar(actual);
+    cocina.ocultar(actual);
 }
 
 async function consultar(signal) {
@@ -251,10 +187,8 @@ async function consultar(signal) {
             if (!vigente()) return;
             actual.cargada = abierto && actual.mesero.cargada === actual.mesero.pantalla;
         } else if (abierto && actual.zona) {
-            const resultado = await pedir(`/comandas?zona=${actual.zona}`);
+            abierto = await cocina.consultar(actual, pedir, vigente);
             if (!vigente()) return;
-            abierto = resultado.dia_abierto;
-            actual.lineas = resultado.comandas.filter(({ producto }) => producto.zona === actual.zona);
             actual.cargada = abierto;
         }
         actual.abierto = abierto;
@@ -323,10 +257,13 @@ async function cambiarAvisos() {
 }
 
 function elegirZona(zona) {
-    if (!sesion?.abierto || !sesion.zonas.includes(zona) || sesion.zona === zona) return;
+    // A mitad de un "Todo listo" no se cambia: la serie se cortaría con unas líneas marcadas y otras no
+    if (!sesion?.abierto || !sesion.zonas.includes(zona) || sesion.zona === zona || sesion.cocina.ocupado) return;
     consulta.pausar();
-    sesion = { ...sesion, zona, lineas: [], deshacer: new Map(), cargada: false, bloqueada: true, moviendo: false };
+    sesion = { ...sesion, zona, cargada: false, bloqueada: true };
     mesero.ocultar(sesion);
+    cocina.limpiar();
+    cocina.iniciar(sesion);
     // Al volver de cocina se empieza por lo que hay que entregar, no por la pestaña Cuenta donde se cambió
     sesion.mesero.pantalla = 'entregar';
     mostrarAvisoListos('');
@@ -337,56 +274,6 @@ function elegirZona(zona) {
 zonas.addEventListener('click', (evento) => {
     const zona = evento.target.closest('button')?.dataset.zona;
     if (zona) elegirZona(zona);
-});
-
-tarjetas.addEventListener('click', async (evento) => {
-    const boton = evento.target.closest('button');
-    if (!boton || evento.detail > 1 || !sesion?.abierto || sesion.bloqueada || sesion.moviendo || boton.disabled)
-        return;
-
-    const actual = sesion;
-    const { id, desde, hacia } = boton.dataset;
-    const linea = actual.lineas.find((item) => item.id === Number(id));
-    if (!linea) return;
-    const accion = accionesDe(linea, actual.deshacer.get(linea.id)).find(
-        (paso) => paso.desde === desde && paso.hacia === hacia
-    );
-    if (!accion) return;
-
-    consulta.pausar();
-    actual.moviendo = true;
-    actual.bloqueada = true;
-    actual.deshacer.delete(linea.id);
-    mostrarAviso('');
-    mostrar();
-    try {
-        const { comanda } = await pedirApi(`/comandas/${linea.id}/preparar`, {
-            token: actual.token,
-            datos: { desde, hacia, cantidad: accion.cantidad }
-        });
-        if (sesion !== actual) return;
-        actual.lineas = actual.lineas.map((item) => (item.id === linea.id ? comanda : item));
-        if (accion.texto !== 'Deshacer') {
-            const paso = pasoDeshacer(accion, Date.now() + 5000);
-            actual.deshacer.set(linea.id, paso);
-            setTimeout(() => {
-                if (sesion !== actual || actual.deshacer.get(linea.id) !== paso) return;
-                actual.deshacer.delete(linea.id);
-                mostrar();
-            }, 5000);
-        }
-    } catch (error) {
-        if (sesion !== actual) return;
-        if (error.estado === 404 || (error.estado === 409 && error.codigo === 'COMANDA_CAMBIO')) {
-            mostrarAviso('La comanda cambió o ya no existe.', 5000);
-        } else manejarError(error, actual);
-    } finally {
-        if (sesion === actual) {
-            actual.moviendo = false;
-            mostrar();
-            reanudarConsulta();
-        }
-    }
 });
 
 document.addEventListener('visibilitychange', () => {

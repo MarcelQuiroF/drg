@@ -45,16 +45,16 @@
             <button class="btn-primary">Ingresar</button>
         </form>
         <button type="button" class="btn-primary" id="reintentar" hidden>Reintentar</button>
-        <nav id="zonas" class="pedidosAcciones" aria-label="Pantalla" hidden>
-            <button type="button" class="btn-secondary" data-zona="MESAS">Mesas</button>
-            <button type="button" class="btn-secondary" data-zona="COCINA">Cocina</button>
-            <button type="button" class="btn-secondary" data-zona="CAFETERIA">Cafetería</button>
-        </nav>
-        <section id="tablero" aria-labelledby="tituloZona" hidden>
-            <h2 id="tituloZona"></h2>
-            <div id="tarjetas" class="pedidosTarjetas"></div>
+        <section id="eleccion" aria-labelledby="tituloEleccion" hidden>
+            <h2 id="tituloEleccion">Elige una pantalla</h2>
+            <nav id="zonas" class="pedidosAcciones" aria-label="Pantalla">
+                <button type="button" class="btn-secondary" data-zona="MESAS">Mesas</button>
+                <button type="button" class="btn-secondary" data-zona="COCINA">Cocina</button>
+                <button type="button" class="btn-secondary" data-zona="CAFETERIA">Cafetería</button>
+            </nav>
         </section>
         <section id="mesero" aria-label="Mesas y pedidos" hidden></section>
+        <section id="cocina" aria-label="Comandas" hidden></section>
         <button type="button" class="btn-secondary" id="actualizar" hidden>Hay una versión nueva: tocar para actualizar</button>
         <dialog id="dialogoDescuento" class="pedidosDialogo" aria-labelledby="tituloDescuento">
             <form method="dialog" class="formulario-reserva">
@@ -86,6 +86,12 @@
     <nav id="pestanas" class="meseroPestanas" aria-label="Pantallas del mesero" hidden>
         <button type="button" data-accion="entregar" data-id="entregar"><span>Por entregar</span></button>
         <button type="button" data-accion="mesas" data-id="mesas"><span>Mesas</span></button>
+        <button type="button" data-accion="cuenta" data-id="cuenta"><span>Cuenta</span><i role="img" aria-label="Hay una novedad" hidden></i></button>
+    </nav>
+    <nav id="pestanasCocina" class="meseroPestanas" aria-label="Pantallas de comandas" hidden>
+        <button type="button" data-accion="hacer" data-id="hacer"><span>Por hacer</span></button>
+        <button type="button" data-accion="haciendo" data-id="haciendo"><span>Haciendo</span></button>
+        <button type="button" data-accion="listos" data-id="listos"><span>Listos</span></button>
         <button type="button" data-accion="cuenta" data-id="cuenta"><span>Cuenta</span><i role="img" aria-label="Hay una novedad" hidden></i></button>
     </nav>
 </body>

@@ -443,8 +443,8 @@ test('dos personas entregan la misma mesa a la vez: cada unidad se entrega una s
         const quienes = [una, otra].filter(({ hechas }) => hechas.some((linea) => linea.id === id));
         assert.equal(quienes.length, 1, `la línea ${id} la entregó una sola persona`);
     }
-    for (const { hechas, yaEntregadas, fallidas } of [una, otra]) {
-        assert.equal(hechas.length + yaEntregadas.length, 3);
+    for (const { hechas, adelantadas, fallidas } of [una, otra]) {
+        assert.equal(hechas.length + adelantadas.length, 3);
         assert.deepEqual(fallidas, []);
     }
     const tarde = await entregarLineas(trio, servidor.entregar());
@@ -456,7 +456,7 @@ test('si la otra persona entregó solo una parte, la línea sigue pendiente y se
     const servidor = servidorFalso(filasDelTrio({ 1: { listo: 1, entregado: 1 } }));
     const resultado = await entregarLineas(trio.slice(0, 1), servidor.entregar());
     assert.equal(resultado.fallidas[0].motivo, 'cambió mientras tanto');
-    assert.deepEqual(resultado.yaEntregadas, []);
+    assert.deepEqual(resultado.adelantadas, []);
     assert.equal(servidor.estado.get(1).listo, 1);
 });
 
