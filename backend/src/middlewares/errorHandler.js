@@ -41,8 +41,6 @@ function errorHandler(err, req, res, next) {
     } else if (err.name === 'SequelizeDatabaseError') {
         statusCode = httpCodes.INTERNAL_SERVER_ERROR.code;
         errorMessage = 'Error en la base de datos.';
-    } else if (err.message === 'El Piso especificado no existe.') {
-        statusCode = httpCodes.BAD_REQUEST.code;
     }
 
     // Cabeceras que el error pide (Retry-After del 429 de los intentos de login, #174)

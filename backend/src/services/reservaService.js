@@ -1,8 +1,8 @@
+const AppError = require('../utils/AppError');
 const { Reserva, Cliente, Mesa, Piso, sequelize } = require('../models');
 const { leerVentanas, ajustarMesa } = require('./vencimientoReservasService');
 const { Op } = require('sequelize');
 const httpCodes = require('../utils/httpCodes');
-const { errorConEstado } = require('../utils/orderUtils');
 
 // #289: crear una reserva, o moverla a otra mesa, bloquea la mesa (FOR UPDATE) dentro de la transacción,
 // igual que desactivarla (#48). Así las dos operaciones van una detrás de la otra: si la mesa se desactiva
@@ -12,7 +12,7 @@ const { errorConEstado } = require('../utils/orderUtils');
 // Orden de bloqueo: mesa y después su piso (FOR SHARE), como en mesaService.
 async function bloquearMesa(mesaId, t) {
     const mesa = await Mesa.findByPk(mesaId, { transaction: t, lock: t.LOCK.UPDATE });
-    if (!mesa) throw new Error('Mesa no encontrada.');
+    if (!mesa) throw new AppError(404, 'Mesa no encontrada.');
     return mesa;
 }
 
@@ -58,9 +58,7 @@ async function revisarQueSePuedaReservar(mesa, t) {
 }
 
 function conflicto(mensaje, codigo) {
-    const error = errorConEstado(httpCodes.CONFLICT.code, mensaje);
-    error.datos = { codigo };
-    return error;
+    return new AppError(httpCodes.CONFLICT.code, mensaje, { codigo });
 }
 
 // RN-12: dos reservas de la misma mesa van separadas al menos `ventana_bloqueo`. Justo esa separación se acepta (a las
@@ -86,19 +84,19 @@ async function verificarDisponibilidad(mesaId, fechaHora, excluirReservaId, tran
 async function crearReserva(datos) {
     return sequelize.transaction(async (t) => {
         const cliente = await Cliente.findByPk(datos.cliente_id, { transaction: t });
-        if (!cliente) throw new Error('Cliente no encontrado.');
+        if (!cliente) throw new AppError(404, 'Cliente no encontrado.');
 
         const mesa = await bloquearMesa(datos.mesa_id, t);
 
         if (new Date(datos.hora) <= new Date()) {
-            throw new Error('La reserva debe ser para una fecha futura.');
+            throw new AppError(400, 'La reserva debe ser para una fecha futura.');
         }
 
         await revisarQueSePuedaReservar(mesa, t);
 
         const disponible = await verificarDisponibilidad(datos.mesa_id, datos.hora, null, t);
         if (!disponible) {
-            throw new Error('La mesa ya está reservada en un horario cercano.');
+            throw new AppError(409, 'La mesa ya está reservada en un horario cercano.');
         }
 
         const reserva = await Reserva.create(datos, { transaction: t });
@@ -143,7 +141,7 @@ async function listarReservas(filtros = {}) {
 async function actualizarReserva(id, datos) {
     return sequelize.transaction(async (t) => {
         const bloqueo = await bloquearReserva(id, datos.mesa_id, t);
-        if (!bloqueo) throw new Error('Reserva no encontrada.');
+        if (!bloqueo) throw new AppError(404, 'Reserva no encontrada.');
         const { reserva, mesas } = bloqueo;
 
         const mesaAnterior = mesas[reserva.mesa_id];
@@ -154,15 +152,13 @@ async function actualizarReserva(id, datos) {
 
         if (cambiaHorario) {
             const mesa = mesas[mesaId];
-            if (!mesa || mesa.deletedAt) throw new Error('Mesa no encontrada.');
+            if (!mesa || mesa.deletedAt) throw new AppError(404, 'Mesa no encontrada.');
             // Solo al mover la reserva a otra mesa: cambiar la hora (o cancelar) una reserva que ya estaba
             // en una mesa desactivada (datos de antes de #289) se puede, para poder corregirla.
             if (cambiaMesa) await revisarQueSePuedaReservar(mesa, t);
 
             if (!(await verificarDisponibilidad(mesaId, horaNueva, reserva.id, t))) {
-                const error = new Error('La mesa ya tiene una reserva en ese horario.');
-                error.status = httpCodes.CONFLICT.code;
-                throw error;
+                throw new AppError(httpCodes.CONFLICT.code, 'La mesa ya tiene una reserva en ese horario.');
             }
         }
 

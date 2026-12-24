@@ -89,7 +89,7 @@ async function prestarJuego(datos, { clave, huella, revisar }, t) {
         include: [{ model: TamanoJuego, as: 'tamano', attributes: ['precio'] }],
         transaction: t
     });
-    if (!juego) throw new Error('El juego no existe.');
+    if (!juego) throw errorConEstado(404, 'El juego no existe.');
     if (!juego.tamano) {
         // No debería pasar después de la migración de #37, pero un juego sin tamaño no se presta gratis
         const error = new Error(`El juego "${juego.nombre}" no tiene tamaño: asígnele uno en el catálogo.`);

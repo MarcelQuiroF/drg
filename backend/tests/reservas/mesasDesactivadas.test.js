@@ -153,7 +153,7 @@ describe('Concurrencia: reservar mientras se desactiva la mesa', () => {
 
 describe('Concurrencia: dos reservas a la vez', () => {
     // El mismo bloqueo de la mesa ordena dos reservas que llegan juntas: la segunda espera, ve la
-    // primera y choca por ventana_bloqueo (400, como hoy fuera de la carrera). Sin el bloqueo, las dos
+    // primera y choca por ventana_bloqueo (409, como fuera de la carrera). Sin el bloqueo, las dos
     // revisan el horario antes de que la otra exista y quedan dos reservas a la misma hora.
     test('en la misma mesa y a la misma hora queda una sola', async () => {
         const rondas = 8;
@@ -165,7 +165,7 @@ describe('Concurrencia: dos reservas a la vez', () => {
             reservar(mesas[n - 1], hora),
             reservar(mesas[n - 1], hora)
         ]);
-        expect(estados).toEqual(Array(rondas).fill([201, 400]));
+        expect(estados).toEqual(Array(rondas).fill([201, 409]));
         for (const mesa of mesas) expect(await Reserva.count({ where: { mesa_id: mesa.id } })).toBe(1);
     });
 });

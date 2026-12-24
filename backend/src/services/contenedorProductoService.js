@@ -16,7 +16,7 @@ const { leerComentario, normalizarComentario } = require('../utils/comentario');
 
 async function comprobarDisponibilidad(id, t) {
     const producto = await Producto.findByPk(id, { transaction: t, lock: t.LOCK.SHARE });
-    if (!producto) throw new Error('El producto no existe.');
+    if (!producto) throw errorConEstado(404, 'El producto no existe.');
     if (producto.estado === false) throw errorConEstado(409, 'El producto está agotado.');
     return producto;
 }

@@ -1,3 +1,4 @@
+const AppError = require('../utils/AppError');
 const pisoService = require('../services/pisoService');
 const httpCodes = require('../utils/httpCodes');
 
@@ -5,7 +6,7 @@ async function crear(req, res, next) {
     try {
         const { nombre, numero } = req.body;
         if (!nombre || numero === undefined || numero === null || isNaN(numero)) {
-            return res.status(httpCodes.BAD_REQUEST.code).json({ message: 'Nombre y número válido son obligatorios.' });
+            return next(new AppError(httpCodes.BAD_REQUEST.code, 'Nombre y número válido son obligatorios.'));
         }
         const nuevo = await pisoService.crearPiso(req.body);
         res.status(httpCodes.CREATED.code).json(nuevo);
@@ -28,7 +29,7 @@ async function actualizar(req, res, next) {
     try {
         const actualizado = await pisoService.actualizarPiso(req.params.id, req.body);
         if (!actualizado) {
-            return res.status(httpCodes.NOT_FOUND.code).json({ message: 'Piso no encontrado.' });
+            return next(new AppError(httpCodes.NOT_FOUND.code, 'Piso no encontrado.'));
         }
         res.status(httpCodes.OK.code).json(actualizado);
     } catch (error) {

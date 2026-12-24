@@ -10,6 +10,14 @@ Este documento detalla las rutas del servidor, los datos requeridos para las sol
 
 ---
 
+## Formato de las respuestas
+
+Las respuestas de éxito todavía no tienen un envoltorio único. Cada ruta documenta su propia respuesta.
+
+Los errores de la API tienen la forma `{ success: false, status, message, ...datos }`. `status` coincide con el código HTTP y `message` explica el motivo. Los datos adicionales, como `codigo` o `permiso`, van en el mismo nivel. En desarrollo también puede aparecer `stack`. Los resultados de operaciones de puntos conservan el formato que documenta cada ruta.
+
+Los códigos habituales son **400** para datos inválidos, **401** para credenciales o sesión inválidas o ausentes, **403** para acceso denegado, **404** para un recurso inexistente, **409** para un conflicto con el estado actual, **413** para un cuerpo demasiado grande, **415** para un tipo de contenido no admitido, **429** para demasiadas solicitudes y **500** para un fallo inesperado.
+
 ## Errores de sesión y permisos (todas las rutas protegidas)
 
 Desde #26 las rutas protegidas distinguen dos errores, para que el frontend web y la app móvil sepan qué hacer:
@@ -20,15 +28,15 @@ Desde #26 las rutas protegidas distinguen dos errores, para que el frontend web 
 | **403** | La sesión es válida, pero el rol no tiene el permiso de la ruta (la respuesta trae `permiso`, el que faltó, #25), o la firma de un supervisor que pide la ruta no sirve (confirmar asistencias). Con una sesión de la PWA del personal (alcance `pedidos`, #200), también cuando el rol tiene el permiso pero el alcance no: trae `codigo: "FUERA_DE_LA_APLICACION"` | Mostrar el `message` y quedarse en la pantalla |
 
 ```json
-{ "message": "La sesión venció. Vuelva a iniciar sesión." }
+{ "success": false, "status": 401, "message": "La sesión venció. Vuelva a iniciar sesión." }
 ```
 
 ```json
-{ "message": "No tienes permiso para esta acción (importacion.usar).", "permiso": "importacion.usar" }
+{ "success": false, "status": 403, "message": "No tienes permiso para esta acción (importacion.usar).", "permiso": "importacion.usar" }
 ```
 
 ```json
-{ "message": "Esto se hace en la caja.", "codigo": "FUERA_DE_LA_APLICACION", "permiso": "ordenes.cobrar" }
+{ "success": false, "status": 403, "message": "Esto se hace en la caja.", "codigo": "FUERA_DE_LA_APLICACION", "permiso": "ordenes.cobrar" }
 ```
 
 `POST /auth/login` con credenciales incorrectas sigue respondiendo 401: ahí no hay sesión que borrar.
@@ -899,6 +907,8 @@ Cambiar el precio de un tamaño **no toca ninguna orden**: cada préstamo guarda
   * `409` `TAMANO_CON_JUEGOS` al desactivar un tamaño que todavía tiene juegos (D1, decisión de Marcelo del 08/12/2026): primero se pasan sus juegos a otro tamaño. Cuenta los juegos no borrados, activos o no. Así ningún juego apunta a un tamaño desactivado.
 ```json
 {
+  "success": false,
+  "status": 409,
   "message": "El tamaño \"Grande\" tiene 4 juego(s): asígneles otro tamaño antes de desactivarlo.",
   "codigo": "TAMANO_CON_JUEGOS",
   "juegos": 4
@@ -1091,6 +1101,8 @@ Control operativo de consumos en mesa, procesamiento de cuentas y aplicación de
 * **Mesa reservada (RF-06, RN-12, #49):** si la mesa tiene una reserva `PENDIENTE` que ya la aparta (desde `ventana_llegada` antes de la hora hasta que vence por `minutos_tolerancia`), la orden no se abre sin confirmar. Responde **409** con los datos para preguntar y no cambia nada:
   ```json
   {
+    "success": false,
+    "status": 409,
     "message": "La mesa tiene una reserva a las 20:00 a nombre de Ana Pérez. Confirme que es ese cliente para abrir la orden.",
     "codigo": "MESA_RESERVADA",
     "reserva": { "id": 12, "hora": "2026-12-17T00:00:00.000Z", "cantidad_personas": 4, "cliente": "Ana Pérez" }
@@ -2130,7 +2142,7 @@ Control detallado de los tiempos de juego prestados en las mesas y vinculados a 
 * **Reintento (200 OK, #282):** con una clave que ya prestó un juego (misma orden, mismo juego, misma cantidad y mismo comentario), responde esa misma línea con `"repetido": true`, aunque después se haya quitado o la orden se haya cobrado. La misma clave con otra cosa responde `409 CLAVE_USADA`; una clave que no es UUID, `400`.
 
 * El servidor guarda en `precio_unitario` el precio **del tamaño del juego** en ese momento (#22, #37). Si después cambia el precio del tamaño, este préstamo sigue cobrando el guardado. Prestar el mismo juego otra vez crea **otra línea**, con el precio de ese momento (D4).
-* Errores: `404` si la orden no existe, `409` si ya está cobrada (#124, ver *Pedidos simultáneos* en el módulo 7), `409` `ORDEN_EN_MODO_ENTRADA` si la orden cobra la entrada por persona (#231: en ese modo los juegos no se prestan sueltos; la orden pasa primero a cobro por juego con `PUT /ordenes/:id/modo-juegos`) y `409` `JUEGO_SIN_TAMANO` si el juego no tiene tamaño (no debería pasar después de la migración de #37; así no se presta gratis por error).
+* Errores: `404` si no existe la orden o el juego, `409` si ya está cobrada (#124, ver *Pedidos simultáneos* en el módulo 7), `409` `ORDEN_EN_MODO_ENTRADA` si la orden cobra la entrada por persona (#231: en ese modo los juegos no se prestan sueltos; la orden pasa primero a cobro por juego con `PUT /ordenes/:id/modo-juegos`) y `409` `JUEGO_SIN_TAMANO` si el juego no tiene tamaño (no debería pasar después de la migración de #37; así no se presta gratis por error).
 
 ### Cambiar la Cantidad o el Comentario de un Juego en la Orden
 * **Ruta:** `PUT /api/v1/ordenes-juegos/:id` (#42)
@@ -2255,7 +2267,7 @@ Control e inserción detallada de los platos, bebidas y snacks vinculados a una 
 ```
 
 * El servidor guarda en `precio_unitario` el precio del producto en ese momento (#22). Si la orden ya tiene ese producto **con el mismo precio**, se suma la cantidad a esa línea; si el precio cambió desde entonces, se crea una línea nueva con el precio nuevo.
-* Con varios pedidos del mismo producto a la vez se suman todas las unidades en **una sola línea** (#124). Errores: `404` si la orden no existe y `409` si ya está cobrada (ver *Pedidos simultáneos* en el módulo 7).
+* Con varios pedidos del mismo producto a la vez se suman todas las unidades en **una sola línea** (#124). Errores: `404` si no existe la orden o el producto y `409` si ya está cobrada (ver *Pedidos simultáneos* en el módulo 7).
 * Desde #202 solo se suma a una línea **de la web** (`pedido_id` nulo) **con el mismo comentario** (sin comentario es lo mismo que `""`). Antes, "Hamburguesa normal" se sumaba a "Hamburguesa sin cebolla" y el comentario quedaba para todas. Las líneas de un pedido de la PWA (`POST /ordenes/:id/pedidos`) nunca se suman.
 * Desde #248 (D3) **nunca se suma a una línea con un descuento propio**: el producto igual pedido después va en una línea nueva, sin descuento (si no, el 50 % de un café alcanzaría a los cafés de después). `comentario`: texto de hasta 255 (`400` si es más largo); se guarda sin espacios a los lados, y vacío como `null`.
 
@@ -2579,6 +2591,8 @@ El día de trabajo (jornada) se abre, se cierra y se reabre en el servidor (#34,
   * `409` `CONFLICTOS_SIN_RESOLVER` (#298, ADR-016 decisión 15): hay operaciones del modo sin internet en conflicto en lotes de este día. Se resuelven en la [revisión](#revisión-de-conflictos-y-avisos-298) antes de cerrar. Se comprueba antes que las órdenes abiertas:
     ```json
     {
+      "success": false,
+      "status": 409,
       "message": "No se puede cerrar el día: hay 2 operación(es) del modo sin internet en conflicto (1 orden(es)). El administrador las resuelve en Administración → Sin internet.",
       "codigo": "CONFLICTOS_SIN_RESOLVER",
       "conflictos": 2,
@@ -2588,6 +2602,8 @@ El día de trabajo (jornada) se abre, se cierra y se reabre en el servidor (#34,
   * `409`: no hay un día abierto, o hay órdenes abiertas. En ese caso la respuesta trae la lista:
     ```json
     {
+      "success": false,
+      "status": 409,
       "message": "No se puede cerrar el día: hay 1 orden(es) abierta(s). Cóbrelas o bórrelas antes.",
       "codigo": "ORDENES_ABIERTAS",
       "ordenesAbiertas": [{ "id": 51, "total": 36, "mesa": { "id": 1, "nombre": "Mesa 1 (Ventana)", "numero": 1 } }]
@@ -2596,6 +2612,8 @@ El día de trabajo (jornada) se abre, se cierra y se reabre en el servidor (#34,
   * `409` `ASISTENCIAS_SIN_CONFIRMAR` (#331, RF-43): es un **aviso**. Se comprueba cuando nada más impide cerrar. Para cerrar igual, se repite la petición con `"cerrar_sin_confirmar": true`; las llegadas quedan sin confirmar y el administrador las ve en su reporte. Los elementos tienen la misma forma que en [Confirmar las Llegadas](#confirmar-las-llegadas):
     ```json
     {
+      "success": false,
+      "status": 409,
       "message": "Hay 1 llegada(s) sin confirmar.",
       "codigo": "ASISTENCIAS_SIN_CONFIRMAR",
       "asistenciasSinConfirmar": [{ "id": 15, "estado": "PRESENTE", "fecha_hora_llegada": "2026-12-23T18:05:23.000Z", "empleado": { "id": 3, "nombre": "Juan Pérez" } }]
@@ -2604,6 +2622,8 @@ El día de trabajo (jornada) se abre, se cierra y se reabre en el servidor (#34,
   * `409` `COMIDA_SIN_ENTREGAR` (#346, RF-64): también es un **aviso**. Lista las unidades que no están en *Entregado*, en cualquier otro estado y de las dos zonas, de las órdenes cobradas desde que abrió el día. Para cerrar igual, se repite la petición con `"cerrar_sin_entregar": true`. No aparece lo pedido sin internet (entra como entregado, ADR-016), lo quitado ni las órdenes borradas. El administrador lo puede apagar (`PUT /configuracion/cierre`, ⚠ P-60). `cantidad` son solo las unidades que faltan:
     ```json
     {
+      "success": false,
+      "status": 409,
       "message": "Quedó comida sin entregar: 2 unidad(es).",
       "codigo": "COMIDA_SIN_ENTREGAR",
       "comidaSinEntregar": [{ "id": 88, "orden_id": 51, "mesa": { "id": 1, "nombre": "Mesa 1 (Ventana)", "numero": 1 }, "producto": { "id": 7, "nombre": "Nachos", "zona": "COCINA" }, "cantidad": 2 }]
@@ -2612,6 +2632,8 @@ El día de trabajo (jornada) se abre, se cierra y se reabre en el servidor (#34,
   * `409` `ARQUEO_NO_CUADRA` (#65, RF-23): lo contado no coincide con lo esperado. También es un **aviso**, el último que se comprueba: se corrige `monto_contado`, o se cierra igual con `"aceptar_diferencia": true` (⚠ P-58). No dice montos ni si falta o sobra, porque quien cierra cuenta a ciegas (⚠ P-57):
     ```json
     {
+      "success": false,
+      "status": 409,
       "message": "El dinero contado no coincide con lo que debería haber en la caja. Cuéntelo otra vez.",
       "codigo": "ARQUEO_NO_CUADRA"
     }
@@ -2721,10 +2743,11 @@ Control y agendamiento de mesas para asegurar la disponibilidad del espacio a lo
 
 * **`cantidad_personas`** (RF-25, #40): opcional. Si viene, entero mayor a 0 (también como texto, `"6"`). Vacío (`""`) o `null` es "sin dato". Otro valor (0, negativo, decimal, texto) → `400`.
 * **Más personas que la capacidad de la mesa** (`cantidadMaxima`): **se guarda igual** y la respuesta trae `aviso`, porque se pueden juntar sillas (decisión de Marcelo, ⚠ confirmar con el dueño). Si no supera, `aviso` es `null`.
-* **Separación (RN-12, #51):** **400** si la mesa tiene otra reserva a menos de `ventana_bloqueo` minutos, antes o después. Justo a esa distancia se acepta: con 120 min, a las 20:00 y a las 22:00. No cuentan las canceladas, las expiradas ni las que ya pasaron la tolerancia.
+* **404** si no existe el cliente o la mesa. Una hora que no sea futura devuelve **400**.
+* **Separación (RN-12, #51):** **409** si la mesa tiene otra reserva a menos de `ventana_bloqueo` minutos, antes o después. Justo a esa distancia se acepta: con 120 min, a las 20:00 y a las 22:00. No cuentan las canceladas, las expiradas ni las que ya pasaron la tolerancia.
 * Si es para dentro de `ventana_llegada` o menos y la mesa está libre, la mesa queda reservada en el momento.
 * **Mesa desactivada (RF-03, RN-09, #289):** **409** `"codigo": "MESA_DESACTIVADA"` si la mesa está desactivada, o `"codigo": "PISO_DESACTIVADO"` si su piso lo está. La reserva no se crea.
-* **Concurrencia (#289):** bloquea la mesa (`FOR UPDATE`) y después lee su piso (`FOR SHARE`), igual que desactivar la mesa (#48). Si a la vez alguien desactiva la mesa, uno espera al otro: o la reserva responde 409, o la desactivación ya ve la reserva pendiente. Dos reservas que llegan juntas a la misma mesa y hora también van una detrás de la otra: la segunda responde 400 por el cruce de horario.
+* **Concurrencia (#289):** bloquea la mesa (`FOR UPDATE`) y después lee su piso (`FOR SHARE`), igual que desactivar la mesa (#48). Si a la vez alguien desactiva la mesa, uno espera al otro: o la reserva responde 409, o la desactivación ya ve la reserva pendiente. Dos reservas que llegan juntas a la misma mesa y hora también van una detrás de la otra: la segunda responde 409 por el cruce de horario.
 * **Respuesta Exitosa (201 Created):** la reserva y `aviso`.
 ```json
 {
@@ -2751,6 +2774,7 @@ Control y agendamiento de mesas para asegurar la disponibilidad del espacio a lo
   ```
 
 * Se puede cambiar el estado de una reserva pasada y reenviar su misma hora. Al cambiar la hora, la nueva debe ser futura.
+* **404** si no existe la reserva o la mesa de destino.
 * Un cambio de mesa u hora que se cruza con otra reserva devuelve **409** con el mensaje «La mesa ya tiene una reserva en ese horario.».
 * **Mover la reserva a otra mesa** desactivada, o de un piso desactivado, responde **409** con el mismo `codigo` que al crear (`MESA_DESACTIVADA` o `PISO_DESACTIVADO`) y la reserva queda en su mesa (#289). Cambiar la hora, el estado o los datos de una reserva que ya estaba en una mesa desactivada sí se puede, para corregirla. Un cambio de mesa u hora bloquea la mesa final, como al crear.
 * **La mesa vuelve a libre (#157):** si la mesa figuraba como reservada (`estado` 3) y la reserva se cancela o se cambia de mesa u hora, la mesa pasa a libre (`estado` 0) en la misma transacción, salvo que le quede otra reserva `PENDIENTE` próxima (de `minutos_tolerancia` de atraso a `ventana_llegada` de anticipación). Una mesa ocupada no se toca, y marcar `LLEGO` no la libera. Si la reserva se muda, la mesa nueva queda apartada con la misma regla (#51).
@@ -2821,6 +2845,8 @@ En ambos POST se comprueba el permiso `importacion.usar` antes de leer el archiv
 * **Error (400 Bad Request):** los errores de datos indican la fila, por ejemplo:
 ```json
 {
+  "success": false,
+  "status": 400,
   "message": "La categoría con ID 9 no existe (Fila 4)."
 }
 ```

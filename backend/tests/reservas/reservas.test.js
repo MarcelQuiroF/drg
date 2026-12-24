@@ -54,7 +54,7 @@ describe('Cruces de horario (ventana_bloqueo)', () => {
         const mesa = await mesaLibre();
         expect((await reservar(mesa, minutos(24 * 60))).status).toBe(201);
         const res = await reservar(mesa, minutos(24 * 60 + bloqueo - 10));
-        expect(res.status).toBe(400);
+        expect(res.status).toBe(409);
         expect(await Reserva.count({ where: { mesa_id: mesa.id } })).toBe(1);
     });
 
@@ -71,8 +71,8 @@ describe('Cruces de horario (ventana_bloqueo)', () => {
         const hora = minutos(48 * 60);
         const a = (n) => new Date(hora.getTime() + n * 60 * 1000);
         expect((await reservar(mesa, hora)).status).toBe(201);
-        expect((await reservar(mesa, a(bloqueo - 1))).status).toBe(400);
-        expect((await reservar(mesa, a(-(bloqueo - 1)))).status).toBe(400);
+        expect((await reservar(mesa, a(bloqueo - 1))).status).toBe(409);
+        expect((await reservar(mesa, a(-(bloqueo - 1)))).status).toBe(409);
         expect((await reservar(mesa, a(bloqueo))).status).toBe(201);
         expect((await reservar(mesa, a(-bloqueo))).status).toBe(201);
     });

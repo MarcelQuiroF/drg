@@ -1,3 +1,4 @@
+const AppError = require('./AppError');
 const { Orden, ContenedorProducto, ContenedorJuego, OrdenDescuento, Cobro, sequelize } = require('../models');
 const { Op } = require('sequelize');
 const { QueryTypes } = require('sequelize');
@@ -5,9 +6,7 @@ const { aCentavos, aBs, textoBs } = require('./dinero');
 const { calcularTotales, claveDeLinea, nominal } = require('./totales');
 
 function errorConEstado(status, mensaje) {
-    const error = new Error(mensaje);
-    error.status = status;
-    return error;
+    return new AppError(status, mensaje);
 }
 
 // Bloquea la fila de la orden (SELECT … FOR UPDATE) hasta que termine la transacción. Toda

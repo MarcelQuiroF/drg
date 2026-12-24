@@ -1,3 +1,4 @@
+const AppError = require('../utils/AppError');
 const authService = require('../services/authService');
 const { exigirFormatoDeCredenciales } = require('../utils/credenciales');
 const httpCodes = require('../utils/httpCodes');
@@ -7,9 +8,7 @@ async function loginHandler(req, res, next) {
     const { ci, contrasenia, aplicacion } = req.body || {}; // sin cuerpo JSON también es un 400
 
     if (!ci || !contrasenia) {
-        return res.status(httpCodes.BAD_REQUEST.code).json({
-            message: 'CI y contraseña son requeridos.'
-        });
+        return next(new AppError(httpCodes.BAD_REQUEST.code, 'CI y contraseña son requeridos.'));
     }
 
     try {
@@ -19,9 +18,7 @@ async function loginHandler(req, res, next) {
         const result = await authService.login(ci, contrasenia, origenDe(req), alcance);
 
         if (!result) {
-            return res.status(httpCodes.UNAUTHORIZED.code).json({
-                message: 'CI o contraseña incorrectos, o usuario inactivo.'
-            });
+            return next(new AppError(httpCodes.UNAUTHORIZED.code, 'CI o contraseña incorrectos, o usuario inactivo.'));
         }
 
         recordarDispositivo(req, res); // desde ahora sus fallos no se cuentan con los del resto del local (#303)

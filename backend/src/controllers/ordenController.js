@@ -1,3 +1,4 @@
+const AppError = require('../utils/AppError');
 const ordenService = require('../services/ordenService');
 const cuentaService = require('../services/cuentaService');
 const entradaService = require('../services/entradaService');
@@ -7,7 +8,7 @@ async function crear(req, res, next) {
     try {
         const { mesa_id } = req.body;
         if (!mesa_id) {
-            return res.status(httpCodes.BAD_REQUEST.code).json({ message: 'Se requiere el ID de la mesa.' });
+            return next(new AppError(httpCodes.BAD_REQUEST.code, 'Se requiere el ID de la mesa.'));
         }
 
         // #282: con clave, un reintento responde 200 con la misma orden y repetido: true
@@ -42,7 +43,7 @@ async function obtenerPorId(req, res, next) {
         const orden = await ordenService.obtenerOrdenPorId(req.params.id);
 
         if (!orden) {
-            return res.status(httpCodes.NOT_FOUND.code).json({ message: 'Orden no encontrada.' });
+            return next(new AppError(httpCodes.NOT_FOUND.code, 'Orden no encontrada.'));
         }
 
         res.status(httpCodes.OK.code).json(orden);
@@ -57,9 +58,7 @@ async function aplicarDescuento(req, res, next) {
         const { porcentaje, monto, comentario } = req.body;
 
         if (!porcentaje && !monto) {
-            return res.status(httpCodes.BAD_REQUEST.code).json({
-                message: 'Debe enviar un porcentaje o un monto fijo.'
-            });
+            return next(new AppError(httpCodes.BAD_REQUEST.code, 'Debe enviar un porcentaje o un monto fijo.'));
         }
 
         // Quién lo aplica sale de la sesión (#39); confirmar: el personal ya vio el aviso de que
@@ -159,7 +158,7 @@ async function eliminar(req, res, next) {
     try {
         // #249: quien borra (rol y alcance) decide si puede devolver un canje, y queda en la devolución
         const exito = await ordenService.eliminarOrden(req.params.id, req.empleado);
-        if (!exito) return res.status(httpCodes.NOT_FOUND.code).json({ message: 'Orden no encontrada.' });
+        if (!exito) return next(new AppError(httpCodes.NOT_FOUND.code, 'Orden no encontrada.'));
         res.status(httpCodes.OK.code).json({ message: 'Orden eliminada.' });
     } catch (error) {
         next(error);
@@ -183,9 +182,7 @@ async function actualizarNotas(req, res, next) {
         const { notas } = req.body;
 
         if (notas === undefined) {
-            return res.status(httpCodes.BAD_REQUEST.code).json({
-                message: "Se requiere el campo 'notas'."
-            });
+            return next(new AppError(httpCodes.BAD_REQUEST.code, "Se requiere el campo 'notas'."));
         }
 
         // 404 (no existe) y 409 (ya cobrada, #41) llegan como error con estado

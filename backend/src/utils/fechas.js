@@ -6,6 +6,7 @@
 //
 // No usar toISOString() para sacar "el día": da la fecha en UTC, y en Bolivia desde las 20:00
 // eso ya es mañana.
+const AppError = require('./AppError');
 const { ZONA_HORARIA } = require('../config/env');
 
 const dosDigitos = (n) => String(n).padStart(2, '0');
@@ -18,9 +19,7 @@ function fechaLocal(fecha = new Date()) {
 
 function validarDia(dia) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dia))) {
-        const error = new Error(`Fecha inválida: "${dia}". Use el formato AAAA-MM-DD.`);
-        error.status = 400;
-        throw error;
+        throw new AppError(400, `Fecha inválida: "${dia}". Use el formato AAAA-MM-DD.`);
     }
 }
 
