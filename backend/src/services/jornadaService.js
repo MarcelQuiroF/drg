@@ -23,8 +23,10 @@ const LARGO_MOTIVO = 255;
 // Lo más que entra en jornada.monto_inicial (numeric(10,2)): 99 999 999.99 Bs
 const MONTO_MAXIMO_CENTAVOS = 9_999_999_999;
 const LARGO_NOTA_ARQUEO = 255;
+const CIERRES_POR_PAGINA = 20;
 
-const empleado = (as) => ({ model: Empleado, as, attributes: ['id', 'nombre'] });
+// paranoid: false, el historial sigue nombrando a quien ya no trabaja en el local
+const empleado = (as) => ({ model: Empleado, as, attributes: ['id', 'nombre'], paranoid: false });
 
 // Quién abrió y quién cerró la jornada y, si se reabrió, cada reapertura en orden (#35)
 const conDetalle = [
@@ -109,6 +111,22 @@ async function actual() {
 async function estado() {
     const abiertas = await Jornada.count({ where: { cerrada_en: null } });
     return { abierto: abiertas > 0 };
+}
+
+// Los días cerrados, del más nuevo al más viejo, con lo que quedó guardado en cada cierre (#347, RF-22 y
+// RF-23): no recalcula nada. Un día reabierto que sigue abierto no sale hasta que se vuelva a cerrar.
+async function cierres({ pagina = '1' } = {}) {
+    const numero = /^[1-9]\d*$/.test(String(pagina)) ? Number(pagina) : NaN;
+    if (!Number.isSafeInteger(numero)) throw errorConEstado(400, 'La página tiene que ser un entero de 1 o más.');
+    const { count, rows } = await Jornada.findAndCountAll({
+        where: { cerrada_en: { [Op.ne]: null } },
+        include: conDetalle,
+        distinct: true,
+        order: [['fecha', 'DESC']],
+        limit: CIERRES_POR_PAGINA,
+        offset: (numero - 1) * CIERRES_POR_PAGINA
+    });
+    return { pagina: numero, por_pagina: CIERRES_POR_PAGINA, total: count, cierres: rows };
 }
 
 // `monto_inicial`: el dinero que hay en la caja al abrir (#65)
@@ -315,4 +333,4 @@ async function reabrir(id, { ci, contrasenia, motivo } = {}, origen) {
     return Jornada.findByPk(jornadaId, { include: conDetalle });
 }
 
-module.exports = { actual, estado, abrir, cerrar, reabrir };
+module.exports = { actual, cierres, estado, abrir, cerrar, reabrir };

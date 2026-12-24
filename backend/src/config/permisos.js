@@ -36,7 +36,7 @@ const CATALOGO = Object.freeze({
     'asistencia.aprobar': 'Confirmar o anular asistencias (con firma)',
     'asistencia.quitar_descuento': 'Quitar y restaurar el descuento de un atraso, una falta o un permiso',
     'empleados.gestionar': 'Crear y editar empleados y horarios',
-    'reportes.ver': 'Ver el dashboard y el reporte mensual de asistencias',
+    'reportes.ver': 'Ver el dashboard, el reporte mensual de asistencias y los cierres de caja anteriores',
     'configuracion.editar': 'Cambiar los tiempos de reserva y otros valores',
     // #230 (ADR-014): no está en ningún rol, solo el ADMIN
     'configuracion.cobro':

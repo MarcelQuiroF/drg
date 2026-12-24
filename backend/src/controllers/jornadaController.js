@@ -12,6 +12,14 @@ async function actual(req, res, next) {
     }
 }
 
+async function cierres(req, res, next) {
+    try {
+        res.status(httpCodes.OK.code).json(await jornadaService.cierres(req.query));
+    } catch (error) {
+        next(error);
+    }
+}
+
 // La PWA lo consulta seguido (cada 15 s con el día cerrado): que ningún intermediario guarde la
 // respuesta de una sesión, y que el navegador la vuelva a pedir (con el ETag responde 304 si no cambió)
 async function estado(req, res, next) {
@@ -51,4 +59,4 @@ async function reabrir(req, res, next) {
     }
 }
 
-module.exports = { actual, estado, abrir, cerrar, reabrir };
+module.exports = { actual, cierres, estado, abrir, cerrar, reabrir };
