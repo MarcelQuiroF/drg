@@ -1,63 +1,49 @@
-    <div class="cabezeraCuerpo">
-        <div class="tituloCabecera">
-            <p>Productos</p>
-        </div>
-        <div class="informacion">
-        </div>
-    </div>
-
     <div class="contenido">
 
         <div class="barra-principal">
-            <div class="titulo">
-                Mesa x
-            </div>
-
-            <div class="botones-categoria">
-            <button class="btn-categoria" id="btn-cat-comida" aria-label="Comida">
-                <i class="fa-solid fa-burger"></i>
-            </button>
-
-            <button class="btn-categoria" id="btn-cat-bebida" aria-label="Bebidas">
-                <i class="fa-solid fa-wine-glass"></i>
-            </button>
-
-            <button class="btn-categoria" id="btn-cat-juego" aria-label="Juegos">
-                <i class="fa-solid fa-gamepad"></i>
-            </button>
-        </div>
-
-            <div class="barra-busqueda">
-                <div class="input">
-                    <input class="input-busqueda" type="text" placeholder="Búsqueda" aria-label="Buscar en el catálogo">
+            <div class="barra-herramientas">
+                <div class="barra-busqueda">
+                    <div class="icono-busqueda">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                    </div>
+                    <div class="input">
+                        <input class="input-busqueda" type="text" placeholder="Buscar..." aria-label="Buscar en el catálogo">
+                    </div>
                 </div>
-                <div class="icono-busqueda">
-                    <i class="fa-solid fa-magnifying-glass"></i>
+
+                <div class="botones-categoria">
+                    <button class="btn-categoria" id="btn-cat-comida" aria-label="Comida">
+                        <i class="fa-solid fa-burger"></i>
+                        <span>Comida</span>
+                    </button>
+
+                    <button class="btn-categoria" id="btn-cat-bebida" aria-label="Bebidas">
+                        <i class="fa-solid fa-wine-glass"></i>
+                        <span>Bebidas</span>
+                    </button>
+
+                    <button class="btn-categoria" id="btn-cat-juego" aria-label="Juegos">
+                        <i class="fa-solid fa-gamepad"></i>
+                        <span>Juegos</span>
+                    </button>
                 </div>
             </div>
 
             <div class="lista-productos">
                 <div id="productos-container"></div>
             </div>
-        </div>   
+        </div>
 
         <div class="cuerpo-productos">
+            <div class="titulo titulo-mesa">
+                Mesa x
+            </div>
+
             <div class="contenedor-productos-mesa">
-                <!-- #233: cómo se cobran los juegos en esta orden (de la API) y, si se puede, cambiarlo -->
-                <div id="modo-orden" class="modo-orden" hidden>
-                    <span id="modo-orden-texto"></span>
-                    <button id="btn-cambiar-modo" class="modo-orden-boton" type="button" hidden></button>
-                </div>
                 <div id="mesa-productos"></div>
             </div>
 
             <div class="contenedor-control">
-
-                <div class="notepad-bar-container">
-                    <button id="btn-notepad" class="btn-estilo-bar" aria-label="Notas de la mesa">
-                        <i class="fa-solid fa-pen-to-square"></i>
-                    </button>
-                </div>
 
                 <div id="notepad-modal" class="notepad-hidden">
                     <div class="notepad-content">
@@ -65,33 +51,46 @@
                             <h3>Notas de la mesa</h3>
                             <button type="button" id="close-notepad" class="close-btn boton-plano" aria-label="Cerrar">&times;</button>
                         </div>
-                        
+
                         <textarea id="notepad-textarea" aria-label="Notas de la mesa" placeholder="Escribe..."></textarea>
                     </div>
                 </div>
 
+                <!-- #36: con pagos parciales, cuánto falta (de GET /ordenes/:id/cuenta) -->
+                <div id="falta-mesa" class="informacion-falta" hidden></div>
 
+                <!-- #44: solo con la orden vacía (se quitó su último ítem) -->
+                <button class="liberar" id="btn-liberar-mesa" type="button" hidden>Liberar mesa</button>
+
+                <div class="fila-modo">
+                    <!-- #233: cómo se cobran los juegos en esta orden (de la API) y, si se puede, cambiarlo -->
+                    <div id="modo-orden" class="modo-orden" hidden>
+                        <span id="modo-orden-texto"></span>
+                        <button id="btn-cambiar-modo" class="modo-orden-boton" type="button" hidden></button>
+                    </div>
+
+                    <div class="notepad-bar-container">
+                        <button id="btn-notepad" class="btn-estilo-bar" aria-label="Notas de la mesa">
+                            <i class="fa-solid fa-pen-to-square"></i>
+                        </button>
+                    </div>
+                </div>
 
                 <button type="button" class="agregar-descuento boton-plano">
-                    <span>Agregar Descuento</span>
-                    <i class="fa-solid fa-circle-plus"></i>
+                    <i class="fa-solid fa-plus"></i>
+                    <span>Añadir descuento</span>
                 </button>
 
                 <div class="contenedor-informacion">
                     <div class="informacion-total">
-                        <span>Total:</span>
-                        <span id="total-mesa">$0.00</span>
+                        <span>Total</span>
+                        <span id="total-mesa">Bs 0.00</span>
                     </div>
-                    <!-- #36: con pagos parciales, cuánto falta (de GET /ordenes/:id/cuenta) -->
-                    <div id="falta-mesa" class="informacion-falta" hidden></div>
-                    
+
                     <div class="botones">
                         <button class="imprimir">Imprimir</button>
                         <button class="mover" id="btn-mover-orden" type="button">Mover</button>
-                        <!-- #44: solo con la orden vacía (se quitó su último ítem) -->
-                        <button class="liberar" id="btn-liberar-mesa" type="button" hidden>Liberar mesa</button>
                         <button class="cobrar">Cobrar</button>
-
                     </div>
                 </div>
             </div>
@@ -105,11 +104,10 @@
             <img class="img-producto" src="" alt="Producto">
             
             <h3 class="nombre-producto"></h3>
+            <p class="detalle-juego" style="display: none;"></p>
             <p class="precio-producto"></p>
             <!-- Etiqueta de color del tamaño del juego (#37) -->
             <span class="etiqueta-tamano" style="display: none;"></span>
-            
-            <p class="detalle-juego" style="display: none;"></p>
         </div>
     </button>
 </template>
@@ -156,7 +154,7 @@
 <div id="delete-modal" class="custom-modal-hidden">
     <div class="modal-content">
         <div class="modal-header">
-            <h3></h3>
+            <h3>Confirmar eliminación</h3>
             <button type="button" id="close-delete-modal" class="close-btn boton-plano" aria-label="Cerrar">&times;</button>
         </div>
         <div class="modal-body">
@@ -232,14 +230,16 @@
             <div id="cobro-panel-pago">
                 <p class="cobro-ayuda">Toque el efectivo para escribir lo recibido: el resto pasa a QR.</p>
 
-                <div class="modal-form-group">
-                    <label for="input-pago-efectivo"><i class="fa-solid fa-money-bill-1-wave"></i> Efectivo recibido (Bs)</label>
-                    <input type="number" id="input-pago-efectivo" placeholder="0.00" step="0.01" min="0">
-                </div>
+                <div class="cobro-campos">
+                    <div class="modal-form-group">
+                        <label for="input-pago-efectivo"><i class="fa-solid fa-money-bill-1-wave"></i> Efectivo recibido (Bs)</label>
+                        <input type="number" id="input-pago-efectivo" placeholder="0.00" step="0.01" min="0">
+                    </div>
 
-                <div class="modal-form-group">
-                    <label for="input-pago-qr"><i class="fa-solid fa-qrcode"></i> Pago QR (Bs)</label>
-                    <input type="number" id="input-pago-qr" placeholder="0.00" step="0.01" min="0">
+                    <div class="modal-form-group">
+                        <label for="input-pago-qr"><i class="fa-solid fa-qrcode"></i> Pago QR (Bs)</label>
+                        <input type="number" id="input-pago-qr" placeholder="0.00" step="0.01" min="0">
+                    </div>
                 </div>
 
                 <div id="payment-info-box" class="cobro-info">

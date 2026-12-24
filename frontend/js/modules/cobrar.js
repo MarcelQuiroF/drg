@@ -8,7 +8,7 @@
 //   Las cuentas están en js/cobro.js (centavos, sin DOM, con pruebas).
 // - Después de un cobro parcial el modal sigue abierto con la cuenta nueva (siguiente persona).
 import { authFetch } from '../api.js';
-import { horaLocal } from '../utils.js';
+import { horaLocal, trabajando } from '../utils.js';
 import { aCentavos, cuerpoDelCobro, seleccionComoQuery, textoBs, textoConfirmar } from '../cobro.js';
 import { crearCamposDePago } from '../camposPago.js';
 import { generarClave } from '../puntos.js';
@@ -227,7 +227,7 @@ function pintarCobros() {
                     boton.textContent = '¿Anular?';
                     return;
                 }
-                anular(cobro.id);
+                void trabajando(boton, () => anular(cobro.id));
             };
             li.appendChild(boton);
         }
@@ -324,6 +324,7 @@ async function confirmar() {
     const vuelto = cerrarSinPago ? 0 : estado.pago?.vuelto || 0;
 
     boton.disabled = true;
+    boton.setAttribute('aria-busy', 'true');
     try {
         const res = await authFetch(`/ordenes/${estado.ordenId}/cobros`, {
             method: 'POST',
@@ -366,6 +367,8 @@ async function confirmar() {
     } catch {
         mostrarError('Error de conexión con el servidor.');
         boton.disabled = false;
+    } finally {
+        boton.removeAttribute('aria-busy');
     }
 }
 

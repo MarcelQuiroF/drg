@@ -93,6 +93,7 @@ export function abrirPuntosTrasCobro(cobroId, mensajeCobro, hayVuelto) {
 
         campos.disabled = guardar.disabled = cerrar.disabled = true;
         let permitirReintento = true;
+        guardar.setAttribute('aria-busy', 'true');
         try {
             const res = await authFetch('/puntos/asignaciones', { method: 'POST', body: JSON.stringify(cuerpo) });
             const datos = await res.json().catch(() => ({}));
@@ -120,6 +121,7 @@ export function abrirPuntosTrasCobro(cobroId, mensajeCobro, hayVuelto) {
         } catch {
             mostrarError('Error de conexión al guardar las Dragomonedas.');
         } finally {
+            guardar.removeAttribute('aria-busy');
             campos.disabled = guardar.disabled = !permitirReintento;
             cerrar.disabled = false;
             if (!permitirReintento) cerrar.focus();
