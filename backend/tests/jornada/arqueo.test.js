@@ -40,8 +40,11 @@ beforeEach(async () => {
 
 const abrir = (monto_inicial, extra = {}) =>
     cajero.post('/jornadas').send({ ...USUARIOS.CAJERO, monto_inicial, ...extra });
+// Acepta la comida sin entregar, que aquí nadie marca (comidaSinEntregar.test.js prueba ese aviso)
 const cerrar = (monto_contado, extra = {}) =>
-    cajero.post('/jornadas/actual/cerrar').send({ ...USUARIOS.CAJERO, monto_contado, ...extra });
+    cajero
+        .post('/jornadas/actual/cerrar')
+        .send({ ...USUARIOS.CAJERO, monto_contado, cerrar_sin_entregar: true, ...extra });
 const reabrir = (id) => admin.post(`/jornadas/${id}/reabrir`).send({ ...USUARIOS.ADMIN, motivo: 'Faltó una venta' });
 const hayDiaAbierto = async () => (await Jornada.count({ where: { cerrada_en: null } })) === 1;
 

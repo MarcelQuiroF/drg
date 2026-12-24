@@ -8,6 +8,7 @@ const { Sequelize } = require('sequelize');
 const { comoRol } = require('../soporte/api');
 const { sequelize } = require('../../src/models');
 const migracion = require('../../src/migrations/20261216100000-tipar-configuracion');
+const avisoDeComida = require('../../src/migrations/20261224100000-agregar-aviso-de-comida-sin-entregar');
 
 const qi = sequelize.getQueryInterface();
 const filas = async (sql, replacements) => (await sequelize.query(sql, { replacements }))[0];
@@ -26,6 +27,8 @@ const valores = async () =>
     );
 
 beforeAll(async () => {
+    // Las migraciones se deshacen de la más nueva a la más vieja: la del aviso (#346) agrega una clave de texto
+    await avisoDeComida.down(qi);
     // El local ya cambió valores y hay historial
     const admin = await comoRol('ADMIN');
     expect(
@@ -94,6 +97,7 @@ test('up: tipa las claves, inserta las nuevas sin pisar las que ya existen y cre
 });
 
 test('después de up → down → up la API funciona y vuelve a anotar el historial', async () => {
+    await avisoDeComida.up(qi);
     const admin = await comoRol('ADMIN');
     const res = await admin.put('/configuracion/cobro').send({ modo_cobro_juegos: 'ENTRADA' });
     expect(res.status).toBe(200);

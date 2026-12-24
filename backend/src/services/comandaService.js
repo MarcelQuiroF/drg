@@ -48,6 +48,11 @@ function zonasPedidas(rol, zona) {
     return permitidas.includes(normalizada) ? [normalizada] : permitidas;
 }
 
+// Líneas con unidades que todavía no están en Entregado
+const conUnidadesSinEntregar = () => ({
+    [ESTADOS.ENTREGADO]: { [Op.lt]: sequelize.col('ContenedorProducto.cantidad') }
+});
+
 // Lo que falta entregar (#33, #204): líneas con unidades sin entregar de las órdenes en curso y, con
 // el día abierto, también de las que se cobraron en ese día, marcadas orden_pagada. Si una mesa paga
 // antes de que salga su comida, la cocina no la pierde de vista. ⚠ Propuesta del plan de la PWA,
@@ -63,9 +68,7 @@ async function listar({ rol, zona } = {}) {
         : ordenEnCurso;
 
     const lineas = await ContenedorProducto.findAll({
-        where: {
-            [ESTADOS.ENTREGADO]: { [Op.lt]: sequelize.col('ContenedorProducto.cantidad') }
-        },
+        where: conUnidadesSinEntregar(),
         include: [
             incluirProducto({ zona: { [Op.in]: zonas } }),
             {
@@ -83,6 +86,36 @@ async function listar({ rol, zona } = {}) {
     });
 
     return { dia_abierto: Boolean(jornada), comandas: lineas.map(aComanda) };
+}
+
+// Lo que quedó sin entregar de las órdenes cobradas desde que abrió el día (#346, RF-64), para el aviso del
+// cierre: a esa altura no hay órdenes abiertas. `cantidad` son solo las unidades que faltan. Lo pedido sin
+// internet entra como entregado (ADR-016) y no sale. Con paranoid: false la mesa y el producto conservan su
+// nombre aunque ya no estén en uso. Se llama con la jornada bloqueada FOR UPDATE: marcar "Entregado" la pide
+// FOR SHARE (mover), así que nadie cambia esta lista mientras se cierra.
+async function sinEntregarDesde(apertura, { transaction }) {
+    const lineas = await ContenedorProducto.findAll({
+        where: conUnidadesSinEntregar(),
+        include: [
+            incluirProducto(),
+            {
+                model: Orden,
+                attributes: ['id'],
+                required: true,
+                where: { finalizado: true, cobrada_en: { [Op.gte]: apertura } },
+                include: [{ model: Mesa, attributes: ['id', 'nombre', 'numero'], paranoid: false }]
+            }
+        ],
+        order: [
+            ['orden_id', 'ASC'],
+            ['id', 'ASC']
+        ],
+        transaction
+    });
+    return lineas.map((linea) => {
+        const { mesa, producto, cantidad, entregado } = aComanda(linea);
+        return { id: linea.id, orden_id: linea.orden_id, mesa, producto, cantidad: cantidad - entregado };
+    });
 }
 
 function errorDeDatos(codigo, mensaje) {
@@ -212,4 +245,4 @@ async function entregar(id, datos) {
     });
 }
 
-module.exports = { listar, preparar, entregar };
+module.exports = { listar, sinEntregarDesde, preparar, entregar };

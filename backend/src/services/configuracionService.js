@@ -208,13 +208,20 @@ async function escribir(cambios, empleadoId, { transaction } = {}) {
 // masiva) no se cambian por PUT /configuracion, ni siquiera el ADMIN: esa ruta la usan el cajero y el
 // mesero (configuracion.editar), y así podrían subirse el tope o habilitarse la carga masiva. Las
 // cambia solo el administrador con su propia ruta (PUT /puntos/configuracion, puntos.ajustar, #167).
-// Lo mismo con las del cobro (#230): las cambia PUT /configuracion/cobro (configuracion.cobro).
+// Lo mismo con las del cobro (#230, PUT /configuracion/cobro) y las del cierre del día (#346, PUT
+// /configuracion/cierre).
 function errorDeOtroGrupo(clave) {
     const { grupo } = CATALOGO[clave];
     if (grupo === GRUPOS.DRAGOMONEDAS) {
         return errorConEstado(
             400,
             `"${clave}" es de las Dragomonedas: solo la cambia el administrador desde su configuración.`
+        );
+    }
+    if (grupo === GRUPOS.CIERRE) {
+        return errorConEstado(
+            400,
+            `"${clave}" es del cierre del día: solo la cambia el administrador (PUT /configuracion/cierre).`
         );
     }
     return errorConEstado(
@@ -240,6 +247,18 @@ async function actualizarReservas(configuraciones, empleadoId) {
     return escribir(cambios, empleadoId);
 }
 
+// { clave: valor } → [{ clave, valor }], solo con claves de ese grupo. `nombre`: cómo se llama en el error.
+function cambiosDelGrupo(grupo, nombre, datos) {
+    const permitidas = clavesDelGrupo(grupo);
+    if (datos === null || typeof datos !== 'object' || Array.isArray(datos) || Object.keys(datos).length === 0) {
+        throw errorConEstado(400, `Mande al menos uno de estos valores: ${permitidas.join(', ')}.`);
+    }
+    return Object.entries(datos).map(([clave, valor]) => {
+        if (!permitidas.includes(clave)) throw errorConEstado(400, `"${clave}" no es un valor ${nombre}.`);
+        return { clave, valor };
+    });
+}
+
 /**
  * PUT /configuracion/cobro (configuracion.cobro: solo ADMIN, D3). Cuerpo:
  * { "modo_cobro_juegos": "ENTRADA", "precio_entrada": 12 }, uno o los dos. Las órdenes abiertas no
@@ -247,17 +266,7 @@ async function actualizarReservas(configuraciones, empleadoId) {
  * @returns {Promise<{ modo_cobro_juegos: string, precio_entrada: string }>} los valores que quedaron
  */
 async function actualizarCobro(datos, empleadoId) {
-    const permitidas = clavesDelGrupo(GRUPOS.COBRO);
-    if (datos === null || typeof datos !== 'object' || Array.isArray(datos) || Object.keys(datos).length === 0) {
-        throw errorConEstado(400, `Mande al menos uno de estos valores: ${permitidas.join(', ')}.`);
-    }
-    const cambios = Object.entries(datos).map(([clave, valor]) => {
-        if (!permitidas.includes(clave)) {
-            throw errorConEstado(400, `"${clave}" no es un valor del cobro de los juegos.`);
-        }
-        return { clave, valor };
-    });
-
+    const cambios = cambiosDelGrupo(GRUPOS.COBRO, 'del cobro de los juegos', datos);
     return sequelize.transaction(async (t) => {
         await escribir(cambios, empleadoId, { transaction: t });
         return valoresDelCobro(t);
@@ -269,6 +278,19 @@ async function valoresDelCobro(transaction) {
         transaction
     });
     return { modo_cobro_juegos: modo, precio_entrada: centavosATexto(centavos) };
+}
+
+/**
+ * PUT /configuracion/cierre (configuracion.cierre: solo ADMIN, #346). Cuerpo:
+ * { "avisar_comida_sin_entregar": "NO" }.
+ * @returns {Promise<{ avisar_comida_sin_entregar: string }>} el valor que quedó
+ */
+async function actualizarCierre(datos, empleadoId) {
+    const cambios = cambiosDelGrupo(GRUPOS.CIERRE, 'del cierre del día', datos);
+    return sequelize.transaction(async (t) => {
+        await escribir(cambios, empleadoId, { transaction: t });
+        return leer(clavesDelGrupo(GRUPOS.CIERRE), { transaction: t });
+    });
 }
 
 /**
@@ -306,6 +328,7 @@ module.exports = {
     escribir,
     actualizarReservas,
     actualizarCobro,
+    actualizarCierre,
     valoresDelCobro,
     listarCambios,
     normalizar,

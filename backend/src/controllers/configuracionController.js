@@ -27,6 +27,14 @@ async function actualizarCobro(req, res, next) {
     }
 }
 
+async function actualizarCierre(req, res, next) {
+    try {
+        res.status(httpCodes.OK.code).json(await configuracionService.actualizarCierre(req.body, req.empleado.id));
+    } catch (error) {
+        next(error);
+    }
+}
+
 async function listarCambios(req, res, next) {
     try {
         res.status(httpCodes.OK.code).json(await configuracionService.listarCambios(req.query));
@@ -55,6 +63,7 @@ module.exports = {
     listar,
     actualizarMasivo,
     actualizarCobro,
+    actualizarCierre,
     listarCambios,
     obtenerDescuentos,
     actualizarDescuentos

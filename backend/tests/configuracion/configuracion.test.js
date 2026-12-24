@@ -31,6 +31,7 @@ const MESERO_CI = '3456789LP';
 async function restaurar() {
     await sequelize.query(
         `TRUNCATE configuracion_cambio RESTART IDENTITY;
+         UPDATE configuracion SET valor = 'SI' WHERE clave = 'avisar_comida_sin_entregar';
          UPDATE configuracion SET valor = 'TAMANO' WHERE clave = 'modo_cobro_juegos';
          UPDATE configuracion SET valor = '10.00' WHERE clave = 'precio_entrada';
          UPDATE configuracion SET valor = '30' WHERE clave IN ('minutos_tolerancia', 'ventana_llegada');
@@ -53,7 +54,7 @@ describe('Catálogo y base', () => {
         for (const { clave, tipo } of enLaBase) expect(tipo).toBe(CATALOGO[clave].tipo);
     });
 
-    test('cada clave del catálogo pide un permiso que existe, y su grupo es uno de los tres', () => {
+    test('cada clave del catálogo pide un permiso que existe, y su grupo es uno de los del catálogo', () => {
         const { existePermiso } = require('../../src/config/permisos');
         for (const definicion of Object.values(CATALOGO)) {
             expect(existePermiso(definicion.permiso)).toBe(true);
@@ -280,6 +281,41 @@ describe('PUT /configuracion/cobro (configuracion.cobro: solo ADMIN)', () => {
         const res = await admin.put('/configuracion/cobro').send({ modo_cobro_juegos: 'TAMANO', precio_entrada: '10' });
         expect(res.status).toBe(200);
         expect(await filas('SELECT 1 FROM configuracion_cambio')).toHaveLength(0);
+    });
+});
+
+describe('PUT /configuracion/cierre (configuracion.cierre: solo ADMIN, #346)', () => {
+    const CLAVE = 'avisar_comida_sin_entregar';
+
+    test('el admin apaga el aviso de comida sin entregar y queda en el historial', async () => {
+        expect(await valorGuardado(CLAVE)).toBe('SI');
+        const res = await admin.put('/configuracion/cierre').send({ [CLAVE]: 'NO' });
+        expect(res.status).toBe(200);
+        expect(res.body).toEqual({ [CLAVE]: 'NO' });
+        expect(await cambiosDe(CLAVE)).toEqual([{ valor_anterior: 'SI', valor_nuevo: 'NO', ci: ADMIN_CI }]);
+    });
+
+    test.each([
+        ['otro texto', { [CLAVE]: 'QUIZAS' }],
+        ['un booleano', { [CLAVE]: false }],
+        ['una clave de otro grupo', { precio_entrada: 1 }],
+        ['un cuerpo vacío', {}]
+    ])('%s responde 400 y no cambia nada', async (_caso, cuerpo) => {
+        expect((await admin.put('/configuracion/cierre').send(cuerpo)).status).toBe(400);
+        expect(await valorGuardado(CLAVE)).toBe('SI');
+        expect(await valorGuardado('precio_entrada')).toBe('10.00');
+    });
+
+    test('el cajero y el mesero reciben 403, y tampoco lo cambian con los tiempos de reserva', async () => {
+        for (const api of [cajero, mesero]) {
+            const res = await api.put('/configuracion/cierre').send({ [CLAVE]: 'NO' });
+            expect(res.status).toBe(403);
+            expect(res.body.permiso).toBe('configuracion.cierre');
+            const reservas = await api.put('/configuracion').send({ configuraciones: [{ clave: CLAVE, valor: 'NO' }] });
+            expect(reservas.status).toBe(400);
+            expect(reservas.body.message).toMatch(/PUT \/configuracion\/cierre/);
+        }
+        expect(await valorGuardado(CLAVE)).toBe('SI');
     });
 });
 

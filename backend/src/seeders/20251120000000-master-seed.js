@@ -189,6 +189,13 @@ const CONFIGURACION = [
         tipo: 'DINERO',
         valor: '10.00',
         descripcion: 'Precio de la entrada por persona en Bs (valor de prueba, P-35)'
+    },
+    // #346 (RF-64): también la inserta su migración
+    {
+        clave: 'avisar_comida_sin_entregar',
+        tipo: 'OPCION',
+        valor: 'SI',
+        descripcion: 'Avisar al cerrar el día si quedó comida sin entregar: SI o NO (valor de prueba, P-60)'
     }
 ];
 
