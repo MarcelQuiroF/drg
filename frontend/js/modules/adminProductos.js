@@ -7,6 +7,7 @@ import {
     categoriasDelTipo,
     puedeCrearCategoria,
     etiquetasDelTipo,
+    campoImagen,
     camposNuevosDeJuego,
     camposNuevosDeProducto,
     errorDeDescripcion
@@ -501,9 +502,7 @@ const handleSave = async () => {
         nombre,
         activado: document.getElementById('prod-activado')?.value === 'true',
         categorias: selectedCategories.map((c) => c.id),
-        imagen: previewImg.src.includes('data:image')
-            ? previewImg.src
-            : (EDIT_ID && allInventory.find((i) => i.id === EDIT_ID)?.imagen) || null
+        ...campoImagen(previewImg.src, Boolean(EDIT_ID))
     };
 
     if (esJuego) {
