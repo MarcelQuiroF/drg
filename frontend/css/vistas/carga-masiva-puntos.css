@@ -104,11 +104,6 @@ body.dark-mode[data-vista='carga-masiva-puntos'] #carga-formulario textarea {
     margin: 0;
 }
 
-[data-vista='carga-masiva-puntos'] #carga-formulario button:disabled {
-    opacity: 0.55;
-    cursor: default;
-}
-
 [data-vista='carga-masiva-puntos'] #carga-error {
     color: var(--color-error-texto);
 }

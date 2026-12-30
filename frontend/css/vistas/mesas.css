@@ -50,11 +50,6 @@ body[data-vista='mesas'] .mesas-buscador input#buscar-mesa {
     font-size: 0.875rem;
 }
 
-.mesas-buscador input::placeholder {
-    color: var(--color-text-secondary);
-    opacity: 1;
-}
-
 body[data-vista='mesas'] .dropDownPiso {
     flex: 0 0 200px;
     height: 46px;

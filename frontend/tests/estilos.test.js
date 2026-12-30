@@ -256,6 +256,46 @@ test('el texto de cada tema se lee sobre el fondo, los paneles, las tarjetas y l
     assert.deepEqual(flojos, []);
 });
 
+// Las declaraciones de la regla que empieza con ese selector (#429)
+const reglaDe = (hoja, selector) => {
+    const texto = hojas.find((h) => h.nombre === hoja).texto;
+    const desde = texto.indexOf(selector);
+    assert.ok(desde >= 0, `${hoja}: falta "${selector}"`);
+    return texto.slice(texto.indexOf('{', desde) + 1, texto.indexOf('}', desde));
+};
+const variableDe = (regla, propiedad) =>
+    regla.match(new RegExp(`(?:^|;)\\s*${propiedad}:\\s*var\\((--[a-z0-9-]+)\\)`))?.[1];
+
+test('el botón apagado y la opción elegida se leen en los dos temas (#429)', () => {
+    const [claro, oscuro] = readFileSync(join(CSS, 'base/variables.css'), 'utf8').split(/body\.dark-mode\s*\{/);
+    const temas = { claro: coloresDe(claro), oscuro: { ...coloresDe(claro), ...coloresDe(oscuro) } };
+    const apagado = reglaDe('componentes/accesibilidad.css', 'button:disabled');
+    const elegida = reglaDe('componentes/formularios.css', ".opcion[aria-pressed='true']");
+    // Sin relleno: el texto queda sobre lo que haya detrás del botón
+    assert.match(apagado, /background:\s*transparent/);
+    const flojos = [];
+    for (const [tema, c] of Object.entries(temas)) {
+        for (const fondo of ['--color-bg', '--color-panel', '--color-surface', '--color-campo']) {
+            const valor = contraste(c[variableDe(apagado, 'color')], c[fondo]);
+            if (!(valor >= 4.5)) flojos.push(`${tema}: apagado sobre ${fondo} = ${valor.toFixed(2)}`);
+        }
+        const valor = contraste(c[variableDe(elegida, 'color')], c[variableDe(elegida, 'background-color')]);
+        if (!(valor >= 4.5)) flojos.push(`${tema}: opción elegida = ${valor.toFixed(2)}`);
+    }
+    assert.deepEqual(flojos, []);
+});
+
+test('hay una sola regla para el botón apagado y una para el texto de ejemplo (#429)', () => {
+    for (const patron of [/button[^,]*:disabled/, /::placeholder/]) {
+        const donde = hojas.flatMap((h) =>
+            selectoresDe(h.texto)
+                .filter((s) => patron.test(s) && !s.includes(':not(:disabled)'))
+                .map(() => h.nombre)
+        );
+        assert.deepEqual(donde, ['componentes/accesibilidad.css'], String(patron));
+    }
+});
+
 test('las animaciones se apagan si la persona pide menos movimiento (#398)', () => {
     const texto = hojas.find((h) => h.nombre === 'componentes/accesibilidad.css').texto;
     const bloque = texto.slice(texto.indexOf('prefers-reduced-motion: reduce'));

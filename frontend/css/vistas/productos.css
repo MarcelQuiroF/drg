@@ -570,11 +570,6 @@ body.dark-mode .producto-card:hover {
     color: var(--blanco);
 }
 
-[data-vista='productos'] #mover-orden-confirmar:disabled {
-    opacity: 0.5;
-    cursor: default;
-}
-
 /* Cobrar por persona (#36) */
 .informacion-falta {
     padding: 12px;
@@ -722,10 +717,6 @@ body.dark-mode .producto-card:hover {
 [data-vista='productos'] .btn-anular-cobro[data-confirmar='si'] {
     background: var(--color-primario);
     color: var(--blanco);
-}
-[data-vista='productos'] .btn-cobrar-confirmar:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
 }
 [data-vista='productos'] .error-text-visible.cobro-aviso-ok {
     color: var(--color-exito-texto);
@@ -906,11 +897,6 @@ body.dark-mode .producto-card:hover {
     font-size: 2.6rem;
     font-weight: 800;
     text-align: center;
-}
-
-.entrada-guardar:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
 }
 
 /* Descuentos en el modal de cobro (#251) */

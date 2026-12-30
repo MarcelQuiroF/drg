@@ -22,6 +22,20 @@ Orden de enlace en cada HTML: `base/` → Font Awesome → `componentes/` → `v
 5. **Sin `style="…"`** en HTML ni JS, salvo `display: none` que alterna el JS y los valores realmente dinámicos (color elegido de un tamaño, alturas de submenú). Para lo demás se usa una clase.
 6. **Un solo juego de íconos: Font Awesome 6.7**. Boxicons ya no se usa.
 
+## Piezas comunes (#429)
+
+Cuándo usar cada una está en [`guia-visual.md`](guia-visual.md#piezas-comunes-429). Ninguna vista define su propio botón apagado ni su `::placeholder`: la prueba de estilos lo comprueba.
+
+| Pieza | Clase | Hoja en `componentes/` | La cargan |
+|-------|-------|------------------------|-----------|
+| Botón apagado y la frase de lo que falta | `button:disabled`, `.motivo-apagado` | `accesibilidad.css` | Todas, menos la consulta pública |
+| Texto de ejemplo | `::placeholder` | `accesibilidad.css` | Todas, menos la consulta pública |
+| Ventana | `.ventana*` | `modales.css` | Caja, administración y app del personal |
+| Opción elegida | `.opcion` | `formularios.css` | Caja, administración y app del personal |
+| Campo | `.campo` | `formularios.css` | Caja, administración y app del personal |
+
+La regla del botón apagado usa `!important`, igual que el foco visible: tiene que ganar a las vistas que pintan el botón con selectores más fuertes.
+
 ## Celular y tablet (RNF-03, #73)
 
 - **Dos puntos de corte:** `900px` (tablet: el menú lateral pasa a abrirse con un botón y la página entera se desplaza) y `600px` (celular: las tablas `.tabla-fichas` se ven como fichas).
@@ -42,4 +56,4 @@ Orden de enlace en cada HTML: `base/` → Font Awesome → `componentes/` → `v
 
 - ¿Lo usan varias pantallas? → `componentes/`. ¿Una sola? → su hoja en `vistas/`.
 - ¿Necesitas un color nuevo? → agrégalo como variable en `variables.css`. La paleta está en [`guia-visual.md`](guia-visual.md) (#72): reutiliza `--color-primario`, `--color-error` y `--color-exito` en vez de crear otro rojo o verde.
-- Si una clase de componente no gana por especificidad, usa un selector compuesto o `[data-vista]`; no `!important`.
+- Si una clase de componente no gana por especificidad, usa un selector compuesto o `[data-vista]`; no `!important` (las excepciones, el foco visible y el botón apagado, llevan el motivo en un comentario).

@@ -133,9 +133,6 @@
 .sin-internet-orden > button {
     margin: 0.5rem 0.5rem 0 0;
 }
-.sin-internet button:disabled {
-    opacity: 0.5;
-}
 .sin-internet button.ocupada {
     background: color-mix(in srgb, var(--color-aviso-texto) 16%, transparent);
     color: var(--color-aviso-texto);

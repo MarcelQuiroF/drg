@@ -35,6 +35,39 @@ body.dark-mode textarea {
 }
 
 /*
+ * Botón apagado (#429): sin relleno y con borde, para que no parezca uno encendido. Es la única regla:
+ * ninguna pantalla define la suya. !important porque varias hojas pintan el botón con selectores más
+ * fuertes (una vista con [data-vista], un id). El borde es un contorno hacia adentro: no cambia el tamaño.
+ *
+ * Mientras un botón está "trabajando" la regla no se aplica: al guardar se frenan varios a la vez y, si
+ * perdieran el relleno durante ese instante, la pantalla parpadearía. La opción elegida tampoco: tiene que
+ * seguir viéndose cuál es.
+ */
+body:not(:has(button[aria-busy='true'])) button:disabled:not([aria-pressed='true']) {
+    background: transparent !important;
+    color: var(--color-text-secondary) !important;
+    border-color: transparent !important;
+    outline: 1px solid var(--color-border);
+    outline-offset: -1px;
+    box-shadow: none !important;
+    cursor: default !important;
+}
+
+/* La frase que dice qué falta, encima de un botón apagado */
+.motivo-apagado {
+    margin-block-end: 8px;
+    text-align: center;
+    font-size: 0.85rem;
+    color: var(--color-text-secondary);
+}
+
+/* Texto de ejemplo de los campos (#429): el del navegador es un gris que casi no se lee */
+::placeholder {
+    color: var(--color-text-secondary);
+    opacity: 1;
+}
+
+/*
  * "Trabajando" (#398): al guardar o cobrar, el botón pone aria-busy="true" y muestra un giro. No admite
  * otro clic y el lector de pantalla lo anuncia. Cada pantalla lo conecta en su issue del rediseño.
  */

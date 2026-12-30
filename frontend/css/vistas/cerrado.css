@@ -103,11 +103,6 @@ body.pagina-cerrado {
     transform: scale(var(--escala-pulsado));
 }
 
-.btn:disabled {
-    opacity: 0.55;
-    cursor: default;
-}
-
 /* La acción principal de la pantalla. "Cerrar sin confirmar", "sin entregar" y "reabrir" quedan neutros */
 #btn-dia,
 #btn-con-diferencia {
@@ -223,10 +218,6 @@ body.pagina-cerrado {
     color: var(--color-text-primary);
     font: inherit;
     font-size: 1rem;
-}
-
-.form-dia input::placeholder {
-    color: var(--color-text-secondary);
 }
 
 body.dark-mode .form-dia input {

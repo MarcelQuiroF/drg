@@ -55,11 +55,6 @@
     background: var(--color-neutro-hover);
 }
 
-.btn-limpiar:disabled {
-    opacity: 0.5;
-    cursor: default;
-}
-
 .resumen-descuentos {
     font-weight: 600;
     color: var(--color-aviso-texto);
