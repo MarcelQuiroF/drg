@@ -1,7 +1,7 @@
 import { authFetch } from '../api.js';
 import { AYUDA_CELULAR, leerCelular } from '../../puntos/telefono.js';
 import { generarClave } from '../puntos.js';
-import { fechaLocalISO, horaLocal } from '../utils.js';
+import { textoFechaHora } from '../utils.js';
 
 const POR_PAGINA = 20;
 const TIPOS = {
@@ -13,7 +13,6 @@ const TIPOS = {
 };
 export const etiquetaMovimiento = ({ tipo, orden_id: ordenId }) =>
     ordenId ? `${TIPOS[tipo]} · Orden #${ordenId}` : TIPOS[tipo];
-const fechaHora = (fecha) => `${fechaLocalISO(fecha)} ${horaLocal(fecha)}`;
 const conSigno = (puntos) => (puntos > 0 ? `+${puntos}` : String(puntos));
 const cobro = (id) => (id === null ? '—' : `#${id}`);
 
@@ -205,7 +204,7 @@ export async function initAdminPuntos() {
                         }),
                         cliente.nombre,
                         cliente.puntos,
-                        fechaHora(cliente.ultima_actividad)
+                        textoFechaHora(cliente.ultima_actividad)
                     ]),
                     4
                 );
@@ -228,7 +227,7 @@ export async function initAdminPuntos() {
                 pintarFilas(
                     filas,
                     movimientos.map((m) => [
-                        fechaHora(m.fecha),
+                        textoFechaHora(m.fecha),
                         etiquetaMovimiento(m),
                         conSigno(m.puntos),
                         m.saldo_resultante,
@@ -272,7 +271,7 @@ export async function initAdminPuntos() {
                             lineas.append(item);
                         }
                         return [
-                            fechaHora(o.fecha),
+                            textoFechaHora(o.fecha),
                             etiquetaMovimiento(o),
                             o.empleado,
                             cobro(o.cobro_id),
@@ -301,7 +300,7 @@ export async function initAdminPuntos() {
         $('dialogo-titulo').textContent = movimiento ? 'Revertir movimiento' : 'Ajustar saldo';
         $('dialogo-detalle').hidden = !movimiento;
         $('dialogo-detalle').textContent = movimiento
-            ? `${telefonoSeleccionado} · ${conSigno(movimiento.puntos)} · ${fechaHora(movimiento.fecha)}`
+            ? `${telefonoSeleccionado} · ${conSigno(movimiento.puntos)} · ${textoFechaHora(movimiento.fecha)}`
             : '';
         ajuste.hidden = Boolean(movimiento);
         ajuste.disabled = ajuste.hidden;

@@ -52,12 +52,12 @@ test('un canje va a /canjes con el número normalizado y las monedas, sin monto 
 });
 
 test('los Bs de un canje se muestran mientras se escriben las monedas', () => {
-    assert.equal(textoValorCanje(20, ''), '1 Dragomoneda = 20.00 Bs');
-    assert.equal(textoValorCanje(20, '3'), '3 Dragomonedas = 60.00 Bs');
-    assert.equal(textoValorCanje(0.1, '3'), '3 Dragomonedas = 0.30 Bs');
+    assert.equal(textoValorCanje(20, ''), '1 Dragomoneda = Bs 20.00');
+    assert.equal(textoValorCanje(20, '3'), '3 Dragomonedas = Bs 60.00');
+    assert.equal(textoValorCanje(0.1, '3'), '3 Dragomonedas = Bs 0.30');
     // Algo que no son monedas muestra cuánto vale una
     for (const puntos of ['0', '-2', '1.5', 'abc'])
-        assert.equal(textoValorCanje(20, puntos), '1 Dragomoneda = 20.00 Bs');
+        assert.equal(textoValorCanje(20, puntos), '1 Dragomoneda = Bs 20.00');
 });
 
 test('solo los dos avisos del servidor se aplican igual con un segundo clic', () => {
@@ -106,7 +106,7 @@ test('rechaza lo que el servidor rechazaría, con un mensaje claro', () => {
     assert.equal(mensaje({ valor: '12,50' }), null); // la coma decimal también se entiende
 });
 
-test('solo se ofrecen las líneas sin unidades pagadas, con el 4 x Nombre de la orden', () => {
+test('solo se ofrecen las líneas sin unidades pagadas, con el 4 × Nombre de la orden', () => {
     const cuenta = {
         productos: [
             { id: 31, nombre: 'Cappuccino', cantidad: 2, pagadas: 0 },
@@ -118,9 +118,9 @@ test('solo se ofrecen las líneas sin unidades pagadas, con el 4 x Nombre de la 
         ]
     };
     assert.deepEqual(lineasParaDescuento(cuenta), [
-        { tipo: 'producto', id: 31, texto: '2 x Cappuccino' },
-        { tipo: 'juego', id: 7, texto: '1 x Catan' },
-        { tipo: 'juego', id: 8, texto: '4 x Entrada' }
+        { tipo: 'producto', id: 31, texto: '2 × Cappuccino' },
+        { tipo: 'juego', id: 7, texto: '1 × Catan' },
+        { tipo: 'juego', id: 8, texto: '4 × Entrada' }
     ]);
     assert.deepEqual(lineasParaDescuento({}), []);
 });
@@ -156,12 +156,12 @@ const lista = [
 ];
 
 test('cada descuento se muestra con lo que descontó el servidor, su motivo y el número del canje', () => {
-    assert.equal(textoDescuento(lista[1]), '− 15.00 Bs · Canje de Dragomonedas · 71234567');
-    assert.equal(textoDescuento(lista[0]), '− 1.80 Bs · 10 % · Cliente frecuente');
-    assert.equal(textoDescuento({ ...lista[2], motivo: '' }), '− 2.00 Bs · Descuento');
+    assert.equal(textoDescuento(lista[1]), '− Bs 15.00 · Canje de Dragomonedas · 71234567');
+    assert.equal(textoDescuento(lista[0]), '− Bs 1.80 · 10 % · Cliente frecuente');
+    assert.equal(textoDescuento({ ...lista[2], motivo: '' }), '− Bs 2.00 · Descuento');
     assert.equal(
         textoDescuento({ ...lista[1], canje: { telefono: null, puntos: 30 } }),
-        '− 15.00 Bs · Canje de Dragomonedas · número borrado'
+        '− Bs 15.00 · Canje de Dragomonedas · número borrado'
     );
 });
 

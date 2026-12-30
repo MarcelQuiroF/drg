@@ -5,7 +5,8 @@ import {
     iniciarAutoRefresco,
     escaparHTML,
     fechaLocalISO,
-    horaLocal
+    horaLocal,
+    diaRelativo
 } from '../utils.js';
 import { coincideCliente, nombreVisible } from '../cliente.js';
 
@@ -464,8 +465,8 @@ const renderizarReservas = async (tbody, reservas) => {
             }
         }
 
-        const fechaStr = `${d.getDate().toString().padStart(2, '0')}-${(d.getMonth() + 1).toString().padStart(2, '0')}`;
-        const horaStr = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        const fechaStr = diaRelativo(d, ahora);
+        const horaStr = horaLocal(d);
 
         // RF-25 (#40): cantidad de personas, marcada si supera la capacidad de la mesa
         const personas = reserva.cantidad_personas;

@@ -25,7 +25,7 @@ import { crearCamposDePago } from '../camposPago.js';
 import { ZONAS } from '../comanda.js';
 import { TOLERANCIA_CENTAVOS, aBs, aCentavos, textoBs } from '../compartido/dinero.js';
 import { generarClave } from '../puntos.js';
-import { ZONA_HORARIA } from '../utils.js';
+import { textoFechaHora, ZONA_HORARIA } from '../utils.js';
 
 const PESTANIAS = [
     ['COCINA', 'Cocina'],
@@ -43,6 +43,7 @@ function crear(etiqueta, { texto, clase, alPulsar, ...propiedades } = {}, ...hij
     return elemento;
 }
 
+// Solo para el papel de la comanda: la pantalla usa textoFechaHora (#428)
 const horaDe = (fecha) =>
     new Date(fecha).toLocaleString('es-BO', { timeZone: ZONA_HORARIA, dateStyle: 'short', timeStyle: 'short' });
 const bs = (valor) => textoBs(aCentavos(valor));
@@ -147,7 +148,7 @@ export function abrirModo({ alCambiar }) {
     }
 
     function dibujar() {
-        resumen.textContent = `Foto del ${horaDe(foto.hora_servidor)} · ${sinSubir} operación(es) sin subir. Dragomonedas, anular cobros y abrir o cerrar el día se hacen con internet.`;
+        resumen.textContent = `Foto del ${textoFechaHora(foto.hora_servidor)} · ${sinSubir} operación(es) sin subir. Dragomonedas, anular cobros y abrir o cerrar el día se hacen con internet.`;
         dibujarMesas();
         dibujarOrden();
         dibujarCatalogo();

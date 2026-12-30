@@ -67,6 +67,6 @@ test('el historial muestra la fecha boliviana, el empleado y ambos importes', ()
             },
             { unidad: 'Bs' }
         ),
-        ['2026-12-15 21:05', 'Admin', 'Entrada', '0.00 Bs', '7.50 Bs']
+        ['15/12/2026 21:05', 'Admin', 'Entrada', 'Bs 0.00', 'Bs 7.50']
     );
 });

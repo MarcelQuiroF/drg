@@ -1,5 +1,5 @@
 import { authFetch } from '../api.js';
-import { mostrarNotificacion, escaparHTML } from '../utils.js';
+import { mostrarNotificacion, escaparHTML, nombreRol } from '../utils.js';
 import { textoDescuento } from '../sueldoNeto.js';
 
 let relojInterval = null;
@@ -96,7 +96,7 @@ const renderizarTablas = ({ empleadosHoy, asistenciasHoy, errorTurnos, errorRegi
 
         tr.innerHTML = `
             <td data-label="Empleado"><strong>${escaparHTML(emp.nombre)}</strong></td>
-            <td data-label="Rol">${escaparHTML(emp.rol)}</td>
+            <td data-label="Rol">${escaparHTML(nombreRol(emp.rol))}</td>
             <td data-label="Hora esperada">${escaparHTML(horarioHoy.hora_entrada.substring(0, 5))}</td>
             <td data-label="Estado actual">${estadoHTML}</td>
             <td data-label="Acción">
@@ -139,7 +139,7 @@ const renderizarTablas = ({ empleadosHoy, asistenciasHoy, errorTurnos, errorRegi
             const accionesHTML = botonAnularHTML(permisos, asist.id);
             tr.innerHTML = `
                 <td data-label="Empleado"><strong>${escaparHTML(asist.Empleado?.nombre || 'Desconocido')}</strong></td>
-                <td data-label="Rol">${escaparHTML(asist.Empleado?.rol || '-')}</td>
+                <td data-label="Rol">${escaparHTML(nombreRol(asist.Empleado?.rol) || '-')}</td>
                 <td data-label="Hora esperada">${escaparHTML(asist.Horario ? asist.Horario.hora_entrada.substring(0, 5) : '-')}</td>
                 <td data-label="Estado">${estadoHTML}</td>
                 <td data-label="Confirmación" class="texto-centrado">${checkIconHTML}</td>

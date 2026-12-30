@@ -1,5 +1,5 @@
 import { authFetch } from '../api.js';
-import { cargarHTML, mostrarNotificacion, trabajando, ZONA_HORARIA } from '../utils.js';
+import { cargarHTML, mostrarNotificacion, textoCantidad, textoFechaHora, trabajando, ZONA_HORARIA } from '../utils.js';
 import { generarClave } from '../puntos.js';
 import { ZONAS, armarDesmarcado, armarImpresion, lineasDeZona, mensajeDeError, textoTipo } from '../comanda.js';
 import { cargarProductosPage } from './productos.js';
@@ -23,6 +23,7 @@ export const cargarImpresionPage = (ordenId, mesaId) => {
     cargarHTML('../html/imprimir-comanda.html', () => initImpresion());
 };
 
+// Solo para el papel de la comanda: la pantalla usa textoFechaHora (#428)
 const formatoHora = (fecha) =>
     new Date(fecha).toLocaleString('es-BO', { timeZone: ZONA_HORARIA, dateStyle: 'short', timeStyle: 'short' });
 
@@ -103,7 +104,7 @@ function dibujarSeleccion(zona, id) {
         const li = document.createElement('li');
 
         const nombre = document.createElement('span');
-        nombre.textContent = `${linea.cantidad} x ${nombreConComentario(linea)}`;
+        nombre.textContent = textoCantidad(linea.cantidad, nombreConComentario(linea));
 
         const input = document.createElement('input');
         input.type = 'number';
@@ -180,9 +181,9 @@ function dibujarHistorial(impresiones) {
     }
     for (const imp of impresiones) {
         const li = document.createElement('li');
-        const detalle = imp.lineas.map((l) => `${l.cantidad} x ${l.nombre}`).join(', ');
+        const detalle = imp.lineas.map((l) => textoCantidad(l.cantidad, l.nombre)).join(', ');
         const zona = ZONAS.find((z) => z.zona === imp.zona)?.titulo ?? imp.zona;
-        li.textContent = `${formatoHora(imp.ocurrio_en)} · ${textoTipo(imp.tipo)} · ${zona} · ${imp.empleado?.nombre ?? ''}: ${detalle}`;
+        li.textContent = `${textoFechaHora(imp.ocurrio_en)} · ${textoTipo(imp.tipo)} · ${zona} · ${imp.empleado?.nombre ?? ''}: ${detalle}`;
         lista.appendChild(li);
     }
 }

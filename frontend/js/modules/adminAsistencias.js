@@ -1,5 +1,5 @@
 import { authFetch } from '../api.js';
-import { fechaLocalISO, mostrarNotificacion } from '../utils.js';
+import { fechaLocalISO, mostrarNotificacion, textoFecha } from '../utils.js';
 import { calcularSueldoNeto, lineasDescuento, textoDescuento } from '../sueldoNeto.js';
 
 function elemento(tipo, texto) {
@@ -10,7 +10,7 @@ function elemento(tipo, texto) {
 
 function descripcion(a) {
     const motivo = a.estado === 'PRESENTE' ? (a.minutos ? 'Atraso de ' + a.minutos + ' min' : 'Presente') : a.estado;
-    return a.fecha + ' · ' + motivo + (a.aprobado ? '' : ' · Sin confirmar');
+    return textoFecha(a.fecha) + ' · ' + motivo + (a.aprobado ? '' : ' · Sin confirmar');
 }
 
 function abrirNeto(empleado, mes) {

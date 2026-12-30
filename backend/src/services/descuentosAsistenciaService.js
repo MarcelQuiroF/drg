@@ -67,7 +67,10 @@ function leerValor(dato, nombre, minimo) {
     // toFixed y no una cuenta: 0.1 + 0.2 no pasa, y no se redondea en silencio
     const minimoBs = minimo && 0.01;
     if (!(numero >= minimoBs && numero <= MAX_MONTO && Number(numero.toFixed(2)) === numero)) {
-        throw errorConEstado(400, `${nombre}: el monto va de ${minimoBs} a ${MAX_MONTO} Bs, con hasta dos decimales.`);
+        throw errorConEstado(
+            400,
+            `${nombre}: el monto va de Bs ${minimoBs} a Bs ${MAX_MONTO}, con hasta dos decimales.`
+        );
     }
     return { descuento_porcentual: null, descuento_monto: numero.toFixed(2) };
 }

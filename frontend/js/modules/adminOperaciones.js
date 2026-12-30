@@ -1,9 +1,8 @@
 import { authFetch } from '../api.js';
-import { fechaLocalISO, horaLocal } from '../utils.js';
+import { fechaLocalISO, textoFechaHora } from '../utils.js';
 import { bs, ESTADOS, marcarEstado, textoPagos } from './adminOrdenes.js';
 
 const campo = (nombre) => document.getElementById('op-' + nombre);
-const momento = (fecha) => fechaLocalISO(fecha) + ' ' + horaLocal(fecha);
 
 export function presentarOperaciones({ ordenes, cobros, totales: t }) {
     return {
@@ -12,7 +11,7 @@ export function presentarOperaciones({ ordenes, cobros, totales: t }) {
         ordenes: ordenes.map((o) => [
             '#' + o.id,
             o.mesa?.nombre ?? 'Sin mesa',
-            momento(o.abierta_en),
+            textoFechaHora(o.abierta_en),
             ESTADOS[o.estado] ?? o.estado,
             bs(o.total)
         ]),
@@ -20,7 +19,7 @@ export function presentarOperaciones({ ordenes, cobros, totales: t }) {
             '#' + c.id,
             '#' + c.orden_id,
             c.mesa?.nombre ?? 'Sin mesa',
-            momento(c.fecha),
+            textoFechaHora(c.fecha),
             bs(c.monto),
             textoPagos(c)
         ])

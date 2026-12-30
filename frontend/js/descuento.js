@@ -2,6 +2,7 @@
 // probarlo con node --test. Aquí solo se arma el pedido y se escriben los textos: el servidor calcula todo
 // el dinero (qué se descuenta, el total, lo que paga cada quien) y la pantalla solo lo muestra.
 import { AYUDA_CELULAR, leerCelular } from '../puntos/telefono.js';
+import { textoCantidad, textoDinero } from './utils.js';
 
 // Motivo que llega escrito al abrir "Canjear Dragomonedas" (el cajero lo puede completar)
 export const MOTIVO_CANJE = 'Canje de Dragomonedas';
@@ -9,8 +10,6 @@ export const MOTIVO_CANJE = 'Canje de Dragomonedas';
 const MOTIVO_MINIMO = 3;
 const MOTIVO_MAXIMO = 255;
 const MONEDAS_MAXIMAS = 1_000_000; // el mismo límite técnico del servidor
-
-const bs = (valor) => Number(valor).toFixed(2);
 
 /**
  * Las líneas de la orden a las que se les puede poner un descuento propio. El servidor rechaza con 409
@@ -26,7 +25,7 @@ export function lineasParaDescuento(cuenta) {
     ];
     return lineas
         .filter((l) => l.cantidad > 0 && !(l.pagadas > 0))
-        .map((l) => ({ tipo: l.tipo, id: l.id, texto: `${l.cantidad} x ${l.nombre}` }));
+        .map((l) => ({ tipo: l.tipo, id: l.id, texto: textoCantidad(l.cantidad, l.nombre) }));
 }
 
 // { porcentaje } o { monto }, para un descuento que no es un canje
@@ -45,8 +44,8 @@ function leerValor(tipo, valor) {
 }
 
 /**
- * Lo que valen las monedas de un canje, para mostrarlo mientras se escribe (#382): "1 Dragomoneda = 20.00 Bs", o
- * "2 Dragomonedas = 40.00 Bs". Es solo para la pantalla: lo que se descuenta lo calcula el servidor, que avisa si las
+ * Lo que valen las monedas de un canje, para mostrarlo mientras se escribe (#382): "1 Dragomoneda = Bs 20.00", o
+ * "2 Dragomonedas = Bs 40.00". Es solo para la pantalla: lo que se descuenta lo calcula el servidor, que avisa si las
  * monedas valen más de lo que queda por pagar.
  * @param {number} valorBs        cuenta.dragomonedas.valor_bs (GET /ordenes/:id/cuenta)
  * @param {string|number} puntos  lo escrito en el campo de Dragomonedas
@@ -56,7 +55,7 @@ export function textoValorCanje(valorBs, puntos) {
     const cantidad = Number.isSafeInteger(monedas) && monedas > 0 && monedas <= MONEDAS_MAXIMAS ? monedas : 1;
     // En centavos, para que 3 × 0.10 sea 0.30
     const valor = (Math.round(Number(valorBs) * 100) * cantidad) / 100;
-    return `${cantidad} ${cantidad === 1 ? 'Dragomoneda' : 'Dragomonedas'} = ${bs(valor)} Bs`;
+    return `${cantidad} ${cantidad === 1 ? 'Dragomoneda' : 'Dragomonedas'} = ${textoDinero(valor)}`;
 }
 
 // Los 409 que avisan algo y se aplican igual con un segundo clic (`confirmar`): el descuento deja la cuenta en 0
@@ -130,10 +129,10 @@ export function mensajeDeError(datos, porDefecto = 'No se pudo aplicar el descue
 
 /**
  * Un descuento de lista_descuentos (GET /ordenes/:id/cuenta): `descontado` son los Bs que de verdad
- * descontó, ya calculados por el servidor. Ejemplo: "− 15.00 Bs · Canje de Dragomonedas · 71234567".
+ * descontó, ya calculados por el servidor. Ejemplo: "− Bs 15.00 · Canje de Dragomonedas · 71234567".
  */
 export function textoDescuento(descuento) {
-    const partes = [`− ${bs(descuento.descontado)} Bs`];
+    const partes = [`− ${textoDinero(descuento.descontado)}`];
     if (descuento.tipo === 'PORCENTAJE') partes.push(`${descuento.valor} %`);
     partes.push(descuento.motivo || 'Descuento');
     if (descuento.canje) {

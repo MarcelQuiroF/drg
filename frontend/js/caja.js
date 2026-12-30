@@ -5,7 +5,7 @@ import { guardarFoto, confirmarSubida, leerCaja } from './almacenCaja.js';
 import { actualizarMapa, subirCola } from './colaCaja.js';
 import { abrirModo } from './modules/sinInternet.js';
 import { generarClave } from './puntos.js';
-import { ZONA_HORARIA } from './utils.js';
+import { textoFechaHora } from './utils.js';
 
 const marca = 'drg-caja';
 const habilitada = () => localStorage.getItem(marca) === 'si' && Boolean(getToken());
@@ -25,7 +25,7 @@ conflictos.hidden = true;
 estado.append(hora, aviso, error, pendientes, conflictos, entrar);
 document.body.append(estado);
 
-const fecha = (foto) => 'Foto del ' + new Date(foto.hora_servidor).toLocaleString('es-BO', { timeZone: ZONA_HORARIA });
+const fecha = (foto) => 'Foto del ' + textoFechaHora(foto.hora_servidor);
 const sinAlmacen = () => {
     error.textContent = 'No se pudo acceder a la foto local.';
 };

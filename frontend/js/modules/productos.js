@@ -7,7 +7,8 @@ import {
     cerrarNotificacion,
     rutaImagen,
     productoDisponible,
-    trabajando
+    trabajando,
+    textoCantidad
 } from '../utils.js';
 import { initMesas } from './mesas.js';
 import { abrirMoverOrden } from './moverOrden.js';
@@ -434,7 +435,7 @@ const agregarItemAOrden = async (item, esJuego) => {
     }
 };
 
-// Una fila de descuento de la orden (de toda la cuenta o de una línea), con su papelera. Texto: "− 15.00 Bs ·
+// Una fila de descuento de la orden (de toda la cuenta o de una línea), con su papelera. Texto: "− Bs 15.00 ·
 // Canje de Dragomonedas · 71234567" (todo viene de la API; textContent no interpreta HTML). Quitar un canje
 // devuelve las monedas, y el servidor pide el permiso (puntos.canjear).
 const filaDeDescuento = (template, ordenId, desc) => {
@@ -538,10 +539,10 @@ const cargarDetalleOrden = async (ordenId) => {
             const clon = template.content.cloneNode(true);
 
             const esEntrada = item.tipo === 'entrada';
-            // "Entrada × 4 — 40.00 Bs": el precio es el que se guardó al abrir la orden
+            // "Entrada × 4 — Bs 40.00": el precio es el que se guardó al abrir la orden
             clon.querySelector('.item-texto').textContent = esEntrada
                 ? item.textoLinea
-                : `${item.cantidad} x ${item.nombre}`;
+                : textoCantidad(item.cantidad, item.nombre);
             clon.querySelector('.item-subtotal').textContent = esEntrada
                 ? ''
                 : `Bs ${(item.precio * item.cantidad).toFixed(2)}`;
