@@ -202,6 +202,14 @@ Las mismas preguntas en la caja y en el celular del mesero: **¿A qué se aplica
 
 ![Bs 10.00 a un producto en claro, canje de Dragomonedas en oscuro y la app del mesero](img/guia-visual/descuento.png)
 
+### Imprimir la comanda (#435)
+
+- **Arriba:** *Volver*, «Comanda · Mesa 1 (Ventana)» y *Imprimir todo* (48 px), el único rojo.
+- **Dos columnas, Cocina y Cafetería,** con una fila de 64 px por producto: nombre, nota en `--color-aviso-texto` y − «1 de 1» + (lo elegido sobre lo que falta; botones de 44 px). Debajo, *Imprimir solo cocina* y *Imprimir solo cafetería*, en neutro. El historial va al lado.
+- **Lo que ya salió** dice «Ya impreso», con *Desmarcar* en lugar de − y +. Si salió una parte, dice cuántos («Ya salió 1») y deja elegir solo el resto.
+- **Sin nada por imprimir,** los botones se apagan y la frase de arriba dice por qué.
+- **Los tickets no se ven en pantalla,** solo en el papel: siguen en el HTML, escondidos con `@media screen`, porque `window.print()` imprime lo que hay en ellos.
+
 ## Panel de administración
 
 `css/componentes/admin.css` tiene las piezas comunes a todas sus vistas: la cabecera (`.main-header`, con buscador y botones `.btn-add` o `.btn-add.btn-neutro`), las pestañas (`.filter-opt`, con línea roja en la activa), las tarjetas (`.contenedor-producto`, con la franja de estado arriba) y las ventanas. El panel usa las mismas variables de tema que el resto del sistema, así que sigue el modo claro u oscuro.

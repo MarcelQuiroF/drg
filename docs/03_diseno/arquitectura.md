@@ -142,7 +142,7 @@ sequenceDiagram
 - `js/api.js` tiene `authFetch()`, que agrega el token y vuelve al login ante un 401.
 - `iniciarAutoRefresco()` vuelve a pedir los datos de la vista cada 30 segundos y se detiene al cambiar de vista.
 - El estado compartido vive en variables de los módulos (por ejemplo `ORDEN_ACTUAL_ID`) y en `sessionStorage` (`mesaSeleccionada`).
-- **Impresión de comandas:** `imprimir-comanda.html` muestra los tickets por zona y usa `window.print()` del navegador (ADR-006).
+- **Impresión de comandas:** `imprimir-comanda.html` deja elegir qué imprimir de cada zona, arma los tickets (solo se ven en el papel) y usa `window.print()` del navegador (ADR-006).
 
 ### 3.3 Estilos y dependencias
 

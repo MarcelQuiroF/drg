@@ -1,7 +1,18 @@
 import { authFetch } from '../api.js';
 import { cargarHTML, mostrarNotificacion, textoCantidad, textoFechaHora, trabajando, ZONA_HORARIA } from '../utils.js';
 import { generarClave } from '../puntos.js';
-import { ZONAS, armarDesmarcado, armarImpresion, lineasDeZona, mensajeDeError, textoTipo } from '../comanda.js';
+import {
+    ZONAS,
+    armarDesmarcado,
+    armarImpresion,
+    lineasDeZona,
+    mensajeDeError,
+    pasoDeLinea,
+    pendienteDe,
+    textoAyuda,
+    textoSalidas,
+    textoTipo
+} from '../comanda.js';
 import { cargarProductosPage } from './productos.js';
 
 // Imprimir la comanda por zona con historial (#293, RF-15). Se elige qué unidades imprimir de lo que
@@ -78,8 +89,17 @@ const dibujar = (impresiones) => {
     for (const { zona, id } of ZONAS) {
         dibujarSeleccion(zona, id);
         dibujarTicket(zona, id, lineasElegidas(zona));
+        apagarSiNoFalta(`btn-print-${id}`, lineasDeZona(LINEAS, zona));
     }
+    apagarSiNoFalta('btn-print-todo', LINEAS);
+    const ayuda = document.getElementById('ayuda-impresion');
+    if (ayuda) ayuda.textContent = textoAyuda(LINEAS);
     dibujarHistorial(impresiones);
+};
+
+const apagarSiNoFalta = (idBoton, lineas) => {
+    const boton = document.getElementById(idBoton);
+    if (boton) boton.disabled = pendienteDe(lineas) === 0;
 };
 
 const lineasElegidas = (zona) =>
@@ -103,38 +123,79 @@ function dibujarSeleccion(zona, id) {
     for (const linea of lineas) {
         const li = document.createElement('li');
 
+        const producto = document.createElement('div');
+        producto.className = 'producto-impresion';
         const nombre = document.createElement('span');
-        nombre.textContent = textoCantidad(linea.cantidad, nombreConComentario(linea));
-
-        const input = document.createElement('input');
-        input.type = 'number';
-        input.min = '0';
-        input.max = String(linea.pendiente);
-        input.value = String(seleccion[zona][linea.id] ?? 0);
-        input.disabled = linea.pendiente === 0;
-        input.setAttribute('aria-label', `Unidades de ${linea.nombre} a imprimir`);
-        input.addEventListener('input', () => {
-            seleccion[zona][linea.id] = input.value;
-            claves[zona] = null; // otra selección es otra impresión
-            dibujarTicket(zona, id, lineasElegidas(zona));
-        });
-
-        const estado = document.createElement('span');
-        estado.className = 'estado-impresion';
-        estado.textContent = `Impresas: ${linea.cantidad_impresa} · Faltan: ${linea.pendiente}`;
-
-        li.append(nombre, input, estado);
-        if (linea.cantidad_impresa > 0) {
-            const boton = document.createElement('button');
-            boton.type = 'button';
-            boton.className = 'btn-desmarcar';
-            boton.textContent = 'Desmarcar';
-            boton.title = 'Vuelve a dejar pendiente lo impreso de este producto, para reimprimirlo';
-            boton.addEventListener('click', () => trabajando(boton, () => desmarcar(linea)));
-            li.appendChild(boton);
+        nombre.textContent = textoCantidad(linea.cantidad, linea.nombre);
+        producto.appendChild(nombre);
+        // El comentario lo escribe el mesero (texto libre): va como texto, nunca como HTML (#23)
+        if (linea.comentario) {
+            const nota = document.createElement('small');
+            nota.className = 'nota-impresion';
+            nota.textContent = linea.comentario;
+            producto.appendChild(nota);
         }
+        li.appendChild(producto);
+
+        if (linea.cantidad_impresa > 0) {
+            const salidas = document.createElement('small');
+            salidas.className = 'estado-impresion';
+            salidas.textContent = linea.pendiente > 0 ? textoSalidas(linea.cantidad_impresa) : 'Ya impreso';
+            producto.appendChild(salidas);
+        }
+        if (linea.pendiente > 0) li.appendChild(controlDeCantidad(zona, id, linea));
+        if (linea.cantidad_impresa > 0) li.appendChild(botonDesmarcar(linea));
         lista.appendChild(li);
     }
+}
+
+// − «1 de 1» +. Cambia solo su texto y sus botones: volver a dibujar la lista perdería el foco del teclado.
+function controlDeCantidad(zona, id, linea) {
+    const grupo = document.createElement('div');
+    grupo.className = 'paso-impresion';
+    const valor = document.createElement('output');
+    const boton = (icono, etiqueta, suma) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.setAttribute('aria-label', `Imprimir uno ${etiqueta} de ${nombreConComentario(linea)}`);
+        const i = document.createElement('i');
+        i.className = `fa-solid ${icono}`;
+        i.setAttribute('aria-hidden', 'true');
+        b.appendChild(i);
+        b.addEventListener('click', () => {
+            seleccion[zona][linea.id] += suma;
+            claves[zona] = null; // otra selección es otra impresión
+            pintar();
+            dibujarTicket(zona, id, lineasElegidas(zona));
+        });
+        return b;
+    };
+    const menos = boton('fa-minus', 'menos', -1);
+    const mas = boton('fa-plus', 'más', 1);
+    const pintar = () => {
+        const paso = pasoDeLinea(linea, seleccion[zona][linea.id]);
+        const conFoco = document.activeElement;
+        valor.textContent = paso.texto;
+        menos.disabled = !paso.menos;
+        mas.disabled = !paso.mas;
+        // En el tope, el botón usado se apaga: el foco pasa al otro
+        if (conFoco === menos && menos.disabled) mas.focus();
+        if (conFoco === mas && mas.disabled) menos.focus();
+    };
+    pintar();
+    grupo.append(menos, valor, mas);
+    return grupo;
+}
+
+function botonDesmarcar(linea) {
+    const boton = document.createElement('button');
+    boton.type = 'button';
+    boton.className = 'btn-desmarcar';
+    boton.textContent = 'Desmarcar';
+    boton.setAttribute('aria-label', `Desmarcar ${nombreConComentario(linea)}`);
+    boton.title = 'Vuelve a dejar pendiente lo impreso de este producto, para reimprimirlo';
+    boton.addEventListener('click', () => trabajando(boton, () => desmarcar(linea)));
+    return boton;
 }
 
 function dibujarTicket(zona, id, lineas) {
@@ -196,7 +257,7 @@ async function enviar(ruta, cuerpo) {
     } catch (error) {
         console.error(error);
         // La clave se guarda: el reintento no duplica aunque el servidor sí la haya recibido
-        mostrarNotificacion('Sin conexión', 'No se pudo registrar. Vuelva a intentar: no se va a duplicar.');
+        mostrarNotificacion('Sin conexión', 'No se pudo registrar. Vuelve a intentar: no se va a duplicar.');
         return null;
     }
     const datos = await res.json().catch(() => ({}));
@@ -211,18 +272,18 @@ async function imprimir(zonas) {
     const cuerpos = [];
     for (const zona of zonas) {
         const elegidas = lineasElegidas(zona);
-        // "Imprimir ambos" salta la zona sin nada elegido; una zona sola avisa (RF-15)
+        // "Imprimir todo" salta la zona sin nada elegido; una zona sola avisa (RF-15)
         if (zonas.length > 1 && elegidas.length === 0) continue;
         try {
             claves[zona] ??= generarClave();
             cuerpos.push(armarImpresion({ clave: claves[zona], zona, lineas: LINEAS, seleccion: seleccion[zona] }));
         } catch (error) {
-            mostrarNotificacion('Revise la comanda', error.message);
+            mostrarNotificacion('Revisa la comanda', error.message);
             return;
         }
     }
     if (cuerpos.length === 0) {
-        mostrarNotificacion('Revise la comanda', 'Elija al menos un producto para imprimir.');
+        mostrarNotificacion('Revisa la comanda', 'Elige al menos un producto para imprimir.');
         return;
     }
 

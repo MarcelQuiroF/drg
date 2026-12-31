@@ -3,8 +3,8 @@
 // solo arma lo que el personal eligió y lo manda con una clave (UUID) que reusa si tiene que reintentar.
 
 export const ZONAS = Object.freeze([
-    Object.freeze({ zona: 'COCINA', id: 'cocina', titulo: 'COCINA' }),
-    Object.freeze({ zona: 'CAFETERIA', id: 'cafeteria', titulo: 'CAFETERÍA' })
+    Object.freeze({ zona: 'COCINA', id: 'cocina', titulo: 'Cocina' }),
+    Object.freeze({ zona: 'CAFETERIA', id: 'cafeteria', titulo: 'Cafetería' })
 ]);
 
 export const lineasDeZona = (lineas, zona) => lineas.filter((l) => l.zona === zona);
@@ -15,7 +15,7 @@ export const lineasDeZona = (lineas, zona) => lineas.filter((l) => l.zona === zo
  * @param {string} p.clave      UUID de esta impresión (el mismo en cada reintento)
  * @param {string} p.zona       COCINA o CAFETERIA
  * @param {Array}  p.lineas     las líneas de GET /ordenes/:id/impresiones
- * @param {object} p.seleccion  id de línea → unidades elegidas (número o texto del input)
+ * @param {object} p.seleccion  id de línea → unidades elegidas
  * @throws {Error} si no se eligió nada (RF-15) o si una cantidad no vale
  */
 export function armarImpresion({ clave, zona, lineas, seleccion }) {
@@ -31,8 +31,28 @@ export function armarImpresion({ clave, zona, lineas, seleccion }) {
         }
         if (cantidad > 0) elegidas.push({ linea: linea.id, cantidad });
     }
-    if (elegidas.length === 0) throw new Error('Elija al menos un producto para imprimir.');
+    if (elegidas.length === 0) throw new Error('Elige al menos un producto para imprimir.');
     return { clave, zona, lineas: elegidas };
+}
+
+export const pendienteDe = (lineas) => lineas.reduce((suma, l) => suma + l.pendiente, 0);
+
+// El control − «1 de 1» + de una línea: lo elegido sobre lo que falta imprimir
+export const pasoDeLinea = (linea, elegido) => ({
+    texto: `${elegido} de ${linea.pendiente}`,
+    menos: elegido > 0,
+    mas: elegido < linea.pendiente
+});
+
+export const textoSalidas = (cantidad) => (cantidad === 1 ? 'Ya salió 1' : `Ya salieron ${cantidad}`);
+
+const COMO_REPETIR = 'Si se perdió un papel, toca Desmarcar para imprimirlo otra vez.';
+
+// La frase de arriba: cómo funciona la pantalla o, con los botones apagados, por qué
+export function textoAyuda(lineas) {
+    if (lineas.length === 0) return 'La orden no tiene productos para imprimir.';
+    if (pendienteDe(lineas) === 0) return `No queda nada por imprimir: ya salió todo. ${COMO_REPETIR}`;
+    return `Se imprime lo que todavía no salió. ${COMO_REPETIR}`;
 }
 
 // Cuerpo de POST /ordenes/:id/impresiones/desmarcar: desmarca todo lo impreso de una línea
@@ -45,7 +65,7 @@ export function armarDesmarcado({ clave, linea }) {
 export function mensajeDeError(cuerpo = {}) {
     switch (cuerpo.codigo) {
         case 'SUPERA_PENDIENTE':
-            return 'Parte de esto ya se imprimió (quizás desde otro equipo). Se actualizó la lista: revise y vuelva a imprimir.';
+            return 'Parte de esto ya se imprimió (quizás desde otro equipo). Se actualizó la lista: revisa y vuelve a imprimir.';
         case 'SUPERA_IMPRESO':
             return 'Ya se desmarcó desde otro equipo. Se actualizó la lista.';
         case 'LINEA_DE_OTRA_ORDEN':
