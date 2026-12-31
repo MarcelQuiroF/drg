@@ -126,7 +126,7 @@ function tarjeta(mesa, columna) {
 
     boton.addEventListener('click', () => {
         sessionStorage.setItem('mesaSeleccionada', mesa.id);
-        activarMenu('menu-productos');
+        activarMenu('menu-mesas');
         cargarProductosPage(mesa.id);
     });
     return boton;
