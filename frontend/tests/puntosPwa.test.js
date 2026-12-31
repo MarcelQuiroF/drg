@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { access, readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
-import { armarVista, consultarPuntos, consultaInicial, telefonoParaGuardar } from '../puntos/logica.js';
+import { armarVista, consultarPuntos, consultaInicial, telefonoParaGuardar, textoDelPie } from '../puntos/logica.js';
 
 test('solo precarga y consulta un celular válido guardado sin separadores', () => {
     for (const telefono of ['61234567', '+5491123456789']) {
@@ -19,6 +19,12 @@ test('recuerda por defecto el celular consultado y permite olvidarlo', () => {
     assert.equal(telefonoParaGuardar('71234567', true), '71234567');
     assert.equal(telefonoParaGuardar('+5491123456789'), '+5491123456789');
     assert.equal(telefonoParaGuardar('texto'), null);
+});
+
+test('la frase del pie dice cuándo se guarda el número', async () => {
+    const pagina = await readFile(new URL('../puntos/index.html', import.meta.url), 'utf8');
+    assert.ok(pagina.includes(`<footer>${textoDelPie(false)}</footer>`));
+    assert.equal(textoDelPie(true), 'Con la casilla marcada, tu número se guarda solo en este celular.');
 });
 
 test('la consulta conserva la espera indicada por la API sin reintentar', async () => {
