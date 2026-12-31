@@ -1,6 +1,7 @@
     <div class="contenido">
 
         <div class="barra-principal">
+            <h2 id="titulo-menu" class="titulo-menu" tabindex="-1">Agregar productos</h2>
             <div class="barra-herramientas">
                 <div class="barra-busqueda">
                     <div class="icono-busqueda">
@@ -36,63 +37,68 @@
         </div>
 
         <div class="cuerpo-productos">
-            <div class="titulo titulo-mesa">
-                Mesa x
-            </div>
+            <h2 class="titulo-mesa">Mesa</h2>
 
-            <div class="contenedor-productos-mesa">
-                <div id="mesa-productos"></div>
-            </div>
-
-            <div class="contenedor-control">
-
-                <div id="notepad-modal" class="notepad-hidden">
-                    <div class="notepad-content">
-                        <div class="notepad-header">
-                            <h3>Notas de la mesa</h3>
-                            <button type="button" id="close-notepad" class="close-btn boton-plano" aria-label="Cerrar">&times;</button>
-                        </div>
-
-                        <textarea id="notepad-textarea" aria-label="Notas de la mesa" placeholder="Escribe..."></textarea>
+            <div class="panel-orden">
+                <div class="contenedor-productos-mesa">
+                    <div id="mesa-productos"></div>
+                    <div id="sin-orden" class="sin-orden" hidden>
+                        <p class="sin-orden-titulo">Sin orden abierta</p>
+                        <p>Toca un producto para empezar.</p>
                     </div>
                 </div>
 
-                <!-- #36: con pagos parciales, cuánto falta (de GET /ordenes/:id/cuenta) -->
-                <div id="falta-mesa" class="informacion-falta" hidden></div>
+                <!-- Solo en celular: el menú va debajo de la orden -->
+                <button type="button" id="btn-ir-al-menu" class="ir-al-menu boton-plano">
+                    <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                    <span>Agregar productos</span>
+                </button>
 
-                <!-- #44: solo con la orden vacía (se quitó su último ítem) -->
-                <button class="liberar" id="btn-liberar-mesa" type="button" hidden>Liberar mesa</button>
+                <div class="contenedor-control">
 
-                <div class="fila-modo">
+                    <!-- #44: solo con la orden vacía (se quitó su último ítem) -->
+                    <button class="liberar" id="btn-liberar-mesa" type="button" hidden>Liberar mesa</button>
+
                     <!-- #233: cómo se cobran los juegos en esta orden (de la API) y, si se puede, cambiarlo -->
                     <div id="modo-orden" class="modo-orden" hidden>
                         <span id="modo-orden-texto"></span>
                         <button id="btn-cambiar-modo" class="modo-orden-boton" type="button" hidden></button>
                     </div>
 
-                    <div class="notepad-bar-container">
-                        <button id="btn-notepad" class="btn-estilo-bar" aria-label="Notas de la mesa">
-                            <i class="fa-solid fa-pen-to-square"></i>
-                        </button>
-                    </div>
-                </div>
+                    <div class="acciones-orden">
+                        <div id="notepad-modal" class="notepad-hidden">
+                            <div class="notepad-content">
+                                <div class="notepad-header">
+                                    <h3>Notas de la mesa</h3>
+                                    <button type="button" id="close-notepad" class="close-btn boton-plano" aria-label="Cerrar">&times;</button>
+                                </div>
 
-                <button type="button" class="agregar-descuento boton-plano">
-                    <i class="fa-solid fa-plus"></i>
-                    <span>Añadir descuento</span>
-                </button>
+                                <textarea id="notepad-textarea" aria-label="Notas de la mesa" placeholder="Escribe..."></textarea>
+                            </div>
+                        </div>
 
-                <div class="contenedor-informacion">
-                    <div class="informacion-total">
-                        <span>Total</span>
-                        <span id="total-mesa">Bs 0.00</span>
+                        <button type="button" class="agregar-descuento" disabled>Descuento</button>
+                        <button type="button" id="btn-notepad" disabled>Nota de la mesa</button>
+                        <button type="button" class="imprimir" disabled>Imprimir</button>
+                        <button type="button" id="btn-mover-orden" disabled>Mover a otra mesa</button>
                     </div>
 
-                    <div class="botones">
-                        <button class="imprimir">Imprimir</button>
-                        <button class="mover" id="btn-mover-orden" type="button">Mover</button>
-                        <button class="cobrar">Cobrar</button>
+                    <!-- La cuenta como una resta; todos los montos son de GET /ordenes/:id/cuenta (P10) -->
+                    <div id="resumen-orden" class="resumen-orden" hidden>
+                        <div id="fila-subtotal" class="fila-cuenta" hidden>
+                            <span>Subtotal</span>
+                            <span id="subtotal-mesa"></span>
+                        </div>
+                        <div id="descuentos-mesa"></div>
+                        <div class="informacion-total">
+                            <span>Total</span>
+                            <span id="total-mesa"></span>
+                        </div>
+                        <!-- #36: con pagos parciales, cuánto falta -->
+                        <div id="falta-mesa" class="informacion-falta" hidden></div>
                     </div>
+
+                    <button type="button" class="cobrar" disabled>Cobrar</button>
                 </div>
             </div>
         </div>
@@ -116,22 +122,26 @@
 
 <template id="template-item-orden">
     <div class="item-orden">
-        
-        <div class="item-orden-izquierda">
-            
-            <button type="button" class="btn-restar boton-plano" title="Restar 1" aria-label="Restar 1"><i class="fa-solid fa-circle-minus"></i></button>
-            <button type="button" class="btn-sumar boton-plano" title="Sumar 1" aria-label="Sumar 1" hidden><i class="fa-solid fa-circle-plus"></i></button>
+        <button type="button" class="btn-restar boton-plano"><i class="fa-solid fa-circle-minus" aria-hidden="true"></i></button>
+        <button type="button" class="btn-sumar boton-plano" hidden><i class="fa-solid fa-circle-plus" aria-hidden="true"></i></button>
 
-            <div class="item-orden-textos">
-                <span class="item-texto"></span>
-                <small class="item-comentario-texto"></small>
-            </div>
+        <div class="item-orden-textos">
+            <span class="item-texto"></span>
+            <button type="button" class="btn-comentario boton-plano">
+                <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                <span class="item-comentario-texto">Nota</span>
+            </button>
         </div>
 
-        <div class="item-orden-derecha">
-            <button type="button" class="btn-comentario boton-plano" title="Agregar comentario" aria-label="Agregar comentario"><i class="fa-regular fa-comment-dots"></i></button>
-            <span class="item-subtotal"></span>
-        </div>
+        <span class="item-subtotal"></span>
+    </div>
+</template>
+
+<template id="template-descuento-orden">
+    <div class="fila-cuenta fila-descuento">
+        <button type="button" class="btn-quitar-descuento boton-plano"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
+        <span class="descuento-texto"></span>
+        <span class="descuento-monto"></span>
     </div>
 </template>
 

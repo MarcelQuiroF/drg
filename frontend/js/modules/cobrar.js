@@ -12,7 +12,7 @@ import { horaLocal, trabajando } from '../utils.js';
 import { aCentavos, cuerpoDelCobro, seleccionComoQuery, textoBs, textoConfirmar } from '../cobro.js';
 import { crearCamposDePago } from '../camposPago.js';
 import { generarClave } from '../puntos.js';
-import { descuentosDeLinea, nombreDeLinea, textoDescuento } from '../descuento.js';
+import { descuentosDeLinea, nombreDeLinea, textoDescontado, textoDescuento } from '../descuento.js';
 import { abrirDialogoDescuento } from './descuento.js';
 
 const ROLES_QUE_ANULAN = ['ADMIN', 'CAJERO']; // pagos.anular; la protección real es la del servidor
@@ -152,7 +152,7 @@ function pintarDescuentos() {
     for (const descuento of descuentos) {
         const li = document.createElement('li');
         const alcance = descuento.item ? nombreDeLinea(cuenta, descuento.item) : 'toda la cuenta';
-        li.textContent = `${textoDescuento(descuento)} (${alcance})`;
+        li.textContent = `${textoDescuento(descuento)} (${alcance}): ${textoDescontado(descuento)}`;
         lista.appendChild(li);
     }
 }
@@ -195,7 +195,7 @@ function pintarItems() {
         )) {
             const detalle = document.createElement('small');
             detalle.className = 'cobro-item-descuento';
-            detalle.textContent = textoDescuento(descuento);
+            detalle.textContent = `${textoDescuento(descuento)}: ${textoDescontado(descuento)}`;
             contenedor.appendChild(detalle);
         }
     }

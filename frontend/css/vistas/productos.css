@@ -188,7 +188,11 @@ body.dark-mode .producto-card:hover {
     font-size: 0.95rem;
 }
 
-/* --- Panel de la orden --- */
+/* --- Panel de la orden (#433) --- */
+.titulo-menu {
+    display: none;
+}
+
 .cuerpo-productos {
     flex: 0 0 clamp(340px, 32%, 480px);
     display: flex;
@@ -202,14 +206,25 @@ body.dark-mode .producto-card:hover {
 }
 
 .titulo-mesa {
-    padding: 6px 10px 18px;
+    margin: 0;
+    padding: 4px 4px 14px;
     border-bottom: 3px dashed var(--color-border);
-    font-size: 1.9rem;
+    font-size: 1.6rem;
     font-weight: 800;
+    overflow-wrap: anywhere;
+}
+
+.panel-orden {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
 }
 
 .contenedor-productos-mesa {
     flex: 1;
+    display: flex;
+    flex-direction: column;
     min-height: 130px;
     overflow-y: auto;
     padding-block: 8px;
@@ -224,38 +239,77 @@ body.dark-mode .producto-card:hover {
     color: var(--color-text-secondary);
 }
 
-.contenedor-control {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
+.sin-orden {
+    margin: auto;
+    padding: 16px 0;
+    text-align: center;
+    color: var(--color-text-secondary);
 }
 
-.fila-modo {
+.sin-orden[hidden] {
+    display: none;
+}
+
+/* Sin orden, el aviso reemplaza al de la orden vacía */
+.contenedor-productos-mesa:has(.sin-orden:not([hidden])) #mesa-productos {
+    display: none;
+}
+
+.sin-orden-titulo {
+    margin-bottom: 4px;
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--color-text-primary);
+}
+
+.ir-al-menu {
+    display: none;
+}
+
+.contenedor-control {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
+    flex-direction: column;
     gap: 10px;
 }
 
-[data-vista='productos'] .notepad-bar-container {
-    margin-left: auto;
+.acciones-orden {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
 }
 
-[data-vista='productos'] .btn-estilo-bar {
-    width: 46px;
-    height: 46px;
+.acciones-orden > button {
+    min-height: 44px;
+    padding: 6px 8px;
     border: none;
-    border-radius: var(--radio-campo);
-    background: var(--color-surface);
+    border-radius: var(--radio-boton);
+    background: var(--color-neutro);
     color: var(--color-text-primary);
-    font-size: 1.1rem;
+    font-weight: 700;
     cursor: pointer;
     transition: var(--transicion-boton);
 }
 
-[data-vista='productos'] .btn-estilo-bar:hover {
-    background: var(--color-neutro);
+.acciones-orden > button:enabled:hover {
+    background: var(--color-neutro-hover);
+}
+
+/* El único rojo de la pantalla */
+.cobrar {
+    min-height: 56px;
+    border: none;
+    border-radius: var(--radio-boton);
+    background: var(--color-primario);
+    color: var(--blanco);
+    font-size: 1.15rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: var(--transicion-boton);
+}
+
+.cobrar:enabled:hover {
+    background: var(--color-primario-hover);
 }
 
 [data-vista='productos'] #notepad-modal {
@@ -314,16 +368,15 @@ body.dark-mode .producto-card:hover {
     resize: none;
 }
 
-/* Modo de cobro de los juegos (#233): píldora junto a las notas */
+/* Modo de cobro de los juegos (#233) */
 .modo-orden {
     display: flex;
     align-items: center;
-    gap: 24px;
-    min-height: 46px;
-    padding: 0 20px;
-    border-radius: 999px;
-    background: var(--color-surface);
-    font-size: 0.9rem;
+    justify-content: space-between;
+    gap: 12px;
+    padding-inline: 4px;
+    font-size: 0.85rem;
+    color: var(--color-text-secondary);
 }
 
 .modo-orden[hidden] {
@@ -331,66 +384,80 @@ body.dark-mode .producto-card:hover {
 }
 
 .modo-orden-boton {
+    min-height: 40px;
+    padding: 6px 14px;
     border: none;
-    background: transparent;
-    color: var(--color-info-texto);
+    border-radius: var(--radio-boton);
+    background: var(--color-neutro);
+    color: var(--color-text-primary);
     font-weight: 700;
     cursor: pointer;
 }
 
-.agregar-descuento {
+/* La cuenta, como una resta */
+.resumen-orden {
     display: flex;
-    justify-content: center;
-    align-items: center;
-    gap: 12px;
-    width: 100%;
-    min-height: 50px;
-    border-radius: var(--radio-boton);
-    background-color: var(--color-neutro);
-    color: var(--color-text-primary);
-    font-size: 1.1rem;
-    cursor: pointer;
-    transition: var(--transicion-boton);
-}
-
-/* .boton-plano quita el fondo con :where(); aquí manda la clase */
-.agregar-descuento:hover {
-    background-color: var(--color-neutro-hover);
-}
-
-.contenedor-informacion {
+    flex-direction: column;
+    gap: 4px;
+    padding-top: 8px;
     border-top: 2px solid var(--color-border);
-    font-weight: bold;
+}
+
+.resumen-orden[hidden],
+.fila-cuenta[hidden] {
+    display: none;
+}
+
+.fila-cuenta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-inline: 4px;
+}
+
+#fila-subtotal {
+    justify-content: space-between;
+    padding-left: 52px;
+    color: var(--color-text-secondary);
+}
+
+.fila-descuento {
+    color: var(--color-exito-texto);
+    font-size: 0.9rem;
+    font-weight: 700;
+}
+
+.fila-descuento.es-canje {
+    color: var(--color-aviso-texto);
+}
+
+.fila-descuento .btn-quitar-descuento {
+    flex: 0 0 40px;
+    min-height: 40px;
+    color: var(--color-text-secondary);
+    cursor: pointer;
+}
+
+.fila-descuento .btn-quitar-descuento:hover {
+    color: var(--color-error-texto);
+}
+
+.descuento-texto {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.descuento-monto {
+    white-space: nowrap;
 }
 
 .informacion-total {
     display: flex;
     justify-content: space-between;
-    padding: 20px 14px 4px;
-    font-size: 1.3rem;
+    padding: 4px 4px 0;
+    font-size: 1.5rem;
     font-weight: 800;
-}
-
-[data-vista='productos'] .contenedor-informacion .botones {
-    flex-wrap: wrap;
-    margin-top: 24px;
-}
-
-[data-vista='productos'] .contenedor-informacion .botones button {
-    flex: 1 1 40%;
-    width: auto;
-    min-height: 52px;
-    font-size: 1rem;
-}
-
-[data-vista='productos'] .contenedor-informacion .botones .cobrar {
-    flex-basis: 100%;
-    background: var(--color-primario);
-    color: var(--blanco);
-}
-
-[data-vista='productos'] .contenedor-informacion .botones .cobrar:hover {
-    background: var(--color-primario-hover);
 }
 
 .liberar {
@@ -776,97 +843,66 @@ body.dark-mode .producto-card:hover {
     border: 1px solid var(--negro-a15);
 }
 
-/* Líneas de la orden */
+/* Líneas de la orden: restar, cantidad y nombre con su nota, y el monto. Todo lo que se toca mide 40 px o más */
 .item-orden {
     display: flex;
-    justify-content: space-between;
-    align-items: center;
+    align-items: flex-start;
     gap: 8px;
-    padding: 9px 4px;
-}
-
-.item-orden-izquierda {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-width: 0;
-}
-
-.item-orden-textos {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-}
-
-.item-orden-derecha {
-    display: flex;
-    align-items: center;
-    gap: 10px;
+    padding: 6px 4px;
 }
 
 .item-orden .btn-restar,
 .item-orden .btn-sumar {
+    flex: 0 0 40px;
+    min-height: 40px;
     color: var(--color-text-primary);
     font-size: 1.35rem;
     cursor: pointer;
 }
 
+.item-orden .btn-sumar[hidden],
+.item-orden .btn-comentario[hidden] {
+    display: none;
+}
+
+.item-orden-textos {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
 .item-orden .item-texto {
+    padding-top: 9px;
     font-size: 0.95rem;
     font-weight: 700;
 }
 
-.item-orden .item-comentario-texto {
-    color: var(--color-text-secondary);
-    font-size: 0.8rem;
-}
-
 .item-orden .btn-comentario {
-    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 40px;
+    max-width: 100%;
+    padding: 2px 8px 6px 0;
+    text-align: left;
+    font-size: 0.85rem;
     color: var(--color-text-secondary);
-    font-size: 1.15rem;
+    cursor: pointer;
 }
 
 .item-orden .btn-comentario.con-comentario {
     color: var(--color-aviso-texto);
+    font-weight: 700;
 }
 
 .item-orden .item-subtotal {
-    min-width: 5.5em;
-    text-align: right;
-    font-size: 1.05rem;
+    padding-top: 9px;
+    font-size: 1rem;
     font-weight: 800;
     white-space: nowrap;
-}
-
-.item-orden.item-descuento {
-    padding-block: 4px;
-}
-
-.item-orden .item-descuento-texto,
-.item-orden .item-descuento-precio {
-    color: var(--color-exito-texto);
-    font-size: 0.85rem;
-    font-weight: 500;
-}
-
-.item-orden.item-canje .item-descuento-texto,
-.item-orden.item-canje .item-descuento-precio {
-    color: var(--color-aviso-texto);
-}
-
-.item-orden .btn-quitar-descuento {
-    color: var(--color-text-secondary);
-    cursor: pointer;
-}
-
-.item-orden .btn-quitar-descuento:hover {
-    color: var(--color-error-texto);
-}
-
-.cuenta-separador {
-    border-top: 1px solid var(--color-border);
-    margin: 8px 0;
 }
 
 .productos-cargando,
@@ -948,15 +984,77 @@ body.dark-mode .producto-card:hover {
     color: var(--color-exito-texto);
 }
 
-/* Celular y tablet (RNF-03, #73): el catálogo y la orden van uno debajo del otro. */
+/* Celular y tablet (RNF-03, #73): primero la orden y debajo el menú (#433). */
 @media screen and (max-width: 900px) {
-    body[data-vista='productos'] .contenido {
-        flex-direction: column;
+    body.app[data-vista='productos'] .cuerpo {
+        padding-top: 8px;
     }
 
+    body[data-vista='productos'] .contenido {
+        flex-direction: column;
+        padding: 0;
+    }
+
+    /* El título va al lado del botón del menú y la caja de la orden empieza debajo */
     .cuerpo-productos {
+        order: -1;
         flex: none;
+        padding: 0;
+        background: none;
         overflow: visible;
+    }
+
+    .titulo-mesa {
+        display: flex;
+        align-items: center;
+        min-height: 44px;
+        margin-bottom: 12px;
+        padding: 0 0 0 52px;
+        border: none;
+        font-size: 1.4rem;
+    }
+
+    .panel-orden {
+        padding: 8px 12px 12px;
+        border-radius: var(--radio-ventana);
+        background: var(--color-panel);
+    }
+
+    .contenedor-productos-mesa {
+        flex: none;
+        min-height: 0;
+        overflow: visible;
+    }
+
+    .sin-orden {
+        padding: 32px 0;
+    }
+
+    .ir-al-menu {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-height: 44px;
+        margin-bottom: 8px;
+        border-radius: var(--radio-boton);
+        background-color: var(--color-surface);
+        color: var(--color-text-primary);
+        font-weight: 700;
+    }
+
+    .titulo-menu {
+        display: block;
+        margin: 8px 0 0;
+        font-size: 1.2rem;
+        scroll-margin-top: 60px;
+    }
+
+    /* La página entera se desplaza: la lista no necesita su propia caja */
+    .lista-productos {
+        overflow: visible;
+        margin: 0;
+        padding: 0;
     }
 
     .barra-busqueda {
@@ -975,10 +1073,6 @@ body.dark-mode .producto-card:hover {
         padding: 0 8px;
     }
 
-    .lista-productos {
-        max-height: 55dvh;
-    }
-
     #productos-container {
         grid-template-columns: 1fr;
         gap: 8px;
@@ -991,35 +1085,6 @@ body.dark-mode .producto-card:hover {
     .mas-producto {
         width: 40px;
         height: 40px;
-    }
-
-    .contenedor-productos-mesa {
-        overflow: visible;
-    }
-
-    .item-orden .btn-restar,
-    .item-orden .btn-sumar:not([hidden]),
-    .item-orden .btn-comentario,
-    .item-orden .btn-quitar-descuento {
-        display: inline-flex;
-        flex-shrink: 0;
-        align-items: center;
-        justify-content: center;
-        min-width: 44px;
-        min-height: 44px;
-        margin: 0;
-    }
-
-    .item-orden-izquierda {
-        gap: 4px;
-    }
-
-    .item-orden-derecha {
-        gap: 2px;
-    }
-
-    .item-orden .item-subtotal {
-        min-width: 0;
     }
 }
 

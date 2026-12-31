@@ -32,9 +32,12 @@ test('modoDelLocal: por tamaño no tiene precio de entrada, y sin datos cae en p
 });
 
 test('textoModo muestra el modo de la orden con el precio que manda la API', () => {
-    assert.equal(textoModo({ modo_juegos: 'ENTRADA', precio_entrada: '10.00' }), 'Entrada por persona · Bs 10.00');
-    assert.equal(textoModo({ modo_juegos: 'TAMANO', precio_entrada: null }), 'Por juego');
-    assert.equal(textoModo({ modo_juegos: 'TAMANO', precio_entrada: '10.00' }), 'Por juego');
+    assert.equal(
+        textoModo({ modo_juegos: 'ENTRADA', precio_entrada: '10.00' }),
+        'Juegos: entrada por persona, Bs 10.00'
+    );
+    assert.equal(textoModo({ modo_juegos: 'TAMANO', precio_entrada: null }), 'Juegos: se cobra por juego');
+    assert.equal(textoModo({ modo_juegos: 'TAMANO', precio_entrada: '10.00' }), 'Juegos: se cobra por juego');
 });
 
 test('esLineaEntrada y personasCargadas distinguen la entrada de un préstamo', () => {
@@ -49,14 +52,14 @@ test('esLineaEntrada y personasCargadas distinguen la entrada de un préstamo', 
     assert.equal(personasCargadas(undefined), 0);
 });
 
-test('textoLineaEntrada: "Entrada × 4 — Bs 40.00"', () => {
-    assert.equal(textoLineaEntrada({ cantidad: 4, precio_unitario: '10.00' }), 'Entrada × 4 — Bs 40.00');
-    assert.equal(textoLineaEntrada({ cantidad: 1, precio_unitario: 12.5 }), 'Entrada × 1 — Bs 12.50');
+test('textoLineaEntrada: "4 × Entrada"', () => {
+    assert.equal(textoLineaEntrada({ cantidad: 4, precio_unitario: '10.00' }), '4 × Entrada');
+    assert.equal(textoLineaEntrada({ cantidad: 1, precio_unitario: 12.5 }), '1 × Entrada');
 });
 
 test('opcionCambioModo: pasar a cobro por juego solo si no hay juegos ni entradas cargadas', () => {
     const enEntrada = { modo_juegos: 'ENTRADA', precio_entrada: '10.00' };
-    assert.deepEqual(opcionCambioModo(enEntrada, []), { modo: 'TAMANO', texto: 'Cobrar esta orden por juego' });
+    assert.deepEqual(opcionCambioModo(enEntrada, []), { modo: 'TAMANO', texto: 'Cobrar por juego' });
     assert.equal(opcionCambioModo(enEntrada, [{ tipo: 'ENTRADA', cantidad: 2 }]), null);
 });
 
@@ -93,7 +96,7 @@ test('avisoAlSumarPersonas: subir una entrada con descuento propio avisa; bajar,
     ];
     const propio = [{ id: 1, item: { tipo: 'juego', id: 7 } }];
     assert.equal(avisoAlSumarPersonas(lineas, propio, 5), AVISO_ENTRADA_CON_DESCUENTO);
-    assert.match(AVISO_ENTRADA_CON_DESCUENTO, /quite primero el descuento/);
+    assert.match(AVISO_ENTRADA_CON_DESCUENTO, /quita primero el descuento/);
     assert.equal(avisoAlSumarPersonas(lineas, propio, 4), null);
     assert.equal(avisoAlSumarPersonas(lineas, propio, 3), null);
     // Un descuento general, el de otra línea o el de un producto con el mismo id no cuentan

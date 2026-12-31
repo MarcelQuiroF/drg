@@ -8,7 +8,11 @@ export const MINUTOS_MESA_LARGA = 120;
 // `estado` de la mesa en la base (0 libre, 1 ocupada, 3 reservada). Cualquier otro valor cuenta como libre.
 const COLUMNA_POR_ESTADO = { 1: 'ocupadas', 3: 'reservadas' };
 
-export const nombreMesa = ({ numero }) => `Mesa ${String(numero).padStart(2, '0')}`;
+// El nombre que le puso el administrador, «Mesa 1 (Ventana)» (#433). Es obligatorio en la base
+export const nombreMesa = ({ nombre }) => nombre;
+
+// Se sigue buscando por el número, escrito «01» o «Mesa 1», aunque el nombre ya no lo diga
+const nombresParaBuscar = ({ numero, nombre }) => [nombre, `Mesa ${numero}`, `Mesa ${String(numero).padStart(2, '0')}`];
 
 const personas = (n) => `${n} ${n === 1 ? 'persona' : 'personas'}`;
 
@@ -61,9 +65,7 @@ export const normalizar = (texto) =>
 export function buscarMesas(mesas, texto) {
     const buscado = normalizar(texto);
     if (!buscado) return mesas;
-    return mesas.filter((mesa) =>
-        [nombreMesa(mesa), `Mesa ${mesa.numero}`, mesa.nombre].some((nombre) => normalizar(nombre).includes(buscado))
-    );
+    return mesas.filter((mesa) => nombresParaBuscar(mesa).some((nombre) => normalizar(nombre).includes(buscado)));
 }
 
 /**

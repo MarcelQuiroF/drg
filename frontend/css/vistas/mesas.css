@@ -151,8 +151,11 @@ body[data-vista='mesas'] .dropDownPiso {
 }
 
 .mesa-nombre {
+    min-width: 0;
     font-size: 1.0625rem;
     font-weight: 600;
+    /* El administrador puede escribir hasta 100 caracteres (#433) */
+    overflow-wrap: anywhere;
 }
 
 /* El número y el tiempo llenan su línea: el total siempre empieza en la de abajo */

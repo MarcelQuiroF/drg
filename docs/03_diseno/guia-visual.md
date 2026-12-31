@@ -158,6 +158,15 @@ Lo que se toca para agregar al pedido: nombre, precio y «+», sin dibujo (el mi
 - Un juego dice sus jugadores y lleva la etiqueta de color de su tamaño (⚠ colores pendientes de definir con el dueño, #455). Al buscar, cada tarjeta dice además su área (Cocina, Cafetería o Juego).
 - Las pestañas **Cocina**, **Cafetería** y **Juegos** son las áreas del sistema; la abierta usa la *opción elegida*. Mientras se busca no hay ninguna elegida: el buscador mira todo el menú.
 
+### Panel de la orden (#433)
+
+- **Título:** el nombre que le puso el administrador a la mesa («Mesa 1 (Ventana)»). El número de la base no se muestra.
+- **Líneas:** restar (40 × 40 px), «2 × Cappuccino», «+ Nota» y el monto. Con nota, se lee la nota en `--color-aviso-texto`, sin comillas, y tocarla la cambia.
+- **Acciones:** *Descuento*, *Nota de la mesa*, *Imprimir* y *Mover a otra mesa*, en dos columnas de 44 px y en neutro. *Cobrar* va solo, abajo, de 56 px: es el único rojo.
+- **La cuenta es una resta:** Subtotal, cada descuento con su monto y Total. Sin descuentos solo sale el total. Los montos son los de `GET /ordenes/:id/cuenta`.
+- **Sin orden abierta:** «Sin orden abierta / Toca un producto para empezar.» y los cinco botones apagados.
+- **En el celular** la orden va primero y el menú después; *Agregar productos* baja hasta él.
+
 ## Panel de administración
 
 `css/componentes/admin.css` tiene las piezas comunes a todas sus vistas: la cabecera (`.main-header`, con buscador y botones `.btn-add` o `.btn-add.btn-neutro`), las pestañas (`.filter-opt`, con línea roja en la activa), las tarjetas (`.contenedor-producto`, con la franja de estado arriba) y las ventanas. El panel usa las mismas variables de tema que el resto del sistema, así que sigue el modo claro u oscuro.
