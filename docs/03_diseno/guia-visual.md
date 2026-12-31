@@ -63,6 +63,18 @@ La pantalla de Mesas (#403) tiene una columna por estado. El color va en el tít
 
 ⚠ Las 2 horas son un valor de prueba, pendiente de definir con el dueño (`MINUTOS_MESA_LARGA`, en `frontend/js/mesasDelSalon.js`).
 
+### Reservas (#439)
+
+La lista dice primero **cuándo**: «Hoy 17:32», «Mañana 17:47» o la fecha, y debajo lo que pasa con esa reserva. Una línea de 2 px separa un día del siguiente. La mesa sale con su nombre y las acciones van escritas (*Editar*, neutro; *Cancelar*, en `--color-error-texto`).
+
+| Aviso | Cuándo sale | Colores |
+|-------|-------------|---------|
+| Mesa ya apartada | Falta `ventana_llegada` o menos para la hora | `--color-info-suave` con `--color-info-texto` |
+| Se espera hasta las 18:02 | Pasó la hora y todavía no venció (`minutos_tolerancia`) | `--color-aviso-suave` con `--color-aviso-texto` |
+| La mesa es para 4 | El grupo es más grande que la mesa; se puede guardar igual | `--color-aviso-suave` con `--color-aviso-texto` |
+
+Si no se pueden leer los tiempos, la lista sale sin los dos avisos de la hora. Los textos se arman en `js/listaReservas.js`. En *Nueva reserva* la mesa va al final y dice para cuántas personas es, con el piso solo si no es la planta baja. Las cuatro ventanas son `<dialog class="ventana">` y los errores del servidor se leen dentro.
+
 ### App del personal: pantallas del mesero (#405)
 
 **Qué modo se ve** (#404). En la web de caja y administración, el que se eligió con el botón, que se recuerda en ese equipo (también al recargar, al cerrar sesión y al volver a entrar). Si nadie eligió, el del equipo. Lo aplica `js/tema.js` antes del primer dibujo, para que no haya un destello del otro modo.

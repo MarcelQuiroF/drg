@@ -6,246 +6,231 @@ import {
     escaparHTML,
     fechaLocalISO,
     horaLocal,
-    diaRelativo
+    trabajando
 } from '../utils.js';
-import { coincideCliente, nombreVisible } from '../cliente.js';
+import { coincideCliente } from '../cliente.js';
+import {
+    avisoDeCapacidad,
+    datosDeCliente,
+    filasDeReservas,
+    leerTiempos,
+    opcionesDeMesa,
+    textoCancelar,
+    textoDeClienteElegido
+} from '../listaReservas.js';
+import { prepararDialogo } from './dialogo.js';
 
-let RESERVA_ID_PARA_ELIMINAR = null;
+const SIN_CONEXION = 'No se pudo guardar. Revisa la conexión y vuelve a intentarlo.';
+
 let ID_RESERVA_EDICION = null;
 let TODAS_LAS_MESAS = [];
-
 let TODOS_LOS_CLIENTES = [];
+// Lo último que respondió el servidor, para preguntar antes de cancelar sin volver a pedirlo
+let reservasEnPantalla = [];
+let ahora = new Date();
+
+const $ = (id) => document.getElementById(id);
+
+// Con '' el mensaje se oculta
+const mostrarError = (id, mensaje = '') => {
+    const error = $(id);
+    error.textContent = mensaje;
+    error.hidden = !mensaje;
+    // En una pantalla baja el mensaje puede quedar fuera de lo que se ve de la ventana
+    if (mensaje) error.scrollIntoView({ block: 'nearest' });
+};
+
+/**
+ * Envía lo de una ventana. El 403 se lee en la propia ventana: el aviso general quedaría tapado por ella.
+ * @returns {Promise<object|null>} la respuesta del servidor, o null si ya se mostró el error
+ */
+async function enviar(boton, idError, url, opciones) {
+    if (boton.hasAttribute('aria-busy')) return null;
+    mostrarError(idError);
+    try {
+        return await trabajando(boton, async () => {
+            const res = await authFetch(url, { avisarSinPermiso: false, ...opciones });
+            const datos = await res.json().catch(() => ({}));
+            if (res.ok) return datos;
+            mostrarError(idError, datos.message || 'No se pudo guardar.');
+            return null;
+        });
+    } catch (error) {
+        console.error(error);
+        mostrarError(idError, SIN_CONEXION);
+        return null;
+    }
+}
+
+// La ventana no se cierra mientras algo está viajando
+const preparar = (id) => {
+    const dialogo = $(id);
+    return prepararDialogo(dialogo, { puedeCerrar: () => !dialogo.querySelector('[aria-busy]') });
+};
+
+const ocultarResultados = () =>
+    $('cliente-options-results').classList.replace('search-results-visible', 'search-results-hidden');
 
 const filtrarClientes = (termino) => {
-    const resultsContainer = document.getElementById('cliente-options-results');
+    const resultsContainer = $('cliente-options-results');
     const query = termino.toLowerCase().trim();
 
-    if (!query) {
-        resultsContainer.classList.replace('search-results-visible', 'search-results-hidden');
-        return;
-    }
+    if (!query) return ocultarResultados();
 
     // Un cliente creado en la caja (Dragomonedas, #164) puede no tener nombre: se busca y se muestra por su número
     const filtrados = TODOS_LOS_CLIENTES.filter((c) => coincideCliente(c, query));
 
-    if (filtrados.length > 0) {
-        resultsContainer.innerHTML = filtrados
-            .map(
-                (c) => `
-            <button type="button" class="search-option-item boton-plano" data-id="${Number(c.id)}" data-nombre="${escaparHTML(nombreVisible(c))}" data-telf="${escaparHTML(c.telefono || '')}">
-                ${escaparHTML(nombreVisible(c))}
-                <span>(${escaparHTML(c.telefono || 'Sin teléfono')})</span>
+    const opcionesHTML = filtrados.map((c) => {
+        const { nombre, telefono } = datosDeCliente(c);
+        const telefonoHTML = telefono ? `<span>${escaparHTML(telefono)}</span>` : '';
+        return `
+            <button type="button" class="search-option-item boton-plano" data-id="${Number(c.id)}">
+                ${escaparHTML(nombre)}
+                ${telefonoHTML}
             </button>
-        `
-            )
-            .join('');
-        resultsContainer.classList.replace('search-results-hidden', 'search-results-visible');
-    } else {
-        resultsContainer.innerHTML = '<div class="search-option-item">No se encontraron resultados</div>';
-        resultsContainer.classList.replace('search-results-hidden', 'search-results-visible');
-    }
+        `;
+    });
+    resultsContainer.innerHTML =
+        opcionesHTML.join('') || '<div class="search-option-item">No se encontraron resultados</div>';
+    resultsContainer.classList.replace('search-results-hidden', 'search-results-visible');
 };
 
-const seleccionarCliente = (id, nombre, telf) => {
-    const displayTelf = telf && telf !== nombre ? ` (${telf})` : '';
-    document.getElementById('cliente-search').value = `${nombre}${displayTelf}`;
-    document.getElementById('cliente-select-id').value = id;
+const seleccionarCliente = (cliente) => {
+    $('cliente-search').value = textoDeClienteElegido(cliente);
+    $('cliente-select-id').value = cliente.id;
     // La lista se oculta: el foco vuelve al campo, para seguir con Tab
-    document.getElementById('cliente-search').focus();
-
-    const resultsContainer = document.getElementById('cliente-options-results');
-    resultsContainer.classList.replace('search-results-visible', 'search-results-hidden');
+    $('cliente-search').focus();
+    ocultarResultados();
 };
 
-const mostrarErrorModal = (mensaje) => {
-    const errorEl = document.getElementById('reserva-error-msg');
-    if (errorEl) {
-        errorEl.textContent = mensaje;
-        errorEl.classList.remove('error-text-hidden');
-        errorEl.classList.add('error-text-visible');
-    }
-};
-
-const limpiarErrorModal = () => {
-    const errorEl = document.getElementById('reserva-error-msg');
-    if (errorEl) {
-        errorEl.classList.remove('error-text-visible');
-        errorEl.classList.add('error-text-hidden');
-        errorEl.textContent = '';
-    }
-};
-
-const mostrarErrorCliente = (mensaje) => {
-    const errorEl = document.getElementById('cliente-error-msg');
-    if (errorEl) {
-        errorEl.textContent = mensaje;
-        errorEl.classList.replace('error-text-hidden', 'error-text-visible');
-    }
-};
-
-const limpiarErrorCliente = () => {
-    const errorEl = document.getElementById('cliente-error-msg');
-    if (errorEl) {
-        errorEl.classList.replace('error-text-visible', 'error-text-hidden');
-        errorEl.textContent = '';
-    }
-};
-
-const abrirModalReserva = async (idReserva = null) => {
-    const modal = document.getElementById('reserva-modal');
-    const overlay = document.getElementById('modal-overlay');
-    const titulo = document.getElementById('reserva-modal-titulo');
-
-    ID_RESERVA_EDICION = idReserva;
-    titulo.textContent = idReserva ? 'Editar Reserva' : 'Nueva Reserva';
-    document.getElementById('btn-guardar-reserva').textContent = idReserva ? 'Actualizar' : 'Guardar Reserva';
-
-    limpiarErrorModal();
-    await prepararSelectoresForm();
-
-    document.getElementById('personas-reserva').value = '';
-    if (!idReserva) {
-        document.getElementById('fecha-reserva').value = fechaLocalISO();
-        document.getElementById('hora-reserva').value = '19:00';
-    } else {
-        try {
-            const res = await authFetch(`/reservas/${idReserva}`);
-            if (res.ok) {
-                const data = await res.json();
-
-                if (data.Cliente) {
-                    const textoCliente = `${nombreVisible(data.Cliente)} (${data.Cliente.telefono || 'Sin tel.'})`;
-                    document.getElementById('cliente-search').value = textoCliente;
-                    document.getElementById('cliente-select-id').value = data.cliente_id;
-                }
-                document.getElementById('piso-select').value = data.Mesa?.piso_id || '';
-                actualizarMesasPorPiso(data.Mesa?.piso_id);
-                document.getElementById('mesa-select-form').value = data.mesa_id;
-
-                const d = new Date(data.hora);
-                document.getElementById('fecha-reserva').value = fechaLocalISO(d);
-                document.getElementById('hora-reserva').value = horaLocal(d);
-                document.getElementById('personas-reserva').value = data.cantidad_personas ?? '';
-            }
-        } catch (e) {
-            console.error('Error al cargar reserva:', e);
-        }
-    }
-
-    revisarCapacidad();
-    modal.classList.replace('custom-modal-hidden', 'custom-modal-visible');
-    overlay.classList.replace('modal-overlay-hidden', 'modal-overlay-visible');
-};
+const mesaElegida = () => TODAS_LAS_MESAS.find((m) => m.id === Number($('mesa-select-form').value));
 
 // RF-25 (#40): si la cantidad de personas supera la capacidad de la mesa elegida, se avisa en el
 // formulario; se puede guardar igual (decisión de Marcelo, ⚠ confirmar con el dueño)
 function revisarCapacidad() {
-    const aviso = document.getElementById('aviso-capacidad');
-    const personas = Number(document.getElementById('personas-reserva').value);
-    const mesa = TODAS_LAS_MESAS.find((m) => m.id === Number(document.getElementById('mesa-select-form').value));
-    const supera = mesa && personas > mesa.cantidadMaxima;
-    aviso.textContent = supera
-        ? `⚠ La mesa tiene capacidad para ${mesa.cantidadMaxima}. Se puede guardar igual (juntando sillas).`
-        : '';
-    aviso.hidden = !supera;
+    const aviso = $('aviso-capacidad');
+    const texto = avisoDeCapacidad($('personas-reserva').value.trim(), mesaElegida());
+    aviso.textContent = texto && `${texto}. Se puede guardar igual, juntando sillas.`;
+    aviso.hidden = !texto;
 }
 
-const cerrarModalReserva = () => {
-    document.getElementById('reserva-modal').classList.replace('custom-modal-visible', 'custom-modal-hidden');
-    document.getElementById('modal-overlay').classList.replace('modal-overlay-visible', 'modal-overlay-hidden');
-    ID_RESERVA_EDICION = null;
+async function leerJSON(url) {
+    const res = await authFetch(url);
+    if (!res.ok) throw new Error(`GET ${url}: ${res.status}`);
+    return res.json();
+}
+
+const abrirModalReserva = async (idReserva = null) => {
+    ID_RESERVA_EDICION = idReserva;
+    $('reserva-modal-titulo').textContent = idReserva ? 'Editar reserva' : 'Nueva reserva';
+    const guardar = $('btn-guardar-reserva');
+    guardar.disabled = true;
+    mostrarError('reserva-error-msg');
+    ocultarResultados();
+
+    $('cliente-search').value = '';
+    $('cliente-select-id').value = '';
+    $('personas-reserva').value = '';
+    $('fecha-reserva').value = fechaLocalISO();
+    $('hora-reserva').value = '19:00';
+    $('mesa-select-form').replaceChildren(new Option('Elige una mesa', ''));
+    revisarCapacidad();
+
+    const dialogo = $('reserva-modal');
+    // Si la lista se volvió a pintar mientras estaba abierta, el foco vuelve al botón nuevo de la misma reserva
+    dialogo.onclose = () => idReserva && $(`reserva-editar-${idReserva}`)?.focus();
+    dialogo.showModal();
+
+    try {
+        const [clientes, pisos, mesas, reserva] = await Promise.all([
+            leerJSON('/clientes'),
+            leerJSON('/pisos'),
+            leerJSON('/mesas'),
+            idReserva ? leerJSON(`/reservas/${idReserva}`) : null
+        ]);
+        // Mientras respondía se pudo cerrar y abrir otra
+        if (ID_RESERVA_EDICION !== idReserva) return;
+        TODOS_LOS_CLIENTES = clientes;
+        TODAS_LAS_MESAS = mesas;
+
+        for (const { id, texto } of opcionesDeMesa(mesas, pisos, reserva?.mesa_id)) {
+            $('mesa-select-form').add(new Option(texto, id));
+        }
+        if (reserva) {
+            if (reserva.Cliente) {
+                $('cliente-search').value = textoDeClienteElegido(reserva.Cliente);
+                $('cliente-select-id').value = reserva.cliente_id;
+            }
+            $('mesa-select-form').value = reserva.mesa_id;
+            $('fecha-reserva').value = fechaLocalISO(reserva.hora);
+            $('hora-reserva').value = horaLocal(reserva.hora);
+            $('personas-reserva').value = reserva.cantidad_personas ?? '';
+        }
+        revisarCapacidad();
+        guardar.disabled = false;
+    } catch (error) {
+        console.error(error);
+        mostrarError('reserva-error-msg', 'No se pudieron cargar los datos. Cierra la ventana y vuelve a intentarlo.');
+    }
 };
 
 const abrirModalCliente = () => {
-    const clienteModal = document.getElementById('cliente-modal');
-    const reservaModal = document.getElementById('reserva-modal');
-
-    document.getElementById('new-nombre').value = '';
-    document.getElementById('new-ci').value = '';
-    document.getElementById('new-telf').value = '';
-
-    limpiarErrorCliente();
-
-    reservaModal?.classList.add('modal-backdrop-blur');
-    clienteModal.classList.replace('custom-modal-hidden', 'custom-modal-visible');
-};
-
-const cerrarModalCliente = () => {
-    const clienteModal = document.getElementById('cliente-modal');
-    const reservaModal = document.getElementById('reserva-modal');
-    reservaModal?.classList.remove('modal-backdrop-blur');
-    clienteModal.classList.replace('custom-modal-visible', 'custom-modal-hidden');
+    $('new-nombre').value = '';
+    $('new-ci').value = '';
+    $('new-telf').value = '';
+    mostrarError('cliente-error-msg');
+    ocultarResultados();
+    // Se abre encima de la reserva, que conserva lo escrito
+    $('cliente-modal').showModal();
 };
 
 async function manejarGuardarReserva() {
-    limpiarErrorModal();
     const payload = {
-        cliente_id: document.getElementById('cliente-select-id').value,
-        mesa_id: document.getElementById('mesa-select-form').value,
-        hora: `${document.getElementById('fecha-reserva').value}T${document.getElementById('hora-reserva').value}:00`,
+        cliente_id: $('cliente-select-id').value,
+        mesa_id: $('mesa-select-form').value,
+        hora: `${$('fecha-reserva').value}T${$('hora-reserva').value}:00`,
         // Vacío = sin dato (RF-25: se pide siempre, pero es opcional)
-        cantidad_personas: document.getElementById('personas-reserva').value.trim()
+        cantidad_personas: $('personas-reserva').value.trim()
     };
 
-    if (!payload.cliente_id || !payload.mesa_id || !payload.hora.includes('T')) {
-        return mostrarErrorModal('Cliente, mesa, fecha y hora son obligatorios.');
+    if (!payload.cliente_id || !payload.mesa_id || !$('fecha-reserva').value || !$('hora-reserva').value) {
+        return mostrarError('reserva-error-msg', 'Cliente, mesa, fecha y hora son obligatorios.');
     }
     if (payload.cantidad_personas !== '' && !/^[1-9]\d*$/.test(payload.cantidad_personas)) {
-        return mostrarErrorModal('La cantidad de personas tiene que ser un número entero mayor a 0.');
+        return mostrarError('reserva-error-msg', 'La cantidad de personas tiene que ser un número entero mayor a 0.');
     }
 
-    try {
-        const method = ID_RESERVA_EDICION ? 'PUT' : 'POST';
-        const url = ID_RESERVA_EDICION ? `/reservas/${ID_RESERVA_EDICION}` : '/reservas';
-        const res = await authFetch(url, { method, body: JSON.stringify(payload) });
+    const method = ID_RESERVA_EDICION ? 'PUT' : 'POST';
+    const url = ID_RESERVA_EDICION ? `/reservas/${ID_RESERVA_EDICION}` : '/reservas';
+    const guardada = await enviar($('btn-guardar-reserva'), 'reserva-error-msg', url, {
+        method,
+        body: JSON.stringify(payload)
+    });
+    if (!guardada) return;
 
-        if (!res.ok) {
-            const data = await res.json();
-            return mostrarErrorModal(data.message || 'Error al guardar.');
-        }
-
-        const guardada = await res.json().catch(() => ({}));
-        cerrarModalReserva();
-        mostrarNotificacion(
-            '¡Éxito!',
-            guardada.aviso ? `Reserva guardada. ${guardada.aviso}` : 'Reserva guardada.',
-            false
-        );
-        cargarReservasPage();
-    } catch (error) {
-        console.error('DEBUG - El error es:', error);
-        mostrarErrorModal('Error detectado en consola');
-    }
+    $('reserva-modal').close();
+    mostrarNotificacion('¡Éxito!', guardada.aviso ? `Reserva guardada. ${guardada.aviso}` : 'Reserva guardada.', false);
+    await actualizarSoloDatosReservas();
 }
 
 async function manejarGuardarClienteRapido() {
-    limpiarErrorCliente();
-
     const payload = {
-        nombre: document.getElementById('new-nombre').value.trim(),
-        ci: document.getElementById('new-ci').value.trim(),
-        telefono: document.getElementById('new-telf').value.trim()
+        nombre: $('new-nombre').value.trim(),
+        ci: $('new-ci').value.trim(),
+        telefono: $('new-telf').value.trim()
     };
 
-    if (!payload.nombre) {
-        return mostrarErrorCliente('El nombre completo es obligatorio.');
-    }
+    if (!payload.nombre) return mostrarError('cliente-error-msg', 'El nombre completo es obligatorio.');
 
-    try {
-        const res = await authFetch('/clientes', { method: 'POST', body: JSON.stringify(payload) });
+    const nuevo = await enviar($('btn-guardar-cliente-modal'), 'cliente-error-msg', '/clientes', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+    });
+    if (!nuevo) return;
 
-        if (res.ok) {
-            const nuevo = await res.json();
-            cerrarModalCliente();
-            await actualizarListaClientes(nuevo.id);
-        } else {
-            const data = await res.json();
-            mostrarErrorCliente(data.message || 'Error al registrar el cliente.');
-        }
-    } catch (e) {
-        console.error(e);
-        mostrarErrorCliente('Error de conexión con el servidor.');
-    }
+    $('cliente-modal').close();
+    TODOS_LOS_CLIENTES.push(nuevo);
+    seleccionarCliente(nuevo);
 }
 
 export const cargarReservasPage = () => {
@@ -256,339 +241,205 @@ export const cargarReservasPage = () => {
     });
 };
 
-const actualizarSoloDatosReservas = async () => {
-    const tbody = document.getElementById('reserva-tbody');
+// Sin los tiempos la lista sale igual, pero no dice si la mesa está apartada ni hasta cuándo se espera
+const pedirTiempos = async () => {
     try {
-        const response = await authFetch('/reservas');
-        if (response.ok) {
-            const datos = await response.json();
-            renderizarReservas(tbody, datos);
-        }
-    } catch (e) {
-        console.error('Error en auto-refresco:', e);
+        return leerTiempos(await leerJSON('/configuracion'));
+    } catch (error) {
+        console.error(error);
+        return null;
     }
 };
 
+const actualizarSoloDatosReservas = async () => {
+    const tbody = $('reserva-tbody');
+    if (!tbody) return;
+    try {
+        const [res, tiempos] = await Promise.all([authFetch('/reservas'), pedirTiempos()]);
+        if (!res.ok) return mostrarAvisoEnTabla(tbody, 'Error al obtener reservas.');
+        reservasEnPantalla = await res.json();
+        ahora = new Date(res.headers.get('Date') ?? Date.now());
+        renderizarReservas(tbody, tiempos);
+    } catch (e) {
+        console.error('Error al actualizar las reservas:', e);
+        mostrarAvisoEnTabla(tbody, 'Error de conexión.');
+    }
+};
+
+// Un fallo del refresco automático no borra la lista que ya se ve
+function mostrarAvisoEnTabla(tbody, texto) {
+    if (tbody.querySelector('[data-label]')) return;
+    tbody.innerHTML = `<tr><td colspan="5" class="texto-centrado p-30">${escaparHTML(texto)}</td></tr>`;
+}
+
+// Las ventanas viven en index.html y esta vista se vuelve a cargar cada vez: por eso on* y no addEventListener
+const prepararVentanas = () => {
+    preparar('reserva-modal');
+    preparar('cliente-modal');
+    preparar('settings-reserva-modal');
+    preparar('cancelar-reserva-modal');
+
+    $('cliente-search').oninput = (e) => {
+        // Lo escrito ya no es el cliente elegido antes
+        $('cliente-select-id').value = '';
+        filtrarClientes(e.target.value);
+    };
+    $('cliente-options-results').onclick = (e) => {
+        const id = Number(e.target.closest('[data-id]')?.dataset.id);
+        const cliente = TODOS_LOS_CLIENTES.find((c) => c.id === id);
+        if (cliente) seleccionarCliente(cliente);
+    };
+    $('reserva-form').onclick = (e) => {
+        if (!e.target.closest('.searchable-select-container')) ocultarResultados();
+    };
+    $('reserva-form').onsubmit = (e) => {
+        e.preventDefault();
+        manejarGuardarReserva();
+    };
+    $('btn-crear-cliente-reserva').onclick = abrirModalCliente;
+    // #40: el aviso de capacidad se actualiza al cambiar la mesa o la cantidad de personas
+    $('mesa-select-form').onchange = revisarCapacidad;
+    $('personas-reserva').oninput = () => {
+        mostrarError('reserva-error-msg');
+        revisarCapacidad();
+    };
+    $('cliente-form').onsubmit = (e) => {
+        e.preventDefault();
+        manejarGuardarClienteRapido();
+    };
+    $('tiempos-form').onsubmit = (e) => {
+        e.preventDefault();
+        manejarGuardarSettings();
+    };
+};
+
 const initReservas = async () => {
-    const tbody = document.getElementById('reserva-tbody');
+    const tbody = $('reserva-tbody');
     if (!tbody) {
         console.error('No se encontró el elemento #reserva-tbody');
         return;
     }
 
-    const inputSearch = document.getElementById('cliente-search');
-    const resultsContainer = document.getElementById('cliente-options-results');
+    prepararVentanas();
+    $('btn-abrir-settings').onclick = abrirModalSettings;
+    $('btn-nueva-reserva').onclick = () => abrirModalReserva();
+    tbody.onclick = (e) => {
+        const boton = e.target.closest('button[data-accion]');
+        if (!boton) return;
+        const reserva = reservasEnPantalla.find((r) => r.id === Number(boton.dataset.id));
+        if (boton.dataset.accion === 'editar') abrirModalReserva(reserva.id);
+        else prepararCancelacion(reserva);
+    };
 
-    inputSearch?.addEventListener('input', (e) => filtrarClientes(e.target.value));
-
-    resultsContainer?.addEventListener('click', (e) => {
-        const item = e.target.closest('.search-option-item');
-        if (item && item.dataset.id) {
-            seleccionarCliente(item.dataset.id, item.dataset.nombre, item.dataset.telf);
-        }
-    });
-
-    document.addEventListener('click', (e) => {
-        if (!inputSearch.contains(e.target) && !resultsContainer.contains(e.target)) {
-            resultsContainer.classList.replace('search-results-visible', 'search-results-hidden');
-        }
-    });
-
-    tbody.innerHTML = '<tr><td colspan="6" class="texto-centrado p-20">Cargando dragones...</td></tr>';
-
-    try {
-        const response = await authFetch('/reservas');
-        if (response.ok) {
-            const datos = await response.json();
-            renderizarReservas(tbody, datos);
-        } else {
-            tbody.innerHTML = '<tr><td colspan="6" class="texto-centrado">Error al obtener reservas.</td></tr>';
-        }
-    } catch (e) {
-        console.error(e);
-        tbody.innerHTML = '<tr><td colspan="6" class="texto-centrado">Error de conexión.</td></tr>';
-    }
-
-    document.getElementById('btn-abrir-settings')?.addEventListener('click', abrirModalSettings);
-    document.getElementById('close-settings-modal')?.addEventListener('click', cerrarModalSettings);
-
-    const btnSaveS = document.getElementById('btn-save-settings');
-    if (btnSaveS) {
-        const nBtn = btnSaveS.cloneNode(true);
-        btnSaveS.parentNode.replaceChild(nBtn, btnSaveS);
-        nBtn.addEventListener('click', manejarGuardarSettings);
-    }
-
-    document.getElementById('btn-nueva-reserva')?.addEventListener('click', () => abrirModalReserva());
-    document.getElementById('close-reserva-modal')?.addEventListener('click', cerrarModalReserva);
-
-    const btnG = document.getElementById('btn-guardar-reserva');
-    if (btnG) {
-        const nBtn = btnG.cloneNode(true);
-        btnG.parentNode.replaceChild(nBtn, btnG);
-        nBtn.addEventListener('click', manejarGuardarReserva);
-    }
-
-    document.getElementById('piso-select')?.addEventListener('change', (e) => actualizarMesasPorPiso(e.target.value));
-    // #40: el aviso de capacidad se actualiza al cambiar la mesa o la cantidad de personas
-    document.getElementById('mesa-select-form')?.addEventListener('change', revisarCapacidad);
-    document.getElementById('personas-reserva')?.addEventListener('input', () => {
-        limpiarErrorModal();
-        revisarCapacidad();
-    });
-
-    document.getElementById('btn-crear-cliente-reserva')?.addEventListener('click', (e) => {
-        e.preventDefault();
-        abrirModalCliente();
-    });
-    document.getElementById('close-cliente-modal')?.addEventListener('click', cerrarModalCliente);
-
-    const btnGC = document.getElementById('btn-guardar-cliente-modal');
-    if (btnGC) {
-        const nBtn = btnGC.cloneNode(true);
-        btnGC.parentNode.replaceChild(nBtn, btnGC);
-        nBtn.addEventListener('click', manejarGuardarClienteRapido);
-    }
-
-    document.getElementById('close-delete-modal')?.addEventListener('click', cerrarModalEliminar);
-
-    document.getElementById('modal-overlay')?.addEventListener('click', () => {
-        const clienteModal = document.getElementById('cliente-modal');
-        if (clienteModal && clienteModal.classList.contains('custom-modal-visible')) {
-            cerrarModalCliente();
-        } else {
-            cerrarModalReserva();
-            cerrarModalEliminar();
-            cerrarModalSettings();
-        }
-    });
+    mostrarAvisoEnTabla(tbody, 'Cargando dragones...');
+    await actualizarSoloDatosReservas();
 };
 
-async function prepararSelectoresForm() {
-    const selectPiso = document.getElementById('piso-select');
-    selectPiso.innerHTML = '<option value="">Todos</option>';
-
-    document.getElementById('cliente-search').value = '';
-    document.getElementById('cliente-select-id').value = '';
-
-    try {
-        const [resC, resP, resM] = await Promise.all([
-            authFetch('/clientes'),
-            authFetch('/pisos'),
-            authFetch('/mesas')
-        ]);
-
-        if (resC.ok) TODOS_LOS_CLIENTES = await resC.json();
-        if (resP.ok) (await resP.json()).forEach((p) => selectPiso.add(new Option(p.nombre, p.id)));
-        if (resM.ok) TODAS_LAS_MESAS = await resM.json();
-
-        actualizarMesasPorPiso('');
-    } catch (e) {
-        console.error('Error cargando selectores:', e);
-    }
+function filaHTML({ id, cuando, aviso, cliente, mesa, personas, capacidad }) {
+    const avisoHTML = aviso
+        ? `<span class="reserva-aviso reserva-aviso-${escaparHTML(aviso.tipo)}">${escaparHTML(aviso.texto)}</span>`
+        : '';
+    const telefonoHTML = cliente.telefono ? `<span class="client-phone">${escaparHTML(cliente.telefono)}</span>` : '';
+    const capacidadHTML = capacidad
+        ? `<span class="reserva-aviso reserva-aviso-espera">${escaparHTML(capacidad)}</span>`
+        : '';
+    const personasHTML = personas === null ? '<span class="color-secundario">—</span>' : escaparHTML(personas);
+    return `
+        <td data-label="Cuándo"><div class="reserva-celda"><strong>${escaparHTML(cuando)}</strong>${avisoHTML}</div></td>
+        <td data-label="Cliente"><div class="reserva-celda"><span class="client-name">${escaparHTML(cliente.nombre)}</span>${telefonoHTML}</div></td>
+        <td data-label="Mesa">${escaparHTML(mesa)}</td>
+        <td data-label="Personas"><div class="reserva-celda"><span>${personasHTML}</span>${capacidadHTML}</div></td>
+        <td data-label="Acciones">
+            <div class="reserva-acciones">
+                <button type="button" class="btn-secondary" id="reserva-editar-${Number(id)}" data-accion="editar" data-id="${Number(id)}">Editar</button>
+                <button type="button" class="boton-plano reserva-cancelar" id="reserva-cancelar-${Number(id)}" data-accion="cancelar" data-id="${Number(id)}" aria-label="${escaparHTML(`Cancelar la reserva de ${cliente.nombre}`)}">Cancelar</button>
+            </div>
+        </td>
+    `;
 }
 
-function actualizarMesasPorPiso(pisoId) {
-    const selectMesa = document.getElementById('mesa-select-form');
-    selectMesa.innerHTML = '<option value="">Seleccione...</option>';
-    const filtradas = pisoId ? TODAS_LAS_MESAS.filter((m) => m.piso_id === Number(pisoId)) : TODAS_LAS_MESAS;
-    filtradas
-        .sort((a, b) => a.numero - b.numero)
-        .forEach((m) => selectMesa.add(new Option(`${m.nombre} (Nº ${m.numero})`, m.id)));
-}
-
-async function actualizarListaClientes(idParaSeleccionar = null) {
-    try {
-        const res = await authFetch('/clientes');
-        if (res.ok) {
-            TODOS_LOS_CLIENTES = await res.json();
-
-            if (idParaSeleccionar) {
-                const nuevo = TODOS_LOS_CLIENTES.find((c) => c.id === Number(idParaSeleccionar));
-                if (nuevo) {
-                    seleccionarCliente(nuevo.id, nombreVisible(nuevo), nuevo.telefono);
-                }
-            }
-        }
-    } catch (e) {
-        console.error('Error actualizando lista de clientes:', e);
-    }
-}
-
-const renderizarReservas = async (tbody, reservas) => {
-    tbody.innerHTML = '';
-
-    // Solo para pintar la lista si GET /configuracion falla: los mismos valores que RN-02 y RN-12 (#230;
-    // antes la tolerancia era 20). El servidor no usa valores de respaldo.
-    let tolerancia = 30;
-    let anticipacion = 60;
-
-    try {
-        const resConf = await authFetch('/configuracion');
-        if (resConf.ok) {
-            const configs = await resConf.json();
-            configs.forEach((c) => {
-                if (c.clave === 'minutos_tolerancia') tolerancia = c.valor;
-                if (c.clave === 'ventana_llegada') anticipacion = c.valor;
-            });
-        }
-    } catch (e) {
-        console.error(e);
-    }
-
-    if (reservas.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" class="texto-centrado p-30">No hay reservas programadas.</td></tr>';
+function renderizarReservas(tbody, tiempos) {
+    if (reservasEnPantalla.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="texto-centrado p-30">No hay reservas programadas.</td></tr>';
         return;
     }
 
-    const ahora = new Date();
+    // El refresco automático vuelve a pintar las filas: con teclado no se debe perder el botón elegido
+    const conFoco = tbody.contains(document.activeElement) ? document.activeElement.id : null;
+    tbody.replaceChildren(
+        ...filasDeReservas(reservasEnPantalla, tiempos, ahora).map((fila) => {
+            const tr = document.createElement('tr');
+            tr.classList.toggle('dia-nuevo', fila.diaNuevo);
+            tr.innerHTML = filaHTML(fila);
+            return tr;
+        })
+    );
+    if (conFoco) $(conFoco)?.focus();
+}
 
-    reservas.forEach((reserva) => {
-        const tr = document.createElement('tr');
-        const d = new Date(reserva.hora);
-
-        const diffMs = ahora - d;
-        const diffMins = diffMs / 60000;
-
-        console.log(
-            `Reserva: ${reserva.Cliente?.nombre} | Diff: ${diffMins.toFixed(2)} min | Estado: ${reserva.estado}`
-        );
-
-        let timeClass = '';
-        const estadoLimpio = reserva.estado ? reserva.estado.toUpperCase() : '';
-
-        if (estadoLimpio === 'PENDIENTE') {
-            if (diffMins > 0 && diffMins <= tolerancia) {
-                timeClass = 'time-tolerance';
-            } else if (diffMins < 0 && Math.abs(diffMins) <= anticipacion) {
-                timeClass = 'time-early';
-            }
-        }
-
-        const fechaStr = diaRelativo(d, ahora);
-        const horaStr = horaLocal(d);
-
-        // RF-25 (#40): cantidad de personas, marcada si supera la capacidad de la mesa
-        const personas = reserva.cantidad_personas;
-        const capacidad = reserva.Mesa?.cantidadMaxima;
-        const superaCapacidad = personas != null && capacidad != null && personas > capacidad;
-        const marcaHTML = superaCapacidad
-            ? ` <span class="supera-capacidad" title="La mesa tiene capacidad para ${escaparHTML(capacidad)}">⚠</span>`
-            : '';
-        const personasHTML =
-            personas == null ? '<span class="color-secundario">—</span>' : `${escaparHTML(personas)}${marcaHTML}`;
-
-        tr.innerHTML = `
-            <td data-label="Cliente">
-                <div class="client-info-cell">
-                    <span class="client-name">${escaparHTML(reserva.Cliente ? nombreVisible(reserva.Cliente) : 'Sin Nombre')}</span>
-                    <span class="client-phone">(${escaparHTML(reserva.Cliente ? reserva.Cliente.telefono : 'N/A')})</span>
-                </div>
-            </td>
-            <td data-label="Fecha"><span class="date-tag">${escaparHTML(fechaStr)}</span></td>
-            <td data-label="Horario"><span class="hour-tag ${escaparHTML(timeClass)}">${escaparHTML(horaStr)}</span></td>
-            <td data-label="Ubicación">
-                <div class="peso-500">
-                    ${escaparHTML(reserva.Mesa ? 'Mesa ' + reserva.Mesa.numero : 'No asignada')}
-                </div>
-                <small class="color-secundario">${escaparHTML(reserva.Mesa?.nombre || '')}</small>
-            </td>
-            <td data-label="Personas">${personasHTML}</td>
-            <td data-label="Acciones">
-                <div class="action-buttons">
-                    <i class="fa-solid fa-pen-to-square btn-editar" title="Editar" role="button" tabindex="0" aria-label="Editar la reserva"></i>
-                    <i class="fa-solid fa-trash btn-eliminar" title="Cancelar" role="button" tabindex="0" aria-label="Cancelar la reserva"></i>
-                </div>
-            </td>
-        `;
-
-        tr.querySelector('.btn-editar').addEventListener('click', () => abrirModalReserva(reserva.id));
-        tr.querySelector('.btn-eliminar').addEventListener('click', () =>
-            prepararEliminacionReserva(reserva.id, reserva.Cliente ? nombreVisible(reserva.Cliente) : '')
-        );
-        tbody.appendChild(tr);
-    });
-};
+const camposDeTiempo = () => [...$('tiempos-form').querySelectorAll('[data-clave]')];
 
 const abrirModalSettings = async () => {
-    const modal = document.getElementById('settings-reserva-modal');
-    const overlay = document.getElementById('modal-overlay');
-    document.getElementById('input-tolerancia').value = 30;
-    document.getElementById('input-ventana-bloqueo').value = 120;
-    document.getElementById('input-ventana-llegada').value = 60;
-    try {
-        const res = await authFetch('/configuracion');
-        if (res.ok) {
-            const configs = await res.json();
-            configs.forEach((c) => {
-                if (c.clave === 'minutos_tolerancia') document.getElementById('input-tolerancia').value = c.valor;
-                if (c.clave === 'ventana_bloqueo') document.getElementById('input-ventana-bloqueo').value = c.valor;
-                if (c.clave === 'ventana_llegada') document.getElementById('input-ventana-llegada').value = c.valor;
-            });
-        }
-    } catch (e) {
-        console.error(e);
+    const guardar = $('btn-save-settings');
+    guardar.disabled = true;
+    mostrarError('tiempos-error');
+    for (const campo of camposDeTiempo()) {
+        campo.value = '';
+        campo.disabled = true;
     }
-    modal.classList.replace('custom-modal-hidden', 'custom-modal-visible');
-    overlay.classList.replace('modal-overlay-hidden', 'modal-overlay-visible');
-};
+    $('settings-reserva-modal').showModal();
 
-const cerrarModalSettings = () => {
-    document.getElementById('settings-reserva-modal')?.classList.replace('custom-modal-visible', 'custom-modal-hidden');
-    document.getElementById('modal-overlay')?.classList.replace('modal-overlay-visible', 'modal-overlay-hidden');
+    const tiempos = await pedirTiempos();
+    if (!tiempos) {
+        return mostrarError(
+            'tiempos-error',
+            'No se pudieron leer los tiempos. Cierra la ventana y vuelve a intentarlo.'
+        );
+    }
+    for (const campo of camposDeTiempo()) {
+        campo.value = tiempos[campo.dataset.clave];
+        campo.disabled = false;
+    }
+    guardar.disabled = false;
 };
 
 async function manejarGuardarSettings() {
-    const payload = {
-        configuraciones: [
-            { clave: 'minutos_tolerancia', valor: document.getElementById('input-tolerancia').value },
-            { clave: 'ventana_bloqueo', valor: document.getElementById('input-ventana-bloqueo').value },
-            { clave: 'ventana_llegada', valor: document.getElementById('input-ventana-llegada').value }
-        ]
-    };
-    try {
-        const res = await authFetch('/configuracion', { method: 'PUT', body: JSON.stringify(payload) });
-        if (res.ok) {
-            cerrarModalSettings();
-            mostrarNotificacion('¡Éxito!', 'Tiempos actualizados.', false);
-        }
-    } catch (e) {
-        console.error(e);
-    }
-}
-
-const prepararEliminacionReserva = (id, nombre) => {
-    RESERVA_ID_PARA_ELIMINAR = id;
-    const modal = document.getElementById('delete-modal');
-    modal.querySelector('.modal-header h3').textContent = 'Confirmar cancelación';
-    document.getElementById('delete-modal-message').innerHTML =
-        `¿Cancelar reserva de <strong>${escaparHTML(nombre)}</strong>?`;
-    modal.classList.replace('custom-modal-hidden', 'custom-modal-visible');
-    document.getElementById('modal-overlay').classList.replace('modal-overlay-hidden', 'modal-overlay-visible');
-};
-
-const cerrarModalEliminar = () => {
-    const modal = document.getElementById('delete-modal');
-    modal.classList.replace('custom-modal-visible', 'custom-modal-hidden');
-    modal.querySelector('.modal-header h3').textContent = 'Confirmar Eliminación';
-    document.getElementById('modal-overlay').classList.replace('modal-overlay-visible', 'modal-overlay-hidden');
-    RESERVA_ID_PARA_ELIMINAR = null;
-};
-
-const deleteConfirmBtn = document.getElementById('btn-confirm-delete');
-if (deleteConfirmBtn) {
-    const nBtn = deleteConfirmBtn.cloneNode(true);
-    deleteConfirmBtn.parentNode.replaceChild(nBtn, deleteConfirmBtn);
-    nBtn.addEventListener('click', async () => {
-        if (!RESERVA_ID_PARA_ELIMINAR) return;
-        try {
-            const res = await authFetch(`/reservas/${RESERVA_ID_PARA_ELIMINAR}`, { method: 'DELETE' });
-            if (res.ok) {
-                cerrarModalEliminar();
-                cargarReservasPage();
-            }
-        } catch (e) {
-            console.error(e);
-        }
+    const configuraciones = camposDeTiempo().map((campo) => ({
+        clave: campo.dataset.clave,
+        valor: campo.value.trim()
+    }));
+    const guardado = await enviar($('btn-save-settings'), 'tiempos-error', '/configuracion', {
+        method: 'PUT',
+        body: JSON.stringify({ configuraciones })
     });
+    if (!guardado) return;
+
+    $('settings-reserva-modal').close();
+    mostrarNotificacion('¡Éxito!', 'Tiempos actualizados.', false);
+    await actualizarSoloDatosReservas();
 }
+
+const prepararCancelacion = (reserva) => {
+    const { titulo, texto } = textoCancelar(reserva, ahora);
+    $('cancelar-reserva-titulo').textContent = titulo;
+    $('cancelar-reserva-texto').textContent = texto;
+    mostrarError('cancelar-reserva-error');
+
+    const dialogo = $('cancelar-reserva-modal');
+    dialogo.onclose = () => $(`reserva-cancelar-${reserva.id}`)?.focus();
+    $('cancelar-reserva-form').onsubmit = async (e) => {
+        e.preventDefault();
+        const cancelada = await enviar(
+            $('btn-confirmar-cancelacion'),
+            'cancelar-reserva-error',
+            `/reservas/${reserva.id}`,
+            {
+                method: 'DELETE'
+            }
+        );
+        if (!cancelada) return;
+        dialogo.close();
+        await actualizarSoloDatosReservas();
+    };
+    dialogo.showModal();
+};

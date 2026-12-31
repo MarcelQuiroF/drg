@@ -1,13 +1,9 @@
 <div class="reservas-header-container">
-    <div class="reservas-title-box">
-        <h1 class="reservas-main-title titulo-pagina">Reservas</h1>
-    </div>
+    <h1 class="reservas-main-title titulo-pagina">Reservas</h1>
     <div class="reservas-actions">
-        <button class="btn-nueva-reserva-dragon" id="btn-nueva-reserva">
-            <i class="fa-solid fa-plus"></i> Nueva Reserva
-        </button>
-        <button class="btn-config-icon" id="btn-abrir-settings" title="Configurar Tiempos">
-            <i class="fa-solid fa-sliders"></i>
+        <button type="button" class="btn-secondary" id="btn-abrir-settings">Tiempos</button>
+        <button type="button" class="btn-primary" id="btn-nueva-reserva">
+            <i class="fa-solid fa-plus" aria-hidden="true"></i> Nueva reserva
         </button>
     </div>
 </div>
@@ -17,16 +13,14 @@
         <table class="dragon-table tabla-fichas">
             <thead>
                 <tr>
-                    <th>Información del Cliente</th>
-                    <th>Fecha de Reserva</th>
-                    <th>Horario</th>
-                    <th>Ubicación</th>
+                    <th>Cuándo</th>
+                    <th>Cliente</th>
+                    <th>Mesa</th>
                     <th>Personas</th>
                     <th>Acciones</th>
                 </tr>
             </thead>
-            <tbody id="reserva-tbody">
-                </tbody>
+            <tbody id="reserva-tbody"></tbody>
         </table>
     </div>
 </div>

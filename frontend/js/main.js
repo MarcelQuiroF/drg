@@ -50,16 +50,6 @@ document.addEventListener('click', (e) => {
         if (notificationModal && notificationModal.classList.contains('custom-modal-visible')) {
             cerrarNotificacion();
         }
-
-        const deleteModal = document.getElementById('delete-modal');
-        if (deleteModal && deleteModal.classList.contains('custom-modal-visible')) {
-            document.getElementById('close-delete-modal')?.click();
-        }
-
-        const reservaModal = document.getElementById('reserva-modal');
-        if (reservaModal && reservaModal.classList.contains('custom-modal-visible')) {
-            document.getElementById('close-reserva-modal')?.click();
-        }
     }
 });
 

@@ -124,139 +124,136 @@
         </div>
     </div>
     
-    <div id="delete-modal" class="custom-modal-hidden">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h3>Confirmar Eliminación</h3>
-                <button type="button" data-foco id="close-delete-modal" class="close-btn boton-plano" aria-label="Cerrar">&times;</button>
-            </div>
-            <div class="modal-body">
-                <p id="delete-modal-message"></p>
-            </div>
-            <div class="modal-footer">
-                <button id="btn-confirm-delete" class="btn-primary">Confirmar</button>
-            </div>
-        </div>
-    </div>
-
-    <div id="reserva-modal" class="custom-modal-hidden">
-        <div class="modal-content ancho-max-500">
-            <div class="modal-header">
-                <h3 id="reserva-modal-titulo">Nueva Reserva</h3>
-                <button type="button" id="close-reserva-modal" class="close-btn boton-plano" aria-label="Cerrar">&times;</button>
-            </div>
-            <div class="modal-body">
-                <div class="formulario-reserva">
-                    <div class="form-group">
-                        <label for="cliente-search">Cliente</label>
-                        <div class="input-group">
-                            <div class="searchable-select-container">
-                                <input type="text" id="cliente-search" placeholder="Escribe nombre o teléfono..." autocomplete="off">
-                                <input type="hidden" id="cliente-select-id"> <div id="cliente-options-results" class="search-results-hidden">
-                                    </div>
-                            </div>
-                            <button id="btn-crear-cliente-reserva" class="btn-plus" aria-label="Cliente nuevo">+</button>
+    <!-- Ventanas de Reservas (#439). Las abre js/modules/reservas.js -->
+    <dialog id="reserva-modal" class="ventana" aria-labelledby="reserva-modal-titulo">
+        <header class="ventana-cabecera">
+            <h2 id="reserva-modal-titulo">Nueva reserva</h2>
+            <button type="button" class="ventana-cerrar boton-plano" data-cerrar aria-label="Cerrar">&times;</button>
+        </header>
+        <form id="reserva-form" novalidate>
+            <div class="ventana-cuerpo">
+                <div class="campo">
+                    <label for="cliente-search">Cliente</label>
+                    <div class="reserva-cliente">
+                        <div class="searchable-select-container">
+                            <input type="text" id="cliente-search" placeholder="Nombre o celular" autocomplete="off">
+                            <input type="hidden" id="cliente-select-id">
+                            <div id="cliente-options-results" class="search-results-hidden"></div>
                         </div>
+                        <button type="button" id="btn-crear-cliente-reserva" class="btn-secondary">Cliente nuevo</button>
                     </div>
+                </div>
+                <div class="reserva-cuando">
+                    <label class="campo"><span>Fecha</span> <input type="date" id="fecha-reserva"></label>
+                    <label class="campo"><span>Hora</span> <input type="time" id="hora-reserva"></label>
+                    <label class="campo"><span>Personas (opcional)</span> <input type="text" id="personas-reserva" inputmode="numeric" placeholder="4"></label>
+                </div>
+                <div class="campo">
+                    <label for="mesa-select-form">Mesa</label>
+                    <select id="mesa-select-form" aria-describedby="mesa-ayuda"></select>
+                    <small id="mesa-ayuda">Cada mesa dice para cuántas personas es.</small>
+                    <small id="aviso-capacidad" class="aviso-capacidad" role="status" hidden></small>
+                </div>
+                <p id="reserva-error-msg" class="error-text-visible" role="alert" hidden></p>
+            </div>
+            <footer class="ventana-pie">
+                <div class="ventana-botones">
+                    <button type="button" class="btn-secondary" data-cerrar>Cancelar</button>
+                    <button type="submit" class="btn-primary" id="btn-guardar-reserva">Guardar reserva</button>
+                </div>
+            </footer>
+        </form>
+    </dialog>
 
-                    <div class="form-row">
-                        <div class="form-group">
-                            <label for="piso-select">Piso</label>
-                            <select id="piso-select">
-                                <option value="">Todos</option>
-                            </select>
-                        </div>
-                        <div class="form-group">
-                            <label for="mesa-select-form">Mesa</label>
-                            <select id="mesa-select-form">
-                                <option value="">Seleccione...</option>
-                            </select>
-                        </div>
-                    </div>
+    <dialog id="cliente-modal" class="ventana" aria-labelledby="cliente-modal-titulo">
+        <header class="ventana-cabecera">
+            <h2 id="cliente-modal-titulo">Cliente nuevo</h2>
+            <button type="button" class="ventana-cerrar boton-plano" data-cerrar aria-label="Cerrar">&times;</button>
+        </header>
+        <form id="cliente-form" novalidate>
+            <div class="ventana-cuerpo">
+                <label class="campo"><span>Nombre completo</span> <input type="text" id="new-nombre" placeholder="Ej.: Juan Pérez" autocomplete="off"></label>
+                <div class="reserva-datos-cliente">
+                    <label class="campo"><span>Celular (opcional)</span> <input type="tel" id="new-telf" placeholder="70012345" autocomplete="off"></label>
+                    <label class="campo"><span>CI o NIT (opcional)</span> <input type="text" id="new-ci" placeholder="1234567" autocomplete="off"></label>
+                </div>
+                <p id="cliente-error-msg" class="error-text-visible" role="alert" hidden></p>
+            </div>
+            <footer class="ventana-pie">
+                <div class="ventana-botones">
+                    <button type="button" class="btn-secondary" data-cerrar>Volver a la reserva</button>
+                    <button type="submit" class="btn-primary" id="btn-guardar-cliente-modal">Guardar cliente</button>
+                </div>
+            </footer>
+        </form>
+    </dialog>
 
-                    <div class="form-row">
-                        <div class="form-group">
-                            <label for="fecha-reserva">Fecha</label>
-                            <input type="date" id="fecha-reserva">
-                        </div>
-                        <div class="form-group">
-                            <label for="hora-reserva">Hora</label>
-                            <input type="time" id="hora-reserva">
-                        </div>
+    <dialog id="settings-reserva-modal" class="ventana" aria-labelledby="tiempos-titulo">
+        <header class="ventana-cabecera">
+            <h2 id="tiempos-titulo">Tiempos de reserva</h2>
+            <button type="button" class="ventana-cerrar boton-plano" data-cerrar aria-label="Cerrar">&times;</button>
+        </header>
+        <form id="tiempos-form" novalidate>
+            <div class="ventana-cuerpo">
+                <div class="tiempo">
+                    <div>
+                        <label for="input-tolerancia">¿Cuánto se espera a quien no llega?</label>
+                        <small id="input-tolerancia-ayuda">Pasado este tiempo, la reserva vence y la mesa queda libre.</small>
                     </div>
-                    <!-- RF-25 (#40): opcional; si supera la capacidad de la mesa se avisa, no se bloquea -->
-                    <div class="form-group">
-                        <label for="personas-reserva">Cantidad de personas (opcional)</label>
-                        <input type="number" id="personas-reserva" min="1" step="1" placeholder="Ej.: 4">
-                        <small id="aviso-capacidad" class="aviso-capacidad" hidden></small>
-                    </div>
+                    <span class="tiempo-campo">
+                        <input type="text" id="input-tolerancia" data-clave="minutos_tolerancia" inputmode="numeric" aria-describedby="input-tolerancia-ayuda input-tolerancia-unidad">
+                        <span id="input-tolerancia-unidad">min</span>
+                    </span>
                 </div>
+                <div class="tiempo">
+                    <div>
+                        <label for="input-ventana-llegada">¿Cuánto antes se aparta la mesa?</label>
+                        <small id="input-ventana-llegada-ayuda">Desde ese momento, al abrirla se pregunta si es el cliente de la reserva.</small>
+                    </div>
+                    <span class="tiempo-campo">
+                        <input type="text" id="input-ventana-llegada" data-clave="ventana_llegada" inputmode="numeric" aria-describedby="input-ventana-llegada-ayuda input-ventana-llegada-unidad">
+                        <span id="input-ventana-llegada-unidad">min</span>
+                    </span>
+                </div>
+                <div class="tiempo">
+                    <div>
+                        <label for="input-ventana-bloqueo">¿Cuánto tiene que haber entre dos reservas?</label>
+                        <small id="input-ventana-bloqueo-ayuda">De la misma mesa.</small>
+                    </div>
+                    <span class="tiempo-campo">
+                        <input type="text" id="input-ventana-bloqueo" data-clave="ventana_bloqueo" inputmode="numeric" aria-describedby="input-ventana-bloqueo-ayuda input-ventana-bloqueo-unidad">
+                        <span id="input-ventana-bloqueo-unidad">min</span>
+                    </span>
+                </div>
+                <p id="tiempos-error" class="error-text-visible" role="alert" hidden></p>
             </div>
-            <div class="modal-footer">
-                <button id="btn-guardar-reserva" class="btn-primary">Guardar Reserva</button>
-            </div>
+            <footer class="ventana-pie">
+                <div class="ventana-botones">
+                    <button type="button" class="btn-secondary" data-cerrar>Cancelar</button>
+                    <button type="submit" class="btn-primary" id="btn-save-settings">Guardar tiempos</button>
+                </div>
+            </footer>
+        </form>
+    </dialog>
 
-            <div id="reserva-error-msg" class="error-text-hidden"></div>
-        </div>
-    </div>
-
-    <div id="cliente-modal" class="custom-modal-hidden">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h3>Nuevo Cliente</h3>
-                <button type="button" id="close-cliente-modal" class="close-btn boton-plano" aria-label="Cerrar">&times;</button>
+    <dialog id="cancelar-reserva-modal" class="ventana" aria-labelledby="cancelar-reserva-titulo" aria-describedby="cancelar-reserva-texto">
+        <header class="ventana-cabecera">
+            <h2 id="cancelar-reserva-titulo">Cancelar la reserva</h2>
+            <button type="button" class="ventana-cerrar boton-plano" data-cerrar aria-label="Cerrar">&times;</button>
+        </header>
+        <form id="cancelar-reserva-form">
+            <div class="ventana-cuerpo">
+                <p id="cancelar-reserva-texto"></p>
+                <p id="cancelar-reserva-error" class="error-text-visible" role="alert" hidden></p>
             </div>
-            <div class="modal-body">
-                <div class="form-group">
-                    <label for="new-nombre">Nombre Completo</label>
-                    <input type="text" id="new-nombre" placeholder="Ej: Juan Perez">
+            <footer class="ventana-pie">
+                <div class="ventana-botones">
+                    <button type="button" class="btn-secondary" data-cerrar>Volver</button>
+                    <button type="submit" class="btn-primary" id="btn-confirmar-cancelacion">Cancelar la reserva</button>
                 </div>
-                <div class="form-row">
-                    <div class="form-group">
-                        <label for="new-ci">CI / NIT</label>
-                        <input type="text" id="new-ci" placeholder="1234567">
-                    </div>
-                    <div class="form-group">
-                        <label for="new-telf">Teléfono</label>
-                        <input type="text" id="new-telf" placeholder="70012345">
-                    </div>
-                </div>
-                <div id="cliente-error-msg" class="error-text-hidden"></div>
-            </div>
-            <div class="modal-footer">
-                <button id="btn-guardar-cliente-modal" class="btn-primary btn-verde">Guardar Cliente</button>
-            </div>
-        </div>
-    </div>
-
-    <div id="settings-reserva-modal" class="custom-modal-hidden">
-        <div class="modal-content ancho-max-450">
-            <div class="modal-header modal-cabecera-azul-gris">
-                <h3>Tiempos de reserva (minutos)</h3>
-                <button type="button" id="close-settings-modal" class="close-btn boton-plano" aria-label="Cerrar">&times;</button>
-            </div>
-            <div class="modal-body">
-                <div class="form-group">
-                    <label for="input-tolerancia">Tolerancia de la reserva</label>
-                    <input type="number" id="input-tolerancia" placeholder="Ej: 30">
-                    <small>Si el cliente no llega en este tiempo, la reserva vence y la mesa se libera.</small>
-                </div>
-                <div class="form-group mt-15">
-                    <label for="input-ventana-bloqueo">Separación entre reservas</label>
-                    <input type="number" id="input-ventana-bloqueo" placeholder="Ej: 120">
-                    <small>Tiempo mínimo entre dos reservas de la misma mesa.</small>
-                </div>
-                <div class="form-group mt-15">
-                    <label for="input-ventana-llegada">Bloqueo antes de la reserva</label>
-                    <input type="number" id="input-ventana-llegada" placeholder="Ej: 60">
-                    <small>Cuánto antes la mesa pasa a reservada. Si en ese tiempo se abre una orden en ella, el sistema pregunta si es el cliente de la reserva.</small>
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button id="btn-save-settings" class="btn-primary btn-azul-gris">Guardar Configuración</button>
-            </div>
-        </div>
-</div>
+            </footer>
+        </form>
+    </dialog>
 
     <!-- Dar Dragomonedas al cobrar (#438). Lo abre js/modules/puntosTrasCobro.js con el cobro ya registrado -->
     <template id="plantilla-puntos-tras-cobro">
