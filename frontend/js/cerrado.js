@@ -5,12 +5,26 @@
 // dinero de la caja y al cerrar se cuenta otra vez (#65, RF-23).
 import { authFetch, cerrarSesion } from './api.js';
 import { leerCaja } from './almacenCaja.js';
-import { crearAvisos, filasDelCierre, textoConteoAnterior, textoSinEntregar } from './arqueo.js';
-import { escaparHTML, horaLocal, textoFecha } from './utils.js';
+import {
+    crearAvisos,
+    filasDelCierre,
+    textoConteoAnterior,
+    textoSinConfirmar,
+    textoSinEntregar,
+    textosSinEntregar
+} from './arqueo.js';
+import { escaparHTML, horaLocal, textoDinero, textoFecha } from './utils.js';
 
 const $ = (id) => document.getElementById(id);
 
-const bs = (n) => `Bs ${Number(n || 0).toFixed(2)}`;
+const SIN_CONEXION = 'No hay conexión con el servidor. Revisa internet e inténtalo otra vez.';
+// Cada aviso del cierre y el botón que lo acepta
+const AVISOS = ['sin-confirmar', 'sin-entregar', 'no-cuadra'];
+const BOTON_DEL_AVISO = {
+    'sin-confirmar': 'btn-sin-confirmar',
+    'sin-entregar': 'btn-sin-entregar',
+    'no-cuadra': 'btn-con-diferencia'
+};
 
 function mostrarResumen(jornada) {
     const contenedor = $('resumen-dia');
@@ -34,69 +48,83 @@ function mostrarOrdenesAbiertas(ordenes = []) {
     const itemsHTML = ordenes
         .map(
             (o) =>
-                `<li>${escaparHTML(o.mesa?.nombre ?? 'Sin mesa')} · orden ${escaparHTML(o.id)} · ${escaparHTML(bs(o.total))}</li>`
+                `<li>${escaparHTML(o.mesa?.nombre ?? 'Sin mesa')} · orden ${escaparHTML(o.id)} · ${escaparHTML(textoDinero(o.total))}</li>`
         )
         .join('');
-    contenedor.innerHTML = `<p>Cobre o borre estas órdenes antes de cerrar el día:</p><ul>${itemsHTML}</ul>`;
+    contenedor.innerHTML = `<p>Cobra o borra estas órdenes antes de cerrar el día:</p><ul>${itemsHTML}</ul>`;
     contenedor.hidden = false;
 }
 
-// Un aviso del servidor con su lista y el botón para cerrar igual. El servidor manda uno por vez; con el
-// aviso a la vista hay un solo botón: cerrar es aceptarlo. Vacío, lo oculta.
-function mostrarAviso(nombre, texto, filas) {
-    const aviso = document.createElement('p');
-    aviso.textContent = texto;
+// Un solo botón rojo a la vez: el del aviso que se ve o, si no hay ninguno, el de abrir o cerrar el día
+function mostrarUnBoton() {
+    const visible = AVISOS.find((nombre) => !$(nombre).hidden);
+    for (const nombre of AVISOS) $(BOTON_DEL_AVISO[nombre]).hidden = nombre !== visible;
+    $('btn-dia').hidden = Boolean(visible);
+}
+
+// En una pantalla baja, lo que acaba de salir y su botón quedarían fuera de la vista: primero se trae el botón y
+// después el mensaje, que es lo que hay que leer si no entran los dos.
+function traerALaVista(mensaje, botones = 'botones-dia') {
+    $(botones).scrollIntoView({ block: 'nearest' });
+    $(mensaje).scrollIntoView({ block: 'nearest' });
+}
+
+function alternarAviso(nombre, visible) {
+    $(nombre).hidden = !visible;
+    mostrarUnBoton();
+    if (visible) traerALaVista(nombre);
+}
+
+// Un aviso del servidor: qué pasa, la lista y qué se puede hacer. El servidor manda uno por vez. Vacío, lo oculta.
+function mostrarAviso(nombre, [titulo, salida], filas) {
+    const encabezado = document.createElement('strong');
+    encabezado.textContent = titulo;
     const lista = document.createElement('ul');
     for (const fila of filas) {
         const li = document.createElement('li');
         li.textContent = fila;
         lista.append(li);
     }
-    $(nombre).replaceChildren(aviso, lista);
-    $(nombre).hidden = $(`btn-${nombre}`).hidden = filas.length === 0;
-    $('btn-dia').hidden = !$('sin-confirmar').hidden || !$('sin-entregar').hidden;
+    const texto = document.createElement('p');
+    texto.textContent = salida;
+    $(nombre).replaceChildren(encabezado, lista, texto);
+    alternarAviso(nombre, filas.length > 0);
 }
 
 // RF-43 (#331): las llegadas sin confirmar. Se confirman en Asistencia, o se cierra igual.
 function mostrarSinConfirmar(asistencias = []) {
     mostrarAviso(
         'sin-confirmar',
-        'Hay llegadas sin confirmar. Puede volver y confirmarlas en Asistencia, o cerrar así: el administrador las verá sin confirmar.',
-        asistencias.map(
-            ({ empleado, estado, fecha_hora_llegada }) =>
-                `${empleado.nombre} · ${estado === 'PRESENTE' ? horaLocal(fecha_hora_llegada) : estado}`
-        )
+        [
+            'Hay llegadas sin confirmar',
+            'Confírmalas en Asistencia o cierra así: el administrador las verá sin confirmar.'
+        ],
+        asistencias.map(textoSinConfirmar)
     );
 }
 
 // RF-64 (#346): la comida sin entregar, también de mesas que ya pagaron
 function mostrarSinEntregar(comida = []) {
-    const unidades = comida.reduce((suma, { cantidad }) => suma + cantidad, 0);
-    mostrarAviso(
-        'sin-entregar',
-        `Quedó comida sin entregar (${unidades} en total). Puede volver y marcarla como entregada en la aplicación del personal, o cerrar así.`,
-        comida.map(textoSinEntregar)
-    );
-    // Como en el arqueo: en una pantalla baja, el aviso y su botón quedarían fuera de la vista
-    if (comida.length > 0) {
-        $('sin-entregar').scrollIntoView({ block: 'nearest' });
-        $('btn-sin-entregar').scrollIntoView({ block: 'nearest' });
-    }
+    mostrarAviso('sin-entregar', textosSinEntregar(comida), comida.map(textoSinEntregar));
 }
 
 // RF-23 (#65): lo contado no coincide. El servidor no dice cuánto falta o sobra: quien cierra cuenta otra vez
 // y corrige el monto, o cierra con la diferencia. El resultado se ve con el día cerrado.
 function mostrarNoCuadra(mensaje) {
     $('texto-no-cuadra').textContent = mensaje || '';
-    $('no-cuadra').hidden = !mensaje;
-    // La tarjeta tiene alto fijo: en una pantalla baja, el botón del aviso quedaría fuera de la vista
-    if (mensaje) $('no-cuadra').scrollIntoView({ block: 'nearest' });
+    alternarAviso('no-cuadra', Boolean(mensaje));
 }
 
 // Un mensaje en su lugar; vacío, lo oculta
 function mostrarError(mensaje, id = 'error-dia') {
     $(id).textContent = mensaje || '';
     $(id).hidden = !mensaje;
+}
+
+// Lo que falló al enviar, junto a los botones de su formulario
+function mostrarFalla(mensaje, id = 'error-dia', botones = 'botones-dia') {
+    mostrarError(mensaje, id);
+    traerALaVista(id, botones);
 }
 
 // Las faltas que registró el cierre (RF-43, #335), para corregirlas en el momento si alguien se olvidó de marcar
@@ -127,7 +155,6 @@ const avisos = crearAvisos();
 
 function pintar({ abierta, jornada }) {
     estadoActual = abierta;
-    $('titulo-estado').textContent = abierta ? 'ABIERTO' : 'CERRADO';
     mostrarError('');
     mostrarError('', 'error-reabrir');
     mostrarOrdenesAbiertas([]);
@@ -143,34 +170,37 @@ function pintar({ abierta, jornada }) {
     $('reabrir-contrasenia').value = '';
     jornadaMostrada = jornada;
 
+    const quien = (empleado) => (empleado ? ` por ${empleado.nombre}` : '');
     if (abierta) {
+        $('titulo-estado').textContent = 'Cerrar el día';
         $('texto-estado').textContent =
-            `El día ${textoFecha(jornada.fecha)} está abierto desde las ${horaLocal(jornada.abierta_en)}` +
-            (jornada.abridor ? ` (lo abrió ${jornada.abridor.nombre}).` : '.');
-        $('texto-form').textContent =
-            'Para cerrar el día, cuente el dinero de la caja y escriba el total, su CI y su contraseña. Quien tenía turno y no marcó su llegada queda con falta.';
-        $('btn-dia').textContent = 'CERRAR EL DÍA';
-        mostrarResumen(null);
-        $('reabrir').hidden = true;
-        $('btn-volver').hidden = false;
+            `${textoFecha(jornada.fecha)} · abierto desde las ${horaLocal(jornada.abierta_en)}${quien(jornada.abridor)}`;
+        $('ayuda-monto').textContent = 'Cuenta los billetes y las monedas, y escribe el total.';
+        $('btn-dia').textContent = 'Cerrar el día';
     } else {
+        // Sin ningún día todavía, la pantalla es solo para abrir el primero
+        $('titulo-estado').textContent = jornada ? 'El día está cerrado' : 'Abrir el día';
         $('texto-estado').textContent = jornada
-            ? `El día ${textoFecha(jornada.fecha)} se cerró a las ${horaLocal(jornada.cerrada_en)}` +
-              (jornada.cerrador ? ` (lo cerró ${jornada.cerrador.nombre}).` : '.')
+            ? `${textoFecha(jornada.fecha)} · cerrado a las ${horaLocal(jornada.cerrada_en)}${quien(jornada.cerrador)}`
             : 'Todavía no se abrió ningún día.';
-        $('texto-form').textContent =
-            'Para abrir el día, escriba el dinero que hay en la caja (0 si no hay), su CI y su contraseña.';
-        $('btn-dia').textContent = 'ABRIR EL DÍA';
-        mostrarResumen(jornada);
-        // Solo se reabre el último día cerrado: el que muestra esta pantalla (⚠ valor de prueba, P-09)
-        $('reabrir').hidden = !jornada;
-        $('btn-volver').hidden = true;
+        $('ayuda-monto').textContent = 'Cuenta los billetes y las monedas, y escribe el total. Si no hay, escribe 0.';
+        $('btn-dia').textContent = 'Abrir el día';
     }
+    mostrarResumen(abierta ? null : jornada);
+    $('titulo-form').hidden = abierta || !jornada;
+    $('aviso-faltas').hidden = !abierta;
+    $('btn-volver').hidden = !abierta;
+    // Solo se reabre el último día cerrado: el que muestra esta pantalla (⚠ valor de prueba, P-09)
+    $('reabrir').hidden = abierta || !jornada;
     $('form-dia').hidden = false;
 }
 
 async function cargarEstado() {
-    const res = await authFetch('/jornadas/actual');
+    const res = await authFetch('/jornadas/actual').catch(() => null);
+    if (!res) {
+        $('texto-estado').textContent = SIN_CONEXION;
+        return;
+    }
     if (!res.ok) {
         $('texto-estado').textContent = 'No se pudo consultar el estado del día.';
         return;
@@ -205,27 +235,33 @@ async function enviar(e) {
 
     // ADR-016, decisión 15: la caja no ofrece cerrar mientras tenga operaciones sin subir
     if (!abrir && (await sinSubir()) > 0) {
-        mostrarError('Todavía hay operaciones hechas sin internet sin subir: espere a que se suban y vuelva a cerrar.');
+        mostrarFalla('Todavía hay operaciones hechas sin internet sin subir: espera a que se suban y vuelve a cerrar.');
         return;
     }
 
-    const botones = [$('btn-dia'), $('btn-sin-confirmar'), $('btn-sin-entregar'), $('btn-con-diferencia')];
+    const botones = [$('btn-dia'), ...Object.values(BOTON_DEL_AVISO).map($)];
     botones.forEach((boton) => (boton.disabled = true));
-    // El que se pulsó se ve "trabajando", y así ninguno parpadea como apagado mientras se guarda
-    const pulsado = e.submitter ?? $('btn-dia');
+    // El que se ve queda "trabajando", y así ninguno parpadea como apagado mientras se guarda. No es siempre
+    // el que se pulsó: con Enter y un aviso a la vista, el que envía es btn-dia, que está oculto.
+    const pulsado = botones.find((boton) => !boton.hidden);
     pulsado.setAttribute('aria-busy', 'true');
     try {
-        const res = await authFetch(ruta, { method: 'POST', body: JSON.stringify(datos) });
+        // Sin conexión, fetch falla en lugar de responder. Lo escrito y los avisos aceptados se conservan
+        const res = await authFetch(ruta, { method: 'POST', body: JSON.stringify(datos) }).catch(() => null);
+        if (!res) {
+            mostrarFalla(SIN_CONEXION);
+            return;
+        }
         const cuerpo = await res.json().catch(() => ({}));
         if (!res.ok) {
             const noCuadra = cuerpo.codigo === 'ARQUEO_NO_CUADRA';
-            if (!cuerpo.asistenciasSinConfirmar && !cuerpo.comidaSinEntregar && !noCuadra) {
-                mostrarError(cuerpo.message || 'No se pudo completar la operación.');
-            }
             mostrarNoCuadra(noCuadra && cuerpo.message);
             mostrarOrdenesAbiertas(cuerpo.ordenesAbiertas);
             mostrarSinConfirmar(cuerpo.asistenciasSinConfirmar);
             mostrarSinEntregar(cuerpo.comidaSinEntregar);
+            if (!cuerpo.asistenciasSinConfirmar && !cuerpo.comidaSinEntregar && !noCuadra) {
+                mostrarFalla(cuerpo.message || 'No se pudo completar la operación.');
+            }
             return;
         }
         if (abrir) {
@@ -234,6 +270,8 @@ async function enviar(e) {
         }
         pintar({ abierta: false, jornada: cuerpo.jornada });
         mostrarError(textoFaltas(cuerpo.faltas), 'faltas-dia');
+        // El botón que se pulsó ya no está: el foco va al título y el resultado se lee desde arriba
+        $('titulo-estado').focus();
     } finally {
         botones.forEach((boton) => (boton.disabled = false));
         pulsado.removeAttribute('aria-busy');
@@ -251,19 +289,25 @@ async function reabrir(e) {
         contrasenia: $('reabrir-contrasenia').value
     };
     $('btn-reabrir').disabled = true;
+    $('btn-reabrir').setAttribute('aria-busy', 'true');
     try {
         const res = await authFetch(`/jornadas/${jornadaMostrada.id}/reabrir`, {
             method: 'POST',
             body: JSON.stringify(datos)
-        });
+        }).catch(() => null);
+        if (!res) {
+            mostrarFalla(SIN_CONEXION, 'error-reabrir', 'btn-reabrir');
+            return;
+        }
         const cuerpo = await res.json().catch(() => ({}));
         if (!res.ok) {
-            mostrarError(cuerpo.message || 'No se pudo reabrir el día.', 'error-reabrir');
+            mostrarFalla(cuerpo.message || 'No se pudo reabrir el día.', 'error-reabrir', 'btn-reabrir');
             return;
         }
         window.location.href = 'index.html';
     } finally {
         $('btn-reabrir').disabled = false;
+        $('btn-reabrir').removeAttribute('aria-busy');
     }
 }
 

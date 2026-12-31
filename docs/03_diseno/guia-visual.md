@@ -202,6 +202,18 @@ En un sistema de trabajo una animación confirma que algo pasó; no decora ni ha
 
 El login y la pantalla del día tienen modo claro y oscuro (rediseño, #400). Como son páginas aparte, no tienen el botón de modo: usan el que se eligió en la caja. El recuadro del login lleva un contorno para separarlo del fondo, sobre todo en claro, y usa una foto del dragón del local (`assets/imagenes/dragon-entrada.jpg`), que en pantallas angostas se oculta. El catálogo de juegos se revisa en su propia issue.
 
+### Pantalla del día (#441)
+
+El título dice lo que se viene a hacer (*Cerrar el día*, *Abrir el día*) o, recién cerrado, *El día está cerrado*. El formulario mide hasta 460 px y va alineado a la izquierda, con la etiqueta arriba de cada campo y «Bs» dentro del monto.
+
+- **El aviso de faltas va justo antes de los botones**, en `--color-aviso-suave`: cerrar le pone falta a quien tenía turno y no marcó, y eso se tiene que leer antes de pulsar. No se oculta mientras se resuelven los demás avisos.
+- **Un solo botón rojo.** Los avisos del cierre (llegadas, comida y diferencia) salen de a uno y cambian *Cerrar el día* por el botón que acepta ese aviso. *Volver* queda siempre a la izquierda, en neutro, y no cierra nada.
+- **Enter no acepta un aviso.** El navegador envía con el primer botón del formulario, que es *Cerrar el día*: por eso va primero en el HTML aunque no se vea.
+- **Cuenta a ciegas:** mientras el día está abierto, la pantalla no dice cuánto debería haber (⚠ P-57). El resultado sale con el día cerrado.
+- Los errores salen junto a los botones y el lector de pantalla los anuncia (`role="alert"`). En una pantalla baja, el mensaje y su botón se traen a la vista.
+
+![Cerrar el día, en claro y oscuro](img/guia-visual/cerrar-el-dia.png)
+
 ## Cómo agregar un color o un componente
 
 1. ¿Es marca, error, éxito o neutro? Usa la variable que ya existe; no agregues otro rojo ni otro verde.

@@ -6,6 +6,7 @@
     <title>Día · Mesa Dragón</title>
     <link rel="stylesheet" href="../css/base/variables.css">
     <link rel="stylesheet" href="../css/base/fuentes.css">
+    <link rel="stylesheet" href="../css/componentes/formularios.css">
     <link rel="stylesheet" href="../css/vistas/cerrado.css">
     <link rel="manifest" href="caja.webmanifest">
     <link rel="stylesheet" href="../css/componentes/caja.css">
@@ -24,65 +25,99 @@
         </div>
 
         <div class="card-content">
-            <div class="title-container">
-                <span class="title-small">DÍA</span>
-                <span class="title-large" id="titulo-estado">…</span>
-            </div>
+            <div class="dia">
+                <!-- js/cerrado.js lo cambia según el día esté abierto o cerrado. El foco va aquí al cerrar -->
+                <h1 class="titulo-pagina" id="titulo-estado" tabindex="-1">Cerrar el día</h1>
+                <p class="dia-estado" id="texto-estado">Consultando el estado del día…</p>
 
-            <p class="card-text" id="texto-estado">Consultando el estado del día…</p>
+                <!-- Faltas que puso el cierre (#335): quien tenía turno y no marcó su llegada -->
+                <p id="faltas-dia" class="aviso-dia" hidden></p>
 
-            <div id="resumen-dia" class="resumen" hidden></div>
+                <div id="resumen-dia" class="resumen" hidden></div>
 
-            <!-- Reaperturas del día (#35): quién, cuándo y por qué -->
-            <ul id="reaperturas" class="reaperturas" hidden></ul>
+                <!-- Reaperturas del día (#35): quién, cuándo y por qué -->
+                <ul id="reaperturas" class="reaperturas" hidden></ul>
 
-            <!-- Faltas que puso el cierre (#335): quien tenía turno y no marcó su llegada -->
-            <p id="faltas-dia" class="card-text" hidden></p>
+                <form id="form-dia" class="form-dia" hidden>
+                    <!-- Con el día cerrado, el formulario es otra cosa: abrir el siguiente -->
+                    <h2 id="titulo-form" hidden>Abrir el día</h2>
 
-            <div id="ordenes-abiertas" class="aviso-ordenes" hidden></div>
+                    <!-- Arqueo (#65, RF-23): se escribe al abrir y se cuenta otra vez al cerrar -->
+                    <div class="campo">
+                        <label for="dia-monto">Dinero en la caja</label>
+                        <div class="campo-monto">
+                            <span id="moneda-monto">Bs</span>
+                            <input type="number" id="dia-monto" placeholder="0.00" min="0" step="0.01" inputmode="decimal" autocomplete="off" aria-describedby="moneda-monto ayuda-monto conteo-anterior" required>
+                        </div>
+                        <small id="ayuda-monto"></small>
+                        <small id="conteo-anterior" hidden></small>
+                    </div>
+                    <div class="firma">
+                        <div class="campo">
+                            <label for="dia-ci">CI</label>
+                            <input type="text" id="dia-ci" autocomplete="username" required>
+                        </div>
+                        <div class="campo">
+                            <label for="dia-contrasenia">Contraseña</label>
+                            <input type="password" id="dia-contrasenia" autocomplete="current-password" required>
+                        </div>
+                    </div>
 
-            <!-- Llegadas sin confirmar (#331, RF-43): avisa antes de cerrar, no lo impide -->
-            <div id="sin-confirmar" class="aviso-ordenes" hidden></div>
+                    <!-- Los tres avisos del cierre salen de a uno, no lo impiden, y cada uno cambia el botón rojo por el suyo:
+                         llegadas sin confirmar (#331, RF-43), comida sin entregar (#346, RF-64) y el arqueo -->
+                    <div id="sin-confirmar" class="aviso-dia" role="alert" hidden></div>
+                    <div id="sin-entregar" class="aviso-dia" role="alert" hidden></div>
+                    <!-- Lo contado no coincide (#65): el aviso no dice cuánto falta o sobra (⚠ P-57) -->
+                    <div id="no-cuadra" class="no-cuadra" hidden>
+                        <p id="texto-no-cuadra" class="error-dia" role="alert"></p>
+                        <div class="campo">
+                            <label for="nota-arqueo">Nota (opcional)</label>
+                            <input type="text" id="nota-arqueo" placeholder="Ej.: se pagó una compra" maxlength="255" autocomplete="off">
+                        </div>
+                    </div>
 
-            <form id="form-dia" class="form-dia" hidden>
-                <p class="card-text" id="texto-form"></p>
-                <!-- Arqueo (#65, RF-23): se escribe al abrir y se cuenta otra vez al cerrar -->
-                <p class="card-text" id="conteo-anterior" hidden></p>
-                <label for="dia-monto">Dinero en la caja (Bs)</label>
-                <input type="number" id="dia-monto" placeholder="0.00" min="0" step="0.01" inputmode="decimal" autocomplete="off" required>
-                <input aria-label="CI" type="text" id="dia-ci" placeholder="CI" autocomplete="username" required>
-                <input aria-label="Contraseña" type="password" id="dia-contrasenia" placeholder="Contraseña" autocomplete="current-password" required>
-                <p class="error-dia" id="error-dia" hidden></p>
-                <button type="submit" class="btn btn-editar" id="btn-dia">…</button>
-                <button type="submit" class="btn btn-editar" id="btn-sin-confirmar" hidden>CERRAR SIN CONFIRMAR</button>
-                <!-- Comida sin entregar (#346, RF-64): avisa antes de cerrar, no lo impide -->
-                <div id="sin-entregar" class="aviso-ordenes" role="alert" hidden></div>
-                <button type="submit" class="btn btn-editar" id="btn-sin-entregar" hidden>CERRAR SIN ENTREGAR</button>
-                <!-- Lo contado no coincide (#65): el aviso no dice cuánto falta o sobra (⚠ P-57) -->
-                <div id="no-cuadra" class="no-cuadra" hidden>
-                    <p id="texto-no-cuadra" role="alert"></p>
-                    <label for="nota-arqueo">Nota (opcional)</label>
-                    <input type="text" id="nota-arqueo" placeholder="Por ejemplo, se pagó una compra" maxlength="255" autocomplete="off">
-                    <button type="submit" class="btn btn-editar" id="btn-con-diferencia">CERRAR CON LA DIFERENCIA</button>
-                </div>
-            </form>
+                    <!-- Cerrar pone faltas, con su descuento (RF-44): se lee justo antes de los botones (#441) -->
+                    <p id="aviso-faltas" class="aviso-dia" hidden>Quien tenía turno hoy y no marcó su llegada queda con falta. Revisa Asistencia antes de cerrar.</p>
 
-            <!-- Reabrir el último día cerrado (#35, RF-56): firma el administrador, con un motivo -->
-            <details id="reabrir" class="reabrir" hidden>
-                <summary>Reabrir este día (administrador)</summary>
-                <form id="form-reabrir" class="form-dia">
-                    <p class="card-text">El administrador escribe el motivo, su CI y su contraseña.</p>
-                    <input aria-label="Motivo de la reapertura" type="text" id="reabrir-motivo" placeholder="Motivo" maxlength="255" required>
-                    <input aria-label="CI del administrador" type="text" id="reabrir-ci" placeholder="CI del administrador" autocomplete="off" required>
-                    <input aria-label="Contraseña del administrador" type="password" id="reabrir-contrasenia" placeholder="Contraseña" autocomplete="off" required>
-                    <p class="error-dia" id="error-reabrir" hidden></p>
-                    <button type="submit" class="btn btn-editar" id="btn-reabrir">REABRIR EL DÍA</button>
+                    <div id="ordenes-abiertas" class="error-dia" hidden></div>
+                    <p class="error-dia" id="error-dia" role="alert" hidden></p>
+
+                    <!-- btn-dia va antes que los que aceptan un aviso: Enter usa el primero y así no acepta nada -->
+                    <div class="botones-dia" id="botones-dia">
+                        <button type="button" class="btn" id="btn-volver" hidden>Volver</button>
+                        <button type="submit" class="btn btn-principal" id="btn-dia">…</button>
+                        <button type="submit" class="btn btn-principal" id="btn-sin-confirmar" hidden>Cerrar sin confirmar</button>
+                        <button type="submit" class="btn btn-principal" id="btn-sin-entregar" hidden>Cerrar sin entregar</button>
+                        <button type="submit" class="btn btn-principal" id="btn-con-diferencia" hidden>Cerrar con la diferencia</button>
+                    </div>
                 </form>
-            </details>
 
-            <div class="buttons-container">
-                <button class="btn btn-salir" id="btn-salir">SALIR</button>
-                <button class="btn btn-editar" id="btn-volver" hidden>VOLVER</button>
+                <!-- Reabrir el último día cerrado (#35, RF-56): firma el administrador, con un motivo -->
+                <details id="reabrir" class="reabrir" hidden>
+                    <summary>Reabrir este día (administrador)</summary>
+                    <form id="form-reabrir" class="form-dia">
+                        <div class="campo">
+                            <label for="reabrir-motivo">Motivo</label>
+                            <input type="text" id="reabrir-motivo" maxlength="255" autocomplete="off" required>
+                        </div>
+                        <div class="firma">
+                            <div class="campo">
+                                <label for="reabrir-ci">CI del administrador</label>
+                                <input type="text" id="reabrir-ci" autocomplete="off" required>
+                            </div>
+                            <div class="campo">
+                                <label for="reabrir-contrasenia">Contraseña</label>
+                                <input type="password" id="reabrir-contrasenia" autocomplete="off" required>
+                            </div>
+                        </div>
+                        <p class="error-dia" id="error-reabrir" role="alert" hidden></p>
+                        <div class="botones-dia">
+                            <button type="submit" class="btn" id="btn-reabrir">Reabrir el día</button>
+                        </div>
+                    </form>
+                </details>
+
+                <button type="button" class="cerrar-sesion" id="btn-salir">Cerrar sesión</button>
             </div>
         </div>
     </div>

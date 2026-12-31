@@ -7,11 +7,15 @@ const leer = (ruta) => readFileSync(new URL(`../${ruta}`, import.meta.url), 'utf
 const principal = leer('js/main.js');
 const reservas = leer('js/modules/reservas.js');
 
-// Cada opción del menú, en orden: { id, nombre }
+// Cada opción del menú, en orden: { id, nombre, pagina }. `pagina`: la que abre un enlace común, sin código
 const opciones = (pagina) =>
     [
         ...leer(`html/${pagina}`).matchAll(/<(a|button) [^>]*class="menu-link[^"]*"([^>]*)>.*?<span>([^<]+)<\/span>/gs)
-    ].map(([, , atributos, nombre]) => ({ id: atributos.match(/id="([^"]+)"/)?.[1] ?? '', nombre }));
+    ].map(([opcion, , atributos, nombre]) => ({
+        id: atributos.match(/id="([^"]+)"/)?.[1] ?? '',
+        nombre,
+        pagina: opcion.match(/href="([\w-]+\.html)"/)?.[1]
+    }));
 
 // Qué pantalla abre cada opción, según el código que la conecta
 function pantallaDe(id) {
@@ -21,12 +25,12 @@ function pantallaDe(id) {
     return principal.slice(desde).match(/cargarHTML\('\.\.\/html\/([\w-]+\.html)'/)[1];
 }
 
-const titulo = (pantalla) => leer(`html/${pantalla}`).match(/<h1 class="[^"]*titulo-pagina[^"]*">([^<]+)<\/h1>/)?.[1];
+const titulo = (pantalla) =>
+    leer(`html/${pantalla}`).match(/<h1 class="[^"]*titulo-pagina[^"]*"[^>]*>([^<]+)<\/h1>/)?.[1];
 
 // Sin título propio todavía. La issue que se lo pone quita la opción de esta lista.
 const SIN_TITULO = {
     Asistencia: '#440',
-    'Cerrar el día': '#441',
     'Modo oscuro': 'no abre una pantalla'
 };
 
@@ -37,9 +41,9 @@ for (const [pagina, cuantas] of [
     test(`en ${pagina}, cada opción del menú se llama como el título de su pantalla`, () => {
         const lista = opciones(pagina);
         assert.equal(lista.length, cuantas);
-        for (const { id, nombre } of lista) {
+        for (const { id, nombre, pagina: destino } of lista) {
             if (nombre in SIN_TITULO) continue;
-            assert.equal(titulo(pantallaDe(id)), nombre, id);
+            assert.equal(titulo(destino ?? pantallaDe(id)), nombre, id || destino);
         }
     });
 }

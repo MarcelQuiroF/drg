@@ -1,7 +1,16 @@
 // Arqueo de la caja en la pantalla del día (#65): el resultado que se muestra y qué avisos se aceptan.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { crearAvisos, filasDelCierre, textoConteoAnterior, textoDiferencia, textoSinEntregar } from '../js/arqueo.js';
+import { readFileSync } from 'node:fs';
+import {
+    crearAvisos,
+    filasDelCierre,
+    textoConteoAnterior,
+    textoDiferencia,
+    textoSinConfirmar,
+    textoSinEntregar,
+    textosSinEntregar
+} from '../js/arqueo.js';
 import { montoDesdeCeroEnCentavos, montoEnCentavos } from '../js/compartido/dinero.js';
 
 const RESUMEN = {
@@ -77,6 +86,45 @@ test('la comida sin entregar dice cuántas unidades, qué plato y de qué mesa (
     const fila = { cantidad: 2, producto: { nombre: 'Nachos' }, mesa: { nombre: 'Mesa 1' }, orden_id: 51 };
     assert.equal(textoSinEntregar(fila), '2 × Nachos · Mesa 1 · orden 51');
     assert.equal(textoSinEntregar({ ...fila, mesa: null }), '2 × Nachos · Sin mesa · orden 51');
+});
+
+test('el aviso de comida cuenta unidades, y con una sola habla en singular (#441)', () => {
+    assert.deepEqual(textosSinEntregar([{ cantidad: 2 }, { cantidad: 1 }]), [
+        'Quedaron 3 productos sin entregar',
+        'Márcalos en la app del personal o cierra así.'
+    ]);
+    assert.equal(textosSinEntregar([{ cantidad: 1 }])[0], 'Quedó 1 producto sin entregar');
+});
+
+test('una llegada sin confirmar dice la hora de Bolivia, y un permiso se dice con palabras (#441)', () => {
+    const llegada = { empleado: { nombre: 'Ana' }, fecha_hora_llegada: '2026-12-30T21:05:00.000Z' };
+    assert.equal(textoSinConfirmar({ ...llegada, estado: 'PRESENTE' }), 'Ana · 17:05');
+    assert.equal(textoSinConfirmar({ ...llegada, estado: 'PERMISO' }), 'Ana · Tiene permiso');
+});
+
+test('el redondeo se muestra sin el código de la regla (#441)', () => {
+    const filas = Object.fromEntries(filasDelCierre({ resumen: { ...RESUMEN, redondeo: 0.3 } }));
+    assert.equal(filas['Redondeo'], 'Bs 0.30');
+});
+
+test('la pantalla del día: el aviso de faltas va antes de los botones y Enter no acepta ningún aviso (#441)', () => {
+    const html = readFileSync(new URL('../html/cerrado.html', import.meta.url), 'utf8');
+    const formulario = html.slice(html.indexOf('id="form-dia"'), html.indexOf('id="reabrir"'));
+    const faltas = formulario.indexOf('queda con falta. Revisa Asistencia antes de cerrar.');
+    assert.ok(formulario.indexOf('id="dia-contrasenia"') < faltas && faltas < formulario.indexOf('id="btn-volver"'));
+    // Enter envía con el primer botón "submit" del formulario: tiene que ser el que no acepta nada
+    const envian = [...formulario.matchAll(/<button type="submit"[^>]*id="([^"]+)"/g)].map(([, id]) => id);
+    assert.deepEqual(envian, ['btn-dia', 'btn-sin-confirmar', 'btn-sin-entregar', 'btn-con-diferencia']);
+});
+
+test('ningún texto de la pantalla del día va en mayúsculas sostenidas (#441)', () => {
+    const leer = (ruta) => readFileSync(new URL(`../${ruta}`, import.meta.url), 'utf8');
+    const textos = [...leer('html/cerrado.html').matchAll(/>([^<>]+)</g)].map(([, texto]) => texto);
+    const gritados = [...textos, ...leer('js/cerrado.js').match(/'[^'\n]*'/g)].filter((t) =>
+        /[A-ZÁÉÍÓÚÑ]{3,} /.test(t)
+    );
+    assert.deepEqual(gritados, []);
+    assert.doesNotMatch(leer('css/vistas/cerrado.css'), /text-transform/);
 });
 
 test('cambiar el monto olvida la diferencia aceptada, pero no las llegadas ni la comida', () => {
