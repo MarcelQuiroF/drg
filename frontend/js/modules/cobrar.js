@@ -1,46 +1,70 @@
-// Modal Cobrar del POS (#36, RF-18, RF-20). Reemplaza a "Finalizar Cobro", que leía el total del texto
+// Ventana de cobro del POS (#36, RF-18, RF-20, #436). Reemplaza a "Finalizar Cobro", que leía el total del texto
 // de la pantalla y mandaba todo a POST /ordenes/:id/finalizar (P10).
 // - Al abrirse pide GET /ordenes/:id/cuenta: total, pagado, falta, ítems con unidades pendientes,
 //   cobros y la tolerancia. Nada de dinero sale del DOM.
 // - Tres formas de cobrar a una persona: todo lo que falta, un monto, o las unidades que consumió
 //   (el servidor calcula lo que paga esa selección: ?productos=…&juegos=…).
 // - El efectivo aparece con lo que corresponde pagar y el resto pasa solo a QR (RF-71, js/camposPago.js).
-//   Las cuentas están en js/cobro.js (centavos, sin DOM, con pruebas).
-// - Después de un cobro parcial el modal sigue abierto con la cuenta nueva (siguiente persona).
+//   Las cuentas están en js/cobro.js (centavos) y los textos en js/ventanaCobro.js; los dos sin DOM, con pruebas.
+// - Después de un cobro parcial la ventana sigue abierta con la cuenta nueva (siguiente persona).
 import { authFetch } from '../api.js';
-import { horaLocal, trabajando } from '../utils.js';
-import { aCentavos, cuerpoDelCobro, seleccionComoQuery, textoBs, textoConfirmar } from '../cobro.js';
+import { textoDinero, trabajando } from '../utils.js';
+import { aCentavos, cuerpoDelCobro, faltaParaCobrar, seleccionComoQuery, textoBs, textoConfirmar } from '../cobro.js';
 import { crearCamposDePago } from '../camposPago.js';
 import { generarClave } from '../puntos.js';
-import { descuentosDeLinea, nombreDeLinea, textoDescontado, textoDescuento } from '../descuento.js';
+import { descuentosDeLinea } from '../descuento.js';
+import {
+    datosDelCobro,
+    textoDescuentoDeLinea,
+    textoFalta,
+    textoNadaPorCobrar,
+    textoPrecio,
+    textoReparto,
+    textosDeDescuentos
+} from '../ventanaCobro.js';
 import { abrirDialogoDescuento } from './descuento.js';
+import { prepararDialogo } from './dialogo.js';
 
 const ROLES_QUE_ANULAN = ['ADMIN', 'CAJERO']; // pagos.anular; la protección real es la del servidor
 const CODIGOS_QUE_RECARGAN = ['PAGO_SUPERA', 'ITEM_YA_PAGADO', 'PAGO_INSUFICIENTE', 'CLAVE_USADA'];
+const SIN_CONEXION = 'Error de conexión con el servidor.';
+const SIN_CUENTA = 'No se pudo leer la cuenta: cierra esta ventana y vuelve a tocar Cobrar.';
 
 let estado = null;
 let campos = null; // los campos Efectivo y QR
 
 const $ = (id) => document.getElementById(id);
 
-const mostrarError = (mensaje) => {
-    const el = $('payment-error-msg');
-    el.textContent = mensaje || '';
-    el.className = mensaje ? 'error-text-visible' : 'error-text-hidden';
+const crear = (etiqueta, clase = '', texto = '') => {
+    const el = document.createElement(etiqueta);
+    if (clase) el.className = clase;
+    el.textContent = texto;
+    return el;
 };
 
-const mostrarAviso = (mensaje) => {
+const mostrarMensaje = (mensaje, esAviso) => {
     const el = $('payment-error-msg');
-    el.textContent = mensaje;
-    el.className = 'error-text-visible cobro-aviso-ok';
+    el.textContent = mensaje || '';
+    el.hidden = !mensaje;
+    el.classList.toggle('cobro-mensaje-ok', esAviso);
+};
+const mostrarError = (mensaje) => mostrarMensaje(mensaje, false);
+const mostrarAviso = (mensaje) => mostrarMensaje(mensaje, true);
+
+// Qué falta para poder cobrar, encima del botón apagado. Va aparte del mensaje del servidor: no lo tapa.
+const mostrarMotivo = (motivo) => {
+    const el = $('cobro-motivo');
+    el.textContent = motivo?.texto ?? '';
+    el.hidden = !motivo;
+    el.classList.toggle('cobro-motivo-error', Boolean(motivo?.error));
 };
 
 const nuevaSeleccion = () => ({ productos: new Map(), juegos: new Map() });
 
 /**
  * @param {number} ordenId
- * @param {{ alCobrar: Function, alCambiar: Function }} acciones  alCobrar: la orden quedó cobrada;
- *        alCambiar: cambió lo pagado (cobro parcial o anulado)
+ * @param {{ mesa: string, alCobrar: Function, alCambiar: Function }} acciones  mesa: su nombre, para el título;
+ *        alCobrar: la orden quedó cobrada; alCambiar: cambió lo pagado (cobro parcial o anulado)
  */
 export async function abrirModalCobro(ordenId, acciones = {}) {
     // #282: la clave del cobro en curso. Se reusa si el pedido falla (sin respuesta, doble clic): si el
@@ -53,31 +77,37 @@ export async function abrirModalCobro(ordenId, acciones = {}) {
         modo: 'todo',
         seleccion: nuevaSeleccion(),
         aCobrar: 0,
+        pago: null,
         consulta: 0,
+        enviando: false,
         clave: generarClave()
     };
     prepararEventos();
+    $('cobro-titulo').textContent = acciones.mesa ? `Cobrar · ${acciones.mesa}` : 'Cobrar';
     limpiarPago();
     mostrarError('');
     elegirModo('todo');
-    $('payment-modal').classList.add('custom-modal-visible');
-    $('modal-overlay').classList.add('modal-overlay-visible');
+    $('payment-modal').showModal();
     await cargarCuenta();
 }
 
-export function cerrarModalCobro() {
-    $('payment-modal').classList.remove('custom-modal-visible');
-    $('modal-overlay').classList.remove('modal-overlay-visible');
+function cerrarModalCobro() {
     estado = null;
+    $('payment-modal').close();
 }
 
 function prepararEventos() {
-    document.querySelectorAll('.cobro-modo').forEach((boton) => {
-        boton.onclick = () => {
-            elegirModo(boton.dataset.modo);
-            actualizarACobrar();
+    const dialogo = prepararDialogo($('payment-modal'), { puedeCerrar: () => !estado?.enviando });
+    // close llega un instante después de cerrar: si mientras tanto se abrió otra vez, ese estado es el nuevo
+    dialogo.onclose = () => {
+        if (!dialogo.open) estado = null;
+    };
+    for (const radio of radiosDeModo()) {
+        radio.onchange = () => {
+            elegirModo(radio.value);
+            void actualizarACobrar();
         };
-    });
+    }
     $('cobro-monto').oninput = () => actualizarACobrar();
     campos = crearCamposDePago({
         efectivo: $('input-pago-efectivo'),
@@ -87,7 +117,7 @@ function prepararEventos() {
     $('btn-confirm-payment').onclick = confirmar;
     // #251: el mismo diálogo del POS; al aplicar, cambió el total: se avisa al POS y se recarga la cuenta
     $('btn-cobro-descuento').onclick = () => {
-        if (!estado) return;
+        if (!estado || estado.enviando) return;
         abrirDialogoDescuento({
             ordenId: estado.ordenId,
             alAplicar: async () => {
@@ -97,38 +127,56 @@ function prepararEventos() {
             }
         });
     };
-    $('btn-cancel-payment').onclick = cerrarModalCobro;
-    $('close-payment-modal').onclick = cerrarModalCobro;
 }
+
+const radiosDeModo = () => document.querySelectorAll('#cobro-opciones [name="que-paga"]');
 
 function limpiarPago() {
     campos.reiniciar();
     $('cobro-monto').value = '';
-    // Hasta que llegue la cuenta no hay nada que confirmar: el botón no muestra el monto anterior
-    $('btn-confirm-payment').textContent = 'Confirmar pago';
+    pintarSinCuenta();
+}
+
+// Hasta que llegue la cuenta no hay nada que confirmar: el botón no muestra el monto anterior
+function pintarSinCuenta() {
+    mostrarMotivo(null);
+    $('btn-confirm-payment').textContent = 'Cobrar';
     $('btn-confirm-payment').disabled = true;
 }
 
 function elegirModo(modo) {
     estado.modo = modo;
-    document.querySelectorAll('.cobro-modo').forEach((b) => b.classList.toggle('activo', b.dataset.modo === modo));
+    for (const radio of radiosDeModo()) radio.checked = radio.value === modo;
     $('cobro-panel-monto').hidden = modo !== 'monto';
     $('cobro-panel-items').hidden = modo !== 'items';
 }
 
+/**
+ * Pide la cuenta y vuelve a pintar todo. Mientras no llegue no hay cuenta ni pago guardados: si la lectura falla
+ * después de un cobro que sí se registró, no queda un botón encendido con el monto anterior (cobraría dos veces).
+ */
 async function cargarCuenta() {
-    const ordenId = estado.ordenId;
-    const res = await authFetch(`/ordenes/${ordenId}/cuenta`);
-    if (!estado || estado.ordenId !== ordenId) return;
-    if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        mostrarError(err.message || 'No se pudo leer la cuenta de la orden.');
+    const actual = estado;
+    actual.cuenta = null;
+    actual.pago = null;
+    pintarSinCuenta();
+    let cuenta;
+    try {
+        const res = await authFetch(`/ordenes/${actual.ordenId}/cuenta`);
+        cuenta = await res.json();
+        if (estado !== actual) return;
+        if (!res.ok) {
+            mostrarError(cuenta.message || 'No se pudo leer la cuenta de la orden.');
+            return;
+        }
+    } catch {
+        if (estado === actual) mostrarError(SIN_CUENTA);
         return;
     }
-    estado.cuenta = await res.json();
-    estado.seleccion = nuevaSeleccion();
+    actual.cuenta = cuenta;
+    actual.seleccion = nuevaSeleccion();
+    if (sinFalta()) elegirModo('todo');
     pintarResumen();
-    pintarDescuentos();
     pintarItems();
     pintarCobros();
     await actualizarACobrar();
@@ -136,250 +184,293 @@ async function cargarCuenta() {
 
 function pintarResumen() {
     const { cuenta } = estado;
-    $('cobro-total').textContent = textoBs(aCentavos(cuenta.total));
-    $('cobro-pagado').textContent = textoBs(aCentavos(cuenta.pagado));
-    $('cobro-falta').textContent = textoBs(aCentavos(cuenta.falta));
-}
+    const { falta, pagado } = textoFalta(cuenta);
+    $('cobro-falta').textContent = falta;
+    $('cobro-pagado').textContent = pagado;
+    $('cobro-maximo').textContent = `Como máximo ${textoDinero(cuenta.falta)}, que es lo que falta.`;
 
-// Los descuentos de la orden, tal como los calculó el servidor (lista_descuentos de la cuenta). Cada uno dice
-// a qué se aplica; un canje trae el número y las monedas (#251). textContent: nada se interpreta como HTML.
-function pintarDescuentos() {
-    const lista = $('cobro-descuentos');
-    lista.replaceChildren();
-    const { cuenta } = estado;
-    const descuentos = cuenta.lista_descuentos ?? [];
-    lista.hidden = descuentos.length === 0;
-    for (const descuento of descuentos) {
-        const li = document.createElement('li');
-        const alcance = descuento.item ? nombreDeLinea(cuenta, descuento.item) : 'toda la cuenta';
-        li.textContent = `${textoDescuento(descuento)} (${alcance}): ${textoDescontado(descuento)}`;
-        lista.appendChild(li);
-    }
+    // Los descuentos, tal como los calculó el servidor. textContent: nada se interpreta como HTML
+    const descuentos = textosDeDescuentos(cuenta);
+    $('cobro-descuentos').replaceChildren(...descuentos.map((texto) => crear('li', '', texto)));
+    $('cobro-descuentos').hidden = descuentos.length === 0;
+
+    // Lo que falta ya está dentro de la tolerancia (RN-07): solo queda cerrar la cuenta
+    const nada = sinFalta();
+    $('cobro-opciones').hidden = nada;
+    $('cobro-panel-pago').hidden = nada;
+    $('cobro-nada').hidden = !nada;
+    $('cobro-nada-detalle').textContent = textoNadaPorCobrar(cuenta);
 }
 
 function pintarItems() {
-    const contenedor = $('cobro-items');
-    contenedor.replaceChildren();
-    const lineas = [
-        ...estado.cuenta.productos.map((l) => ({ ...l, tipo: 'productos' })),
-        ...estado.cuenta.juegos.map((l) => ({ ...l, tipo: 'juegos' }))
+    const { cuenta } = estado;
+    const filas = [
+        ...cuenta.productos.map((l) => filaDeItem(l, 'productos')),
+        ...cuenta.juegos.map((l) => filaDeItem(l, 'juegos'))
     ];
-    for (const linea of lineas) {
-        const fila = document.createElement('div');
-        fila.className = 'cobro-item';
-        const nombre = document.createElement('span');
-        nombre.textContent = `${linea.nombre} · ${textoBs(aCentavos(linea.precio_unitario))}`;
-        fila.appendChild(nombre);
+    $('cobro-items').replaceChildren(...filas);
+    const reparto = textoReparto(cuenta.lista_descuentos);
+    $('cobro-reparto').textContent = reparto;
+    $('cobro-reparto').hidden = !reparto;
+}
 
-        if (linea.pendientes === 0) {
-            const pagado = document.createElement('span');
-            pagado.className = 'cobro-item-pagado';
-            pagado.textContent = `${linea.cantidad} pagado(s)`;
-            fila.appendChild(pagado);
-        } else {
-            const selector = document.createElement('select');
-            selector.setAttribute('aria-label', `Unidades de ${linea.nombre}`);
-            for (let n = 0; n <= linea.pendientes; n++) selector.add(new Option(`${n} de ${linea.pendientes}`, n));
-            selector.onchange = () => {
-                estado.seleccion[linea.tipo].set(linea.id, Number(selector.value));
-                actualizarACobrar();
-            };
-            fila.appendChild(selector);
-        }
-        contenedor.appendChild(fila);
-        // El descuento propio de la línea, debajo de ella (#251)
-        for (const descuento of descuentosDeLinea(
-            estado.cuenta.lista_descuentos,
-            linea.tipo === 'juegos' ? 'juego' : 'producto',
-            linea.id
-        )) {
-            const detalle = document.createElement('small');
-            detalle.className = 'cobro-item-descuento';
-            detalle.textContent = `${textoDescuento(descuento)}: ${textoDescontado(descuento)}`;
-            contenedor.appendChild(detalle);
-        }
+function filaDeItem(linea, tipo) {
+    const fila = crear('li');
+    const nombre = crear('div', 'cobro-item-nombre', linea.nombre);
+    nombre.append(crear('small', '', textoPrecio(linea)));
+    // El descuento propio de la línea (#251)
+    for (const descuento of descuentosDeLinea(
+        estado.cuenta.lista_descuentos,
+        tipo === 'juegos' ? 'juego' : 'producto',
+        linea.id
+    ))
+        nombre.append(crear('small', 'cobro-item-descuento', textoDescuentoDeLinea(descuento)));
+    fila.append(nombre);
+
+    if (linea.pendientes === 0) {
+        const pagado = crear('span', 'cobro-item-pagado');
+        const icono = crear('i', 'fa-solid fa-check');
+        icono.setAttribute('aria-hidden', 'true');
+        pagado.append(icono, ' Ya pagado');
+        fila.append(pagado);
+        return fila;
     }
+
+    const cantidad = crear('output');
+    const boton = (clase, verbo, paso) => {
+        const b = crear('button');
+        b.type = 'button';
+        b.setAttribute('aria-label', `${verbo} uno de ${linea.nombre}`);
+        const icono = crear('i', `fa-solid ${clase}`);
+        icono.setAttribute('aria-hidden', 'true');
+        b.append(icono);
+        b.onclick = () => {
+            elegir(elegidas() + paso);
+            // En el tope el botón se apaga y perdería el foco del teclado: pasa al otro
+            if (b.disabled) (b === menos ? mas : menos).focus();
+            void actualizarACobrar();
+        };
+        return b;
+    };
+    const elegidas = () => estado.seleccion[tipo].get(linea.id) ?? 0;
+    const elegir = (n) => {
+        estado.seleccion[tipo].set(linea.id, n);
+        cantidad.textContent = `${n} de ${linea.pendientes}`;
+        menos.disabled = n <= 0;
+        mas.disabled = n >= linea.pendientes;
+    };
+    const menos = boton('fa-minus', 'Quitar', -1);
+    const mas = boton('fa-plus', 'Agregar', 1);
+    elegir(0);
+    const paso = crear('div', 'cobro-paso');
+    paso.append(menos, cantidad, mas);
+    fila.append(paso);
+    return fila;
 }
 
 function pintarCobros() {
-    const lista = $('cobro-lista');
-    lista.replaceChildren();
     const { cobros } = estado.cuenta;
-    $('cobro-lista-wrap').hidden = cobros.length === 0;
     const puedeAnular = ROLES_QUE_ANULAN.includes(localStorage.getItem('usuario_rol'));
+    $('cobro-lista-wrap').hidden = cobros.length === 0;
+    $('cobro-lista').replaceChildren(
+        ...cobros.map((cobro) => {
+            const { hora, pagos } = datosDelCobro(cobro);
+            const li = crear('li');
+            const texto = crear('span', '', `${hora} · `);
+            pagos.forEach(({ monto, forma }, i) => {
+                texto.append(i > 0 ? ' + ' : '', crear('b', '', monto), ` ${forma}`);
+            });
+            li.append(texto);
+            if (puedeAnular) li.append(botonAnular(cobro.id, hora));
+            return li;
+        })
+    );
+}
 
-    for (const cobro of cobros) {
-        const li = document.createElement('li');
-        const texto = document.createElement('span');
-        const detalle = cobro.pagos.map((p) => `${p.tipo} ${textoBs(aCentavos(p.monto))}`).join(' + ');
-        texto.textContent = `${horaLocal(cobro.fecha)} · ${textoBs(aCentavos(cobro.monto))} (${detalle})`;
-        li.appendChild(texto);
-
-        if (puedeAnular) {
-            const boton = document.createElement('button');
-            boton.type = 'button';
-            boton.className = 'btn-anular-cobro';
-            boton.textContent = 'Anular';
-            // Dos clics: el primero pide confirmar (sin window.confirm, que bloquea la página)
-            boton.onclick = () => {
-                if (boton.dataset.confirmar !== 'si') {
-                    boton.dataset.confirmar = 'si';
-                    boton.textContent = '¿Anular?';
-                    return;
-                }
-                void trabajando(boton, () => anular(cobro.id));
-            };
-            li.appendChild(boton);
+// Dos toques: el primero pide confirmar (sin window.confirm, que bloquea la página)
+function botonAnular(cobroId, hora) {
+    const boton = crear('button', '', 'Anular');
+    boton.type = 'button';
+    boton.setAttribute('aria-label', `Anular el cobro de las ${hora}`);
+    boton.onclick = () => {
+        if (estado.enviando) return;
+        if (boton.dataset.confirmar !== 'si') {
+            boton.dataset.confirmar = 'si';
+            boton.textContent = '¿Anular?';
+            boton.setAttribute('aria-label', `¿Anular el cobro de las ${hora}? Toca otra vez para confirmar`);
+            return;
         }
-        lista.appendChild(li);
-    }
+        void trabajando(boton, () => anular(cobroId));
+    };
+    return boton;
 }
 
 const sinFalta = () => aCentavos(estado.cuenta.falta) <= aCentavos(estado.cuenta.tolerancia);
 
-const montoSupera = () => estado.modo === 'monto' && aCentavos($('cobro-monto').value) > aCentavos(estado.cuenta.falta);
-
-// Lo que corresponde cobrar a esta persona según el modo. En "por ítems" lo calcula el servidor.
+// Lo que corresponde cobrar a esta persona según el modo. En "Lo que consumió" lo calcula el servidor.
 async function actualizarACobrar() {
     if (!estado?.cuenta) return;
     mostrarError('');
-    const { cuenta, modo } = estado;
-    const consulta = ++estado.consulta;
+    const actual = estado;
+    const { cuenta, modo } = actual;
+    const consulta = ++actual.consulta;
 
     if (modo === 'todo') {
-        estado.aCobrar = cuenta.falta;
+        actual.aCobrar = sinFalta() ? 0 : cuenta.falta;
     } else if (modo === 'monto') {
         const monto = aCentavos($('cobro-monto').value);
-        estado.aCobrar = montoSupera() ? 0 : monto / 100;
+        actual.aCobrar = monto < 0 || monto > aCentavos(cuenta.falta) ? 0 : monto / 100;
     } else {
-        const query = seleccionComoQuery(estado.seleccion);
-        estado.aCobrar = 0;
+        const query = seleccionComoQuery(actual.seleccion);
+        actual.aCobrar = 0;
         if (query) {
             // Mientras el servidor calcula, el monto que se ve es el de la selección anterior
             $('btn-confirm-payment').disabled = true;
-            const res = await authFetch(`/ordenes/${estado.ordenId}/cuenta?${query}`);
-            if (!estado || consulta !== estado.consulta) return; // llegó otra selección mientras tanto
-            const cuerpo = await res.json().catch(() => ({}));
-            if (!res.ok) {
-                mostrarError(cuerpo.message || 'No se pudo calcular lo que paga esta selección.');
-                if (CODIGOS_QUE_RECARGAN.includes(cuerpo.codigo)) await cargarCuenta();
+            let res;
+            let cuerpo;
+            try {
+                res = await authFetch(`/ordenes/${actual.ordenId}/cuenta?${query}`);
+                cuerpo = await res.json();
+            } catch {
+                if (estado === actual && consulta === actual.consulta) mostrarError(SIN_CONEXION);
                 return;
             }
-            estado.aCobrar = cuerpo.seleccion.a_cobrar;
+            if (estado !== actual || consulta !== actual.consulta) return; // llegó otra selección mientras tanto
+            if (!res.ok) {
+                if (CODIGOS_QUE_RECARGAN.includes(cuerpo.codigo)) await cargarCuenta();
+                // Después de recargar, que borra el mensaje: hay que decir por qué cambió
+                if (estado === actual) mostrarError(cuerpo.message || 'No se pudo calcular lo que paga esta persona.');
+                return;
+            }
+            actual.aCobrar = cuerpo.seleccion.a_cobrar;
         }
     }
-    $('payment-total-display').textContent = textoBs(aCentavos(estado.aCobrar));
+    const total = $('payment-total-display');
+    total.textContent = textoDinero(actual.aCobrar);
+    total.classList.toggle('cobro-cero', aCentavos(actual.aCobrar) === 0);
     recalcular();
 }
 
 function recalcular() {
     if (!estado?.cuenta) return;
     const boton = $('btn-confirm-payment');
+    mostrarError('');
 
-    // Lo que falta ya está dentro de la tolerancia (RN-07): se cierra sin registrar un pago
-    if (estado.modo === 'todo' && sinFalta()) {
-        $('cobro-panel-pago').hidden = true;
+    // Se cierra sin registrar un pago
+    if (sinFalta()) {
+        mostrarMotivo(null);
         boton.textContent = 'Cerrar cuenta';
         boton.disabled = false;
         return;
     }
-    $('cobro-panel-pago').hidden = false;
 
-    // Por ítems y "todo lo que falta" aceptan la tolerancia; un monto escrito se paga entero
-    const tolerancia = estado.modo === 'monto' ? 0 : estado.cuenta.tolerancia;
-    const r = campos.calcular({ aCobrar: estado.aCobrar, tolerancia });
-    estado.pago = r;
-    boton.textContent = textoConfirmar(r);
-    $('cobro-efectivo-registrar').textContent = textoBs(r.efectivo);
-    $('payment-change-display').textContent = textoBs(r.vuelto);
-    $('payment-change-display').classList.toggle('vuelto-positivo', r.vuelto > 0);
-    $('payment-change-display').classList.toggle('vuelto-cero', r.vuelto <= 0);
+    // Lo que consumió y "todo lo que falta" aceptan la tolerancia; un monto escrito se paga entero
+    const { cuenta, modo, aCobrar, seleccion } = estado;
+    const pago = campos.calcular({ aCobrar, tolerancia: modo === 'monto' ? 0 : cuenta.tolerancia });
+    estado.pago = pago;
+    $('payment-change-display').textContent = textoBs(pago.vuelto);
+    $('payment-change-display').classList.toggle('cobro-cero', pago.vuelto === 0);
 
-    if (montoSupera()) {
-        // Sin este mensaje, los campos quedarían vacíos sin decir por qué
-        mostrarError(`El monto supera lo que falta (${textoBs(aCentavos(estado.cuenta.falta))}).`);
-    } else if (r.qrSupera) {
-        mostrarError(
-            `El QR supera lo que corresponde: devuelva ${textoBs(r.devolverQR)} aparte y registre QR ` +
-                `${textoBs(aCentavos(estado.aCobrar))} (RN-14).`
-        );
-    } else if (r.pagos.length > 0 && !r.puedeConfirmar) {
-        mostrarError(`Monto insuficiente: faltan ${textoBs(r.faltante)}.`);
-    } else {
-        mostrarError('');
-    }
-    boton.disabled = !r.puedeConfirmar || aCentavos(estado.aCobrar) === 0;
+    const motivo = faltaParaCobrar({
+        modo,
+        falta: cuenta.falta,
+        monto: $('cobro-monto').value,
+        hayElegidos: seleccionComoQuery(seleccion) !== '',
+        aCobrar,
+        pago
+    });
+    mostrarMotivo(motivo);
+    boton.textContent = motivo ? 'Cobrar' : textoConfirmar(pago);
+    boton.disabled = Boolean(motivo);
 }
 
 async function confirmar() {
-    if (!estado?.cuenta) return;
+    const actual = estado;
+    if (!actual?.cuenta || actual.enviando) return;
+    const { acciones } = actual;
     const boton = $('btn-confirm-payment');
-    const cerrarSinPago = estado.modo === 'todo' && sinFalta();
+    const cerrarSinPago = sinFalta();
     const cuerpo = cuerpoDelCobro({
-        pagos: cerrarSinPago ? [] : estado.pago?.pagos || [],
-        seleccion: estado.seleccion,
-        porItems: estado.modo === 'items',
-        clave: estado.clave
+        pagos: cerrarSinPago ? [] : actual.pago?.pagos || [],
+        seleccion: actual.seleccion,
+        porItems: actual.modo === 'items',
+        clave: actual.clave
     });
-    const vuelto = cerrarSinPago ? 0 : estado.pago?.vuelto || 0;
+    const vuelto = cerrarSinPago ? 0 : actual.pago?.vuelto || 0;
 
+    actual.enviando = true;
     boton.disabled = true;
     boton.setAttribute('aria-busy', 'true');
+    let res;
+    let datos;
     try {
-        const res = await authFetch(`/ordenes/${estado.ordenId}/cobros`, {
-            method: 'POST',
-            body: JSON.stringify(cuerpo)
-        });
-        const datos = await res.json().catch(() => ({}));
-        if (!res.ok) {
-            mostrarError(datos.message || 'No se pudo registrar el cobro.');
-            // CLAVE_USADA: un intento anterior sin respuesta sí se registró, con otros datos. La cuenta
-            // recargada lo muestra; el siguiente cobro va con otra clave
-            if (datos.codigo === 'CLAVE_USADA') estado.clave = generarClave();
-            if (CODIGOS_QUE_RECARGAN.includes(datos.codigo)) {
-                await cargarCuenta();
-                // La recarga limpia el mensaje y sugiere el monto nuevo: hay que decir por qué cambió
-                mostrarError(datos.message || 'No se pudo registrar el cobro.');
-            } else boton.disabled = false;
-            return;
-        }
-        estado.clave = generarClave(); // registrado (o ya lo estaba): el siguiente cobro es otro
-        const conVuelto = vuelto > 0 ? ` Vuelto: ${textoBs(vuelto)}.` : '';
-        // #382: una orden con entrada por persona no da Dragomonedas
-        if (datos.cobro && datos.cuenta.dragomonedas.permitidas) {
-            void import('./puntosTrasCobro.js')
-                .then(({ abrirPuntosTrasCobro }) =>
-                    abrirPuntosTrasCobro(datos.cobro.id, `${datos.message}${conVuelto}`, Boolean(conVuelto))
-                )
-                .catch((error) => console.error('No se pudo abrir Asignar Dragomonedas:', error));
-        }
-        if (datos.cuenta.estado === 'COBRADA') {
-            const { acciones } = estado;
-            cerrarModalCobro();
-            acciones.alCobrar?.(`${datos.message}${conVuelto}`);
-            return;
-        }
-        // Cobro parcial: el modal sigue abierto para la siguiente persona
-        limpiarPago();
-        estado.acciones.alCambiar?.();
-        await cargarCuenta();
-        mostrarAviso(`${datos.message}${conVuelto} Siguiente persona.`);
+        res = await authFetch(`/ordenes/${actual.ordenId}/cobros`, { method: 'POST', body: JSON.stringify(cuerpo) });
+        datos = await res.json().catch(() => ({}));
+        if (res.ok && !datos.cuenta) throw new Error('La respuesta del cobro llegó cortada');
     } catch {
-        mostrarError('Error de conexión con el servidor.');
-        boton.disabled = false;
+        // No se sabe si el cobro llegó: se conserva la clave, y reintentar no cobra dos veces
+        recalcular();
+        mostrarError(SIN_CONEXION);
+        return;
     } finally {
+        actual.enviando = false;
         boton.removeAttribute('aria-busy');
     }
+
+    if (!res.ok) {
+        // CLAVE_USADA: un intento anterior sin respuesta sí se registró, con otros datos. La cuenta
+        // recargada lo muestra; el siguiente cobro va con otra clave
+        if (datos.codigo === 'CLAVE_USADA') actual.clave = generarClave();
+        if (CODIGOS_QUE_RECARGAN.includes(datos.codigo)) await cargarCuenta();
+        else recalcular();
+        // Al final: recargar limpia el mensaje y sugiere el monto nuevo, y hay que decir por qué cambió
+        if (estado === actual) mostrarError(datos.message || 'No se pudo registrar el cobro.');
+        return;
+    }
+
+    actual.clave = generarClave(); // registrado (o ya lo estaba): el siguiente cobro es otro
+    const conVuelto = vuelto > 0 ? ` Vuelto: ${textoBs(vuelto)}.` : '';
+    // El foco sale del botón: un segundo Enter no puede cobrarle a la siguiente persona
+    $('close-payment-modal').focus();
+    // #382: una orden con entrada por persona no da Dragomonedas
+    if (datos.cobro && datos.cuenta.dragomonedas.permitidas) {
+        void import('./puntosTrasCobro.js')
+            .then(({ abrirPuntosTrasCobro }) =>
+                abrirPuntosTrasCobro(datos.cobro.id, `${datos.message}${conVuelto}`, Boolean(conVuelto))
+            )
+            .catch((error) => console.error('No se pudo abrir Asignar Dragomonedas:', error));
+    }
+    if (datos.cuenta.estado === 'COBRADA') {
+        cerrarModalCobro();
+        acciones.alCobrar?.(`${datos.message}${conVuelto}`);
+        return;
+    }
+    // Cobro parcial: la ventana sigue abierta para la siguiente persona
+    limpiarPago();
+    acciones.alCambiar?.();
+    await cargarCuenta();
+    if (estado !== actual) return;
+    if (actual.cuenta) mostrarAviso(`${datos.message}${conVuelto} Siguiente persona.`);
+    else mostrarError(`${datos.message}${conVuelto} ${SIN_CUENTA}`);
 }
 
 async function anular(cobroId) {
-    const res = await authFetch(`/ordenes/${estado.ordenId}/cobros/${cobroId}`, { method: 'DELETE' });
-    const datos = await res.json().catch(() => ({}));
-    if (!res.ok) {
-        mostrarError(datos.message || 'No se pudo anular el cobro.');
+    const actual = estado;
+    let res;
+    let datos;
+    try {
+        res = await authFetch(`/ordenes/${actual.ordenId}/cobros/${cobroId}`, { method: 'DELETE' });
+        datos = await res.json().catch(() => ({}));
+    } catch {
+        if (estado === actual) mostrarError(SIN_CONEXION);
         return;
     }
-    estado.acciones.alCambiar?.();
+    if (!res.ok) {
+        if (estado === actual) mostrarError(datos.message || 'No se pudo anular el cobro.');
+        return;
+    }
+    actual.acciones.alCambiar?.();
+    if (estado !== actual) return;
     await cargarCuenta();
-    mostrarAviso('Cobro anulado.');
+    if (estado === actual && actual.cuenta) mostrarAviso('Cobro anulado.');
 }

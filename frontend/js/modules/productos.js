@@ -11,7 +11,7 @@ import {
 } from '../utils.js';
 import { initMesas } from './mesas.js';
 import { abrirMoverOrden } from './moverOrden.js';
-import { abrirModalCobro, cerrarModalCobro } from './cobrar.js';
+import { abrirModalCobro } from './cobrar.js';
 import { abrirDialogoDescuento } from './descuento.js';
 import { resumenDeCuenta } from '../cuentaOrden.js';
 import { pintarEtiquetaTamano } from '../tamanos.js';
@@ -835,6 +835,7 @@ const inicializarEventosProductos = () => {
         btnCobrar.onclick = () => {
             if (!ORDEN_ACTUAL_ID) return mostrarNotificacion('Aviso', 'No hay orden activa para cobrar.');
             abrirModalCobro(ORDEN_ACTUAL_ID, {
+                mesa: document.querySelector('.titulo-mesa').textContent,
                 alCobrar: (mensaje) => {
                     mostrarNotificacion('¡Éxito!', mensaje, false);
                     volverAMesas();
@@ -909,9 +910,5 @@ const inicializarEventosProductos = () => {
 
     // OVERLAY GLOBAL
     const overlay = document.getElementById('modal-overlay');
-    if (overlay)
-        overlay.onclick = () => {
-            cerrarNotificacion();
-            cerrarModalCobro();
-        };
+    if (overlay) overlay.onclick = cerrarNotificacion;
 };

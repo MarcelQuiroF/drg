@@ -174,6 +174,19 @@ Lo que se toca para agregar al pedido: nombre, precio y «+», sin dibujo (el mi
 - **Sin orden abierta:** «Sin orden abierta / Toca un producto para empezar.» y los cinco botones apagados.
 - **En el celular** la orden va primero y el menú después; *Agregar productos* baja hasta él.
 
+### Ventana de cobro (#436)
+
+`.ventana` de 860 × 566 px en dos columnas (`.cobro`). A la izquierda se decide y a la derecha se paga:
+
+- **Izquierda, «¿Qué paga esta persona?»:** cuánto falta, los descuentos y tres opciones de 46 px (radios con `.opcion`). Lo que hay que completar se abre dentro de la elegida, con el mismo borde. Debajo, *Ya cobrado*.
+- **Derecha (344 px), sobre `--color-surface`:** *A cobrar* en 1.9 rem, *Efectivo recibido*, *QR* y *Vuelto* en 1.5 rem, que es lo que se le dice al cliente. Un monto en 0 va en gris.
+- **El botón** mide 300 × 56 px y está siempre en el mismo lugar: el alto de la ventana es fijo y cada columna se desplaza sola. Dice qué se va a registrar (*Cobrar Bs 50.00 en efectivo*). Apagado dice *Cobrar* y, encima, `.motivo-apagado` con lo que falta; en `--color-error-texto` si hay algo que corregir.
+- **Los mensajes del servidor** van aparte (`.cobro-mensaje`), encima de esa frase: ninguno tapa al otro.
+- **Al abrir y después de cada cobro el foco va a la ×**, para que un segundo Enter no cobre. Mientras el cobro viaja, la ventana no se cierra.
+- **En el celular** (700 px o menos) es una sola columna con el botón fijo abajo.
+
+![Cobrar un monto con vuelto, en claro, y sin nada por cobrar, en oscuro](img/guia-visual/cobrar.png)
+
 ## Panel de administración
 
 `css/componentes/admin.css` tiene las piezas comunes a todas sus vistas: la cabecera (`.main-header`, con buscador y botones `.btn-add` o `.btn-add.btn-neutro`), las pestañas (`.filter-opt`, con línea roja en la activa), las tarjetas (`.contenedor-producto`, con la franja de estado arriba) y las ventanas. El panel usa las mismas variables de tema que el resto del sistema, así que sigue el modo claro u oscuro.
