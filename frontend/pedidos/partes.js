@@ -5,8 +5,17 @@ import { ZONAS } from './logica.js';
 
 export const atributo = (si, nombre) => (si ? nombre : '');
 
-export function cabeceraHTML(titulo, detalle, accionHTML = '') {
+// Flecha de volver, a la izquierda del título. Es un dibujo: el lector de pantalla lee `nombre`
+const flechaHTML = ({ accion, nombre }) =>
+    `<button type="button" class="meseroAtras" data-accion="${escaparHTML(accion)}" aria-label="${escaparHTML(nombre)}">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
+    </button>`;
+
+// `volver`: { accion, nombre } para mostrar la flecha
+export function cabeceraHTML(titulo, detalle, accionHTML = '', volver = null) {
+    const atrasHTML = volver ? flechaHTML(volver) : '';
     return `<header class="meseroCabecera">
+        ${atrasHTML}
         <div>
             <h2>${escaparHTML(titulo)}</h2>
             <p>${escaparHTML(detalle)}</p>
