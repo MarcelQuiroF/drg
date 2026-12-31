@@ -222,6 +222,18 @@ Las mismas preguntas en la caja y en el celular del mesero: **¿A qué se aplica
 - **Sin nada por imprimir,** los botones se apagan y la frase de arriba dice por qué.
 - **Los tickets no se ven en pantalla,** solo en el papel: siguen en el HTML, escondidos con `@media screen`, porque `window.print()` imprime lo que hay en ellos.
 
+### La caja sin internet (#453)
+
+⚠ No se dibujó (#461): usa las piezas de las pantallas con internet para que no haya que aprender otra en pleno corte.
+
+- **Franja de abajo:** a todo el ancho, con cada aviso como texto y cada acción como botón (*Trabajar sin internet*, *Ver*, *Entendido*). Las pantallas terminan donde empieza la franja, así que nunca tapa un botón. Cuenta **órdenes** por revisar, no operaciones.
+- **Cabecera:** «Trabajando sin internet» en `--color-aviso-suave`, con la hora de los datos y los cambios sin subir. *Volver a la caja* va a la derecha, siempre a la vista.
+- **Tres columnas:** mesas, orden y *Agregar*. Una mesa ocupada va en `--color-aviso-suave`. En la orden, la nota va en `--color-aviso-texto` y a la derecha está el monto de la línea, como en la caja.
+- **Cobrar y Descuento** son las ventanas de #436 y #437, sin *Lo que consumió* ni Dragomonedas, que necesitan internet.
+- **Después de cobrar**, el vuelto queda arriba, en grande, hasta lo siguiente que se haga.
+
+![La franja con un corte, cobrar, el vuelto después de cobrar y la orden en oscuro](img/guia-visual/caja-sin-internet.png)
+
 ## Panel de administración
 
 `css/componentes/admin.css` tiene las piezas comunes a todas sus vistas: la cabecera (`.main-header`, con buscador y botones `.btn-add` o `.btn-add.btn-neutro`), las pestañas (`.filter-opt`, con línea roja en la activa) y las ventanas. El panel usa las mismas variables de tema que el resto del sistema, así que sigue el modo claro u oscuro.
