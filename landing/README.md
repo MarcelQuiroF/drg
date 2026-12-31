@@ -6,8 +6,8 @@ Este proyecto es una landing page o sitio web móvil para una cafetería, desarr
 
 La página ya no lee Excel: pide los juegos y el menú activos a `GET /api/v1/publico/catalogo` (ruta pública y de solo lectura, ver `docs/03_diseno/endpoints.md`). Para cambiar el catálogo se usa el panel de administración de DRG; el cambio se ve en la página en unos 5 minutos (caché de la API).
 
-- **Dirección de la API:** variable `VITE_API_URL` (ver `.env.example`), fijada **al compilar**. En Cloudflare Pages se define en las variables de entorno del proyecto. En desarrollo se deja vacía: `npm run dev` reenvía `/api` a `http://localhost:3000`.
-- **CORS:** la API solo acepta el origen de la página si está en `LANDING_ORIGINS` (`backend/.env`).
+- **Dirección de la API:** variable `VITE_API_URL` (ver `.env.example`), fijada **al compilar**. En el servidor queda vacía, porque Nginx sirve la página y la ruta del catálogo en el mismo dominio ([ADR-021](../docs/03_diseno/adr/021-landing-en-el-servidor.md)). En desarrollo también se deja vacía: `npm run dev` reenvía `/api` a `http://localhost:3000`.
+- **CORS:** solo si la página se publica en otro origen que la API; ahí ese origen va en `LANDING_ORIGINS` (`backend/.env`).
 - **Fotos:** siguen en `public/juegos` y se publican con la página (la API guarda solo el nombre del archivo). Las nuevas fotos se agregan a esa carpeta.
 - Si la API no responde, la página muestra el aviso de error en juegos y menú.
 - Los Excel de `public/` ya no los lee la página: son la fuente de `npm run catalogo:cargar` del backend (carga inicial).
