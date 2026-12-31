@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { armarAsignacion, generarClave, validarFilas } from '../js/puntos.js';
+import { armarAsignacion, generarClave, textoNombreQuitar, textoSaldo, validarFilas } from '../js/puntos.js';
 
 test('rechaza filas vacías, celulares inválidos y duplicados tras normalizar', () => {
     assert.throws(() => validarFilas([]), /Agrega un número/);
@@ -27,7 +27,7 @@ test('rechaza filas vacías, celulares inválidos y duplicados tras normalizar',
 
 test('rechaza puntos vacíos, no numéricos, no positivos, fraccionarios o imprecisos', () => {
     for (const puntos of ['', '0', '-1', '3.5', 'abc', 'Infinity', '9007199254740993']) {
-        assert.throws(() => validarFilas([{ telefono: '70000001', puntos }]), /entero de puntos mayor que 0/);
+        assert.throws(() => validarFilas([{ telefono: '70000001', puntos }]), /entero de Dragomonedas mayor que 0/);
     }
 });
 
@@ -69,4 +69,16 @@ test('sin randomUUID genera un UUID v4 con la variante correcta y un relleno hex
         }
     };
     assert.equal(generarClave(criptografia), '00000000-ffff-4fff-bfff-ffffffffffff');
+});
+
+test('debajo de cada número dice cuántas Dragomonedas tiene, o que es nuevo (#438)', () => {
+    assert.equal(textoSaldo({ puntos: 12, nuevo: false }), 'Tiene 12 Dragomonedas.');
+    assert.equal(textoSaldo({ puntos: 1, nuevo: false }), 'Tiene 1 Dragomoneda.');
+    assert.equal(textoSaldo({ puntos: 0, nuevo: false }), 'Tiene 0 Dragomonedas.');
+    assert.equal(textoSaldo({ puntos: 0, nuevo: true }), 'Número nuevo.');
+});
+
+test('cada «Quitar» dice cuál quita para el lector de pantalla (#438)', () => {
+    assert.equal(textoNombreQuitar(' 70000111 '), 'Quitar el número 70000111');
+    assert.equal(textoNombreQuitar(''), 'Quitar este número');
 });

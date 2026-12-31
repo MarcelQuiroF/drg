@@ -437,9 +437,13 @@ async function confirmar() {
     if (datos.cobro && datos.cuenta.dragomonedas.permitidas) {
         void import('./puntosTrasCobro.js')
             .then(({ abrirPuntosTrasCobro }) =>
-                abrirPuntosTrasCobro(datos.cobro.id, `${datos.message}${conVuelto}`, Boolean(conVuelto))
+                abrirPuntosTrasCobro(datos.cobro.id, {
+                    vuelto,
+                    mesaLibre: datos.cuenta.estado === 'COBRADA',
+                    maxPorNumero: datos.cuenta.dragomonedas.max_por_numero
+                })
             )
-            .catch((error) => console.error('No se pudo abrir Asignar Dragomonedas:', error));
+            .catch((error) => console.error('No se pudo abrir Dar Dragomonedas:', error));
     }
     if (datos.cuenta.estado === 'COBRADA') {
         cerrarModalCobro();

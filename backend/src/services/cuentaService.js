@@ -304,10 +304,12 @@ function cuentaComoJSON(cuenta) {
         falta: aBs(Math.max(0, cuenta.falta)),
         tolerancia: aBs(TOLERANCIA_CENTAVOS),
         cobrada_en: cuenta.orden.cobrada_en,
-        // #382: el diálogo de descuento muestra los Bs del canje, y el cobro solo ofrece dar monedas si se puede
+        // #382: el diálogo de descuento muestra los Bs del canje, y el cobro solo ofrece dar monedas si se puede.
+        // #438: y dice cuántas como máximo por número, antes de que el servidor rechace una de más
         dragomonedas: {
             permitidas: cuenta.dragomonedas.permitidas,
-            valor_bs: aBs(cuenta.dragomonedas.valor)
+            valor_bs: aBs(cuenta.dragomonedas.valor),
+            max_por_numero: cuenta.dragomonedas.maxPorNumero
         },
         productos: cuenta.productos.map(linea),
         juegos: cuenta.juegos.map(linea),

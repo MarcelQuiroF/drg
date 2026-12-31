@@ -258,13 +258,31 @@ describe('El descuento es monedas × valor (#382)', () => {
         await darMonedas('72490071', 3);
         const orden = await ordenNueva({ conJuego: true });
         const cuenta = (await cajero.get(`/ordenes/${orden.id}/cuenta`).expect(200)).body;
-        expect(cuenta.dragomonedas).toEqual({ permitidas: true, valor_bs: 20 });
+        expect(cuenta.dragomonedas).toEqual({ permitidas: true, valor_bs: 20, max_por_numero: expect.any(Number) });
 
         const res = await canjear(cajero, orden.id, { telefono: '72490071', puntos: 1 });
         expect(res.status).toBe(201);
         expect(res.body.descuento).toMatchObject({ monto: '20.00', porcentaje: 0 });
         expect(res.body.total).toBe(13);
         expect(await saldoDe('72490071')).toBe(2);
+    });
+
+    // #438: la ventana de «Dar Dragomonedas» muestra este máximo antes de que el servidor rechace una de más
+    test('la cuenta y el cobro dicen el máximo por número de la configuración', async () => {
+        const tope = (max_por_numero) => admin.put('/puntos/configuracion').send({ max_por_numero }).expect(200);
+        const antes = (await admin.get('/puntos/configuracion').expect(200)).body.max_por_numero;
+        try {
+            await tope(3);
+            const orden = await ordenNueva();
+            const cuenta = (await cajero.get(`/ordenes/${orden.id}/cuenta`).expect(200)).body;
+            expect(cuenta.dragomonedas.max_por_numero).toBe(3);
+
+            const cobro = await cobrarEnEfectivo(cajero, orden.id);
+            expect(cobro.status).toBe(201);
+            expect(cobro.body.cuenta.dragomonedas.max_por_numero).toBe(3);
+        } finally {
+            await tope(antes);
+        }
     });
 
     test('una moneda en un juego de 15 Bs: avisa que se pierden 5.00; confirmado, descuenta 15.00', async () => {

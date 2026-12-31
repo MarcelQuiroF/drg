@@ -121,35 +121,37 @@ dialog[open] {
     }
 }
 
-/* El diálogo de puntos vive fuera de la vista del POS y usa la capa superior del navegador. */
-.puntos-tras-cobro {
-    margin: auto;
-    width: min(95%, 34rem);
-    max-height: 90dvh;
-    padding: 20px;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radio-ventana);
-    background-color: var(--color-panel);
-    color: var(--color-text-primary);
-    box-shadow: 0 10px 30px var(--negro-a30);
-}
-
-.puntos-tras-cobro::backdrop {
-    background-color: var(--negro-a60);
-}
-
+/* Dar Dragomonedas al cobrar (#438). La ventana es la común (.ventana); vive fuera de la vista del POS. */
 .puntos-aviso-cobro {
-    margin-block: 8px 12px;
-    color: var(--color-text-secondary);
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px;
+    border-radius: var(--radio-tarjeta);
+    background-color: var(--color-exito-suave);
+    color: var(--color-exito-texto);
 }
 
-.puntos-aviso-con-vuelto {
-    padding: 10px;
-    border-inline-start: 4px solid var(--color-exito);
-    border-radius: 4px;
-    background-color: var(--color-exito-fondo);
-    color: var(--color-text-primary);
+.puntos-aviso-cobro > i {
+    font-size: 1.5rem;
+}
+
+.puntos-aviso-cobro strong,
+.puntos-aviso-cobro span {
+    display: block;
+}
+
+.puntos-vuelto {
+    text-align: right;
+    font-size: 0.9rem;
     font-weight: 600;
+}
+
+.puntos-vuelto strong {
+    font-size: 1.6rem;
+    line-height: 1.2;
+    white-space: nowrap;
 }
 
 .puntos-tras-cobro fieldset {
@@ -162,82 +164,72 @@ dialog[open] {
 .puntos-filas {
     display: grid;
     gap: 12px;
-    margin: 12px 0;
 }
 
 .puntos-fila {
     display: grid;
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) 120px auto;
     align-items: end;
-    gap: 4px 8px;
+    column-gap: 10px;
 }
 
-.puntos-fila input {
+.puntos-fila small,
+.puntos-maximo {
     display: block;
-    width: 100%;
-    min-width: 0;
-    padding: 8px;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radio-campo);
-    background-color: var(--color-campo);
-    color: var(--color-text-primary);
+    margin-top: 6px;
+    font-size: 0.85rem;
+    color: var(--color-text-secondary);
 }
 
 .puntos-fila small {
     grid-column: 1 / -1;
-    color: var(--color-text-secondary);
 }
 
-.puntos-fila button {
-    margin: 0;
+.puntos-fila small:empty {
+    display: none;
+}
+
+.puntos-quitar,
+.puntos-agregar {
+    min-height: 44px;
+    font-weight: 600;
+}
+
+.puntos-quitar {
+    padding-inline: 8px;
+    color: var(--color-error-texto);
+}
+
+.puntos-agregar {
+    margin-top: 10px;
 }
 
 .puntos-resumen ul {
     padding-inline-start: 1.5em;
 }
 
-.puntos-acciones {
-    display: flex;
-    justify-content: flex-end;
-    margin-top: 16px;
+/* Ya guardadas no queda «Guardar»: «Cerrar» ocupa el pie */
+.puntos-tras-cobro .puntos-cerrar:has(+ [hidden]) {
+    flex: 1;
 }
 
-.puntos-acciones .btn-primary {
-    width: auto;
+/* En un celular el número no entra al lado de «Quitar»: baja a su línea */
+@media screen and (max-width: 420px) {
+    .puntos-fila {
+        grid-template-columns: minmax(0, 1fr) 112px;
+    }
+
+    .puntos-quitar {
+        grid-column: 2;
+        grid-row: 3;
+        justify-self: end;
+    }
 }
 
+/* Una fila o la franja con `display` propio igual se esconden con `hidden` */
 dialog.puntos-tras-cobro [hidden],
 dialog.ventana-descuento [hidden] {
     display: none;
-}
-
-/* Rediseño #399: título con línea y acciones del mismo ancho */
-.puntos-tras-cobro h2 {
-    margin-bottom: 14px;
-    padding-bottom: 14px;
-    border-bottom: 2px solid var(--color-border);
-    font-size: 1.4rem;
-}
-
-.puntos-tras-cobro .puntos-agregar {
-    width: 100%;
-}
-
-.puntos-acciones {
-    gap: 10px;
-}
-
-.puntos-acciones button,
-.puntos-acciones .btn-primary {
-    flex: 1;
-    margin: 0;
-}
-
-.puntos-fila label {
-    display: grid;
-    gap: 6px;
-    font-size: 0.85rem;
-    color: var(--color-text-secondary);
 }
 
 /*

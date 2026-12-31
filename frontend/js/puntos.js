@@ -1,7 +1,7 @@
 import { AYUDA_CELULAR, leerCelular } from '../puntos/telefono.js';
 
 export function validarFilas(filas) {
-    if (filas.length === 0) throw new Error('Agrega un número para asignar Dragomonedas.');
+    if (filas.length === 0) throw new Error('Agrega un número para dar Dragomonedas.');
 
     const telefonos = new Set();
     return filas.map((fila, indice) => {
@@ -11,7 +11,7 @@ export function validarFilas(filas) {
 
         const puntos = Number(fila.puntos);
         if (!Number.isSafeInteger(puntos) || puntos <= 0) {
-            throw new Error(`Fila ${indice + 1}: ingresa un número entero de puntos mayor que 0.`);
+            throw new Error(`Fila ${indice + 1}: ingresa un número entero de Dragomonedas mayor que 0.`);
         }
         telefonos.add(telefono);
         return { telefono, puntos };
@@ -20,6 +20,18 @@ export function validarFilas(filas) {
 
 export function armarAsignacion(clave, cobroId, filas) {
     return { clave, cobro_id: cobroId, lineas: validarFilas(filas) };
+}
+
+// Lo que se dice debajo de cada número al dar Dragomonedas (#438). `saldo` viene de POST /puntos/saldos
+export function textoSaldo({ nuevo, puntos }) {
+    if (nuevo) return 'Número nuevo.';
+    return `Tiene ${puntos} ${puntos === 1 ? 'Dragomoneda' : 'Dragomonedas'}.`;
+}
+
+// El nombre de cada «Quitar» para el lector de pantalla: dice cuál quita
+export function textoNombreQuitar(numero) {
+    const escrito = numero.trim();
+    return escrito ? `Quitar el número ${escrito}` : 'Quitar este número';
 }
 
 export function generarClave(criptografia = globalThis.crypto) {
