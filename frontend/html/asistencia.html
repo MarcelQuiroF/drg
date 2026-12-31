@@ -1,17 +1,15 @@
 <div class="asistencia-wrapper">
     <header class="asistencia-header">
-        <div class="header-info">
-            <h2 id="fecha-hoy-display">Cargando fecha...</h2>
+        <h1 class="titulo-pagina">Asistencia</h1>
+        <div class="reloj">
+            <p id="reloj-vivo">00:00:00</p>
+            <p id="fecha-hoy-display">Cargando fecha...</p>
         </div>
-        <div class="reloj-container">
-            <h1 id="reloj-vivo">00:00:00</h1>
-        </div>
-        <button type="button" id="btn-confirmar-llegadas" class="btn-primary">Confirmar llegadas</button>
     </header>
 
-    <section class="turnos-section mb-20">
+    <section class="turnos-section">
         <div class="section-header">
-            <h3>Empleados con turno programado para hoy</h3>    
+            <h2>Por llegar</h2>
         </div>
 
         <div class="table-container">
@@ -20,9 +18,8 @@
                     <tr>
                         <th>Empleado</th>
                         <th>Rol</th>
-                        <th>Hora Esperada</th>
-                        <th>Estado Actual</th>
-                        <th>Acción</th>
+                        <th>Entra a las</th>
+                        <th>Marcar</th>
                     </tr>
                 </thead>
                 <tbody id="turnos-tbody">
@@ -33,7 +30,8 @@
 
     <section class="turnos-section">
         <div class="section-header">
-            <h3>Asistencias Registradas</h3>
+            <h2>Ya marcaron</h2>
+            <button type="button" id="btn-confirmar-llegadas" class="btn-secondary">Confirmar llegadas</button>
         </div>
 
         <div class="table-container">
@@ -42,8 +40,8 @@
                     <tr>
                         <th>Empleado</th>
                         <th>Rol</th>
-                        <th>Hora Esperada</th>
-                        <th>Estado</th>
+                        <th>Entraba a las</th>
+                        <th>Llegó</th>
                         <th>Confirmación</th>
                         <th>Acciones</th>
                     </tr>
@@ -55,27 +53,32 @@
     </section>
 </div>
 
-<div id="modal-aprobar" class="custom-modal-hidden">
-    <div class="modal-header modal-cabecera-celeste">
-        <h3 id="modal-aprobar-titulo">Confirmar llegadas</h3>
-    </div>
-    <div class="asistencia-detalles">
-        <p id="modal-aprobar-texto" class="texto-centrado mb-15"></p>
-        
-        <form id="form-aprobar" class="form-grid">
-            <div class="form-group mb-15">
-                <label for="admin-ci">CI / Usuario</label>
-                <input type="text" id="admin-ci" class="form-input" required autocomplete="off">
+<dialog id="modal-aprobar" class="ventana" aria-labelledby="modal-aprobar-titulo" aria-describedby="modal-aprobar-texto">
+    <header class="ventana-cabecera">
+        <h2 id="modal-aprobar-titulo">Confirmar llegadas</h2>
+        <button type="button" class="ventana-cerrar boton-plano" data-cerrar aria-label="Cerrar">&times;</button>
+    </header>
+    <form id="form-aprobar">
+        <div class="ventana-cuerpo">
+            <p id="modal-aprobar-texto"></p>
+            <div id="firma-campos">
+                <p>Firma quien autoriza las asistencias.</p>
+                <div class="campo">
+                    <label for="admin-ci">CI</label>
+                    <input type="text" id="admin-ci" required autocomplete="off">
+                </div>
+                <div class="campo">
+                    <label for="admin-password">Contraseña</label>
+                    <input type="password" id="admin-password" required autocomplete="off">
+                </div>
             </div>
-            <div class="form-group mb-15">
-                <label for="admin-password">Contraseña</label>
-                <input type="password" id="admin-password" class="form-input" required>
+            <p id="modal-aprobar-error" class="ventana-error" role="alert" hidden></p>
+        </div>
+        <footer class="ventana-pie">
+            <div class="ventana-botones">
+                <button type="button" class="btn-secondary" data-cerrar>Volver</button>
+                <button type="submit" id="btn-firmar-aprobar" class="btn-primary">Confirmar llegadas</button>
             </div>
-            
-            <div class="form-actions form-actions-modal">
-                <button type="button" id="btn-cerrar-aprobar" class="btn-secondary" data-cerrar>Cancelar</button>
-                <button type="submit" id="btn-firmar-aprobar" class="btn-primary btn-celeste">Confirmar</button>
-            </div>
-        </form>
-    </div>
-</div>
+        </footer>
+    </form>
+</dialog>

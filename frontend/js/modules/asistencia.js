@@ -1,47 +1,74 @@
 import { authFetch } from '../api.js';
-import { mostrarNotificacion, escaparHTML, nombreRol } from '../utils.js';
+import { mostrarNotificacion, escaparHTML, nombreRol, horaLocal, fechaLocalISO, ZONA_HORARIA } from '../utils.js';
 import { textoDescuento } from '../sueldoNeto.js';
+import { prepararDialogo } from './dialogo.js';
 
 let relojInterval = null;
-let asistenciaAAnularId = null;
-// La misma ventana de firma sirve para confirmar las llegadas y para anular una ya confirmada (#30, #331)
+// Cuánto se adelanta o atrasa el reloj del equipo frente al del servidor, que es el que pone la hora de llegada
+let desfaseReloj = 0;
+// La misma ventana sirve para confirmar las llegadas y para anular una (#30, #331)
 let modoFirma = 'confirmar';
-let ASISTENCIA_ID_ELIMINAR = null;
+let asistenciaAAnularId = null;
+let pideFirma = true;
 
 const DIAS_SEMANA = ['DOMINGO', 'LUNES', 'MARTES', 'MIERCOLES', 'JUEVES', 'VIERNES', 'SABADO'];
 
 export const cargarAsistenciaPage = async () => {
+    configurarVentana();
     iniciarReloj();
     await recargarDatos();
-    configurarEventosModales();
-    configurarBotonEliminarGlobal();
 };
 
 const recargarDatos = async () => {
-    renderizarTablas(await cargarDatosHoy());
+    const datos = await cargarDatosHoy();
+    desfaseReloj = datos.desfase;
+    renderizarTablas(datos);
 };
+
+// El día de la semana de Bolivia, como se guarda en los horarios, aunque el equipo esté en otra zona
+export const diaDeLaSemana = (fecha) => DIAS_SEMANA[new Date(`${fechaLocalISO(fecha)}T00:00:00Z`).getUTCDay()];
+
+// El reloj y la fecha de Bolivia: { hora: '16:47:39', fecha: 'Miércoles, 30 de diciembre de 2026' }
+export const textoReloj = (instante) => {
+    const hora = new Intl.DateTimeFormat('es-ES', {
+        timeZone: ZONA_HORARIA,
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hourCycle: 'h23'
+    }).format(instante);
+    const fecha = new Intl.DateTimeFormat('es-ES', {
+        timeZone: ZONA_HORARIA,
+        weekday: 'long',
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric'
+    }).format(instante);
+    return { hora, fecha: fecha.charAt(0).toUpperCase() + fecha.slice(1) };
+};
+
+const ahoraDelServidor = () => new Date(Date.now() + desfaseReloj);
 
 const iniciarReloj = () => {
     if (relojInterval) clearInterval(relojInterval);
     const actualizarReloj = () => {
-        const ahora = new Date();
-        const opcionesFecha = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+        const { hora, fecha } = textoReloj(ahoraDelServidor());
         const fechaEl = document.getElementById('fecha-hoy-display');
-        if (fechaEl) {
-            const f = ahora.toLocaleDateString('es-ES', opcionesFecha);
-            fechaEl.textContent = f.charAt(0).toUpperCase() + f.slice(1);
-        }
+        if (fechaEl) fechaEl.textContent = fecha;
         const relojEl = document.getElementById('reloj-vivo');
-        if (relojEl) relojEl.textContent = ahora.toLocaleTimeString('es-ES', { hour12: false });
+        if (relojEl) relojEl.textContent = hora;
     };
     actualizarReloj();
     relojInterval = setInterval(actualizarReloj, 1000);
 };
 
 export const cargarDatosHoy = async (pedir = authFetch) => {
+    let desfase = 0;
     const cargar = async (ruta) => {
         try {
             const res = await pedir(ruta);
+            const horaDelServidor = Date.parse(res.headers.get('Date') ?? '');
+            if (horaDelServidor) desfase = horaDelServidor - Date.now();
             if (res.ok) return { datos: await res.json(), error: '' };
             if (res.status === 403) return { error: 'Sin permiso para ver estos datos.' };
         } catch {
@@ -62,14 +89,38 @@ export const cargarDatosHoy = async (pedir = authFetch) => {
         asistenciasHoy: asistencias.datos ?? [],
         errorTurnos,
         errorRegistros: asistencias.error,
-        permisos: Array.isArray(perfil.datos?.permisos) ? perfil.datos.permisos : []
+        permisos: Array.isArray(perfil.datos?.permisos) ? perfil.datos.permisos : [],
+        desfase
     };
 };
 
 export const botonAnularHTML = (permisos, id) =>
     permisos.includes('asistencia.aprobar')
-        ? `<button class="btn-eliminar" data-id="${Number(id)}" title="Anular registro"><i class="fa-solid fa-xmark"></i></button>`
+        ? `<button type="button" class="btn-eliminar" data-id="${Number(id)}">Anular</button>`
         : '';
+
+// Qué pasó con un registro del día, con palabras: { hora, texto, detalle }. Todo lo calculó el servidor (RN-01)
+export const textoLlegada = (asistencia) => {
+    const { estado, minutos, DescuentoAtraso: descuento } = asistencia;
+    const porcentaje = Number(descuento?.descuento_porcentual);
+    const texto = textoDescuento(descuento?.descuento_porcentual, descuento?.descuento_monto);
+    let detalle = '';
+    if (asistencia.descuento_quitado_en) detalle = 'Descuento quitado';
+    else if (porcentaje > 0) detalle = `Se descuenta el ${texto} del día`;
+    else if (texto) detalle = `Se descuentan ${texto}`;
+
+    if (estado === 'PERMISO') return { hora: '', texto: 'Tiene permiso', detalle };
+    if (estado === 'FALTA') return { hora: '', texto: 'Falta', detalle };
+    const puntualidad = minutos ? `${Number(minutos)} min tarde` : 'A tiempo';
+    return { hora: horaLocal(asistencia.fecha_hora_llegada), texto: puntualidad, detalle };
+};
+
+const celdaLlegadaHTML = (asistencia) => {
+    const { hora, texto, detalle } = textoLlegada(asistencia);
+    const horaHTML = hora ? `<strong>${escaparHTML(hora)}</strong> · ` : '';
+    const detalleHTML = detalle ? `<small>${escaparHTML(detalle)}</small>` : '';
+    return `<span class="llegada"><span>${horaHTML}${escaparHTML(texto)}</span>${detalleHTML}</span>`;
+};
 
 const renderizarTablas = ({ empleadosHoy, asistenciasHoy, errorTurnos, errorRegistros, permisos }) => {
     const tbodyTurnos = document.getElementById('turnos-tbody');
@@ -79,7 +130,7 @@ const renderizarTablas = ({ empleadosHoy, asistenciasHoy, errorTurnos, errorRegi
     tbodyTurnos.innerHTML = '';
     tbodyRegistros.innerHTML = '';
 
-    const diaActual = DIAS_SEMANA[new Date().getDay()];
+    const diaActual = diaDeLaSemana(ahoraDelServidor());
     let contadorTurnos = 0;
 
     empleadosHoy.forEach((emp) => {
@@ -91,18 +142,14 @@ const renderizarTablas = ({ empleadosHoy, asistenciasHoy, errorTurnos, errorRegi
 
         contadorTurnos++;
         const tr = document.createElement('tr');
-        // El atraso lo calcula el servidor al registrar la llegada (RN-01, #29), no el navegador
-        const estadoHTML = '<span class="status-badge status-ontime">Pendiente</span>';
-
         tr.innerHTML = `
             <td data-label="Empleado"><strong>${escaparHTML(emp.nombre)}</strong></td>
             <td data-label="Rol">${escaparHTML(nombreRol(emp.rol))}</td>
-            <td data-label="Hora esperada">${escaparHTML(horarioHoy.hora_entrada.substring(0, 5))}</td>
-            <td data-label="Estado actual">${estadoHTML}</td>
-            <td data-label="Acción">
+            <td data-label="Entra a las">${escaparHTML(horarioHoy.hora_entrada.substring(0, 5))}</td>
+            <td data-label="Marcar">
                 <div class="acciones-turno">
                     <button type="button" class="btn-primary btn-llego">Llegó</button>
-                    <button type="button" class="btn-secondary btn-permiso">Permiso</button>
+                    <button type="button" class="btn-secondary btn-permiso">Tiene permiso</button>
                 </div>
             </td>
         `;
@@ -114,48 +161,44 @@ const renderizarTablas = ({ empleadosHoy, asistenciasHoy, errorTurnos, errorRegi
     });
 
     if (contadorTurnos === 0) {
-        tbodyTurnos.innerHTML = `<tr><td colspan="5" class="celda-vacia">${escaparHTML(errorTurnos || 'No hay turnos pendientes.')}</td></tr>`;
+        tbodyTurnos.innerHTML = `<tr><td colspan="4" class="celda-vacia">${escaparHTML(errorTurnos || 'No hay turnos pendientes.')}</td></tr>`;
+    }
+
+    const pendientes = asistenciasHoy.filter((a) => !a.aprobado);
+    // Nunca se apaga: pasada la medianoche quedan por confirmar las de anoche, que no están en la lista de hoy
+    const botonConfirmar = document.getElementById('btn-confirmar-llegadas');
+    if (botonConfirmar) {
+        botonConfirmar.textContent = pendientes.length
+            ? `Confirmar llegadas (${pendientes.length})`
+            : 'Confirmar llegadas';
+        botonConfirmar.onclick = () => abrirVentana('confirmar', { pendientes });
     }
 
     if (asistenciasHoy.length === 0) {
         tbodyRegistros.innerHTML = `<tr><td colspan="6" class="celda-vacia">${escaparHTML(errorRegistros || 'Aún no hay asistencias registradas hoy.')}</td></tr>`;
-    } else {
-        asistenciasHoy.forEach((asist) => {
-            const tr = document.createElement('tr');
-
-            let claseEstadoHTML = 'estado-asistencia-normal';
-            if (asist.estado === 'FALTA') claseEstadoHTML = 'estado-asistencia-falta';
-            if (asist.estado === 'PERMISO') claseEstadoHTML = 'estado-asistencia-permiso';
-
-            const descuentoAtrasoHTML = asist.descuento_quitado_en
-                ? ' <span class="status-badge status-ontime">Descuento quitado</span>'
-                : etiquetaDescuento(asist.DescuentoAtraso);
-            const estadoHTML = `<span class="estado-asistencia ${claseEstadoHTML}">${escaparHTML(asist.estado)}</span>${descuentoAtrasoHTML}`;
-
-            const checkIconHTML = asist.aprobado
-                ? '<i class="fa-solid fa-circle-check status-aprobado" title="Confirmada"></i>'
-                : '<i class="fa-solid fa-clock status-pendiente" title="Sin confirmar"></i>';
-
-            const accionesHTML = botonAnularHTML(permisos, asist.id);
-            tr.innerHTML = `
-                <td data-label="Empleado"><strong>${escaparHTML(asist.Empleado?.nombre || 'Desconocido')}</strong></td>
-                <td data-label="Rol">${escaparHTML(nombreRol(asist.Empleado?.rol) || '-')}</td>
-                <td data-label="Hora esperada">${escaparHTML(asist.Horario ? asist.Horario.hora_entrada.substring(0, 5) : '-')}</td>
-                <td data-label="Estado">${estadoHTML}</td>
-                <td data-label="Confirmación" class="texto-centrado">${checkIconHTML}</td>
-                <td data-label="Acciones">${accionesHTML}</td>
-            `;
-
-            const anular = tr.querySelector('.btn-eliminar');
-            if (anular) {
-                anular.onclick = () =>
-                    asist.aprobado
-                        ? abrirModalFirma('anular', asist.id)
-                        : prepararEliminacion(asist.id, asist.Empleado?.nombre || 'Desconocido');
-            }
-            tbodyRegistros.appendChild(tr);
-        });
+        return;
     }
+
+    asistenciasHoy.forEach((asist) => {
+        const tr = document.createElement('tr');
+        const confirmacionHTML = asist.aprobado
+            ? '<span class="status-badge status-ontime">Confirmada</span>'
+            : '<span class="status-badge status-pendiente">Sin confirmar</span>';
+        const accionesHTML = botonAnularHTML(permisos, asist.id);
+        const llegadaHTML = celdaLlegadaHTML(asist);
+        tr.innerHTML = `
+            <td data-label="Empleado"><strong>${escaparHTML(asist.Empleado?.nombre || 'Desconocido')}</strong></td>
+            <td data-label="Rol">${escaparHTML(nombreRol(asist.Empleado?.rol) || '-')}</td>
+            <td data-label="Entraba a las">${escaparHTML(asist.Horario ? asist.Horario.hora_entrada.substring(0, 5) : '-')}</td>
+            <td data-label="Llegó">${llegadaHTML}</td>
+            <td data-label="Confirmación">${confirmacionHTML}</td>
+            <td data-label="Acciones">${accionesHTML}</td>
+        `;
+
+        const anular = tr.querySelector('.btn-eliminar');
+        if (anular) anular.onclick = () => abrirVentana('anular', { asistencia: asist });
+        tbodyRegistros.appendChild(tr);
+    });
 };
 
 // Lo que calculó el servidor (RN-01, #29): el navegador solo lo muestra
@@ -167,11 +210,6 @@ export const textoAtraso = (atraso, estado = 'PRESENTE') => {
     if (!descuento) return `Llegada registrada con ${minutos}, sin descuento.`;
     const deQue = atraso.descuento_porcentual ? ' del pago del día' : '';
     return `Llegada registrada con ${minutos}: descuento de ${descuento}${deQue}.`;
-};
-
-const etiquetaDescuento = (descuento) => {
-    const texto = textoDescuento(descuento?.descuento_porcentual, descuento?.descuento_monto);
-    return texto ? ` <span class="status-badge status-late">−${escaparHTML(texto)}</span>` : '';
 };
 
 // Un toque (RF-43, #335): sin credenciales. Queda pendiente hasta que la confirma alguien que autoriza
@@ -199,160 +237,107 @@ const registrar = async (empleado, horario, estado, botones) => {
     }
 };
 
-const TEXTOS_FIRMA = {
-    confirmar: {
-        titulo: 'Confirmar llegadas',
-        texto: 'Se confirman todas las llegadas pendientes. Firma alguien con permiso para autorizar asistencias.',
-        boton: 'Confirmar'
-    },
-    anular: {
-        titulo: 'Anular una llegada confirmada',
-        texto: 'Esta llegada ya está confirmada: para anularla, firma alguien con permiso para autorizar asistencias. El registro queda guardado como anulado.',
-        boton: 'Anular'
-    }
-};
-
 // Qué se confirmó: el servidor confirma todo lo pendiente, no solo lo que se ve en la tabla
 export const textoConfirmadas = (confirmadas) =>
     confirmadas.length
         ? `Llegadas confirmadas: ${confirmadas.map((c) => c.empleado.nombre).join(', ')}.`
         : 'No había llegadas sin confirmar.';
 
-const abrirModalFirma = (modo, id = null) => {
-    asistenciaAAnularId = id;
+const unirConY = (partes) =>
+    partes.length > 1 ? `${partes.slice(0, -1).join(', ')} y ${partes.at(-1)}` : (partes[0] ?? '');
+
+// 'Ana Prueba 14:58 y Luis Prueba (permiso)'
+export const textoPendientes = (pendientes) =>
+    unirConY(
+        pendientes.map((a) => {
+            const nombre = a.Empleado?.nombre || 'Desconocido';
+            return a.estado === 'PERMISO' ? `${nombre} (permiso)` : `${nombre} ${horaLocal(a.fecha_hora_llegada)}`;
+        })
+    );
+
+// Lo que dice la ventana. Confirmar firma siempre; anular, solo si la llegada ya estaba confirmada (#30)
+export const TEXTOS_FIRMA = {
+    confirmar: ({ pendientes }) => ({
+        titulo:
+            pendientes.length === 0
+                ? 'Confirmar llegadas'
+                : `Confirmar ${pendientes.length} ${pendientes.length === 1 ? 'llegada' : 'llegadas'}`,
+        texto: textoPendientes(pendientes) || 'Se confirman todas las llegadas pendientes.',
+        boton: 'Confirmar llegadas',
+        firma: true
+    }),
+    anular: ({ asistencia }) => ({
+        titulo: `Anular la llegada de ${asistencia.Empleado?.nombre || 'Desconocido'}`,
+        texto: 'Vuelve a «Por llegar». El registro queda guardado como anulado.',
+        boton: 'Anular llegada',
+        firma: Boolean(asistencia.aprobado)
+    })
+};
+
+const elemento = (id) => document.getElementById(id);
+
+const mostrarError = (mensaje) => {
+    elemento('modal-aprobar-error').textContent = mensaje;
+    elemento('modal-aprobar-error').hidden = !mensaje;
+};
+
+const abrirVentana = (modo, datos) => {
+    const { titulo, texto, boton, firma } = TEXTOS_FIRMA[modo](datos);
     modoFirma = modo;
-    document.getElementById('modal-aprobar-titulo').textContent = TEXTOS_FIRMA[modo].titulo;
-    document.getElementById('modal-aprobar-texto').textContent = TEXTOS_FIRMA[modo].texto;
-    document.getElementById('btn-firmar-aprobar').textContent = TEXTOS_FIRMA[modo].boton;
-    document.getElementById('admin-ci').value = '';
-    document.getElementById('admin-password').value = '';
-    abrirCerrarModal('modal-aprobar', true);
+    pideFirma = firma;
+    asistenciaAAnularId = datos.asistencia?.id ?? null;
+    elemento('modal-aprobar-titulo').textContent = titulo;
+    elemento('modal-aprobar-texto').textContent = texto;
+    elemento('btn-firmar-aprobar').textContent = boton;
+    elemento('form-aprobar').reset();
+    elemento('firma-campos').hidden = !firma;
+    elemento('admin-ci').disabled = !firma;
+    elemento('admin-password').disabled = !firma;
+    mostrarError('');
+    elemento('modal-aprobar').showModal();
+    if (firma) elemento('admin-ci').focus();
 };
 
-const prepararEliminacion = (id, nombre) => {
-    ASISTENCIA_ID_ELIMINAR = id;
-
-    const modal = document.getElementById('delete-modal');
-    const overlay = document.getElementById('modal-overlay');
-
-    document.getElementById('delete-modal-message').innerHTML =
-        `¿Anular el registro de asistencia de <strong>${escaparHTML(nombre)}</strong>?<br><small>El empleado regresará a la lista de turnos pendientes. El registro queda guardado como anulado.</small>`;
-
-    if (modal && overlay) {
-        overlay.classList.remove('modal-overlay-hidden');
-        overlay.classList.add('modal-overlay-visible');
-        modal.classList.remove('custom-modal-hidden');
-        modal.classList.add('custom-modal-visible');
-    }
-};
-
-const abrirCerrarModal = (modalId, abrir) => {
-    const modal = document.getElementById(modalId);
-    const overlay = document.getElementById('modal-overlay');
-    if (modal && overlay) {
-        if (abrir) {
-            overlay.classList.remove('modal-overlay-hidden');
-            overlay.classList.add('modal-overlay-visible');
-            modal.classList.remove('custom-modal-hidden');
-            modal.classList.add('custom-modal-visible');
-        } else {
-            modal.classList.remove('custom-modal-visible');
-            modal.classList.add('custom-modal-hidden');
-
-            const algunModalAbierto = document.querySelector('.custom-modal-visible');
-            if (!algunModalAbierto) {
-                overlay.classList.remove('modal-overlay-visible');
-                overlay.classList.add('modal-overlay-hidden');
-            }
-        }
-    }
-};
-
-const cerrarModalEliminarGlobal = () => {
-    const modal = document.getElementById('delete-modal');
-    const overlay = document.getElementById('modal-overlay');
-    if (modal && overlay) {
-        modal.classList.remove('custom-modal-visible');
-        modal.classList.add('custom-modal-hidden');
-
-        const algunModalAbierto = document.querySelector('.custom-modal-visible');
-        if (!algunModalAbierto) {
-            overlay.classList.remove('modal-overlay-visible');
-            overlay.classList.add('modal-overlay-hidden');
-        }
-    }
-    ASISTENCIA_ID_ELIMINAR = null;
-};
-
-const configurarEventosModales = () => {
-    document.getElementById('btn-confirmar-llegadas')?.addEventListener('click', () => abrirModalFirma('confirmar'));
-
-    document
-        .getElementById('btn-cerrar-aprobar')
-        ?.addEventListener('click', () => abrirCerrarModal('modal-aprobar', false));
-
-    document.getElementById('form-aprobar')?.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const payload = {
-            ci: document.getElementById('admin-ci').value,
-            contrasenia: document.getElementById('admin-password').value
-        };
-
-        const anular = modoFirma === 'anular';
-        try {
-            const res = await authFetch(anular ? `/asistencias/${asistenciaAAnularId}` : '/asistencias/confirmar', {
-                method: anular ? 'DELETE' : 'POST',
-                body: JSON.stringify(payload)
-            });
-
-            if (res.ok) {
-                const { confirmadas } = await res.json();
-                mostrarNotificacion(
-                    anular ? 'Anulada' : 'Asistencias',
-                    anular ? 'La asistencia quedó anulada.' : textoConfirmadas(confirmadas),
-                    false
-                );
-                abrirCerrarModal('modal-aprobar', false);
-                await recargarDatos();
-            } else {
-                const err = await res.json();
-                mostrarNotificacion('Error', err.message || 'Credenciales incorrectas.', true);
-            }
-        } catch (e) {
-            mostrarNotificacion('Error', 'Fallo de conexión.', true);
-        }
-    });
-};
-
-const configurarBotonEliminarGlobal = () => {
-    const closeDeleteBtn = document.getElementById('close-delete-modal');
-    if (closeDeleteBtn) {
-        const newCloseBtn = closeDeleteBtn.cloneNode(true);
-        closeDeleteBtn.parentNode.replaceChild(newCloseBtn, closeDeleteBtn);
-        newCloseBtn.addEventListener('click', cerrarModalEliminarGlobal);
-    }
-
-    const deleteConfirmBtn = document.getElementById('btn-confirm-delete');
-    if (deleteConfirmBtn) {
-        const newConfirmBtn = deleteConfirmBtn.cloneNode(true);
-        deleteConfirmBtn.parentNode.replaceChild(newConfirmBtn, deleteConfirmBtn);
-
-        newConfirmBtn.addEventListener('click', async () => {
-            if (!ASISTENCIA_ID_ELIMINAR) return;
-
-            try {
-                const res = await authFetch(`/asistencias/${ASISTENCIA_ID_ELIMINAR}`, { method: 'DELETE' });
-                if (res.ok) {
-                    mostrarNotificacion('Anulado', 'Registro anulado correctamente.', false);
-                    cerrarModalEliminarGlobal();
-                    await recargarDatos();
-                } else {
-                    const err = await res.json().catch(() => ({}));
-                    mostrarNotificacion('Error', err.message || 'No se pudo anular el registro.', true);
-                }
-            } catch (e) {
-                mostrarNotificacion('Error', 'Fallo de conexión.', true);
-            }
+// El error va dentro de la ventana: un aviso de la página quedaría tapado por ella
+const enviar = async () => {
+    const anular = modoFirma === 'anular';
+    const boton = elemento('btn-firmar-aprobar');
+    const firma = pideFirma
+        ? { body: JSON.stringify({ ci: elemento('admin-ci').value, contrasenia: elemento('admin-password').value }) }
+        : {};
+    boton.disabled = true;
+    boton.setAttribute('aria-busy', 'true');
+    mostrarError('');
+    try {
+        const res = await authFetch(anular ? `/asistencias/${asistenciaAAnularId}` : '/asistencias/confirmar', {
+            method: anular ? 'DELETE' : 'POST',
+            ...firma
         });
+        const cuerpo = await res.json().catch(() => ({}));
+        if (res.ok) {
+            elemento('modal-aprobar').close();
+            mostrarNotificacion(
+                anular ? 'Anulada' : 'Asistencias',
+                anular ? 'La llegada quedó anulada.' : textoConfirmadas(cuerpo.confirmadas),
+                false
+            );
+            await recargarDatos();
+        } else {
+            mostrarError(cuerpo.message || 'No se pudo completar.');
+        }
+    } catch {
+        mostrarError('Fallo de conexión.');
+    } finally {
+        boton.disabled = false;
+        boton.removeAttribute('aria-busy');
     }
+};
+
+const configurarVentana = () => {
+    // Un toque fuera no la cierra: se perdería lo que se estaba escribiendo
+    prepararDialogo(elemento('modal-aprobar'), { cerrarFuera: false });
+    elemento('form-aprobar').onsubmit = (e) => {
+        e.preventDefault();
+        enviar();
+    };
 };

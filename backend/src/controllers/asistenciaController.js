@@ -4,6 +4,7 @@ const httpCodes = require('../utils/httpCodes');
 const { Op } = require('sequelize');
 const { fechaLocal, inicioDelDia, finDelDia } = require('../utils/fechas');
 const { origenDe } = require('../utils/dispositivo');
+const { segundosDeAtraso } = require('../utils/atraso');
 
 async function registrarAsistencia(req, res, next) {
     try {
@@ -45,7 +46,16 @@ async function listarHoy(req, res, next) {
             order: [['fecha_hora_llegada', 'DESC']]
         });
 
-        res.status(httpCodes.OK.code).json(asistencias);
+        // Los minutos de atraso los calcula el servidor (RN-01), igual que en el reporte del mes
+        res.status(httpCodes.OK.code).json(
+            asistencias.map((a) => ({
+                ...a.toJSON(),
+                minutos:
+                    a.estado === 'PRESENTE'
+                        ? Math.floor(segundosDeAtraso(a.fecha_hora_llegada, a.Horario.hora_entrada) / 60)
+                        : 0
+            }))
+        );
     } catch (error) {
         next(error);
     }

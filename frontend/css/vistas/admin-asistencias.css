@@ -17,7 +17,7 @@
     color: var(--color-texto-tenue);
 }
 
-.reporte-asistencias input:not([type='checkbox']) {
+.reporte-asistencias > label input {
     min-height: 44px;
     max-width: 100%;
     padding: 8px 14px;
@@ -32,97 +32,135 @@
 .reporte-asistencias article {
     margin-top: 12px;
     padding: 16px 20px;
-    display: grid;
-    gap: 6px 16px;
-    grid-template-columns: 1fr auto;
-    align-items: center;
     background: var(--color-surface);
     border-radius: var(--radio-tarjeta);
 }
 
-.reporte-asistencias article h3 {
-    font-size: 1.05rem;
-}
-
-.reporte-asistencias article strong {
-    grid-column: 1;
-    font-size: 0.8rem;
-    font-weight: 500;
-    color: var(--color-texto-tenue);
-}
-
-.reporte-asistencias .btn-neto {
-    grid-column: 2;
-    grid-row: 1 / 3;
-    min-width: 140px;
-}
-
-.reporte-asistencias article p {
-    grid-column: 1 / -1;
-}
-
-.reporte-asistencias .renglon-asistencia {
+.reporte-asistencias article header {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px 16px;
-    color: var(--color-aviso-texto);
+    gap: 8px 14px;
 }
 
-.reporte-asistencias .renglon-asistencia button {
-    min-height: 32px;
+.reporte-asistencias article h2 {
+    font-size: 1.05rem;
+}
+
+.reporte-asistencias article header p {
+    color: var(--color-text-secondary);
+    font-size: 0.9rem;
+}
+
+.reporte-asistencias .btn-neto {
+    margin: 0 0 0 auto;
+}
+
+.reporte-asistencias table {
+    width: 100%;
+    margin-top: 10px;
+    border-collapse: collapse;
+}
+
+.reporte-asistencias th,
+.reporte-asistencias td {
     padding: 4px 14px;
+    text-align: left;
+    font-size: 0.9rem;
+    border-bottom: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent);
+}
+
+.reporte-asistencias th {
+    padding-block: 8px;
+    color: var(--color-text-secondary);
+    font-size: 0.85rem;
+}
+
+.reporte-asistencias thead td {
+    padding: 0;
+}
+
+.reporte-asistencias tbody td {
+    height: 49px;
+}
+
+.reporte-asistencias td:last-child {
+    width: 1%;
+    white-space: nowrap;
+    text-align: right;
+}
+
+.reporte-asistencias td .btn-secondary {
+    min-height: 40px;
+    margin: 0;
+    padding: 4px 14px;
+    font-size: 0.85rem;
+}
+
+.reporte-asistencias .sin-confirmar {
+    margin-left: 10px;
+    padding: 3px 10px;
+    border-radius: 20px;
+    background: color-mix(in srgb, var(--color-aviso-texto) 14%, transparent);
+    color: var(--color-aviso-texto);
     font-size: 0.8rem;
+    font-weight: 600;
+    white-space: nowrap;
 }
 
-.reporte-asistencias .btn-quitar {
-    border: none;
-    border-radius: var(--radio-campo);
-    background: var(--color-error-suave);
-    color: var(--color-error-texto);
-    font-weight: 700;
-    cursor: pointer;
+.reporte-asistencias .quitado {
+    text-decoration: line-through;
 }
 
-.reporte-asistencias .sin-novedad {
+@media screen and (max-width: 600px) {
+    .reporte-asistencias tbody td {
+        height: auto;
+    }
+
+    body.app .reporte-asistencias td:last-child {
+        width: 100%;
+    }
+
+    .reporte-asistencias td:empty {
+        display: none !important;
+    }
+}
+
+#ventana-neto p {
+    margin: 0;
+}
+
+/* «Bs» va dentro del campo */
+#ventana-neto .sueldo-en-bs {
+    position: relative;
+}
+
+#ventana-neto .sueldo-en-bs span {
+    position: absolute;
+    top: 50%;
+    left: 12px;
+    transform: translateY(-50%);
     color: var(--color-text-secondary);
 }
 
-.reporte-asistencias .aviso-sin-confirmar {
-    font-weight: bold;
-    color: var(--color-aviso-texto);
+#ventana-neto .sueldo-en-bs input {
+    padding-left: 40px;
 }
 
-#ventana-neto {
-    margin: auto;
-    width: min(92vw, 560px);
-    max-height: 90vh;
-    padding: 24px;
-    border: none;
-    border-radius: var(--radio-ventana);
-    background: var(--color-panel);
-    color: var(--color-text-primary);
+#lineas-neto label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 40px;
 }
 
-#ventana-neto::backdrop {
-    background: var(--negro-a50);
+#lineas-neto input {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
 }
 
-#ventana-neto label,
-#ventana-neto output,
-#ventana-neto p {
-    display: block;
-    margin: 12px 0;
-}
-
-#ventana-neto input:not([type='checkbox']) {
-    display: block;
-    width: 100%;
-    margin-top: 6px;
-    background: var(--color-campo);
-}
-
-#ventana-neto output {
-    font-size: 1.15rem;
+#resultado-neto {
+    font-size: 1.5rem;
     font-weight: bold;
 }

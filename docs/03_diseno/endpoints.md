@@ -444,6 +444,7 @@ Monitoreo de asistencia diaria y control de penalizaciones por atrasos. Requiere
 
 * **Ruta:** `GET /api/v1/asistencias/hoy`
 * **Acceso:** `ADMIN`, `CAJERO`, `MESERO` (permiso `asistencia.registrar`; el mesero, desde #25 por RN-16)
+* **`minutos`:** el atraso en minutos completos frente a la hora de entrada, calculado por el servidor (RN-01). Es `0` si llegó a tiempo y en un permiso o una falta.
 * **Respuesta Exitosa (200 OK):**
 ```json
 [
@@ -461,7 +462,8 @@ Monitoreo de asistencia diaria y control de penalizaciones por atrasos. Requiere
     "Horario": {
       "hora_entrada": "12:00:00"
     },
-    "DescuentoAtraso": null
+    "DescuentoAtraso": null,
+    "minutos": 5
   }
 ]
 
