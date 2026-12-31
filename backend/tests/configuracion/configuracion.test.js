@@ -149,6 +149,12 @@ describe('GET /configuracion (solo sesión)', () => {
         expect(porClave.modo_cobro_juegos).toMatchObject({ tipo: 'OPCION', valor: 'TAMANO' });
         expect(porClave.modo_cobro_juegos.opciones.map((o) => o.valor)).toEqual(['TAMANO', 'ENTRADA']);
         expect(typeof porClave.minutos_tolerancia.etiqueta).toBe('string');
+        // #451: cada ajuste de la pantalla trae su pregunta y la línea de ayuda; las Dragomonedas, solo el nombre
+        for (const fila of Object.values(porClave)) {
+            if (fila.grupo === 'dragomonedas') expect(fila.ayuda).toBeNull();
+            else expect(fila.ayuda).toEqual(CATALOGO[fila.clave].ayuda);
+        }
+        expect(porClave.minutos_tolerancia.ayuda).toMatch(/reserva vence/);
     });
 });
 

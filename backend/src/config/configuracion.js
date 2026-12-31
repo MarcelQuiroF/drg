@@ -10,6 +10,9 @@
 //
 // Los mínimos y máximos son límites técnicos contra errores de tipeo, no reglas del negocio: las
 // reglas (30 min de tolerancia, 10 Bs la entrada) son los valores guardados, y las decide el dueño.
+//
+// `etiqueta` es la pregunta corta que se lee en la pantalla y en el historial, y `ayuda`, la línea que
+// va debajo (#451). El historial guarda la clave, así que cambiar un texto no necesita migración.
 
 const TIPOS = Object.freeze({ ENTERO: 'ENTERO', DINERO: 'DINERO', OPCION: 'OPCION' });
 
@@ -18,10 +21,11 @@ const GRUPOS = Object.freeze({ RESERVAS: 'reservas', COBRO: 'cobro', CIERRE: 'ci
 // Un día en minutos: ninguna ventana de reservas tiene sentido más larga
 const MAX_MINUTOS = 1440;
 
-const minutos = (etiqueta, regla) => ({
+const minutos = (etiqueta, ayuda, regla) => ({
     grupo: GRUPOS.RESERVAS,
     tipo: TIPOS.ENTERO,
     etiqueta,
+    ayuda,
     regla,
     unidad: 'min',
     minimo: 0,
@@ -33,15 +37,18 @@ const CATALOGO = Object.freeze({
     // Reservas: las cambian el cajero, el mesero y el admin (RN-16), desde el modal de la pantalla de
     // reservas y desde la pantalla de configuración del admin (D9)
     minutos_tolerancia: minutos(
-        'Tolerancia de una reserva: pasado este tiempo sin que llegue el cliente, la reserva expira y la mesa se libera',
+        '¿Cuánto se espera a quien no llega?',
+        'Pasado este tiempo, la reserva vence y la mesa queda libre.',
         'RN-02'
     ),
     ventana_llegada: minutos(
-        'Cuántos minutos antes de la hora la mesa pasa a "reservada" y abrir una orden ahí pide confirmar que es ese cliente',
+        '¿Cuánto antes se aparta la mesa?',
+        'Desde ese momento, al abrirla se pregunta si es el cliente de la reserva.',
         'RN-12'
     ),
     ventana_bloqueo: minutos(
-        'Separación mínima entre dos reservas de la misma mesa, y ventana de "reserva próxima" al mover una orden',
+        '¿Cuánto tiene que haber entre dos reservas?',
+        'De la misma mesa. También cuenta al mover una orden.',
         'RN-12, RN-15'
     ),
 
@@ -49,7 +56,8 @@ const CATALOGO = Object.freeze({
     modo_cobro_juegos: {
         grupo: GRUPOS.COBRO,
         tipo: TIPOS.OPCION,
-        etiqueta: 'Cómo se cobran los juegos en las órdenes nuevas',
+        etiqueta: '¿Cómo se cobran los juegos?',
+        ayuda: 'En las órdenes nuevas.',
         regla: 'RN-24',
         opciones: Object.freeze([
             Object.freeze({ valor: 'TAMANO', etiqueta: 'Por tamaño de juego' }),
@@ -60,7 +68,8 @@ const CATALOGO = Object.freeze({
     precio_entrada: {
         grupo: GRUPOS.COBRO,
         tipo: TIPOS.DINERO,
-        etiqueta: 'Precio de la entrada por persona',
+        etiqueta: 'Entrada por persona',
+        ayuda: 'Solo si se cobra por persona.',
         regla: 'RN-24 (⚠ valor de prueba, P-35)',
         unidad: 'Bs',
         minimo: 0,
@@ -74,7 +83,8 @@ const CATALOGO = Object.freeze({
     avisar_comida_sin_entregar: {
         grupo: GRUPOS.CIERRE,
         tipo: TIPOS.OPCION,
-        etiqueta: 'Avisar al cerrar el día si quedó comida sin entregar',
+        etiqueta: 'Avisar si quedó comida sin entregar',
+        ayuda: 'Si el local trabaja solo con la comanda impresa, apaga el aviso.',
         regla: 'RF-64 (⚠ valor de prueba, P-60)',
         opciones: Object.freeze([
             Object.freeze({ valor: 'SI', etiqueta: 'Sí, avisar' }),
@@ -88,7 +98,7 @@ const CATALOGO = Object.freeze({
     puntos_valor_bs: {
         grupo: GRUPOS.DRAGOMONEDAS,
         tipo: TIPOS.DINERO,
-        etiqueta: 'Cuánto vale una Dragomoneda al canjearla',
+        etiqueta: 'Cuánto vale una Dragomoneda',
         regla: 'RN-20 (⚠ valor de prueba, P-43)',
         unidad: 'Bs',
         // Más de 0: con 0 un canje gastaría monedas sin descontar nada
@@ -99,7 +109,7 @@ const CATALOGO = Object.freeze({
     puntos_max_por_numero: {
         grupo: GRUPOS.DRAGOMONEDAS,
         tipo: TIPOS.ENTERO,
-        etiqueta: 'Máximo de Dragomonedas por número en un cobro o en la carga masiva del cajero',
+        etiqueta: 'Máximo de Dragomonedas por número',
         regla: '⚠ valor de prueba, P-24',
         unidad: 'Dragomonedas',
         minimo: 1,
@@ -109,7 +119,7 @@ const CATALOGO = Object.freeze({
     puntos_max_numeros: {
         grupo: GRUPOS.DRAGOMONEDAS,
         tipo: TIPOS.ENTERO,
-        etiqueta: 'Máximo de números que reciben Dragomonedas en un cobro',
+        etiqueta: 'Máximo de números por cobro',
         regla: '⚠ valor de prueba, P-24',
         unidad: 'números',
         minimo: 1,
@@ -120,7 +130,7 @@ const CATALOGO = Object.freeze({
     puntos_carga_masiva_cajero: {
         grupo: GRUPOS.DRAGOMONEDAS,
         tipo: TIPOS.ENTERO,
-        etiqueta: 'El cajero puede usar la carga masiva de Dragomonedas (1 sí, 0 no)',
+        etiqueta: 'El cajero puede dar o quitar Dragomonedas a varios números a la vez',
         regla: 'Plan de puntos, D6',
         minimo: 0,
         maximo: 1,
@@ -131,7 +141,7 @@ const CATALOGO = Object.freeze({
     puntos_canje_modo_entrada: {
         grupo: GRUPOS.DRAGOMONEDAS,
         tipo: TIPOS.ENTERO,
-        etiqueta: 'Se pueden dar y canjear Dragomonedas en una orden con entrada por persona (1 sí, 0 no)',
+        etiqueta: 'Se pueden dar y canjear Dragomonedas en órdenes con entrada por persona',
         regla: '⚠ valor de prueba, P-45',
         minimo: 0,
         maximo: 1,

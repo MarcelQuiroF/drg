@@ -124,7 +124,7 @@ async function leer(claves, { transaction } = {}) {
 
 /**
  * GET /configuracion: todas las claves de la base con su tipo, su valor y lo que dice el catálogo
- * (grupo, etiqueta, unidad, límites, opciones y permiso), para que la pantalla no repita esos datos.
+ * (grupo, etiqueta, ayuda, unidad, límites, opciones y permiso), para que la pantalla no repita esos datos.
  */
 async function listar() {
     const filas = await Configuracion.findAll({ order: [['clave', 'ASC']] });
@@ -138,6 +138,7 @@ async function listar() {
             descripcion: fila.descripcion,
             grupo: definicion.grupo ?? null,
             etiqueta: definicion.etiqueta ?? null,
+            ayuda: definicion.ayuda ?? null,
             regla: definicion.regla ?? null,
             unidad: definicion.unidad ?? null,
             minimo: definicion.minimo ?? null,

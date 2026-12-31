@@ -1819,7 +1819,7 @@ Cuánto descuentan los atrasos, una falta y un permiso (RN-01, RF-44). Reemplaza
 
 * **Ruta:** `GET /api/v1/configuracion` 
 * **Acceso:** Autenticado (Cualquier rol) 
-* Desde #230 (ADR-014) la configuración es **tipada**: cada clave tiene `tipo` (`ENTERO`, `DINERO` u `OPCION`) y la respuesta trae también lo que dice el catálogo del código (`backend/src/config/configuracion.js`): `grupo` (`reservas`, `cobro`, `cierre` o `dragomonedas`), `etiqueta`, `regla`, `unidad`, `minimo`, `maximo`, `opciones` y el `permiso` que la cambia. Así la pantalla no repite esos datos. Ordenada por `clave`.
+* Desde #230 (ADR-014) la configuración es **tipada**: cada clave tiene `tipo` (`ENTERO`, `DINERO` u `OPCION`) y la respuesta trae también lo que dice el catálogo del código (`backend/src/config/configuracion.js`): `grupo` (`reservas`, `cobro`, `cierre` o `dragomonedas`), `etiqueta` (la pregunta corta de la pantalla y del historial), `ayuda` (la línea que la explica, #451; `null` en las de las Dragomonedas), `regla`, `unidad`, `minimo`, `maximo`, `opciones` y el `permiso` que la cambia. Así la pantalla no repite esos datos. Ordenada por `clave`.
 * `valor`: los `ENTERO` salen como **número** (el modal de reservas no cambia), el `DINERO` como texto con dos decimales (`"10.00"`, como los demás montos de la API) y las `OPCION` como texto.
 * **Respuesta Exitosa (200 OK)** (recortada a dos claves):
 ```json
@@ -1827,13 +1827,14 @@ Cuánto descuentan los atrasos, una falta y un permiso (RN-01, RF-44). Reemplaza
   {
     "id": 1, "clave": "minutos_tolerancia", "tipo": "ENTERO", "valor": 30,
     "descripcion": "Minutos de espera antes de liberar una mesa reservada (RN-02)",
-    "grupo": "reservas", "etiqueta": "Tolerancia de una reserva: …", "regla": "RN-02",
+    "grupo": "reservas", "etiqueta": "¿Cuánto se espera a quien no llega?",
+    "ayuda": "Pasado este tiempo, la reserva vence y la mesa queda libre.", "regla": "RN-02",
     "unidad": "min", "minimo": 0, "maximo": 1440, "opciones": null, "permiso": "configuracion.editar",
     "createdAt": "…", "updatedAt": "…"
   },
   {
     "id": 8, "clave": "precio_entrada", "tipo": "DINERO", "valor": "10.00",
-    "grupo": "cobro", "etiqueta": "Precio de la entrada por persona", "unidad": "Bs",
+    "grupo": "cobro", "etiqueta": "Entrada por persona", "ayuda": "Solo si se cobra por persona.", "unidad": "Bs",
     "minimo": 0, "maximo": 9999.99, "opciones": null, "permiso": "configuracion.cobro", "…": "…"
   }
 ]
@@ -1899,7 +1900,7 @@ Cuánto descuentan los atrasos, una falta y un permiso (RN-01, RF-44). Reemplaza
 ```json
 [
   {
-    "id": 2, "clave": "precio_entrada", "etiqueta": "Precio de la entrada por persona",
+    "id": 2, "clave": "precio_entrada", "etiqueta": "Entrada por persona",
     "valor_anterior": "10.00", "valor_nuevo": "12.00", "fecha": "2026-12-16T15:04:05.000Z",
     "empleado": { "id": 1, "nombre": "Admin" }
   }

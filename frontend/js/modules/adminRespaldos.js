@@ -16,21 +16,47 @@ export function tamanoLegible(bytes) {
         : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
-// Lo que hay que resolver, del más grave al menos. Vacío si está todo bien.
+// Lo que hay que resolver, del más grave al menos. Vacío si está todo bien. `grave`: sale en el aviso de
+// arriba de Configuración; lo demás es algo por decidir y va dentro de la tarjeta de respaldos.
 export function problemasDeRespaldo(estado) {
-    if (!estado.configurado)
-        return ['Los respaldos no están configurados en este servidor: los datos no se están guardando.'];
+    const grave = (titulo, detalle) => ({ titulo, detalle, grave: true });
+    if (!estado.configurado) {
+        return [
+            grave(
+                'Los datos no se están guardando en ninguna copia',
+                'Los respaldos no están configurados en este servidor. Avisa a quien lo instaló.'
+            )
+        ];
+    }
     const problemas = [];
-    if (!estado.ultimo) problemas.push('Todavía no hay ningún respaldo.');
-    else if (estado.atrasado) problemas.push('El último respaldo tiene más de un día.');
+    if (!estado.ultimo) {
+        problemas.push(grave('Todavía no hay ningún respaldo', 'Toca Respaldar ahora para hacer el primero.'));
+    } else if (estado.atrasado) {
+        problemas.push(
+            grave(
+                'El último respaldo tiene más de un día',
+                `Es del ${textoFechaHora(estado.ultimo.fecha)}. Toca Respaldar ahora.`
+            )
+        );
+    }
     if (estado.ultimo_error) {
         const { fecha, mensaje } = estado.ultimo_error;
-        problemas.push(`El intento del ${textoFechaHora(fecha)} falló: ${mensaje}`);
+        problemas.push(grave('El último respaldo falló', `${textoFechaHora(fecha)}: ${mensaje}`));
     }
     if (!estado.copia_externa_configurada) {
-        problemas.push('No hay copia fuera del servidor: si se pierde el servidor, se pierden también los respaldos.');
+        // ⚠ P-14: dónde va la copia de afuera está por decidir; no es algo que se rompió
+        problemas.push({
+            titulo: 'No hay copia fuera del servidor',
+            detalle: 'No hay copia fuera del servidor: si se pierde el servidor, se pierden también los respaldos.',
+            grave: false
+        });
     } else if (estado.ultimo?.copia_externa?.estado === 'FALLO') {
-        problemas.push(`No se pudo guardar la copia fuera del servidor: ${estado.ultimo.copia_externa.error}`);
+        problemas.push(
+            grave(
+                'La última copia no salió del servidor',
+                `Si se pierde el servidor, se pierde también el respaldo. (${estado.ultimo.copia_externa.error})`
+            )
+        );
     }
     return problemas;
 }
@@ -73,19 +99,39 @@ const parrafos = (textos) =>
         return parrafo;
     });
 
-export async function prepararRespaldos(seccion) {
+function bloqueDeProblema({ titulo, detalle }) {
+    const bloque = document.createElement('div');
+    const encabezado = document.createElement('strong');
+    encabezado.textContent = titulo;
+    bloque.append(encabezado, ...parrafos([detalle]));
+    return bloque;
+}
+
+export async function prepararRespaldos(seccion, aviso) {
     const datos = seccion.querySelector('#respaldo-datos');
-    const problemas = seccion.querySelector('#respaldo-problemas');
-    const mensaje = seccion.querySelector('#respaldo-mensaje');
-    const boton = seccion.querySelector('#respaldar-ahora');
+    const notas = seccion.querySelector('#respaldo-notas');
+    // El botón y su mensaje van juntos: en el aviso de arriba si hay un problema, y si no, en la tarjeta
+    const respaldar = seccion.querySelector('.respaldar');
+    const mensaje = respaldar.querySelector('#respaldo-mensaje');
+    const boton = respaldar.querySelector('#respaldar-ahora');
 
     function pintar(estado) {
-        datos.replaceChildren(...parrafos(resumenDeRespaldo(estado)));
-        problemas.replaceChildren(...parrafos(problemasDeRespaldo(estado)));
-        boton.disabled = !estado.configurado;
+        const problemas = problemasDeRespaldo(estado);
+        const graves = problemas.filter((problema) => problema.grave);
+        aviso.querySelector('#respaldo-graves').replaceChildren(...graves.map(bloqueDeProblema));
+        aviso.hidden = graves.length === 0;
+        const resumen = resumenDeRespaldo(estado);
+        const porDecidir = problemas.filter((problema) => !problema.grave).map((problema) => problema.detalle);
+        datos.replaceChildren(...parrafos(resumen));
+        notas.replaceChildren(...parrafos(porDecidir));
+        // Sin respaldos configurados el servidor siempre responde 409: no se ofrece el botón
+        boton.hidden = !estado.configurado;
+        (graves.length ? aviso : seccion).append(respaldar);
+        seccion.hidden = !estado.configurado || (graves.length > 0 && !resumen.length && !porDecidir.length);
     }
 
     boton.addEventListener('click', async () => {
+        boton.setAttribute('aria-busy', 'true');
         boton.disabled = true;
         mensaje.textContent = 'Haciendo el respaldo…';
         let resultado;
@@ -101,6 +147,7 @@ export async function prepararRespaldos(seccion) {
             // El fallo quedó anotado en el servidor: se vuelve a leer para mostrarlo con su fecha
             await pedir().then(pintar, () => {});
         }
+        boton.removeAttribute('aria-busy');
         boton.disabled = false;
         mensaje.textContent = resultado;
     });
