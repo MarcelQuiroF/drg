@@ -23,8 +23,10 @@ body[data-vista='productos'] .contenido {
     gap: 10px;
 }
 
+/* Comparte la línea con las tres pestañas también a 1366 px, para que entren 27 tarjetas (#432) */
 .barra-busqueda {
-    flex: 0 1 420px;
+    flex: 1 1 240px;
+    max-width: 420px;
     display: flex;
     align-items: center;
     gap: 14px;
@@ -68,14 +70,11 @@ body.dark-mode .barra-busqueda .input-busqueda {
     justify-content: center;
     align-items: center;
     gap: 10px;
-    min-width: 130px;
+    min-width: 116px;
     min-height: 46px;
     padding: 0 16px;
     border: none;
     border-radius: var(--radio-campo);
-    background: var(--color-panel);
-    color: var(--color-text-primary);
-    font-weight: 700;
     cursor: pointer;
     transition: var(--transicion-boton);
 }
@@ -84,37 +83,56 @@ body.dark-mode .barra-busqueda .input-busqueda {
     font-size: 1.1rem;
 }
 
-.btn-categoria:hover {
-    background: var(--color-neutro);
+/* La abierta usa la pieza «opción elegida» (.opcion, formularios.css) */
+.btn-categoria[aria-pressed='false'] {
+    background: var(--color-panel);
+    font-weight: 700;
 }
 
-.btn-categoria.active {
-    background: var(--color-primario);
-    color: var(--blanco);
+.btn-categoria[aria-pressed='false']:hover {
+    background: var(--color-neutro);
 }
 
 .lista-productos {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
+    /* Lugar para el contorno de foco de las tarjetas del borde */
+    padding: 3px;
+    margin: -3px;
+}
+
+/* «5 resultados para «ca» en todo el menú»: vacío no ocupa lugar, pero sigue ahí para que se anuncie */
+.menu-hallados {
+    margin: 0;
+    font-size: 0.92rem;
+    color: var(--color-text-secondary);
+    overflow-wrap: anywhere;
+}
+
+.menu-hallados:not(:empty) {
+    margin: 0 0 10px 2px;
 }
 
 #productos-container {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-    gap: 12px;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 10px;
 }
 
+/* Tarjeta corta y sin dibujo (#432): nombre, precio y «+». Toda la tarjeta agrega una unidad */
 .producto-card {
-    position: relative;
     display: flex;
-    justify-content: center;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
     width: 100%;
-    min-height: 220px;
-    padding: 18px 12px;
+    min-height: 68px;
+    padding: 10px 12px 10px 14px;
     border-radius: var(--radio-tarjeta);
     background: var(--color-surface);
     color: var(--color-text-primary);
+    text-align: left;
     cursor: pointer;
     transition: var(--transicion-boton);
 }
@@ -130,18 +148,44 @@ body.dark-mode .producto-card:hover {
 .producto-info {
     display: flex;
     flex-direction: column;
-    align-items: center;
-    gap: 10px;
-    text-align: center;
+    gap: 3px;
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 .nombre-producto {
-    font-size: 1rem;
+    font-size: 0.95rem;
+    font-weight: 700;
+    line-height: 1.25;
+}
+
+.detalle-producto {
+    font-size: 0.8rem;
+    color: var(--color-text-secondary);
+}
+
+.producto-pie {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 8px;
 }
 
 .precio-producto {
-    color: var(--color-aviso-texto);
-    font-weight: 800;
+    font-size: 0.9rem;
+    font-weight: 500;
+}
+
+/* Neutro: el único rojo de la pantalla es Cobrar */
+.mas-producto {
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: var(--color-panel);
+    font-size: 0.95rem;
 }
 
 /* --- Panel de la orden --- */
@@ -725,28 +769,11 @@ body.dark-mode .producto-card:hover {
 
 /* Etiqueta de color del tamaño del juego (#37). El color de fondo lo pone el JS (tamanos.js). */
 [data-vista='productos'] .producto-card .etiqueta-tamano {
-    position: absolute;
-    top: 10px;
-    right: 10px;
-    padding: 3px 14px;
+    padding: 2px 9px;
     border-radius: 999px;
     font-size: 0.72rem;
     font-weight: 700;
     border: 1px solid var(--negro-a15);
-}
-
-.img-producto {
-    width: 120px;
-    height: 120px;
-    object-fit: cover;
-    /* Las imágenes por defecto son íconos negros: sobre la tarjeta oscura no se veían */
-    background: var(--gris-23);
-    border-radius: var(--radio-tarjeta);
-}
-
-.producto-card .detalle-juego {
-    font-size: 0.8rem;
-    color: var(--color-text-secondary);
 }
 
 /* Líneas de la orden */
@@ -934,6 +961,7 @@ body.dark-mode .producto-card:hover {
 
     .barra-busqueda {
         flex: 1 1 100%;
+        max-width: none;
     }
 
     .botones-categoria {
@@ -952,12 +980,17 @@ body.dark-mode .producto-card:hover {
     }
 
     #productos-container {
-        grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+        grid-template-columns: 1fr;
+        gap: 8px;
     }
 
-    .img-producto {
-        width: 90px;
-        height: 90px;
+    .producto-card {
+        min-height: 60px;
+    }
+
+    .mas-producto {
+        width: 40px;
+        height: 40px;
     }
 
     .contenedor-productos-mesa {

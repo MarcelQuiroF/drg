@@ -50,7 +50,7 @@ export const textoCliente = (reserva) =>
     [clienteDe(reserva), reserva.cantidad_personas && personas(reserva.cantidad_personas)].filter(Boolean).join(' · ');
 
 // "mesa 1", "01" o el nombre que le puso el administrador, sin distinguir mayúsculas ni tildes
-const normalizar = (texto) =>
+export const normalizar = (texto) =>
     String(texto ?? '')
         .normalize('NFD')
         .replace(/\p{M}/gu, '')
