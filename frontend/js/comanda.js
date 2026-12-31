@@ -7,6 +7,9 @@ export const ZONAS = Object.freeze([
     Object.freeze({ zona: 'CAFETERIA', id: 'cafeteria', titulo: 'Cafetería' })
 ]);
 
+/** "Cocina" o "Cafetería" */
+export const nombreDeZona = (zona) => ZONAS.find((z) => z.zona === zona)?.titulo ?? 'Cocina';
+
 export const lineasDeZona = (lineas, zona) => lineas.filter((l) => l.zona === zona);
 
 /**

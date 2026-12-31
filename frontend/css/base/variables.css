@@ -146,6 +146,10 @@
     --radio-tarjeta: 12px;
     --radio-ventana: 16px;
 
+    /* Alto de la franja de la caja (#453). Lo escribe js/caja.js en el navegador marcado como caja; en los demás no hay
+       franja. Todo lo que ocupa el alto de la pantalla se lo resta, para que la franja no tape sus botones */
+    --alto-franja: 0px;
+
     /* Animaciones: cortas, sin rebote. Confirman que algo pasó; no decoran ni hacen esperar */
     --duracion-boton: 150ms;
     --duracion-ventana: 200ms;

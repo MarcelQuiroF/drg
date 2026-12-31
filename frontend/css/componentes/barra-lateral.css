@@ -8,7 +8,7 @@
     align-items: center;
     justify-content: space-between;
     width: 15rem;
-    height: 100%;
+    height: calc(100% - var(--alto-franja));
     padding: 1.4rem 1rem 0 1rem;
     background-color: var(--color-panel);
     box-shadow: 1px 0px 10px var(--shadow-border);
@@ -348,7 +348,7 @@
     .sidebar,
     .sidebar.minimize {
         width: 15rem;
-        height: 100dvh;
+        height: calc(100dvh - var(--alto-franja));
         overflow-y: auto;
         z-index: 1100;
         visibility: hidden;

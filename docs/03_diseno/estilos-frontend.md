@@ -7,7 +7,7 @@ Guía de dónde va cada regla CSS. La comprueba `frontend/tests/estilos.test.js`
 ```
 frontend/css/
 ├── base/          variables.css · fuentes.css · reset.css
-├── componentes/   barra-lateral · pagina · botones · modales · formularios · admin · utilidades
+├── componentes/   barra-lateral · pagina · botones · modales · formularios · cobro · caja · admin · utilidades
 └── vistas/        una hoja por pantalla (mesas, productos, ordenes, reservas, asistencia, admin-*, …)
 ```
 
@@ -33,6 +33,9 @@ Cuándo usar cada una está en [`guia-visual.md`](guia-visual.md#piezas-comunes-
 | Ventana | `.ventana*` | `modales.css` | Caja, administración y app del personal |
 | Opción elegida | `.opcion` | `formularios.css` | Caja, administración y app del personal |
 | Campo | `.campo` | `formularios.css` | Caja, administración y app del personal |
+| Ventana de cobro (#436) | `.cobro*` | `cobro.css` | Caja, administración y pantalla del día: el modo sin internet se abre desde las tres (#453) |
+
+**La franja de la caja no tapa nada (#453).** `caja.js` mide la franja de abajo y escribe su alto en `--alto-franja` (0 si no está). Lo que ocupa todo el alto de la pantalla usa `calc(100vh - var(--alto-franja))`, no `100vh`; lo pegado abajo, `bottom: var(--alto-franja)`.
 
 La regla del botón apagado usa `!important`, igual que el foco visible: tiene que ganar a las vistas que pintan el botón con selectores más fuertes.
 

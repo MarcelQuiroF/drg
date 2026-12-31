@@ -1,16 +1,16 @@
 # Guía de papel: cuando el modo sin internet no alcanza
 
-> **Versión 0.3 · 23/12/2026 · Issues #286, #329 y #65 ([ADR-016](../03_diseno/adr/016-modo-sin-internet.md), decisión 22).** Los puntos con ⚠ están **pendientes de definir con el dueño**; mientras tanto rige el valor de prueba indicado ([`preguntas-dueno.md`](../02_requisitos/preguntas-dueno.md#j-modo-sin-internet)).
+> **Versión 0.4 · 31/12/2026 · Issues #286, #329, #65 y #453 ([ADR-016](../03_diseno/adr/016-modo-sin-internet.md), decisión 22).** Los puntos con ⚠ están **pendientes de definir con el dueño**; mientras tanto rige el valor de prueba indicado ([`preguntas-dueno.md`](../02_requisitos/preguntas-dueno.md#j-modo-sin-internet)).
 
 Esta guía es para quien atiende en el local. Si se corta el internet, **lo primero es la caja**, no el papel: la PC de caja sigue trabajando sin conexión. El papel es para lo que ese modo no cubre.
 
 ## 1. Si se corta el internet
 
-1. En la PC de caja, pulsar **Sin conexión · Trabajar sin internet**. Si la pantalla quedó vacía, recargar la página y pulsarlo.
+1. En la PC de caja, abajo aparece una franja que dice **Sin conexión**: pulsar su botón **Trabajar sin internet**. Si la pantalla quedó vacía, recargar la página y pulsarlo. **Volver a la caja** regresa a la pantalla de siempre y no borra nada.
 2. Avisar al personal: **los celulares de meseros, cocina y cafetería no sirven** si dependen del WiFi del local. Los pedidos se llevan a la caja, y cocina y cafetería trabajan con la comanda impresa.
 3. **No cerrar el navegador, no borrar sus datos y no apagar la PC** hasta que todo haya subido. Lo anotado sin internet está guardado solo en ese navegador.
 
-La caja sin internet ya hace esto, y **no se anota en papel**: abrir órdenes, pedir productos, prestar juegos, cargar la entrada por persona, quitar ítems, imprimir las comandas, poner y quitar descuentos, cobrar (efectivo, QR o ambos, en uno o varios pagos), cerrar una cuenta sin pago y liberar una mesa.
+La caja sin internet ya hace esto, y **no se anota en papel**: abrir órdenes, pedir productos, prestar juegos, cargar la entrada por persona, quitar ítems, imprimir las comandas, poner y quitar descuentos (**Descuento**), cobrar (**Cobrar**; efectivo, QR o ambos, en uno o varios pagos), cerrar una cuenta sin pago y liberar una mesa.
 
 - **QR:** sí se acepta sin internet. ⚠ El sistema nunca verifica la transferencia: quien cobra la confirma en un celular con datos móviles; si nadie puede, se pide efectivo (prueba).
 - ⚠ Todo queda a nombre de quien tenía la sesión abierta (P-51). **Un cambio de turno durante el corte se anota en papel**, con la hora.
@@ -35,10 +35,10 @@ Anotar en una hoja: fecha y hora, mesa, número del cliente y cuántos puntos. *
 
 ## 4. Al volver el internet
 
-1. Iniciar sesión si la caja lo pide y **esperar a que suba todo**. No cargar a mano lo que se hizo en la caja: se duplicaría.
-2. Si aparecen **conflictos** (por ejemplo, un mesero abrió la misma mesa), los resuelve el administrador en **Administración → Órdenes sin internet**.
+1. Iniciar sesión si la caja lo pide y **esperar a que suba todo**: la franja deja de decir «3 cambios sin subir» (el botón **Ver** muestra cuáles son). No cargar a mano lo que se hizo en la caja: se duplicaría.
+2. Si la franja dice **«1 orden por revisar»** (por ejemplo, un mesero abrió la misma mesa), avisar al administrador y pulsar **Entendido**. La resuelve el administrador en **Administración → Órdenes sin internet**.
 3. Cargar lo anotado en papel (Dragomonedas, anulaciones, movimientos de mesa).
-4. Cerrar el día, con el dinero que se contó en la caja. El sistema no deja hacerlo con conflictos sin resolver.
+4. Cerrar el día, con el dinero que se contó en la caja. El sistema no deja hacerlo con órdenes de la caja sin resolver.
 
 ⚠ **P-50:** si el corte sigue a la hora de cerrar, se cuenta el dinero, se anota con la hora y quién contó, y el día se cierra al volver internet escribiendo **ese monto**. Si el corte es a la hora de abrir, se anota igual el dinero con que empezó la caja: es el monto inicial que pide el sistema.
 
