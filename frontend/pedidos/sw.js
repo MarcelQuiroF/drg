@@ -27,6 +27,7 @@ const cascara = [
     '/css/componentes/accesibilidad.css',
     '/js/utils.js',
     '/js/reservaMesa.js',
+    '/js/valorDescuento.js',
     '/puntos/img/logo.webp',
     '/puntos/img/icono-192.png',
     '/puntos/img/icono-512.png',

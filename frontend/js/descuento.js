@@ -3,12 +3,18 @@
 // el dinero (qué se descuenta, el total, lo que paga cada quien) y la pantalla solo lo muestra.
 import { AYUDA_CELULAR, leerCelular } from '../puntos/telefono.js';
 import { textoCantidad, textoDinero } from './utils.js';
+import {
+    apagado,
+    campoMotivo,
+    leerMotivo,
+    leerValor,
+    revisarCampos,
+    revisarDescuentoSimple
+} from './valorDescuento.js';
 
-// Motivo que llega escrito al abrir "Canjear Dragomonedas" (el cajero lo puede completar)
+// Motivo que llega escrito al elegir Dragomonedas (el cajero lo puede completar)
 export const MOTIVO_CANJE = 'Canje de Dragomonedas';
 
-const MOTIVO_MINIMO = 3;
-const MOTIVO_MAXIMO = 255;
 const MONEDAS_MAXIMAS = 1_000_000; // el mismo límite técnico del servidor
 
 /**
@@ -28,40 +34,47 @@ export function lineasParaDescuento(cuenta) {
         .map((l) => ({ tipo: l.tipo, id: l.id, texto: textoCantidad(l.cantidad, l.nombre) }));
 }
 
-// { porcentaje } o { monto }, para un descuento que no es un canje
-function leerValor(tipo, valor) {
-    const texto = String(valor ?? '').trim();
-    const numero = Number(texto.replace(',', '.'));
-    if (texto === '' || !Number.isFinite(numero) || numero <= 0) {
-        throw new Error('Ingrese un valor válido, mayor que 0.');
+const textoMonedas = (n) => `${n} ${n === 1 ? 'Dragomoneda' : 'Dragomonedas'}`;
+
+function leerTelefono(telefono) {
+    const leido = leerCelular(telefono);
+    if (leido === null) throw new Error(`Escribe ${AYUDA_CELULAR}.`);
+    return leido;
+}
+
+function leerMonedas(puntos) {
+    const monedas = Number(puntos);
+    if (!Number.isSafeInteger(monedas) || monedas < 1 || monedas > MONEDAS_MAXIMAS) {
+        throw new Error('Escribe cuántas Dragomonedas se canjean: un número entero mayor que 0.');
     }
-    if (tipo === 'P') {
-        if (!Number.isInteger(numero) || numero > 100) throw new Error('El porcentaje es un número entero de 1 a 100.');
-        return { porcentaje: numero };
-    }
-    if (Math.round(numero * 100) / 100 !== numero) throw new Error('El monto tiene como máximo 2 decimales.');
-    return { monto: numero };
+    return monedas;
 }
 
 /**
- * Lo que valen las monedas de un canje, para mostrarlo mientras se escribe (#382): "1 Dragomoneda = Bs 20.00", o
- * "2 Dragomonedas = Bs 40.00". Es solo para la pantalla: lo que se descuenta lo calcula el servidor, que avisa si las
- * monedas valen más de lo que queda por pagar.
+ * Lo que valen las monedas de un canje, para mostrarlo mientras se escribe (#382, #437): "Valen Bs 40.00.". Es solo
+ * para la pantalla: lo que se descuenta lo calcula el servidor, que avisa si las monedas valen más de lo que queda por
+ * pagar.
  * @param {number} valorBs        cuenta.dragomonedas.valor_bs (GET /ordenes/:id/cuenta)
  * @param {string|number} puntos  lo escrito en el campo de Dragomonedas
  */
 export function textoValorCanje(valorBs, puntos) {
-    const monedas = Number(puntos);
-    const cantidad = Number.isSafeInteger(monedas) && monedas > 0 && monedas <= MONEDAS_MAXIMAS ? monedas : 1;
+    let monedas;
+    try {
+        monedas = leerMonedas(puntos);
+    } catch {
+        return `Una vale ${textoDinero(valorBs)}.`;
+    }
     // En centavos, para que 3 × 0.10 sea 0.30
-    const valor = (Math.round(Number(valorBs) * 100) * cantidad) / 100;
-    return `${cantidad} ${cantidad === 1 ? 'Dragomoneda' : 'Dragomonedas'} = ${textoDinero(valor)}`;
+    const valor = (Math.round(Number(valorBs) * 100) * monedas) / 100;
+    return `${monedas === 1 ? 'Vale' : 'Valen'} ${textoDinero(valor)}.`;
 }
 
 // Los 409 que avisan algo y se aplican igual con un segundo clic (`confirmar`): el descuento deja la cuenta en 0
 // (#39), o las monedas del canje valen más de lo que descuentan (#382)
 const CODIGOS_QUE_SE_CONFIRMAN = ['DESCUENTO_SUPERA_TOTAL', 'CANJE_CON_SOBRANTE'];
 export const seConfirma = (codigo) => CODIGOS_QUE_SE_CONFIRMAN.includes(codigo);
+
+const FALTA_ITEM = 'Elige a qué producto o juego se aplica el descuento.';
 
 /**
  * Valida el diálogo y arma el pedido: POST /ordenes/:id/descuento, o POST /ordenes/:id/canjes si se canjean
@@ -73,42 +86,66 @@ export const seConfirma = (codigo) => CODIGOS_QUE_SE_CONFIRMAN.includes(codigo);
  * @param {string} [p.valor]
  * @param {string} p.motivo
  * @param {{ tipo: string, id: number }|null} [p.item]   la línea, o null para toda la cuenta
+ * @param {boolean} [p.faltaItem] se eligió "Un producto o juego" y todavía no cuál: nunca pasa a toda la cuenta
  * @param {{ telefono: string, puntos: string|number }|null} [p.canje]   null si no se canjea
  * @param {string} p.clave        UUID que se genera al abrir el diálogo y se reusa en los reintentos
  * @param {boolean} [p.confirmar] el servidor avisó que supera lo que queda por pagar (#39)
  * @returns {{ ruta: string, cuerpo: object }}
  */
-export function armarPedido({ ordenId, tipo, valor, motivo, item = null, canje = null, clave, confirmar = false }) {
+export function armarPedido({
+    ordenId,
+    tipo,
+    valor,
+    motivo,
+    item = null,
+    faltaItem = false,
+    canje = null,
+    clave,
+    confirmar = false
+}) {
+    if (faltaItem) throw new Error(FALTA_ITEM);
     const cuerpo = canje ? {} : leerValor(tipo, valor);
 
-    const texto = String(motivo ?? '').trim();
-    if (texto.length < MOTIVO_MINIMO) throw new Error(`El motivo es obligatorio (mín. ${MOTIVO_MINIMO} caracteres).`);
-    if (texto.length > MOTIVO_MAXIMO) throw new Error(`El motivo admite hasta ${MOTIVO_MAXIMO} caracteres.`);
-    cuerpo.comentario = texto;
+    cuerpo.comentario = leerMotivo(motivo);
     if (item) cuerpo.item = { tipo: item.tipo, id: item.id };
     cuerpo.clave = clave;
 
     if (canje) {
-        const telefono = leerCelular(canje.telefono);
-        if (telefono === null) throw new Error(`Ingrese ${AYUDA_CELULAR}.`);
-        const puntos = Number(canje.puntos);
-        if (!Number.isSafeInteger(puntos) || puntos < 1 || puntos > MONEDAS_MAXIMAS) {
-            throw new Error('Ingrese las Dragomonedas a canjear: un número entero mayor que 0.');
-        }
-        cuerpo.telefono = telefono;
-        cuerpo.puntos = puntos;
+        cuerpo.telefono = leerTelefono(canje.telefono);
+        cuerpo.puntos = leerMonedas(canje.puntos);
     }
     if (confirmar) cuerpo.confirmar = true;
     return { ruta: `/ordenes/${ordenId}/${canje ? 'canjes' : 'descuento'}`, cuerpo };
+}
+
+/**
+ * Qué dice el botón con lo escrito hasta ahora y qué falta para encenderlo (#437): "Aplicar 10 %", "Aplicar Bs 10.00" o
+ * "Canjear 2 Dragomonedas". Recibe lo mismo que armarPedido.
+ */
+export function revisarDescuento({ tipo, valor, motivo, canje = null, faltaItem = false }) {
+    if (faltaItem) return apagado(FALTA_ITEM);
+    if (!canje) return revisarDescuentoSimple({ tipo, valor, motivo });
+    return revisarCampos(
+        [
+            {
+                nombre: 'el celular del cliente',
+                texto: canje.telefono,
+                leer: () => leerTelefono(canje.telefono)
+            },
+            { nombre: 'las Dragomonedas', texto: canje.puntos, leer: () => leerMonedas(canje.puntos), corregir: true },
+            campoMotivo(motivo)
+        ],
+        () => `Canjear ${textoMonedas(leerMonedas(canje.puntos))}`
+    );
 }
 
 // El pedido sin la confirmación: si es el mismo que el servidor avisó que supera el total, el segundo clic
 // ("Aplicar igual") lo confirma. Cambiar cualquier dato vuelve a pedir el aviso (#39).
 export const huellaDelPedido = ({ cuerpo }) => JSON.stringify({ ...cuerpo, confirmar: undefined });
 
-/** "Saldo actual: 70 Dragomonedas", o "Número nuevo" si todavía no es cliente (POST /puntos/saldos) */
+/** "Tiene 12 Dragomonedas.", o "Número nuevo" si todavía no es cliente (POST /puntos/saldos) */
 export const textoSaldo = (saldo) =>
-    saldo.nuevo ? 'Número nuevo: todavía no tiene Dragomonedas' : `Saldo actual: ${saldo.puntos} Dragomonedas`;
+    saldo.nuevo ? 'Número nuevo: todavía no tiene Dragomonedas.' : `Tiene ${textoMonedas(saldo.puntos)}.`;
 
 /**
  * El mensaje de un pedido rechazado. SALDO_INSUFICIENTE muestra el saldo que trae el servidor; los demás
@@ -118,7 +155,7 @@ export function mensajeDeError(datos, porDefecto = 'No se pudo aplicar el descue
     if (datos?.codigo === 'SALDO_INSUFICIENTE') {
         const saldo = Number.isFinite(Number(datos.saldo)) ? Number(datos.saldo) : 0;
         const numero = datos.telefono ? ` ${datos.telefono}` : '';
-        return `El número${numero} tiene ${saldo} Dragomonedas: no alcanza para este canje.`;
+        return `El número${numero} tiene ${textoMonedas(saldo)}: no alcanza para este canje.`;
     }
     return datos?.message || porDefecto;
 }

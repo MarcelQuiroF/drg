@@ -288,51 +288,69 @@
         </div>
     </template>
 
-    <!-- Diálogo de descuento compartido por el POS y el modal de cobro (#251): toda la cuenta o un ítem, con
-         la opción de canjear Dragomonedas. Lo abre js/modules/descuento.js -->
+    <!-- Descuento, compartido por el POS y el cobro (#251, #437): a qué, cómo y por qué. Lo abre js/modules/descuento.js.
+         Ninguna forma viene marcada: con cuál empieza lo dice FORMA_INICIAL (js/valorDescuento.js) -->
     <template id="plantilla-descuento">
-        <dialog class="dialogo-descuento" aria-labelledby="descuento-titulo">
-            <h2 id="descuento-titulo">Aplicar descuento</h2>
+        <dialog class="ventana ventana-descuento" aria-labelledby="descuento-titulo">
+            <header class="ventana-cabecera">
+                <h2 id="descuento-titulo">Descuento</h2>
+                <button type="button" class="ventana-cerrar boton-plano" data-cerrar aria-label="Cerrar">&times;</button>
+            </header>
             <form novalidate>
-                <fieldset class="descuento-campos">
-                    <div class="descuento-alcance" role="radiogroup" aria-label="A qué se aplica">
-                        <label><input type="radio" name="alcance" value="cuenta" checked> Toda la cuenta</label>
-                        <label><input type="radio" name="alcance" value="item"> Un ítem</label>
-                    </div>
-                    <label class="descuento-linea" hidden>Ítem
-                        <select name="linea"></select>
-                    </label>
-                    <div class="descuento-valor">
-                        <label>Tipo
-                            <select name="tipo">
-                                <option value="P">Porcentaje (%)</option>
-                                <option value="M">Monto fijo (Bs)</option>
-                            </select>
+                <div class="ventana-cuerpo">
+                    <fieldset class="descuento-campos">
+                        <div class="campo" role="radiogroup" aria-labelledby="descuento-a-que">
+                            <span id="descuento-a-que">¿A qué se aplica?</span>
+                            <div class="segmento">
+                                <label class="opcion"><input type="radio" name="alcance" value="cuenta" checked>Toda la cuenta</label>
+                                <label class="opcion"><input type="radio" name="alcance" value="item" disabled>Un producto o juego</label>
+                            </div>
+                        </div>
+                        <label class="campo" data-linea hidden>
+                            <span>¿A cuál?</span>
+                            <select name="linea"><option value="">Elige uno</option></select>
                         </label>
-                        <label>Valor
-                            <input type="number" name="valor" placeholder="0.00" step="0.01" min="0" inputmode="decimal">
+                        <div class="campo" role="radiogroup" aria-labelledby="descuento-como">
+                            <span id="descuento-como">¿Cómo se descuenta?</span>
+                            <div class="segmento">
+                                <label class="opcion"><input type="radio" name="tipo" value="P">Porcentaje</label>
+                                <label class="opcion"><input type="radio" name="tipo" value="M">Monto en Bs</label>
+                                <label class="opcion"><input type="radio" name="tipo" value="D" disabled>Dragomonedas</label>
+                            </div>
+                        </div>
+                        <label class="campo" data-valor>
+                            <span data-etiqueta>Porcentaje</span>
+                            <span class="campo-unidad">
+                                <input type="text" name="valor" autocomplete="off" aria-describedby="descuento-motivo">
+                                <span data-unidad="P">%</span>
+                            </span>
                         </label>
-                    </div>
-                    <label>Motivo (obligatorio)
-                        <input type="text" name="motivo" maxlength="255" autocomplete="off" placeholder="Descuento especial">
-                    </label>
-                    <label class="descuento-canjear"><input type="checkbox" name="canjear"> Canjear Dragomonedas</label>
-                    <div class="descuento-canje" hidden>
-                        <label>Celular del cliente
-                            <input type="tel" name="telefono" autocomplete="off" placeholder="71234567 o +54 9 11…">
+                        <div class="descuento-canje" data-canje hidden>
+                            <label class="campo">
+                                <span>Celular del cliente</span>
+                                <input type="tel" name="telefono" autocomplete="off" placeholder="71234567 o +54 9 11…">
+                                <small data-saldo role="status"></small>
+                            </label>
+                            <label class="campo">
+                                <span>Dragomonedas</span>
+                                <input type="text" name="puntos" inputmode="numeric" autocomplete="off" placeholder="0">
+                                <small data-vale role="status"></small>
+                            </label>
+                        </div>
+                        <label class="campo">
+                            <span>Motivo (obligatorio)</span>
+                            <input type="text" name="motivo" maxlength="255" autocomplete="off" placeholder="Ej.: cumpleaños, comida entregada por error">
                         </label>
-                        <label>Dragomonedas
-                            <input type="number" name="puntos" min="1" step="1" inputmode="numeric">
-                        </label>
-                        <small class="descuento-saldo" role="status"></small>
-                        <small class="descuento-canje-valor" role="status"></small>
-                    </div>
-                </fieldset>
-                <p class="error-text-visible" role="alert" hidden></p>
-                <div class="descuento-acciones">
-                    <button type="button" class="btn-secondary descuento-cerrar">Cancelar</button>
-                    <button type="submit" class="btn-primary">Aplicar</button>
+                    </fieldset>
                 </div>
+                <footer class="ventana-pie">
+                    <p class="descuento-error" role="alert" hidden></p>
+                    <p id="descuento-motivo" class="motivo-apagado"></p>
+                    <div class="ventana-botones">
+                        <button type="button" class="btn-secondary" data-cerrar>Cancelar</button>
+                        <button type="submit" class="btn-primary" disabled>Aplicar descuento</button>
+                    </div>
+                </footer>
             </form>
         </dialog>
     </template>

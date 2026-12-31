@@ -2,6 +2,7 @@
 // de la orden, filtros del catálogo y validación del descuento. El dinero lo calcula siempre el servidor; aquí solo se
 // muestra.
 import { fechaLocalISO, horaLocal, textoCantidad, textoDinero } from '../js/utils.js';
+import { leerMotivo, leerValor } from '../js/valorDescuento.js';
 import { minutosEspera, moverLineas, nombreMesa, textoMinutos, textoResultado } from './logica.js';
 
 export const ESTADO_MESA = { 0: 'libre', 1: 'ocupada', 3: 'reservada' };
@@ -333,12 +334,14 @@ export function restaDeCuenta(cuenta) {
     };
 }
 
-export function datosDeDescuento({ tipo, valor, motivo }) {
-    const numero = Number(String(valor).replace(',', '.'));
-    const comentario = String(motivo).trim();
-    if (!Number.isFinite(numero) || numero <= 0) return { error: 'Escribe un valor mayor que 0.' };
-    if (tipo === 'porcentaje' && numero > 100) return { error: 'El porcentaje no puede pasar de 100.' };
-    if (!comentario) return { error: 'El motivo es obligatorio.' };
-    if (comentario.length > 255) return { error: 'El motivo puede tener hasta 255 caracteres.' };
-    return { cuerpo: { [tipo === 'porcentaje' ? 'porcentaje' : 'monto']: numero, comentario } };
-}
+// ---- Descuento (#437) ------------------------------------------------------------------------
+// Solo a toda la cuenta y sin Dragomonedas. Las reglas de lo escrito son las de la caja (js/valorDescuento.js).
+/**
+ * El cuerpo de POST /ordenes/:id/descuento.
+ * @param {string} p.clave  UUID de esta apertura de la ventana: con ella, un reintento no descuenta dos veces
+ */
+export const datosDeDescuento = ({ tipo, valor, motivo, clave }) => ({
+    ...leerValor(tipo, valor),
+    comentario: leerMotivo(motivo),
+    clave
+});
