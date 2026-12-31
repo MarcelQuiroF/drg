@@ -224,6 +224,12 @@ Las usan *Cierres de caja*, *Órdenes del día*, *Ventas por empleado* y *Descue
 
 Los filtros miden 46 px, llevan el nombre arriba y se aplican al elegir, sin botón. Si se pide algo nuevo antes de que llegue la respuesta, la vieja no se pinta.
 
+### Empleados (#447)
+
+- **Lista:** tabla de *Nombre · Rol · CI · Acciones* (piezas de #445). *Editar* es un botón neutro de 40 px y *Desactivar* es solo texto en `--color-error-texto`. Con *Mostrar: Todos*, quien está desactivado dice «Desactivado» junto al nombre.
+- **Formulario:** `.ventana` de 640 px con tres grupos separados por una línea: *Quién es*, *Cómo entra al sistema* y *Cuándo trabaja*.
+- **Horario:** `.ventana` de 560 px con una fila de 53 px por día. *Entra* y *Sale* se dicen una vez, arriba. Un día sin marcar dice «No trabaja». En el celular, las horas van debajo del día.
+
 ## Animaciones
 
 En un sistema de trabajo una animación confirma que algo pasó; no decora ni hace esperar. El Figma son pantallas fijas y no las define, así que estas son las reglas (acordadas con Marcelo el 24/12/2026). Los valores están en `variables.css`.

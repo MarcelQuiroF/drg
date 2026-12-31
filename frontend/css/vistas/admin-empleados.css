@@ -1,124 +1,273 @@
-.employee-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-    gap: 14px;
-}
+/* Empleados (#447): tabla (reportes.css), formulario en tres grupos y horario de la semana. */
 
-.employee-avatar-card {
+/* El estado de la carga; la región se anuncia aunque esté vacía, así que no se esconde, solo no ocupa lugar */
+.empleados-estado {
     display: flex;
-    justify-content: center;
+    flex-wrap: wrap;
     align-items: center;
-    height: 88px;
-    font-size: 4.6rem;
-    color: var(--color-text-primary);
+    gap: 12px;
+    color: var(--color-text-secondary);
 }
 
-.select-wrapper-filter select {
-    background: var(--color-panel);
-    border: none;
-    color: var(--color-text-primary);
-    min-height: 42px;
-    padding: 8px 16px;
+.empleados-estado:has(p:not(:empty)) {
+    margin-bottom: 12px;
+}
+
+.tabla-empleados th.empleados-acciones,
+.tabla-empleados td.empleados-acciones {
+    text-align: right;
+}
+
+.tabla-empleados td.empleados-acciones {
+    white-space: nowrap;
+}
+
+.empleado-desactivado {
+    font-weight: 500;
+    color: var(--color-text-secondary);
+}
+
+.btn-fila,
+.btn-fila-texto {
+    min-height: 40px;
+    padding: 0 14px;
+    border: 0;
     border-radius: var(--radio-campo);
+    background: var(--color-neutro);
+    color: var(--color-text-primary);
     font: inherit;
-    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: var(--transicion-boton);
+}
+
+.btn-fila:hover {
+    background: var(--color-neutro-hover);
+}
+
+/* La segunda acción es solo texto; en rojo si quita algo */
+.btn-fila-texto {
+    min-width: 108px;
+    margin-inline-start: 8px;
+    background: transparent;
+}
+
+.btn-fila-texto:hover {
+    background: var(--color-panel);
+}
+
+.btn-fila-texto.peligro {
+    color: var(--color-error-texto);
+}
+
+dialog.ventana-empleado {
+    width: min(95%, 640px);
+}
+
+dialog.ventana-horario {
+    width: min(95%, 560px);
+}
+
+dialog.ventana-estado-empleado {
+    width: min(95%, 420px);
+}
+
+/* Si el contenido no entra, los grupos no se aplastan: se desplaza el cuerpo */
+.ventana-empleado .ventana-cuerpo {
+    gap: 0;
+}
+
+.empleado-grupo {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.empleado-grupo + .empleado-grupo {
+    margin-top: 18px;
+    padding-top: 18px;
+    border-top: 1px solid var(--color-border);
+}
+
+.empleado-grupo h3 {
+    font-size: 1.05rem;
+}
+
+.empleado-tres,
+.empleado-dos {
+    display: grid;
+    align-items: start;
+    gap: 12px;
+}
+
+.empleado-tres {
+    grid-template-columns: 1fr 1fr 1.5fr;
+}
+
+.empleado-dos {
+    grid-template-columns: 1.4fr 1.4fr;
+}
+
+/* El botón y "Todavía no tiene horario" van en una línea; con horario puesto, la lista va debajo */
+[data-vista='admin-empleados'] .horarios-empleado {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 14px;
+}
+
+.horarios-empleado .btn-upload {
+    min-height: 46px;
+}
+
+.horario-resumen {
+    flex-basis: 100%;
+    list-style: none;
+    font-size: 0.95rem;
+    line-height: 1.6;
+}
+
+.empleado-error {
+    margin-block-end: 8px;
+    text-align: center;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--color-error-texto);
+}
+
+.empleado-error:empty {
+    margin: 0;
+}
+
+/* Los siete días entran sin bajar en 800 px de alto */
+.horario-semana {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.horario-semana th {
+    padding: 0 8px 8px;
+    text-align: left;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--color-text-secondary);
+}
+
+.horario-semana td {
+    width: 30%;
+    height: 53px;
+    padding: 4px 8px;
+    border-top: 1px solid var(--color-border);
+}
+
+.horario-semana td:first-child {
+    width: 40%;
+}
+
+.horario-dia {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
     font-weight: 700;
     cursor: pointer;
 }
 
-body.dark-mode .select-wrapper-filter select {
-    background: var(--color-panel);
+.horario-dia input {
+    width: 20px;
+    height: 20px;
+    accent-color: var(--color-primario);
 }
 
-[data-vista='admin-empleados'] .horarios-empleado .tags-container {
-    flex-direction: column;
-    gap: 6px;
+.horario-libre {
+    color: var(--color-text-secondary);
+}
+
+.horario-semana input[type='time'] {
     width: 100%;
-    margin: 0;
-}
-
-[data-vista='admin-empleados'] .horarios-empleado .tag {
-    background-color: var(--color-surface);
+    min-width: 0;
+    min-height: 40px;
+    padding: 0 10px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radio-campo);
+    background: var(--color-campo);
     color: var(--color-text-primary);
-    font-size: 0.8rem;
-    font-weight: 500;
+    font: inherit;
 }
 
-.schedule-row {
-    display: grid;
-    grid-template-columns: 110px minmax(0, 1fr) minmax(0, 1fr);
-    gap: 8px;
-    align-items: end;
-    padding: 8px 4px;
-    border-bottom: 1px solid var(--color-border);
+.horario-semana input[type='time'][aria-invalid='true'] {
+    border-color: var(--color-error-texto);
 }
 
-.checkbox-container {
-    min-height: 34px;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    font-weight: 600;
-    font-size: 0.95rem;
-    cursor: pointer;
-}
+@media (max-width: 600px) {
+    .empleado-tres,
+    .empleado-dos {
+        grid-template-columns: minmax(0, 1fr);
+    }
 
-.schedule-row label:not(.checkbox-container) {
-    display: grid;
-    gap: 4px;
-    font-size: 0.85rem;
-}
+    /* En la ficha del celular las acciones van juntas a la derecha */
+    body.app .tabla-empleados td.empleados-acciones {
+        justify-content: flex-end;
+    }
 
-@media (max-width: 520px) {
-    .schedule-row {
+    body.app .tabla-empleados td.empleados-acciones::before {
+        content: none;
+    }
+
+    /* Cada día ocupa una línea y sus dos horas van debajo, para que entren en 360 px */
+    .horario-semana,
+    .horario-semana thead,
+    .horario-semana tbody {
+        display: block;
+    }
+
+    .horario-semana tr {
+        display: grid;
         grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     }
 
-    .schedule-row .checkbox-container {
+    .horario-semana th:first-child,
+    .horario-semana td:first-child {
         grid-column: 1 / -1;
+        width: auto;
     }
-}
 
-.time-input {
-    width: 100%;
-    min-width: 0;
-    padding: 7px 10px;
-    background: var(--color-campo);
-    color: var(--color-text-primary);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radio-campo);
-    font-family: inherit;
-}
+    .horario-semana th,
+    .horario-semana td {
+        width: auto;
+        padding-inline: 4px;
+    }
 
-.time-input:disabled {
-    color: var(--color-text-secondary);
-    opacity: 0.6;
-}
+    .horario-semana td {
+        height: auto;
+        min-height: 36px;
+    }
 
-.sub-modal {
-    z-index: 10001 !important;
-}
+    .horario-semana td:not(:first-child) {
+        border-top: 0;
+        padding-block-start: 0;
+    }
 
-/* Por id: el JS reescribe las clases de la ventana al abrirla */
-#schedule-modal {
-    width: 480px;
-}
+    .horario-semana tbody tr {
+        border-top: 1px solid var(--color-border);
+    }
 
-.sub-modal-body-scroll {
-    max-height: 55vh;
-    overflow-y: auto;
-    padding: 0 0 12px;
-}
+    .horario-semana tbody td:first-child {
+        border-top: 0;
+    }
 
-.sub-modal-body-scroll::-webkit-scrollbar {
-    width: 6px;
-}
+    /* Un día sin marcar ocupa una sola línea */
+    .horario-semana tbody tr:has(.chk-day:not(:checked)) td:first-child {
+        grid-column: auto;
+    }
 
-.sub-modal-body-scroll::-webkit-scrollbar-thumb {
-    background-color: var(--color-neutro);
-    border-radius: 4px;
-}
+    .horario-semana tbody tr:has(.chk-day:not(:checked)) td:nth-child(2) {
+        align-self: center;
+        padding-block-start: 4px;
+    }
 
-.sub-modal-body-scroll::-webkit-scrollbar-thumb:hover {
-    background-color: var(--gris-14);
+    .horario-semana tbody tr:has(.chk-day:not(:checked)) td:last-child {
+        display: none;
+    }
 }

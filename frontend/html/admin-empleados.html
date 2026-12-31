@@ -3,235 +3,197 @@
     <div class="header-right">
         <div class="search-box">
             <i class='fa-solid fa-magnifying-glass'></i>
-            <input aria-label="Buscar por nombre o CI" type="text" id="admin-search-input" placeholder="Buscar por nombre o CI...">
+            <input aria-label="Buscar por nombre o CI" type="search" id="admin-search-input" placeholder="Buscar por nombre o CI">
         </div>
-        <button class="btn-add" id="btn-nuevo-empleado">
+        <button type="button" class="btn-add" id="btn-nuevo-empleado">
             <i class='fa-solid fa-plus'></i> Agregar empleado
         </button>
     </div>
 </header>
 
-<div class="contenido" id="admin-content-wrapper">
-    <section class="filter-section">
-        <div class="filter-group js-stats">
-            <button type="button" class="filter-opt boton-plano" data-status="all">Todos</button>
-            <button type="button" class="filter-opt active boton-plano" data-status="active">Activos</button>
-            <button type="button" class="filter-opt boton-plano" data-status="inactive">Inactivos</button>
-        </div>
+<div class="contenido contenido-empleados">
+    <div class="filtros-descuentos">
+        <label>Mostrar
+            <select id="empleados-estado-filtro">
+                <option value="all">Todos</option>
+                <option value="active" selected>Activos</option>
+                <option value="inactive">Inactivos</option>
+            </select>
+        </label>
+        <label>Trabaja el día
+            <select id="empleados-dia-filtro">
+                <option value="all">Todos</option>
+                <option value="LUNES">Lunes</option>
+                <option value="MARTES">Martes</option>
+                <option value="MIERCOLES">Miércoles</option>
+                <option value="JUEVES">Jueves</option>
+                <option value="VIERNES">Viernes</option>
+                <option value="SABADO">Sábado</option>
+                <option value="DOMINGO">Domingo</option>
+                <option value="SIN_ASIGNAR">Sin asignar</option>
+            </select>
+        </label>
+    </div>
 
-        <div class="filter-group">
-            <div class="select-wrapper-filter">
-                <select aria-label="Día de la semana" id="filter-dia-semana" class="dropdown-filter-btn">
-                    <option value="all">Filtrar por día: Todos</option>
-                    <option value="LUNES">Lunes</option>
-                    <option value="MARTES">Martes</option>
-                    <option value="MIERCOLES">Miércoles</option>
-                    <option value="JUEVES">Jueves</option>
-                    <option value="VIERNES">Viernes</option>
-                    <option value="SABADO">Sábado</option>
-                    <option value="DOMINGO">Domingo</option>
-                    <option value="SIN_ASIGNAR">Sin asignar</option>
-                </select>
-            </div>
-        </div>
-    </section>
+    <div class="empleados-estado" id="empleados-estado">
+        <p id="empleados-estado-texto" role="status">Cargando empleados…</p>
+        <button type="button" class="btn-limpiar" id="empleados-reintentar" hidden>Reintentar</button>
+    </div>
 
-    <div class="content-area">
-        <div class="employee-grid" id="admin-employees-container">
-            </div>
+    <div class="tabla-descuentos-contenedor" id="empleados-contenedor" hidden>
+        <table class="tabla-descuentos tabla-fichas tabla-empleados" aria-label="Empleados">
+            <thead>
+                <tr>
+                    <th>Nombre</th><th>Rol</th><th>CI</th><th class="empleados-acciones">Acciones</th>
+                </tr>
+            </thead>
+            <tbody id="empleados-filas"></tbody>
+        </table>
     </div>
 </div>
 
-<div id="modal-overlay" class="modal-overlay-hidden"></div>
+<dialog class="ventana ventana-empleado" id="employee-modal" aria-labelledby="form-title">
+    <header class="ventana-cabecera">
+        <h2 id="form-title">Agregar empleado</h2>
+        <button type="button" class="ventana-cerrar boton-plano close-btn" aria-label="Cerrar" data-cerrar>&times;</button>
+    </header>
+    <form id="employee-form" novalidate>
+        <div class="ventana-cuerpo">
+            <section class="empleado-grupo">
+                <h3>Quién es</h3>
+                <label class="campo"><span>Nombre completo</span>
+                    <input type="text" id="emp-nombre" placeholder="Ej.: Juan Pérez" autofocus>
+                </label>
+                <div class="empleado-tres">
+                    <label class="campo"><span>CI</span><input type="text" id="emp-ci" placeholder="1234567"></label>
+                    <label class="campo"><span>Celular</span><input type="tel" id="emp-telefono" placeholder="71234567"></label>
+                    <label class="campo"><span>Correo (opcional)</span><input type="email" id="emp-correo" placeholder="nombre@correo.com"></label>
+                </div>
+            </section>
 
-<div id="employee-modal" class="custom-modal-hidden">
-    <div class="modal-content">
-        <div class="modal-header">
-            <h2 id="form-title">Nuevo empleado</h2>
-            <button type="button" id="close-modal" class="close-btn boton-plano" aria-label="Cerrar">&times;</button>
-        </div>
-        
-        <div class="modal-body-scroll">
-            <div class="form-content-flex">
-                <div class="fields-section">
-                    <div class="admin-form-group">
-                        <label for="emp-nombre">Nombre completo</label>
-                        <input type="text" id="emp-nombre" placeholder="Ej: Juan Pérez">
-                    </div>
-
-                    <div class="admin-form-row">
-                        <div class="admin-form-group">
-                            <label for="emp-ci">Cédula de identidad (CI)</label>
-                            <input type="text" id="emp-ci" placeholder="Ej: 1234567">
-                        </div>
-                        <div class="admin-form-group">
-                            <label for="emp-telefono">Teléfono</label>
-                            <input type="text" id="emp-telefono" placeholder="Ej: 71234567">
-                        </div>
-                    </div>
-
-                    <div class="admin-form-group">
-                        <label for="emp-correo">Correo electrónico (opcional)</label>
-                        <input type="email" id="emp-correo" placeholder="ejemplo@drg.com">
-                    </div>
-
-                    <div class="admin-form-group">
-                        <label for="emp-contrasenia">Contraseña</label>
-                        <input type="password" id="emp-contrasenia" placeholder="Al menos 8 caracteres" autocomplete="new-password">
-                        <small id="pass-help-text" class="ayuda-clave" style="display: none;">Dejar en blanco para no modificar.</small>
-                    </div>
-
-                    <div class="admin-form-row">
-                        <div class="admin-form-group">
-                            <label for="emp-rol">Rol del empleado</label>
-                            <select id="emp-rol">
-                                <option value="MESERO">Mesero</option>
-                                <option value="CAJERO">Cajero</option>
-                                <option value="COCINA">Cocina</option>
-                                <option value="CAFETERIA">Cafetería</option>
-                                <option value="ADMIN">Administrador</option>
-                            </select>
-                        </div>
-                        <div class="admin-form-group">
-                            <label for="emp-activo">Estado inicial</label>
-                            <select id="emp-activo">
-                                <option value="true">Activo</option>
-                                <option value="false">Inactivo</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <div class="admin-form-group">
-                        <label for="emp-autoriza">Autoriza asistencias</label>
-                        <select id="emp-autoriza">
-                            <option value="">Según su rol (cajero y administrador, sí)</option>
-                            <option value="true">Sí</option>
-                            <option value="false">No</option>
+            <section class="empleado-grupo">
+                <h3>Cómo entra al sistema</h3>
+                <div class="empleado-dos">
+                    <label class="campo"><span>Rol</span>
+                        <select id="emp-rol">
+                            <option value="MESERO">Mesero</option>
+                            <option value="CAJERO">Cajero</option>
+                            <option value="COCINA">Cocina</option>
+                            <option value="CAFETERIA">Cafetería</option>
+                            <option value="ADMIN">Administrador</option>
                         </select>
-                        <small class="ayuda-clave">Confirma las llegadas con su CI y contraseña. El administrador siempre puede.</small>
+                    </label>
+                    <div class="campo">
+                        <label for="emp-contrasenia">Contraseña</label>
+                        <input type="password" id="emp-contrasenia" placeholder="Al menos 8 caracteres" autocomplete="new-password" aria-describedby="pass-help-text">
+                        <small id="pass-help-text" hidden>Déjala vacía para no cambiarla.</small>
                     </div>
-
-                    <div class="horarios-empleado">
-                        <button class="btn-upload" id="btn-abrir-horarios">
-                            <i class='fa-solid fa-calendar-days'></i> Asignar horario
-                        </button>
-                        <div id="employee-schedule-tags" class="tags-container"></div>
-                    </div>
-
-                    <p id="form-error-msg" class="error-text-hidden texto-centrado mt-10"></p>
                 </div>
+                <div class="campo">
+                    <label for="emp-autoriza">¿Puede confirmar llegadas?</label>
+                    <select id="emp-autoriza" aria-describedby="emp-autoriza-ayuda">
+                        <option value="">Según su rol: cajero y administrador, sí</option>
+                        <option value="true">Sí</option>
+                        <option value="false">No</option>
+                    </select>
+                    <small id="emp-autoriza-ayuda">Confirma las llegadas con su CI y contraseña. El administrador siempre puede.</small>
+                </div>
+            </section>
+
+            <section class="empleado-grupo">
+                <h3>Cuándo trabaja</h3>
+                <div class="horarios-empleado">
+                    <button type="button" class="btn-upload" id="btn-abrir-horarios">
+                        <i class='fa-solid fa-calendar-days'></i> <span id="texto-abrir-horarios">Poner horario</span>
+                    </button>
+                    <p class="sin-horarios" id="emp-sin-horario">Todavía no tiene horario.</p>
+                    <ul class="horario-resumen" id="emp-horario"></ul>
+                </div>
+            </section>
+        </div>
+        <footer class="ventana-pie">
+            <p class="empleado-error" id="form-error-msg" role="alert"></p>
+            <div class="ventana-botones">
+                <button type="button" class="btn-secondary" data-cerrar>Cancelar</button>
+                <button type="submit" class="btn-primary" id="btn-guardar">Guardar empleado</button>
             </div>
-        </div>
+        </footer>
+    </form>
+</dialog>
 
-        <div class="modal-footer">
-            <button class="btn-secondary" id="btn-cancelar">Cancelar</button>
-            <button class="btn-primary" id="btn-guardar">Guardar empleado</button>
+<dialog class="ventana ventana-horario" id="schedule-modal" aria-labelledby="titulo-horario">
+    <header class="ventana-cabecera">
+        <h2 id="titulo-horario">Horario del empleado</h2>
+        <button type="button" class="ventana-cerrar boton-plano close-btn" aria-label="Cerrar" data-cerrar>&times;</button>
+    </header>
+    <form id="schedule-form" novalidate>
+        <div class="ventana-cuerpo">
+            <table class="horario-semana">
+                <thead>
+                    <tr><th scope="col">Marca los días que trabaja</th><th scope="col">Entra</th><th scope="col">Sale</th></tr>
+                </thead>
+                <tbody>
+                    <tr data-day="LUNES">
+                        <td><label class="horario-dia"><input type="checkbox" class="chk-day"> Lunes</label></td>
+                        <td><span class="horario-libre">No trabaja</span><input type="time" class="entrada" aria-label="Entra el lunes" hidden></td>
+                        <td><input type="time" class="salida" aria-label="Sale el lunes" hidden></td>
+                    </tr>
+                    <tr data-day="MARTES">
+                        <td><label class="horario-dia"><input type="checkbox" class="chk-day"> Martes</label></td>
+                        <td><span class="horario-libre">No trabaja</span><input type="time" class="entrada" aria-label="Entra el martes" hidden></td>
+                        <td><input type="time" class="salida" aria-label="Sale el martes" hidden></td>
+                    </tr>
+                    <tr data-day="MIERCOLES">
+                        <td><label class="horario-dia"><input type="checkbox" class="chk-day"> Miércoles</label></td>
+                        <td><span class="horario-libre">No trabaja</span><input type="time" class="entrada" aria-label="Entra el miércoles" hidden></td>
+                        <td><input type="time" class="salida" aria-label="Sale el miércoles" hidden></td>
+                    </tr>
+                    <tr data-day="JUEVES">
+                        <td><label class="horario-dia"><input type="checkbox" class="chk-day"> Jueves</label></td>
+                        <td><span class="horario-libre">No trabaja</span><input type="time" class="entrada" aria-label="Entra el jueves" hidden></td>
+                        <td><input type="time" class="salida" aria-label="Sale el jueves" hidden></td>
+                    </tr>
+                    <tr data-day="VIERNES">
+                        <td><label class="horario-dia"><input type="checkbox" class="chk-day"> Viernes</label></td>
+                        <td><span class="horario-libre">No trabaja</span><input type="time" class="entrada" aria-label="Entra el viernes" hidden></td>
+                        <td><input type="time" class="salida" aria-label="Sale el viernes" hidden></td>
+                    </tr>
+                    <tr data-day="SABADO">
+                        <td><label class="horario-dia"><input type="checkbox" class="chk-day"> Sábado</label></td>
+                        <td><span class="horario-libre">No trabaja</span><input type="time" class="entrada" aria-label="Entra el sábado" hidden></td>
+                        <td><input type="time" class="salida" aria-label="Sale el sábado" hidden></td>
+                    </tr>
+                    <tr data-day="DOMINGO">
+                        <td><label class="horario-dia"><input type="checkbox" class="chk-day"> Domingo</label></td>
+                        <td><span class="horario-libre">No trabaja</span><input type="time" class="entrada" aria-label="Entra el domingo" hidden></td>
+                        <td><input type="time" class="salida" aria-label="Sale el domingo" hidden></td>
+                    </tr>
+                </tbody>
+            </table>
         </div>
-    </div>
-</div>
-
-<div id="schedule-modal" class="custom-modal-hidden sub-modal">
-    <div class="modal-content">
-        <div class="modal-header">
-            <h2>Planificar horarios</h2>
-            <button type="button" id="close-schedule-modal" class="close-btn boton-plano" aria-label="Cerrar">&times;</button>
-        </div>
-        
-        <div class="sub-modal-body-scroll">
-            <p class="ayuda-modal">
-                Selecciona los días laborables e ingresa las horas de entrada y salida:
-            </p>
-            
-            <div class="schedule-builder-list">
-                <div class="schedule-row" data-day="LUNES">
-                    <label class="checkbox-container">
-                        <input type="checkbox" class="chk-day"> Lunes
-                    </label>
-                    <label>Entrada <input type="time" step="1" class="time-input entrada" required disabled value="16:00"></label>
-                    <label>Salida <input type="time" step="1" class="time-input salida" required disabled></label>
-                </div>
-                <div class="schedule-row" data-day="MARTES">
-                    <label class="checkbox-container">
-                        <input type="checkbox" class="chk-day"> Martes
-                    </label>
-                    <label>Entrada <input type="time" step="1" class="time-input entrada" required disabled value="16:00"></label>
-                    <label>Salida <input type="time" step="1" class="time-input salida" required disabled></label>
-                </div>
-                <div class="schedule-row" data-day="MIERCOLES">
-                    <label class="checkbox-container">
-                        <input type="checkbox" class="chk-day"> Miércoles
-                    </label>
-                    <label>Entrada <input type="time" step="1" class="time-input entrada" required disabled value="16:00"></label>
-                    <label>Salida <input type="time" step="1" class="time-input salida" required disabled></label>
-                </div>
-                <div class="schedule-row" data-day="JUEVES">
-                    <label class="checkbox-container">
-                        <input type="checkbox" class="chk-day"> Jueves
-                    </label>
-                    <label>Entrada <input type="time" step="1" class="time-input entrada" required disabled value="16:00"></label>
-                    <label>Salida <input type="time" step="1" class="time-input salida" required disabled></label>
-                </div>
-                <div class="schedule-row" data-day="VIERNES">
-                    <label class="checkbox-container">
-                        <input type="checkbox" class="chk-day"> Viernes
-                    </label>
-                    <label>Entrada <input type="time" step="1" class="time-input entrada" required disabled value="16:00"></label>
-                    <label>Salida <input type="time" step="1" class="time-input salida" required disabled></label>
-                </div>
-                <div class="schedule-row" data-day="SABADO">
-                    <label class="checkbox-container">
-                        <input type="checkbox" class="chk-day"> Sábado
-                    </label>
-                    <label>Entrada <input type="time" step="1" class="time-input entrada" required disabled value="16:00"></label>
-                    <label>Salida <input type="time" step="1" class="time-input salida" required disabled></label>
-                </div>
-                <div class="schedule-row" data-day="DOMINGO">
-                    <label class="checkbox-container">
-                        <input type="checkbox" class="chk-day"> Domingo
-                    </label>
-                    <label>Entrada <input type="time" step="1" class="time-input entrada" required disabled value="16:00"></label>
-                    <label>Salida <input type="time" step="1" class="time-input salida" required disabled></label>
-                </div>
+        <footer class="ventana-pie">
+            <p class="empleado-error" id="schedule-error-msg" role="alert"></p>
+            <div class="ventana-botones">
+                <button type="button" class="btn-secondary" data-cerrar>Volver al empleado</button>
+                <button type="submit" class="btn-primary">Guardar horario</button>
             </div>
-        </div>
-        
-        <div class="modal-footer">
-            <button class="btn-primary" id="btn-guardar-horarios">
-                Confirmar agenda
-            </button>
-        </div>
-    </div>
-</div>
+        </footer>
+    </form>
+</dialog>
 
-<div id="status-modal" class="custom-modal-hidden modal-confirmar">
-    <div class="modal-content">
-        <div class="modal-header">
-            <h2 id="status-modal-title"></h2> 
-            <button type="button" id="close-status-modal" class="close-btn boton-plano" aria-label="Cerrar">&times;</button>
-        </div>
-        <div class="modal-body">
-            <p id="status-modal-message" class="modal-confirmar-texto"></p>
-        </div>
-        <div class="modal-footer">
-            <button class="btn-primary" id="btn-status-confirm">Confirmar</button>
-        </div>
+<dialog class="ventana ventana-estado-empleado" id="empleado-estado-modal" aria-labelledby="empleado-estado-titulo" aria-describedby="empleado-estado-mensaje">
+    <header class="ventana-cabecera">
+        <h2 id="empleado-estado-titulo"></h2>
+        <button type="button" class="ventana-cerrar boton-plano close-btn" aria-label="Cerrar" data-cerrar>&times;</button>
+    </header>
+    <div class="ventana-cuerpo">
+        <p id="empleado-estado-mensaje"></p>
     </div>
-</div>
-
-<template id="template-employee-card">
-    <div class="contenedor-producto">
-        <button type="button" class="btn-edit-float boton-plano" aria-label="Editar"><i class="fa-solid fa-pencil"></i></button>
-        <div class="employee-avatar-card">
-            <i class='fa-solid fa-circle-user'></i>
+    <footer class="ventana-pie">
+        <p class="empleado-error" id="empleado-estado-error" role="alert"></p>
+        <div class="ventana-botones">
+            <button type="button" class="btn-secondary" data-cerrar autofocus>Cancelar</button>
+            <button type="button" class="btn-primary" id="btn-status-confirm"></button>
         </div>
-        <div class="status-bar"></div>
-        <div class="prod-info">
-            <div class="prod-name"></div>
-            <div class="prod-cat"></div>
-            <div class="employee-ci-text detalle-tarjeta"></div>
-        </div>
-        <div class="prod-footer">
-            <button class="btn-toggle-status">Toggle</button>
-        </div>
-    </div>
-</template>
+    </footer>
+</dialog>
