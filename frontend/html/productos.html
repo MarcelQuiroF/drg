@@ -7,29 +7,30 @@
                         <i class="fa-solid fa-magnifying-glass"></i>
                     </div>
                     <div class="input">
-                        <input class="input-busqueda" type="text" placeholder="Buscar..." aria-label="Buscar en el catálogo">
+                        <input class="input-busqueda" type="text" placeholder="Buscar en todo el menú" aria-label="Buscar en todo el menú" autocomplete="off">
                     </div>
                 </div>
 
                 <div class="botones-categoria">
-                    <button class="btn-categoria" id="btn-cat-comida" aria-label="Comida">
-                        <i class="fa-solid fa-burger"></i>
-                        <span>Comida</span>
+                    <button type="button" class="btn-categoria opcion" id="btn-cat-comida" aria-pressed="false">
+                        <i class="fa-solid fa-burger" aria-hidden="true"></i>
+                        <span>Cocina</span>
                     </button>
 
-                    <button class="btn-categoria" id="btn-cat-bebida" aria-label="Bebidas">
-                        <i class="fa-solid fa-wine-glass"></i>
-                        <span>Bebidas</span>
+                    <button type="button" class="btn-categoria opcion" id="btn-cat-bebida" aria-pressed="false">
+                        <i class="fa-solid fa-mug-hot" aria-hidden="true"></i>
+                        <span>Cafetería</span>
                     </button>
 
-                    <button class="btn-categoria" id="btn-cat-juego" aria-label="Juegos">
-                        <i class="fa-solid fa-gamepad"></i>
+                    <button type="button" class="btn-categoria opcion" id="btn-cat-juego" aria-pressed="false">
+                        <i class="fa-solid fa-gamepad" aria-hidden="true"></i>
                         <span>Juegos</span>
                     </button>
                 </div>
             </div>
 
             <div class="lista-productos">
+                <p id="menu-hallados" class="menu-hallados" role="status"></p>
                 <div id="productos-container"></div>
             </div>
         </div>
@@ -100,15 +101,16 @@
 
     <template id="template-producto-card">
     <button type="button" class="producto-card boton-plano">
-        <div class="producto-info">
-            <img class="img-producto" src="" alt="Producto">
-            
-            <h3 class="nombre-producto"></h3>
-            <p class="detalle-juego" style="display: none;"></p>
-            <p class="precio-producto"></p>
-            <!-- Etiqueta de color del tamaño del juego (#37) -->
-            <span class="etiqueta-tamano" style="display: none;"></span>
-        </div>
+        <span class="producto-info">
+            <span class="nombre-producto"></span>
+            <span class="detalle-producto" hidden></span>
+            <span class="producto-pie">
+                <span class="precio-producto"></span>
+                <!-- Etiqueta de color del tamaño del juego (#37) -->
+                <span class="etiqueta-tamano" style="display: none;"></span>
+            </span>
+        </span>
+        <span class="mas-producto" aria-hidden="true"><i class="fa-solid fa-plus"></i></span>
     </button>
 </template>
 

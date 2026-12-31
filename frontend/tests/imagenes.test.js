@@ -26,12 +26,11 @@ test('una imagen subida, una URL o una ruta ya armada se usan tal cual', () => {
     }
 });
 
-test('el POS y el panel usan rutaImagen sin armar la ruta a mano', () => {
-    for (const archivo of ['js/modules/productos.js', 'js/modules/adminProductos.js']) {
-        const codigo = readFileSync(new URL(`../${archivo}`, import.meta.url), 'utf8');
-        assert.match(codigo, /rutaImagen\(/, `${archivo} no usa rutaImagen`);
-        assert.doesNotMatch(codigo, /assets\/(imagenes|productos)\/\$\{/, `${archivo} arma la ruta a mano`);
-    }
+// Desde #432 las tarjetas de la caja no llevan foto: queda el panel del administrador
+test('el panel usa rutaImagen sin armar la ruta a mano', () => {
+    const codigo = readFileSync(new URL('../js/modules/adminProductos.js', import.meta.url), 'utf8');
+    assert.match(codigo, /rutaImagen\(/);
+    assert.doesNotMatch(codigo, /assets\/(imagenes|productos)\/\$\{/);
 });
 
 test('assets/productos/ solo tiene imágenes por defecto y la carpeta de fotos existe', () => {

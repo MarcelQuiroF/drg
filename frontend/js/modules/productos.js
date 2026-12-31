@@ -5,8 +5,6 @@ import {
     activarMenu,
     mostrarNotificacion,
     cerrarNotificacion,
-    rutaImagen,
-    productoDisponible,
     trabajando,
     textoCantidad
 } from '../utils.js';
@@ -15,8 +13,9 @@ import { abrirMoverOrden } from './moverOrden.js';
 import { abrirModalCobro, cerrarModalCobro } from './cobrar.js';
 import { abrirDialogoDescuento } from './descuento.js';
 import { descuentosDeLinea, descuentosGenerales, textoDescuento, tipoDeItem } from '../descuento.js';
-import { pintarEtiquetaTamano, textoPrecioCarta } from '../tamanos.js';
+import { pintarEtiquetaTamano } from '../tamanos.js';
 import { generarClave } from '../puntos.js';
+import { resultadosDelMenu, datosDeProducto, hayBusqueda, textoHallados } from '../menuDeLaCaja.js';
 import { abrirConfirmandoReserva } from '../reservaMesa.js';
 import { preguntarReserva } from './preguntarReserva.js';
 import {
@@ -47,8 +46,12 @@ let ORDEN_ACTUAL = null;
 let LINEAS_JUEGOS = [];
 // Los descuentos de la cuenta (lista_descuentos), para avisar antes de sumar personas a una entrada con descuento (#263)
 let LISTA_DESCUENTOS = [];
-// Categoría que se está viendo en el catálogo, para volver a pintar la entrada tras guardarla
-let CATEGORIA_ACTUAL = 'comida';
+// El menú (#432): la pestaña abierta, los dos catálogos ya pedidos (null mientras llegan) y el modo de cobro.
+// Se piden al entrar y al cambiar de pestaña, para que un agotado reciente no quede a la vista
+let PESTANA_ACTUAL = 'comida';
+let CATALOGO = null;
+let MODO_MENU = null;
+let PEDIDO_CATALOGO = 0;
 
 export const cargarProductosPage = async (mesaId) => {
     const cuerpo = document.getElementById('cuerpo');
@@ -71,8 +74,8 @@ export const cargarProductosPage = async (mesaId) => {
         APERTURA_EN_CURSO = null;
         CLAVE_APERTURA = generarClave();
         await verificarOrdenActiva(mesaId);
-        cargarProductos('comida');
         inicializarEventosProductos();
+        cargarProductos('comida');
     } catch (err) {
         console.error('Error cargando productos.html:', err);
     }
@@ -109,45 +112,29 @@ const verificarOrdenActiva = async (mesaId) => {
     }
 };
 
-const cargarProductos = async (tipo) => {
+const cargarProductos = async (pestana) => {
     const contenedor = document.getElementById('productos-container');
     if (!contenedor) return;
-    contenedor.innerHTML = '<p class="productos-cargando">Cargando...</p>';
-    CATEGORIA_ACTUAL = tipo;
-
-    document.querySelectorAll('.btn-categoria').forEach((btn) => btn.classList.remove('active'));
-    document.getElementById(`btn-cat-${tipo}`)?.classList.add('active');
+    PESTANA_ACTUAL = pestana;
+    CATALOGO = null;
+    const pedido = ++PEDIDO_CATALOGO;
+    pintarCatalogo();
 
     try {
-        let items = [];
-        let esJuego = false;
-
-        if (tipo === 'juego') {
-            esJuego = true;
-            // #233: en modo entrada no se ofrece el catálogo de juegos, solo la entrada por persona
-            const modo = await modoDeLaMesa();
-            if (modo.modo_juegos === MODO_ENTRADA) {
-                renderizarEntrada(contenedor, modo.precio_entrada);
-                return;
-            }
-            const res = await authFetch('/juegos');
-            if (res.ok) {
-                const todosJuegos = await res.json();
-                items = todosJuegos.filter((j) => j.activado === true);
-            }
-        } else {
-            const res = await authFetch('/productos');
-            if (res.ok) {
-                const todos = await res.json();
-                const zonaFiltro = tipo === 'comida' ? 'COCINA' : 'CAFETERIA';
-
-                items = todos.filter((p) => p.zona && p.zona.toUpperCase() === zonaFiltro && productoDisponible(p));
-            }
-        }
-
-        renderizarCatalogo(contenedor, items, esJuego);
+        const [resProductos, resJuegos, modo] = await Promise.all([
+            authFetch('/productos'),
+            authFetch('/juegos'),
+            modoDeLaMesa()
+        ]);
+        if (!resProductos.ok || !resJuegos.ok) throw new Error('No se pudo leer el catálogo');
+        const catalogo = { productos: await resProductos.json(), juegos: await resJuegos.json() };
+        // Llegó tarde: ya se pidió otra pestaña
+        if (pedido !== PEDIDO_CATALOGO) return;
+        CATALOGO = catalogo;
+        MODO_MENU = modo;
+        pintarCatalogo();
     } catch (error) {
-        contenedor.innerHTML = '<p>Error cargando datos.</p>';
+        if (pedido === PEDIDO_CATALOGO) contenedor.innerHTML = '<p class="productos-vacio">Error cargando datos.</p>';
         console.error(error);
     }
 };
@@ -197,7 +184,7 @@ const cambiarModoOrden = async (modo) => {
             return;
         }
         await verificarOrdenActiva(sessionStorage.getItem('mesaSeleccionada'));
-        if (CATEGORIA_ACTUAL === 'juego') cargarProductos('juego');
+        pintarCatalogo();
     } catch (error) {
         console.error('Error cambiando el modo de cobro:', error);
     }
@@ -290,7 +277,7 @@ const guardarEntrada = async (personas) => {
             return false;
         }
         await verificarOrdenActiva(sessionStorage.getItem('mesaSeleccionada'));
-        if (CATEGORIA_ACTUAL === 'juego') cargarProductos('juego');
+        pintarCatalogo();
         return true;
     } catch (error) {
         console.error('Error guardando la entrada:', error);
@@ -309,59 +296,54 @@ const cambiarEntrada = async (item, cambio) => {
     await guardarEntrada(nuevas);
 };
 
-const renderizarCatalogo = (contenedor, items, esJuego) => {
+// Dibuja el menú con lo que ya se pidió: la pestaña abierta o, si hay algo escrito, la búsqueda en todo el menú.
+// Agregar un producto repinta la orden, no esto: lo escrito y el foco se quedan donde están
+const pintarCatalogo = () => {
+    const contenedor = document.getElementById('productos-container');
+    const hallados = document.getElementById('menu-hallados');
+    if (!contenedor || !hallados) return;
+    const texto = document.querySelector('.input-busqueda').value;
+    const buscando = hayBusqueda(texto);
+
+    // Buscando no hay pestaña abierta; al borrar el texto vuelve la que estaba
+    document.querySelectorAll('.btn-categoria').forEach((btn) => {
+        btn.setAttribute('aria-pressed', String(!buscando && btn.id === `btn-cat-${PESTANA_ACTUAL}`));
+    });
     contenedor.innerHTML = '';
-    const template = document.getElementById('template-producto-card');
-
-    const IMAGENES_DEFECTO = {
-        comida: '../assets/productos/default-burger.png',
-        bebida: '../assets/productos/default-drink.png',
-        juego: '../assets/productos/default-game.png'
-    };
-
-    if (items.length === 0) {
-        contenedor.innerHTML = '<p class="productos-vacio">No hay items disponibles.</p>';
+    hallados.textContent = '';
+    if (!CATALOGO) {
+        contenedor.innerHTML = '<p class="productos-cargando">Cargando...</p>';
         return;
     }
 
-    items.forEach((p) => {
+    // #233: en modo entrada no se ofrece el catálogo de juegos, solo la entrada por persona
+    const modo = ORDEN_ACTUAL ?? MODO_MENU;
+    if (!buscando && PESTANA_ACTUAL === 'juego' && modo.modo_juegos === MODO_ENTRADA) {
+        renderizarEntrada(contenedor, modo.precio_entrada);
+        return;
+    }
+
+    const resultados = resultadosDelMenu(CATALOGO, { texto, pestana: PESTANA_ACTUAL, modo });
+    if (buscando) hallados.textContent = textoHallados(resultados.length, texto);
+    else if (resultados.length === 0) contenedor.innerHTML = '<p class="productos-vacio">No hay items disponibles.</p>';
+
+    const template = document.getElementById('template-producto-card');
+    resultados.forEach((resultado) => {
+        const { item } = resultado;
+        const esJuego = resultado.pestana === 'juego';
+        const datos = datosDeProducto(resultado, buscando);
         const clon = template.content.cloneNode(true);
 
-        clon.querySelector('.nombre-producto').textContent = p.nombre;
-        // En un juego, `precio` es el de su tamaño (#37): lo que se cobra al prestarlo ahora
-        clon.querySelector('.precio-producto').textContent = textoPrecioCarta(p, esJuego);
-        pintarEtiquetaTamano(clon.querySelector('.etiqueta-tamano'), esJuego ? p.tamano : null);
+        clon.querySelector('.nombre-producto').textContent = datos.nombre;
+        const detalle = clon.querySelector('.detalle-producto');
+        detalle.textContent = datos.detalle;
+        detalle.hidden = !datos.detalle;
+        clon.querySelector('.precio-producto').textContent = datos.precio;
+        pintarEtiquetaTamano(clon.querySelector('.etiqueta-tamano'), esJuego ? item.tamano : null);
 
-        const img = clon.querySelector('.img-producto');
-
-        let tipoActual = 'comida';
-        if (esJuego) {
-            tipoActual = 'juego';
-        } else if (p.zona === 'CAFETERIA') {
-            // Desde #32 la zona es COCINA o CAFETERIA (ya no llega 'Barra')
-            tipoActual = 'bebida';
-        }
-
-        // Misma función que el admin (#96)
-        img.src = rutaImagen(p.imagen, IMAGENES_DEFECTO[tipoActual]);
-
-        img.onerror = () => {
-            img.src = IMAGENES_DEFECTO[tipoActual];
-        };
-
-        const icono = clon.querySelector('.icono-producto');
-        if (icono) icono.style.display = 'none';
-
-        const detalleJuego = clon.querySelector('.detalle-juego');
-        if (esJuego) {
-            detalleJuego.style.display = 'block';
-            detalleJuego.textContent = `${p.jugadores_min}-${p.jugadores_max} Jugadores`;
-        } else {
-            detalleJuego.style.display = 'none';
-        }
-
-        const cardDiv = clon.querySelector('.producto-card');
-        cardDiv.onclick = () => agregarItemAOrden(p, esJuego);
+        const tarjeta = clon.querySelector('.producto-card');
+        tarjeta.setAttribute('aria-label', datos.hablado);
+        tarjeta.onclick = () => agregarItemAOrden(item, esJuego);
 
         contenedor.appendChild(clon);
     });
@@ -765,25 +747,16 @@ const cerrarModalEliminar = () => {
 };
 
 const inicializarEventosProductos = () => {
-    const btnCatComida = document.getElementById('btn-cat-comida');
-    if (btnCatComida) btnCatComida.onclick = () => cargarProductos('comida');
-
-    const btnCatBebida = document.getElementById('btn-cat-bebida');
-    if (btnCatBebida) btnCatBebida.onclick = () => cargarProductos('bebida');
-
-    const btnCatJuego = document.getElementById('btn-cat-juego');
-    if (btnCatJuego) btnCatJuego.onclick = () => cargarProductos('juego');
-
-    const inputBusqueda = document.querySelector('.input-busqueda');
-    if (inputBusqueda) {
-        inputBusqueda.oninput = (e) => {
-            const texto = e.target.value.toLowerCase();
-            document.querySelectorAll('.producto-card').forEach((carta) => {
-                const nombre = carta.querySelector('h3')?.textContent.toLowerCase() || '';
-                carta.style.display = nombre.includes(texto) ? 'flex' : 'none';
-            });
+    // Elegir una pestaña borra lo buscado
+    for (const pestana of ['comida', 'bebida', 'juego']) {
+        document.getElementById(`btn-cat-${pestana}`).onclick = () => {
+            document.querySelector('.input-busqueda').value = '';
+            cargarProductos(pestana);
         };
     }
+
+    const inputBusqueda = document.querySelector('.input-busqueda');
+    if (inputBusqueda) inputBusqueda.oninput = pintarCatalogo;
 
     initNotepadLogic();
 

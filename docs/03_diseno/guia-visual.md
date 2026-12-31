@@ -149,6 +149,15 @@ En una ventana, el botón neutro va a la izquierda y el principal es el último 
 </dialog>
 ```
 
+### Tarjeta del menú de la caja (#432)
+
+Lo que se toca para agregar al pedido: nombre, precio y «+», sin dibujo (el mismo dibujo repetido no ayuda a encontrar nada y dejaba ver 6 productos). Toda la tarjeta agrega una unidad.
+
+- Cuadrícula `repeat(auto-fill, minmax(200px, 1fr))` con 10 px de separación; la tarjeta mide al menos 68 px (60 en el celular, en una columna).
+- El «+» va en un círculo neutro (`--color-panel`) de 34 px (40 en el celular): el único rojo de la pantalla es *Cobrar*.
+- Un juego dice sus jugadores y lleva la etiqueta de color de su tamaño (⚠ colores pendientes de definir con el dueño, #455). Al buscar, cada tarjeta dice además su área (Cocina, Cafetería o Juego).
+- Las pestañas **Cocina**, **Cafetería** y **Juegos** son las áreas del sistema; la abierta usa la *opción elegida*. Mientras se busca no hay ninguna elegida: el buscador mira todo el menú.
+
 ## Panel de administración
 
 `css/componentes/admin.css` tiene las piezas comunes a todas sus vistas: la cabecera (`.main-header`, con buscador y botones `.btn-add` o `.btn-add.btn-neutro`), las pestañas (`.filter-opt`, con línea roja en la activa), las tarjetas (`.contenedor-producto`, con la franja de estado arriba) y las ventanas. El panel usa las mismas variables de tema que el resto del sistema, así que sigue el modo claro u oscuro.
