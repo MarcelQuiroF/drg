@@ -871,7 +871,9 @@ const inicializarEventosProductos = () => {
                 const res = await trabajando(btnConfirmDelete, () => authFetch(url, { method: 'DELETE' }));
                 dialogo.close();
                 if (res.ok) {
-                    verificarOrdenActiva(sessionStorage.getItem('mesaSeleccionada'));
+                    await verificarOrdenActiva(sessionStorage.getItem('mesaSeleccionada'));
+                    // El contador de la entrada no se repinta solo con la orden (#468)
+                    if (item.tipo === 'entrada') pintarCatalogo();
                     return;
                 }
                 // 409: unidades pagadas o ya empezadas, o un descuento que quedaría solo (#44)
