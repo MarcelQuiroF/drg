@@ -128,10 +128,10 @@ Estas contraseñas están publicadas en el repositorio: **sirven solo para desar
 ### Instalar y probar la caja (#285)
 
 1. Instala las dependencias del backend. Express publica Font Awesome Free 6.7.2, Inter de Fontsource 5.3.2 y Chart.js 4.6.3 bajo `/vendor/`. Sus licencias acompañan a los paquetes en `backend/node_modules/@fortawesome/fontawesome-free/LICENSE.txt` y `backend/node_modules/@fontsource/inter/LICENSE`.
-2. En la PC del local, abre el sistema por HTTPS en el perfil del navegador que usará la caja. En desarrollo también se admite `localhost` como contexto seguro. Como administrador entra en **Sin internet** y pulsa **Marcar este navegador como caja**. Acepta el almacenamiento persistente si el navegador pregunta. Si lo deniega, comprueba que se vea la advertencia.
+2. En la PC del local, abre el sistema por HTTPS en el perfil del navegador que usará la caja. En desarrollo también se admite `localhost` como contexto seguro. Como administrador entra en **Órdenes sin internet** y pulsa **Marcar este navegador como caja**. Acepta el almacenamiento persistente si el navegador pregunta. Si lo deniega, comprueba que se vea la advertencia.
 3. Espera que se active `/html/sw.js` y aparezca la hora de la foto. Instala la aplicación desde el menú del navegador si lo permite. La dirección inicial es `/html/index.html`. Mantén la sesión iniciada. El inicio de sesión requiere red.
 4. En las herramientas del navegador comprueba que la foto de IndexedDB (`drg-caja`) cambie cada 30 segundos y tras una acción. Incluye el desfase estimado en milisegundos entre servidor y navegador. Comprueba que no haya solicitudes a Google Fonts, cdnjs ni jsDelivr, errores de CSP ni respuestas de la API en Cache Storage.
-5. Con el día abierto, corta la red (o detén el servidor), vuelve a abrir la caja y pulsa **Trabajar sin internet** cuando falle la comprobación de salud (#312). Abre una mesa, agrega productos con comentario y un juego, imprime la comanda, quita un ítem y recarga la página: todo tiene que seguir ahí. Aplica un descuento, cobra una parte y después el resto (#316): la mesa queda libre y el total es el mismo que se ve después en la caja normal. Restablece la red: en menos de 30 segundos la cola se sube sola, la barra deja de mostrar operaciones sin subir y las órdenes aparecen en la caja normal. Mientras haya operaciones sin subir, la foto no cambia y la pantalla del día no deja cerrar. Repite con un corte breve sin pulsar el botón y verifica que la pantalla no cambie. Si algo queda en conflicto (por ejemplo, otra persona ocupó la mesa durante el corte), la barra avisa y el administrador lo ve en **Sin internet**.
+5. Con el día abierto, corta la red (o detén el servidor), vuelve a abrir la caja y pulsa **Trabajar sin internet** cuando falle la comprobación de salud (#312). Abre una mesa, agrega productos con comentario y un juego, imprime la comanda, quita un ítem y recarga la página: todo tiene que seguir ahí. Aplica un descuento, cobra una parte y después el resto (#316): la mesa queda libre y el total es el mismo que se ve después en la caja normal. Restablece la red: en menos de 30 segundos la cola se sube sola, la barra deja de mostrar operaciones sin subir y las órdenes aparecen en la caja normal. Mientras haya operaciones sin subir, la foto no cambia y la pantalla del día no deja cerrar. Repite con un corte breve sin pulsar el botón y verifica que la pantalla no cambie. Si algo queda en conflicto (por ejemplo, otra persona ocupó la mesa durante el corte), la barra avisa y el administrador lo ve en **Órdenes sin internet**.
 6. Comprueba en otro perfil sin marcar que no aparece el aviso de corte ni se crea la base local. Verifica también que `/pedidos/` y `/puntos/` mantienen sus propios workers.
 
 Al arrancar, Express lee los archivos de la caja y sirve su lista y versión en `/html/archivos-caja.js`. Reinicia el servidor después de cambiar los recursos. El worker pide primero la versión de red y conserva una copia de respaldo para cortes o peticiones que superen tres segundos.
@@ -171,7 +171,7 @@ npm run catalogo:cargar
 
 - Agrega los juegos y productos cuyo nombre (sin distinguir mayúsculas ni tildes) todavía no existe, con sus categorías. **Lo que ya existe no se toca**: se puede correr otra vez sin duplicar nada ni pisar lo que el admin cambió. Todo va en una transacción: si algo falla, la base queda como estaba.
 - No crea usuarios, mesas, tamaños ni configuración.
-- Los juegos quedan **sin tamaño**: el POS no los presta (responde 409 `JUEGO_SIN_TAMANO`) hasta que el admin les asigne uno en **Gestionar productos → Juegos**. ⚠ El tamaño de cada juego, los precios del menú y la zona de cada categoría son valores de prueba, pendientes de definir con el dueño (P-36 a P-38).
+- Los juegos quedan **sin tamaño**: el POS no los presta (responde 409 `JUEGO_SIN_TAMANO`) hasta que el admin les asigne uno en **Productos → Juegos**. ⚠ El tamaño de cada juego, los precios del menú y la zona de cada categoría son valores de prueba, pendientes de definir con el dueño (P-36 a P-38).
 - Las fotos están en `landing/public/juegos/` y el servidor las sirve en `/juegos/`.
 - En desarrollo es opcional. Si se corre sobre el seed, "Exploding Kittens" ya existe y no se vuelve a agregar.
 - Si un juego o producto cargado se **renombra** y después se corre el comando otra vez, el nombre original vuelve a agregarse (se compara por nombre). Por eso en un servidor se corre una sola vez.
@@ -183,7 +183,7 @@ Cómo se armaron los JSON desde los Excel, y qué se corrigió, está en [`backe
 Se cambia **editando al empleado desde el panel del ADMIN**:
 
 1. Entrar como `ADMIN`.
-2. En el menú de la izquierda, abrir **Gestionar empleado**.
+2. En el menú de la izquierda, abrir **Empleados**.
 3. En la tarjeta del empleado, pulsar el **lápiz** (editar).
 4. Escribir la contraseña nueva en el campo **Contraseña** (al menos 8 caracteres; si se deja vacío, la contraseña no cambia). No tocar los demás campos.
 5. Pulsar **Guardar Empleado**.

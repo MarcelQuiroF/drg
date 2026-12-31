@@ -1,5 +1,5 @@
 import { iniciarAccesibilidad } from './accesibilidad.js';
-import { iniciarMenuMovil } from './menuMovil.js';
+import { colocarGlobo, iniciarMenuMovil } from './menuMovil.js';
 import { authFetch, cerrarSesion } from './api.js';
 import { cerrarNotificacion } from './utils.js';
 import { paginaDeInicio, usaLaWeb } from './inicioPorRol.js';
@@ -171,7 +171,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         document.getElementById('menu-reservar')?.addEventListener('click', cargarReservasPage);
         void habilitarMenuPuntos();
 
-        // "Cerrar día" lleva a cerrado.html, que cierra en el servidor con el CI y la contraseña (#34).
+        // "Cerrar el día" lleva a cerrado.html, que cierra en el servidor con el CI y la contraseña (#34).
         // Con el día cerrado (aquí o desde otro navegador), la pantalla principal manda ahí.
         verificarDiaAbierto().catch(() => {
             // Si falla la red, la caja comprueba /salud. No asumir que la jornada está cerrada.
@@ -234,6 +234,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     menusItemsStatic.forEach((menuItem) =>
         menuItem.addEventListener('mouseenter', () => {
             if (!sidebar.classList.contains('minimize')) return;
+            colocarGlobo(menuItem);
             menusItemsDropDown.forEach((item) => {
                 const otherSubmenu = item.querySelector('.sub-menu');
                 if (otherSubmenu) {
@@ -246,7 +247,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     );
 
     document.addEventListener('click', (e) => {
-        const link = e.target.closest('.menu-link');
+        // «Modo oscuro» no abre una pantalla: no queda marcada como la activa
+        const link = e.target.closest('.menu-link:not(.menu-tema)');
         if (!link) return;
         document.querySelectorAll('.menu-item, .menu-link').forEach((i) => i.classList.remove('active'));
         link.classList.add('active');

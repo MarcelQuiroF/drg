@@ -197,7 +197,7 @@ async function cerrar(
             const error = errorConEstado(
                 409,
                 `No se puede cerrar el día: hay ${conflictos.length} operación(es) del modo sin internet en conflicto ` +
-                    `(${ordenes.length} orden(es)). El administrador las resuelve en Administración → Sin internet.`
+                    `(${ordenes.length} orden(es)). El administrador las resuelve en Administración → Órdenes sin internet.`
             );
             error.datos = {
                 codigo: 'CONFLICTOS_SIN_RESOLVER',

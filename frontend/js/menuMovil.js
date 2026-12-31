@@ -16,9 +16,17 @@ export function iniciarMenuMovil(sidebar) {
     boton.addEventListener('click', () => mostrar(true));
     fondo.addEventListener('click', () => mostrar(false));
     sidebar.addEventListener('click', (e) => {
-        if (e.target.closest('.menu-link')) mostrar(false);
+        // «Modo oscuro» deja el menú abierto: no lleva a ninguna pantalla
+        if (e.target.closest('.menu-link:not(.menu-tema)')) mostrar(false);
     });
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') mostrar(false);
     });
+}
+
+// Con el menú encogido, el nombre sale en un globo al costado. El globo es fijo para que la lista con desplazamiento
+// no lo corte (#430), así que no se mueve solo con ella: se le da la altura de su opción al pasar el mouse.
+export function colocarGlobo(opcion) {
+    const { top, height } = opcion.getBoundingClientRect();
+    opcion.querySelector('span').style.top = `${top + height / 2}px`;
 }

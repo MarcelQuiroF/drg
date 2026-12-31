@@ -150,7 +150,7 @@ Marcelo respondió por el dueño el 24/12/2026 (#382) la duración de la sesión
 | RF-47 | ✅ | Ingresos por método, órdenes, más vendidos, entradas y reservas sin las canceladas (#332), contadas por el día reservado (#341); mesas ocupadas ahora y atrasos por empleado con su descuento (#361). ⚠ "Ocupada" = con orden abierta (valor de prueba) | — |
 | RF-48 | ❌ | Sin costo no hay ganancia | #54 (futuro) |
 | RF-49 | ✅ | Todos los descuentos con fecha, orden, monto, motivo, autor, reserva, ítem y canje (#39, #250) | — |
-| RF-50 | ✅ | Sección *Operaciones* del panel: por empleado y fechas, las órdenes que abrió y los cobros que registró, con efectivo, QR y total (#47) | — |
+| RF-50 | ✅ | Sección *Ventas por empleado* del panel: por empleado y fechas, las órdenes que abrió y los cobros que registró, con efectivo, QR y total (#47) | — |
 | RF-51 | ✅ | Los reportes piden el permiso `reportes.ver`, que solo tiene el administrador | — |
 
 ### Seguridad y auditoría
