@@ -12,30 +12,15 @@
     font-weight: 700;
 }
 
-.reservas-subtitle {
-    font-size: 0.9rem;
-    color: var(--color-text-secondary);
-}
-
 .reservas-actions {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 12px;
 }
 
-.btn-config-icon {
-    width: 45px;
-    height: 45px;
-    border: 0;
-    border-radius: var(--radio-boton);
-    background-color: var(--color-panel);
-    color: var(--color-text-primary);
-    cursor: pointer;
-    transition: var(--transicion-boton);
-}
-
-.btn-config-icon:hover {
-    background-color: var(--color-neutro);
+.reservas-actions button {
+    width: auto;
+    min-height: 46px;
 }
 
 /* La lista va en una tarjeta; las filas no llevan borde y se resaltan al pasar el cursor */
@@ -48,12 +33,12 @@
 
 .dragon-table {
     width: 100%;
-    border-collapse: separate;
-    border-spacing: 0 4px;
+    border-collapse: collapse;
 }
 
 .dragon-table th {
-    padding: 14px 15px;
+    padding: 14px;
+    border-bottom: 1px solid var(--color-border);
     text-align: left;
     color: var(--color-text-secondary);
     font-size: 0.85rem;
@@ -61,100 +46,154 @@
 }
 
 .dragon-table td {
-    padding: 14px 15px;
+    padding: 14px;
+    border-bottom: 1px solid var(--color-border);
     color: var(--color-text-primary);
-    transition: var(--transicion-boton);
 }
 
-.dragon-table td:first-child {
-    border-radius: var(--radio-boton) 0 0 var(--radio-boton);
+.dragon-table tbody tr:last-child td {
+    border-bottom: 0;
 }
 
-.dragon-table td:last-child {
-    border-radius: 0 var(--radio-boton) var(--radio-boton) 0;
+/* Una línea más gruesa separa un día del siguiente */
+.dragon-table tbody tr.dia-nuevo td {
+    border-top: 2px solid var(--color-neutro);
 }
 
-.dragon-table tbody tr:hover td {
-    background-color: var(--color-panel);
-}
-
-.client-info-cell {
+.reserva-celda {
     display: flex;
     flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
 }
 
 .client-name {
     font-weight: 600;
-    color: var(--color-text-primary);
 }
 
 .client-phone {
-    font-size: 0.8rem;
+    font-size: 0.85rem;
     color: var(--color-text-secondary);
 }
 
-.hour-tag {
-    display: inline-block;
-    padding: 4px 12px;
+.reserva-aviso {
+    padding: 2px 10px;
     border-radius: 20px;
-    background-color: var(--color-panel);
+    font-size: 0.8rem;
     font-weight: 700;
 }
 
-.hour-tag.time-tolerance {
-    background-color: var(--color-primario);
-    color: var(--blanco);
+.reserva-aviso-apartada {
+    background-color: var(--color-info-suave);
+    color: var(--color-info-texto);
 }
 
-.hour-tag.time-early {
-    background-color: var(--azul-mesa-reservada);
-    color: var(--color-texto-estado);
-}
-
-.btn-nueva-reserva-dragon {
-    height: 45px;
-    padding: 0 22px;
-    border: 0;
-    border-radius: var(--radio-boton);
-    background-color: var(--color-primario);
-    color: var(--blanco);
-    font-weight: 600;
-    cursor: pointer;
-    transition: var(--transicion-boton);
-}
-
-.btn-nueva-reserva-dragon:hover {
-    background-color: var(--color-primario-hover);
-}
-
-.btn-nueva-reserva-dragon:active,
-.btn-config-icon:active {
-    transform: scale(var(--escala-pulsado));
-}
-
-/* Reservas: cantidad de personas mayor a la capacidad de la mesa (#40) */
-.aviso-capacidad:not([hidden]) {
-    display: block;
-    margin-top: 4px;
+.reserva-aviso-espera {
+    background-color: var(--color-aviso-suave);
     color: var(--color-aviso-texto);
 }
 
-.supera-capacidad {
-    color: var(--color-aviso-texto);
-    cursor: help;
+.reserva-acciones {
+    display: flex;
+    align-items: center;
+    gap: 8px;
 }
 
-.dragon-table i.btn-editar {
-    cursor: pointer;
-    color: var(--color-exito-texto);
-    font-size: 1.2rem;
-    margin-right: 15px;
+.reserva-acciones button {
+    width: auto;
+    min-width: 68px;
+    min-height: 40px;
+    padding: 0 14px;
+    font-weight: 700;
 }
 
-.dragon-table i.btn-eliminar {
-    cursor: pointer;
+.reserva-cancelar {
     color: var(--color-error-texto);
-    font-size: 1.2rem;
+    cursor: pointer;
+}
+
+/* Las ventanas (#439) */
+.reserva-cliente {
+    display: flex;
+    gap: 8px;
+}
+
+.reserva-cliente .btn-secondary {
+    width: auto;
+    flex: 0 0 auto;
+}
+
+/* min(): en 320 px cada campo baja a su fila en lugar de salirse */
+.reserva-cuando,
+.reserva-datos-cliente {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr));
+    gap: 12px;
+}
+
+/* La etiqueta más larga no desalinea los campos */
+.reserva-cuando .campo,
+.reserva-datos-cliente .campo {
+    justify-content: flex-end;
+}
+
+.aviso-capacidad:not([hidden]) {
+    color: var(--color-aviso-texto);
+}
+
+#settings-reserva-modal .ventana-cuerpo {
+    gap: 0;
+}
+
+.tiempo {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 12px 0;
+}
+
+.tiempo + .tiempo {
+    border-top: 1px solid var(--color-border);
+}
+
+.tiempo label {
+    display: block;
+    font-weight: 700;
+}
+
+.tiempo small {
+    font-size: 0.85rem;
+    color: var(--color-text-secondary);
+}
+
+.tiempo-campo {
+    display: flex;
+    flex: 0 0 120px;
+    align-items: center;
+    gap: 6px;
+    min-height: 46px;
+    padding: 0 12px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radio-campo);
+    background-color: var(--color-campo);
+    color: var(--color-text-secondary);
+}
+
+.tiempo-campo input {
+    width: 100%;
+    min-width: 0;
+    border: 0;
+    background: transparent;
+    color: var(--color-text-primary);
+    font: inherit;
+    font-size: 1.1rem;
+    font-weight: 700;
+}
+
+.tiempo-campo:focus-within {
+    outline: 3px solid var(--color-foco);
+    outline-offset: 2px;
 }
 
 @media screen and (max-width: 900px) {
@@ -163,12 +202,7 @@
         padding: 8px;
     }
 
-    .dragon-table i.btn-editar,
-    .dragon-table i.btn-eliminar {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        min-width: 44px;
+    .reserva-acciones button {
         min-height: 44px;
     }
 
@@ -183,7 +217,38 @@
 }
 
 @media screen and (max-width: 600px) {
-    .client-info-cell {
+    .reserva-celda {
         align-items: flex-end;
+    }
+
+    /* En fichas, el día nuevo se marca en el borde de la ficha y no en cada celda */
+    .dragon-table td,
+    .dragon-table tbody tr.dia-nuevo td {
+        border: 0;
+    }
+
+    .dragon-table tbody tr.dia-nuevo {
+        border-top: 2px solid var(--color-neutro);
+    }
+}
+
+@media screen and (max-width: 420px) {
+    .reserva-cliente,
+    .tiempo {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .tiempo-campo {
+        flex-basis: auto;
+    }
+
+    /* Los dos botones no entran en una fila: el principal va arriba, a todo lo ancho */
+    #cliente-modal .ventana-botones {
+        flex-direction: column-reverse;
+    }
+
+    #cliente-modal .ventana-botones > button:last-child {
+        flex: 0 0 auto;
     }
 }

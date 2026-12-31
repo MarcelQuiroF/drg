@@ -11,11 +11,7 @@
     transition: all var(--duracion-ventana) var(--curva-animacion);
 }
 
-#notification-modal,
-#delete-modal,
-#reserva-modal,
-#cliente-modal,
-#settings-reserva-modal {
+#notification-modal {
     position: fixed;
     top: 50%;
     left: 50%;
@@ -67,32 +63,6 @@
     font-size: 24px;
     cursor: pointer;
     color: var(--color-text-secondary);
-}
-
-#cliente-modal {
-    z-index: 10001;
-}
-
-.modal-backdrop-blur {
-    filter: brightness(50%);
-    pointer-events: none;
-    user-select: none;
-    transform: translate(-50%, -50%) scale(0.95) !important;
-    transition: all var(--duracion-ventana) var(--curva-animacion);
-}
-
-#cliente-modal input {
-    border: 1px solid var(--color-border);
-    border-radius: var(--radio-campo);
-    background-color: var(--color-campo);
-    color: var(--color-text-primary);
-    transition: border-color var(--duracion-boton) var(--curva-animacion);
-    margin-bottom: 10%;
-    padding: 10px;
-}
-
-#cliente-modal input:focus {
-    border-color: var(--color-primario);
 }
 
 /* Mensaje del aviso (#notification-message) y color del título según sea error o éxito */
