@@ -20,7 +20,7 @@ La documentación está ordenada **por disciplina**, en el mismo orden en que av
 - [Endpoints de la API](03_diseno/endpoints.md)
 - [Organización de los estilos del frontend](03_diseno/estilos-frontend.md)
 - [Guía visual: paleta, tipografía y componentes](03_diseno/guia-visual.md)
-- [Arquitectura](03_diseno/arquitectura.md) *(por completar)*
+- [Arquitectura](03_diseno/arquitectura.md)
 - [Seguridad del despliegue en internet](03_diseno/seguridad.md)
 - [Modelo de datos](03_diseno/modelo-datos.md) *(por completar)*
 - [Plantilla de ADR](03_diseno/adr/000-plantilla.md)
