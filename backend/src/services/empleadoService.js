@@ -103,7 +103,7 @@ function validarHorarios(horarios) {
         dias.add(dia);
         const { hora_entrada, hora_salida } = h;
         if (!horaValida(hora_entrada) || !horaValida(hora_salida)) {
-            throw errorConEstado(400, 'Indique entrada y salida en formato HH:MM o HH:MM:SS.');
+            throw errorConEstado(400, 'Indica entrada y salida en formato HH:MM o HH:MM:SS.');
         }
         if (segundosDelDia(hora_salida) <= segundosDelDia(hora_entrada)) {
             throw errorConEstado(400, 'La salida debe ser posterior a la entrada.');

@@ -202,7 +202,7 @@ async function crear(origen) {
         await cliente.connect();
         const { rows } = await cliente.query('SELECT pg_try_advisory_lock($1) AS libre', [CANDADO]);
         if (!rows[0].libre) {
-            const error = errorConEstado(409, 'Ya hay un respaldo en curso. Espere a que termine.');
+            const error = errorConEstado(409, 'Ya hay un respaldo en curso. Espera a que termine.');
             error.datos = { codigo: 'RESPALDO_EN_CURSO' };
             throw error;
         }

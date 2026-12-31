@@ -40,11 +40,11 @@ Desde #26 las rutas protegidas distinguen dos errores, para que el frontend web 
 
 | Código | Cuándo | Qué hace el cliente |
 |--------|--------|---------------------|
-| **401** | Sin cabecera `Authorization: Bearer …`, token con otra firma, token mal formado o **vencido**, o un token válido de un empleado **desactivado o borrado** (#60). La respuesta trae `WWW-Authenticate: Bearer` (sin token) o `Bearer error="invalid_token"` (token que no sirve) | Borrar la sesión y volver al login. El `message` dice el motivo: *"La sesión venció. Vuelva a iniciar sesión."*, *"Token inválido. Vuelva a iniciar sesión."* o *"La sesión ya no es válida: el usuario fue desactivado o ya no existe. Hable con el administrador."* |
+| **401** | Sin cabecera `Authorization: Bearer …`, token con otra firma, token mal formado o **vencido**, o un token válido de un empleado **desactivado o borrado** (#60). La respuesta trae `WWW-Authenticate: Bearer` (sin token) o `Bearer error="invalid_token"` (token que no sirve) | Borrar la sesión y volver al login. El `message` dice el motivo: *"La sesión venció. Vuelve a iniciar sesión."*, *"Token inválido. Vuelve a iniciar sesión."* o *"La sesión ya no es válida: el usuario fue desactivado o ya no existe. Habla con el administrador."* |
 | **403** | La sesión es válida, pero el rol no tiene el permiso de la ruta (la respuesta trae `permiso`, el que faltó, #25), o la firma de un supervisor que pide la ruta no sirve (confirmar asistencias). Con una sesión de la PWA del personal (alcance `pedidos`, #200), también cuando el rol tiene el permiso pero el alcance no: trae `codigo: "FUERA_DE_LA_APLICACION"` | Mostrar el `message` y quedarse en la pantalla |
 
 ```json
-{ "success": false, "status": 401, "message": "La sesión venció. Vuelva a iniciar sesión." }
+{ "success": false, "status": 401, "message": "La sesión venció. Vuelve a iniciar sesión." }
 ```
 
 ```json
@@ -925,7 +925,7 @@ Cambiar el precio de un tamaño **no toca ninguna orden**: cada préstamo guarda
 {
   "success": false,
   "status": 409,
-  "message": "El tamaño \"Grande\" tiene 4 juego(s): asígneles otro tamaño antes de desactivarlo.",
+  "message": "El tamaño \"Grande\" tiene 4 juego(s): asígnales otro tamaño antes de desactivarlo.",
   "codigo": "TAMANO_CON_JUEGOS",
   "juegos": 4
 }
@@ -1119,7 +1119,7 @@ Control operativo de consumos en mesa, procesamiento de cuentas y aplicación de
   {
     "success": false,
     "status": 409,
-    "message": "La mesa tiene una reserva a las 20:00 a nombre de Ana Pérez. Confirme que es ese cliente para abrir la orden.",
+    "message": "La mesa tiene una reserva a las 20:00 a nombre de Ana Pérez. Confirma que es ese cliente para abrir la orden.",
     "codigo": "MESA_RESERVADA",
     "reserva": { "id": 12, "hora": "2026-12-17T00:00:00.000Z", "cantidad_personas": 4, "cliente": "Ana Pérez" }
   }
@@ -1237,7 +1237,7 @@ Desde #36 hay **un solo flujo de cobro** (RF-18, RF-20, RN-07, RN-14). Reemplaza
 | 409 | El día está cerrado | `DIA_CERRADO` |
 | 409 | La orden ya está cobrada | — |
 | 409 | Más unidades que las pendientes de una línea | `ITEM_YA_PAGADO` |
-| 409 | La suma supera el a cobrar. Con un QR de más, el mensaje de RN-14: *"…devuelva Bs 9.00 aparte y registre QR Bs 61.00 (RN-14)."* Trae `a_cobrar` y `falta` | `PAGO_SUPERA` |
+| 409 | La suma supera el a cobrar. Con un QR de más, el mensaje de RN-14: *"…devuelve Bs 9.00 aparte y registra QR Bs 61.00 (RN-14)."* Trae `a_cobrar` y `falta` | `PAGO_SUPERA` |
 | 409 | Por ítems, la suma es menor que `a cobrar − 0.50`. Trae `a_cobrar` y `falta` | `PAGO_INSUFICIENTE` |
 | 409 | Cerrar sin pago una orden sin ítems (se borra, no se cobra) | `ORDEN_VACIA` |
 
@@ -1257,7 +1257,7 @@ Con pagos parciales, las operaciones que bajan el total se comprueban en un solo
 
 * **Descuento:** "lo que queda por pagar" es total − pagado. Con cobros, un descuento mayor a lo que falta responde `409 PAGADO_SUPERA_TOTAL` aunque venga con `confirmar` (hay que anular un cobro primero). Un descuento igual a lo que falta se aplica y la caja cierra sin pago. Sin cobros, el aviso de #39 no cambia.
 * **Bajar la cantidad o quitar un producto, quitar un juego:** no por debajo de las unidades ya pagadas por ítems (`409 ITEM_PAGADO`), ni dejando el total debajo de lo pagado.
-* **Borrar la orden:** con cobros activos, `409 ORDEN_CON_COBROS` (anúlelos primero). Antes, borrar una orden cobrada hacía desaparecer su dinero del dashboard.
+* **Borrar la orden:** con cobros activos, `409 ORDEN_CON_COBROS` (anúlalos primero). Antes, borrar una orden cobrada hacía desaparecer su dinero del dashboard.
 * **Agregar ítems** después de un pago parcial sí se puede (RN-05: se cobra al final) y sube lo que falta. **Mover** la orden (#38) lleva sus cobros.
 
 ### Aplicar Descuento a una Orden
@@ -1431,7 +1431,7 @@ Con pagos parciales, las operaciones que bajan el total se comprueban en un solo
 * **Errores:**
   * `404`: la orden no existe.
   * `403`: tiene un canje y la sesión no tiene `puntos.canjear` (`CANJE_REQUIERE_PERMISO`, #249).
-  * `409`: la orden ya está cerrada (sus ítems y descuentos son el registro de lo vendido); o tiene cobros activos (`ORDEN_CON_COBROS`, hay que anularlos antes, #36); o cocina ya empezó alguna de sus unidades (`ITEM_EN_PREPARACION`, con `empezadas`, #44). En esos casos no se borra nada (ni vuelven las monedas).
+  * `409`: la orden ya está cerrada (sus ítems y descuentos son el registro de lo vendido); o tiene cobros activos (`ORDEN_CON_COBROS`, hay que anularlos antes, #36); o ya se empezó a preparar algún producto de la orden (`ITEM_EN_PREPARACION`, con `empezadas`, #44). En esos casos no se borra nada (ni vuelven las monedas).
 
 ### Mover una Orden a Otra Mesa
 
@@ -2333,8 +2333,8 @@ Control e inserción detallada de los platos, bebidas y snacks vinculados a una 
 * Si se envía `cantidad`, debe ser un número entero mayor que cero. Una cantidad inválida responde `400 Bad Request` y no guarda cambios.
 * Si cambia la cantidad, las unidades empezadas son la suma de `cantidad_preparando`, `cantidad_terminado` y `cantidad_enviado`. Se permite bajar hasta esa suma inclusive. Solo se recalcula `cantidad_recibido` como la cantidad nueva menos las unidades empezadas. Editar solo el comentario deja intactos los contadores.
 * Si la cantidad cambia y queda por debajo de las unidades empezadas, la ruta responde `409 Conflict` con `codigo: "ITEM_EN_PREPARACION"` y `empezadas` (#44), y no guarda cambios, incluido el comentario. La regla del límite es un valor de prueba. ⚠ pendiente de definir con el dueño.
-* Con un descuento propio (#248), la cantidad no baja si el descuento quedaría mayor que la línea: `409 ITEM_CON_DESCUENTO` ("quite primero el descuento"). Un porcentaje baja con la línea, así que nunca lo impide.
-* **El comentario solo cambia mientras ninguna unidad empezó** (#202). Si cocina ya empezó alguna (en preparación, lista o entregada), cambiarlo responde `409` con `codigo: "ITEM_EN_PREPARACION"` y `empezadas`, y no guarda nada: cocina está haciendo el plato con el comentario anterior. Lo que haga falta se pide en otra línea. Mandar el mismo comentario (o solo la cantidad) sí se acepta. ⚠ Propuesta del plan de la PWA (D5), pendiente de definir con el dueño.
+* Con un descuento propio (#248), la cantidad no baja si el descuento quedaría mayor que la línea: `409 ITEM_CON_DESCUENTO` ("quita primero el descuento"). Un porcentaje baja con la línea, así que nunca lo impide.
+* **El comentario solo cambia mientras ninguna unidad empezó** (#202). Si cocina o cafetería ya empezó alguna (en preparación, lista o entregada), cambiarlo responde `409` con `codigo: "ITEM_EN_PREPARACION"` y `empezadas`, y no guarda nada: el producto se prepara con el comentario anterior. Lo que haga falta se pide en otra línea. Mandar el mismo comentario (o solo la cantidad) sí se acepta. ⚠ Propuesta del plan de la PWA (D5), pendiente de definir con el dueño.
 
 
 * **Respuesta Exitosa (200 OK):**
@@ -2354,7 +2354,7 @@ Control e inserción detallada de los platos, bebidas y snacks vinculados a una 
 * **Acceso:** Autenticado (Cualquier rol operativo)
 * **Errores `409`** (no se quita nada):
   * `ITEM_PAGADO`: alguna unidad ya se pagó en la cuenta por ítems (#36).
-  * `ITEM_EN_PREPARACION`: cocina ya empezó alguna unidad (en preparación, terminada o entregada), con `empezadas` (#44). Misma regla que bajar la cantidad (#43). Si no se va a cobrar, se aplica un descuento con el motivo. ⚠ Valor de prueba, pendiente de definir con el dueño.
+  * `ITEM_EN_PREPARACION`: cocina o cafetería ya empezó alguna unidad (en preparación, terminada o entregada), con `empezadas` (#44). Misma regla que bajar la cantidad (#43). El mensaje indica el área según la zona del producto. Ejemplo para un cappuccino: «Cafetería ya empezó 2: no se puede quitar. Si no se van a cobrar, usa Descuento y escribe el motivo.» ⚠ Valor de prueba, pendiente de definir con el dueño.
   * `ITEM_CON_DESCUENTO`: la línea tiene un descuento propio (#248); primero se quita el descuento.
   * `ORDEN_CON_DESCUENTOS`: es el último ítem y la orden tiene descuentos; primero se quita el descuento (#44).
 * Quitar el último ítem deja la orden abierta y vacía; no la borra (#44).
@@ -2622,7 +2622,7 @@ El día de trabajo (jornada) se abre, se cierra y se reabre en el servidor (#34,
 * **Errores:**
   * `400`: falta el CI o la contraseña, o `monto_inicial` falta o no es válido.
   * `403`: CI o contraseña incorrectos, empleado inactivo o sin el permiso (no `401`: la sesión de quien presta la pantalla sigue siendo válida, #26).
-  * `409`: ya hay un día abierto (`"El día 24/11/2026 sigue abierto: ciérrelo primero."`), o el día de hoy ya se cerró (el administrador lo reabre: ver *Reabrir un Día Cerrado*).
+  * `409`: ya hay un día abierto (`"El día 24/11/2026 sigue abierto: ciérralo primero."`), o el día de hoy ya se cerró (el administrador lo reabre: ver *Reabrir un Día Cerrado*).
 
 ### Cerrar el Día
 
@@ -2655,7 +2655,7 @@ El día de trabajo (jornada) se abre, se cierra y se reabre en el servidor (#34,
     {
       "success": false,
       "status": 409,
-      "message": "No se puede cerrar el día: hay 1 orden(es) abierta(s). Cóbrelas o bórrelas antes.",
+      "message": "No se puede cerrar el día: hay 1 orden(es) abierta(s). Cóbralas o bórralas antes.",
       "codigo": "ORDENES_ABIERTAS",
       "ordenesAbiertas": [{ "id": 51, "total": 36, "mesa": { "id": 1, "nombre": "Mesa 1 (Ventana)", "numero": 1 } }]
     }
@@ -2685,7 +2685,7 @@ El día de trabajo (jornada) se abre, se cierra y se reabre en el servidor (#34,
     {
       "success": false,
       "status": 409,
-      "message": "El dinero contado no coincide con lo que debería haber en la caja. Cuéntelo otra vez.",
+      "message": "El dinero contado no coincide con lo que debería haber en la caja. Cuéntalo otra vez.",
       "codigo": "ARQUEO_NO_CUADRA"
     }
     ```
@@ -2733,7 +2733,7 @@ Para registrar lo que faltó después del cierre, por ejemplo un cliente que lle
   * `400`: falta el CI, la contraseña o el motivo, el motivo pasa de 255 caracteres, o el id no es un número.
   * `403`: CI o contraseña incorrectos, empleado inactivo, o quien firma no tiene `dia.reabrir` (un CAJERO o un MESERO).
   * `404`: no existe ese día.
-  * `409`: el día ya está abierto, otro día sigue abierto (`"El día 26/11/2026 sigue abierto: ciérrelo primero."`) o no es el último día (`"Solo se puede reabrir el último día (26/11/2026)."`).
+  * `409`: el día ya está abierto, otro día sigue abierto (`"El día 26/11/2026 sigue abierto: ciérralo primero."`) o no es el último día (`"Solo se puede reabrir el último día (26/11/2026)."`).
 
 ---
 

@@ -96,7 +96,7 @@ function rangoDeFechas(desde, hasta) {
     const diaInicial = texto(desde, 'desde');
     const diaFinal = texto(hasta, 'hasta');
     if (!diaInicial && !diaFinal) return { inicio: null, fin: null };
-    if (!diaInicial || !diaFinal) throw errorConEstado(400, 'Indique las dos fechas del rango (desde y hasta).');
+    if (!diaInicial || !diaFinal) throw errorConEstado(400, 'Indica las dos fechas del rango (desde y hasta).');
     const inicio = inicioDelDia(diaInicial);
     const fin = finDelDia(diaFinal);
     if (fechaLocal(inicio) !== diaInicial || fechaLocal(fin) !== diaFinal) {

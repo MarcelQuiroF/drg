@@ -43,7 +43,7 @@ function validarPersonas(personas) {
     if (!Number.isInteger(personas) || personas < 0 || personas > MAXIMO_PERSONAS) {
         throw errorConEstado(
             400,
-            `Indique cuántas personas pagan entrada: un número entero de 0 a ${MAXIMO_PERSONAS} (personas).`
+            `Indica cuántas personas pagan entrada: un número entero de 0 a ${MAXIMO_PERSONAS} (personas).`
         );
     }
 }
@@ -141,7 +141,7 @@ async function cambiarModo(ordenId, modo) {
         if (lineas > 0) {
             throw errorConCodigo(
                 409,
-                'La orden ya tiene juegos o entradas cargadas: quítelos antes de cambiar cómo se cobran los juegos.',
+                'La orden ya tiene juegos o entradas cargadas: quítalos antes de cambiar cómo se cobran los juegos.',
                 'ORDEN_CON_JUEGOS'
             );
         }

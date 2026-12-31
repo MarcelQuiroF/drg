@@ -25,8 +25,8 @@ async function authenticate(req, res, next) {
 
         if (!payload) {
             const mensaje = vencido
-                ? 'La sesión venció. Vuelva a iniciar sesión.'
-                : 'Token inválido. Vuelva a iniciar sesión.';
+                ? 'La sesión venció. Vuelve a iniciar sesión.'
+                : 'Token inválido. Vuelve a iniciar sesión.';
             return noAutenticado(next, mensaje, 'invalid_token');
         }
 
@@ -37,14 +37,14 @@ async function authenticate(req, res, next) {
         if (cerrada) {
             return noAutenticado(
                 next,
-                'La sesión se cerró o la contraseña cambió. Vuelva a iniciar sesión.',
+                'La sesión se cerró o la contraseña cambió. Vuelve a iniciar sesión.',
                 'invalid_token'
             );
         }
         if (!empleado) {
             return noAutenticado(
                 next,
-                'La sesión ya no es válida: el usuario fue desactivado o ya no existe. Hable con el administrador.',
+                'La sesión ya no es válida: el usuario fue desactivado o ya no existe. Habla con el administrador.',
                 'invalid_token'
             );
         }

@@ -259,7 +259,7 @@ describe('CB5 · nada por encima de lo que corresponde (RN-14, RF-20)', () => {
         const res = await cobrar(cajero, orden, { pagos: [qr(70)] });
         expect(res.status).toBe(409);
         expect(res.body).toMatchObject({ codigo: 'PAGO_SUPERA', a_cobrar: 61, falta: 61 });
-        expect(res.body.message).toMatch(/devuelva Bs 9\.00 aparte y registre QR Bs 61\.00/);
+        expect(res.body.message).toMatch(/devuelve Bs 9\.00 aparte y registra QR Bs 61\.00/);
         expect(await registrado(orden)).toEqual({ pagos: [], cobros: 0, finalizado: false, mesa: 1 });
     });
 

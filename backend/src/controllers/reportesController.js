@@ -25,7 +25,7 @@ const { netoPorLinea } = require('../services/descuentoService');
 function rangoPedido({ inicio, fin }) {
     if (!inicio && !fin) return null;
     if (!inicio || !fin) {
-        const error = new Error('Indique las dos fechas del rango (inicio y fin), o ninguna para ver todo.');
+        const error = new Error('Indica las dos fechas del rango (inicio y fin), o ninguna para ver todo.');
         error.status = httpCodes.BAD_REQUEST.code;
         throw error;
     }

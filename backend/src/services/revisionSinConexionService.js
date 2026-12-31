@@ -331,7 +331,7 @@ async function resolver(cuerpo, quien) {
         if (resueltas.length > 0) {
             const error = errorConEstado(
                 409,
-                'Alguna de esas operaciones ya se resolvió (quizás otro administrador): vuelva a cargar la revisión.'
+                'Alguna de esas operaciones ya se resolvió (quizás otro administrador): vuelve a cargar la revisión.'
             );
             error.datos = { codigo: 'YA_RESUELTA', operaciones: resueltas.map((f) => f.id) };
             throw error;

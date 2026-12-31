@@ -143,7 +143,7 @@ async function abrir({ monto_inicial: monto, ...credenciales } = {}, origen) {
         // Mensajes claros para los casos comunes. Si dos aperturas llegan a la vez, las dos pasan
         // por aquí y la base rechaza la segunda por jornada_una_abierta (409 en errorHandler).
         const abierta = await Jornada.findOne({ where: { cerrada_en: null }, transaction: t });
-        if (abierta) throw errorConEstado(409, `El día ${fechaCorta(abierta.fecha)} sigue abierto: ciérrelo primero.`);
+        if (abierta) throw errorConEstado(409, `El día ${fechaCorta(abierta.fecha)} sigue abierto: ciérralo primero.`);
 
         const deHoy = await Jornada.findOne({ where: { fecha }, transaction: t });
         if (deHoy) {
@@ -218,7 +218,7 @@ async function cerrar(
         if (pendientes.length > 0) {
             const error = errorConEstado(
                 409,
-                `No se puede cerrar el día: hay ${pendientes.length} orden(es) abierta(s). Cóbrelas o bórrelas antes.`
+                `No se puede cerrar el día: hay ${pendientes.length} orden(es) abierta(s). Cóbralas o bórralas antes.`
             );
             error.datos = {
                 codigo: 'ORDENES_ABIERTAS',
@@ -279,7 +279,7 @@ async function cerrar(
         if (caja.diferencia && aceptaDiferencia !== true) {
             const error = errorConEstado(
                 409,
-                'El dinero contado no coincide con lo que debería haber en la caja. Cuéntelo otra vez.'
+                'El dinero contado no coincide con lo que debería haber en la caja. Cuéntalo otra vez.'
             );
             error.datos = { codigo: 'ARQUEO_NO_CUADRA' };
             throw error;
@@ -322,7 +322,7 @@ async function reabrir(id, { ci, contrasenia, motivo } = {}, origen) {
         // Mensaje claro para el caso común. La regla "un solo día abierto" la garantiza la base: si
         // otro día se abre a la vez, el UPDATE de abajo choca con jornada_una_abierta (409).
         const abierta = await Jornada.findOne({ where: { cerrada_en: null }, transaction: t });
-        if (abierta) throw errorConEstado(409, `El día ${fechaCorta(abierta.fecha)} sigue abierto: ciérrelo primero.`);
+        if (abierta) throw errorConEstado(409, `El día ${fechaCorta(abierta.fecha)} sigue abierto: ciérralo primero.`);
 
         const cierreAnterior = { por: jornada.cerrada_por, en: jornada.cerrada_en, resumen: jornada.resumen };
         await jornada.update({ cerrada_por: null, cerrada_en: null, resumen: null }, { transaction: t });

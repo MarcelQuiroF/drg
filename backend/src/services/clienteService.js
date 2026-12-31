@@ -97,7 +97,7 @@ async function eliminarCliente(id) {
         if (canjes > 0) {
             const error = errorConEstado(
                 409,
-                'El cliente tiene un canje de Dragomonedas en una orden abierta: quite ese descuento o cobre la orden antes de borrarlo.'
+                'El cliente tiene un canje de Dragomonedas en una orden abierta: quita ese descuento o cobra la orden antes de borrarlo.'
             );
             error.datos = { codigo: 'CLIENTE_CON_CANJE', canjes };
             throw error;

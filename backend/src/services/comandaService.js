@@ -178,7 +178,7 @@ async function mover(id, { desde, hacia, cantidad, zonas }) {
         if (linea[ESTADOS[desde]] < cantidad) {
             const error = errorConEstado(
                 409,
-                'La comanda cambió mientras tanto: actualice la pantalla y vuelva a intentarlo.'
+                'La comanda cambió mientras tanto: actualiza la pantalla y vuelve a intentarlo.'
             );
             error.datos = { codigo: 'COMANDA_CAMBIO', comanda: { cantidad: linea.cantidad, ...contadores(linea) } };
             throw error;
