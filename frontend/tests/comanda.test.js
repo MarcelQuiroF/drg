@@ -1,6 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { armarDesmarcado, armarImpresion, lineasDeZona, mensajeDeError, textoTipo } from '../js/comanda.js';
+import {
+    armarDesmarcado,
+    armarImpresion,
+    lineasDeZona,
+    mensajeDeError,
+    pasoDeLinea,
+    pendienteDe,
+    textoAyuda,
+    textoSalidas,
+    textoTipo
+} from '../js/comanda.js';
 
 const CLAVE = '5c0a7f3e-2b1d-4e8a-9c6f-0d3b7e1a4f22';
 const lineas = [
@@ -65,4 +75,27 @@ test('mensajeDeError explica los códigos de la API y si no, usa su mensaje', ()
 test('textoTipo', () => {
     assert.equal(textoTipo('IMPRESION'), 'Impreso');
     assert.equal(textoTipo('DESMARCADO'), 'Desmarcado');
+});
+
+test('con 2 de un producto y 1 ya impreso, se puede elegir hasta 1 (#435)', () => {
+    const linea = { cantidad: 2, cantidad_impresa: 1, pendiente: 1 };
+    assert.deepEqual(pasoDeLinea(linea, 1), { texto: '1 de 1', menos: true, mas: false });
+    assert.deepEqual(pasoDeLinea(linea, 0), { texto: '0 de 1', menos: false, mas: true });
+});
+
+test('pendienteDe suma lo que falta imprimir: en 0, el botón se apaga (#435)', () => {
+    assert.equal(pendienteDe(lineas), 4);
+    assert.equal(pendienteDe(lineasDeZona(lineas, 'COCINA')), 1);
+    assert.equal(pendienteDe([]), 0);
+});
+
+test('textoAyuda dice por qué los botones están apagados (#435)', () => {
+    assert.match(textoAyuda(lineas), /^Se imprime lo que todavía no salió/);
+    assert.match(textoAyuda([{ pendiente: 0 }]), /^No queda nada por imprimir.*Desmarcar/);
+    assert.equal(textoAyuda([]), 'La orden no tiene productos para imprimir.');
+});
+
+test('textoSalidas', () => {
+    assert.equal(textoSalidas(1), 'Ya salió 1');
+    assert.equal(textoSalidas(3), 'Ya salieron 3');
 });

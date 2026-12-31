@@ -14,11 +14,10 @@
     color: var(--color-text-primary);
 }
 
-/* Cocina, cafetería y el historial en tres columnas; "Imprimir ambos" debajo de las dos primeras */
+/* Cocina, cafetería y el historial en tres columnas (#435) */
 [data-vista='imprimir-comanda'] .comanda {
     display: grid;
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-    grid-template-rows: auto auto;
     gap: 16px;
     padding: 16px 0;
     color: var(--color-text-primary);
@@ -98,25 +97,23 @@
     transition: var(--transicion-boton);
 }
 [data-vista='imprimir-comanda'] .btn-imprimir {
-    width: min(100%, 340px);
-    margin-top: auto;
-    background: var(--color-primario);
-    color: var(--blanco);
+    width: 100%;
+    margin-top: 8px;
 }
-[data-vista='imprimir-comanda'] .btn-imprimir:hover {
-    background: var(--color-primario-hover);
-}
-[data-vista='imprimir-comanda'] .btn-imprimir-todo {
-    display: block;
-    width: min(100%, 460px);
-    margin: 0 auto;
-}
-[data-vista='imprimir-comanda'] .btn-imprimir-todo:hover,
+[data-vista='imprimir-comanda'] .btn-imprimir:hover,
 [data-vista='imprimir-comanda'] .btn-atras-impresion:hover {
     background: var(--color-neutro-hover);
 }
-[data-vista='imprimir-comanda'] .footer-impresion {
-    grid-column: 1;
+/* El único rojo de la pantalla */
+[data-vista='imprimir-comanda'] .btn-imprimir-todo {
+    min-height: 48px;
+    padding: 0 28px;
+    font-size: 1rem;
+    background: var(--color-primario);
+    color: var(--blanco);
+}
+[data-vista='imprimir-comanda'] .btn-imprimir-todo:hover {
+    background: var(--color-primario-hover);
 }
 
 @media print {
@@ -126,7 +123,6 @@
 
     [data-vista='imprimir-comanda'] .no-print,
     [data-vista='imprimir-comanda'] .sidebar,
-    [data-vista='imprimir-comanda'] .dark-mode-btn,
     [data-vista='imprimir-comanda'] .cabezeraCuerpo {
         display: none !important;
     }
@@ -169,41 +165,85 @@
 }
 
 /* #293 (RF-15): elegir qué imprimir, desmarcar y el historial */
-[data-vista='imprimir-comanda'] .seleccion-zona {
-    width: 100%;
+
+/* Los tickets se ven solo en el papel: en pantalla repetían la lista (#435). Siguen en el HTML porque
+   window.print() imprime lo que hay en ellos. */
+@media screen {
+    [data-vista='imprimir-comanda'] .ticket-papel {
+        display: none;
+    }
+    [data-vista='imprimir-comanda'] .contenedor-ticket {
+        align-items: stretch;
+        align-self: start;
+        gap: 8px;
+    }
+}
+
+[data-vista='imprimir-comanda'] .ayuda-seleccion {
+    padding-top: 14px;
+    font-size: 0.92rem;
+    color: var(--color-text-secondary);
 }
 [data-vista='imprimir-comanda'] .seleccion-zona h3 {
-    margin-bottom: 6px;
-}
-[data-vista='imprimir-comanda'] .ayuda-seleccion {
-    margin-bottom: 10px;
-    font-size: 0.85rem;
-    color: var(--color-text-secondary);
+    margin-bottom: 8px;
+    font-size: 1.1rem;
 }
 [data-vista='imprimir-comanda'] .lista-seleccion,
 [data-vista='imprimir-comanda'] .lista-historial {
     list-style: none;
 }
 [data-vista='imprimir-comanda'] .lista-seleccion li {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 4px 10px;
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
+    justify-content: flex-end;
+    gap: 4px 12px;
+    min-height: 64px;
     padding: 8px 0;
+    border-top: 1px solid var(--color-border);
 }
-[data-vista='imprimir-comanda'] .lista-seleccion input {
-    width: 64px;
-    padding: 6px 8px;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radio-campo);
-    background: var(--color-campo);
-    color: var(--color-text-primary);
+[data-vista='imprimir-comanda'] .producto-impresion {
+    display: flex;
+    flex: 1 1 120px;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+[data-vista='imprimir-comanda'] .nota-impresion {
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--color-aviso-texto);
 }
 [data-vista='imprimir-comanda'] .estado-impresion {
     font-size: 0.8rem;
+    font-weight: 500;
     color: var(--color-text-secondary);
 }
+[data-vista='imprimir-comanda'] .paso-impresion {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+[data-vista='imprimir-comanda'] .paso-impresion button {
+    width: 44px;
+    height: 44px;
+    border: none;
+    border-radius: 50%;
+    background: var(--color-panel);
+    color: var(--color-text-primary);
+    font-size: 1.1rem;
+    cursor: pointer;
+}
+[data-vista='imprimir-comanda'] .paso-impresion output {
+    min-width: 56px;
+    text-align: center;
+    font-weight: 700;
+    white-space: nowrap;
+}
 [data-vista='imprimir-comanda'] .btn-desmarcar {
+    min-height: 44px;
     padding: 4px 12px;
     border: none;
     border-radius: var(--radio-campo);
@@ -214,8 +254,7 @@
 }
 [data-vista='imprimir-comanda'] .historial-impresiones {
     grid-column: 2;
-    grid-row: 1 / span 2;
-    align-self: stretch;
+    grid-row: 1;
     padding: 20px;
     border-radius: var(--radio-ventana);
     background: var(--color-panel);
@@ -231,5 +270,13 @@
     [data-vista='imprimir-comanda'] .contenido-impresion {
         display: flex;
         flex-direction: column;
+    }
+    [data-vista='imprimir-comanda'] .contenedor-ticket {
+        align-self: stretch;
+    }
+    /* El título va al lado del botón del menú, y «Volver» debajo (#430) */
+    [data-vista='imprimir-comanda'] .titulo-comanda {
+        order: -1;
+        width: 100%;
     }
 }
