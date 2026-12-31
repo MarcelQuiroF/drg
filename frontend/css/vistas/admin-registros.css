@@ -1,4 +1,4 @@
-/* Panel financiero (rediseño, #402): filtros en píldoras, franja de indicadores, gráficas y listas */
+/* Panel financiero (rediseño, #402): períodos, tarjetas de cifra (#446), gráficas y listas */
 .dashboard-wrapper {
     padding: 20px;
     display: flex;
@@ -19,37 +19,39 @@
     color: var(--color-text-primary);
 }
 
-.dashboard-filters {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 12px;
-}
-
 .radio-filters,
-.date-filters {
+.fechas-propias {
     /* Sobre la tarjeta, el campo va en color de panel también en oscuro */
     --color-campo: var(--color-panel);
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
     gap: 8px;
-    min-width: 0;
-    color: var(--color-text-primary);
 }
 
-/* El radio sigue ahí (teclado y lectores de pantalla); lo que se ve es la etiqueta como botón */
-.radio-filters label {
+.fechas-propias {
+    gap: 8px 28px;
+    margin-top: 12px;
+}
+
+.fechas-propias[hidden] {
+    display: none;
+}
+
+/* Cada período es la pieza «opción elegida» (.opcion). El radio sigue ahí (teclado y lectores de pantalla) */
+.radio-filters label.opcion {
     position: relative;
-    padding: 9px 14px;
-    border-radius: var(--radio-campo);
-    background: var(--color-panel);
-    font-size: 0.8rem;
-    font-weight: 700;
+    justify-content: center;
+    padding: 0 16px;
+    font-size: 0.9rem;
     white-space: nowrap;
-    cursor: pointer;
-    transition: var(--transicion-boton);
+}
+
+.radio-filters label.opcion:not(:has(:checked)) {
+    background-color: var(--color-panel);
+}
+
+.radio-filters label.opcion:not(:has(:checked)):hover {
+    background-color: var(--color-neutro);
 }
 
 .radio-filters input {
@@ -58,88 +60,66 @@
     pointer-events: none;
 }
 
-.radio-filters label:hover {
-    background: var(--color-neutro);
+.fechas-propias label {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--color-text-secondary);
 }
 
-.radio-filters label:has(:checked) {
-    background: var(--color-primario);
-    color: var(--blanco);
-}
-
-.radio-filters label:has(:focus-visible) {
-    outline: 3px solid var(--color-foco);
-    outline-offset: 2px;
-}
-
-.date-filters input {
+.fechas-propias input {
     width: auto;
-    min-height: 40px;
+    min-height: 46px;
     margin: 0;
-    padding: 6px 12px;
+    padding: 6px 14px;
     border: 1px solid transparent;
     border-radius: var(--radio-campo);
     background: var(--color-panel);
     color: var(--color-text-primary);
 }
 
-.date-filters input:disabled {
-    color: var(--color-texto-tenue);
+.error-fechas {
+    flex-basis: 100%;
+    color: var(--color-error-texto);
+    font-weight: 600;
 }
 
-.kpi-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-    overflow: hidden;
-    background: var(--color-surface);
-    border-radius: var(--radio-tarjeta);
+.error-fechas:empty {
+    display: none;
 }
 
-/* La línea entre celdas es una sombra, para que no quede suelta al pasar a otra fila */
-.kpi-card {
-    padding: 16px;
-    box-shadow: -1px 0 0 var(--color-border);
+/* Las tarjetas de cifra de reportes.css, en una fila que baja entera: una cifra nunca se parte */
+.dashboard-wrapper .cifras {
+    display: flex;
+    flex-wrap: wrap;
 }
 
-.kpi-card h2 {
-    margin-bottom: 10px;
-    font-size: 0.85rem;
-    font-weight: 500;
+.dashboard-wrapper .cifra {
+    flex: 1 1 110px;
+    padding-inline: 16px;
     color: var(--color-text-primary);
 }
 
-.kpi-valor {
-    font-size: 1.6rem;
-    font-weight: 700;
-    color: var(--color-text-primary);
+.dashboard-wrapper .cifra[hidden] {
+    display: none;
 }
 
-#kpi-reservas {
-    color: var(--color-info-texto);
+.dashboard-wrapper .cifra span {
+    display: block;
 }
 
-#kpi-mesas {
-    color: var(--color-aviso-texto);
+.dashboard-wrapper .cifra b {
+    white-space: nowrap;
 }
 
-#kpi-entradas-personas {
-    color: var(--color-exito-texto);
+.dashboard-wrapper .cifra.principal {
+    flex: 2 1 240px;
 }
 
-.kpi-card .kpi-detalle {
-    margin-top: 6px;
-    font-size: 0.75rem;
-    color: var(--color-texto-tenue);
-}
-
-/* Ingresos, la cifra principal, en el rojo de marca */
-.kpi-card.destacado {
-    background: var(--color-primario);
-    box-shadow: none;
-}
-
-.kpi-card.destacado :is(h2, .kpi-valor, .kpi-detalle) {
-    color: var(--blanco);
+.dashboard-wrapper .cifra.principal b {
+    font-size: 2rem;
 }
 
 .charts-grid,
@@ -211,20 +191,6 @@
 .ranking-qty {
     font-weight: bold;
     white-space: nowrap;
-}
-
-#lista-top-comidas .ranking-qty {
-    color: var(--color-aviso-texto);
-}
-
-#lista-top-juegos .ranking-qty {
-    color: var(--color-info-texto);
-}
-
-#btn-filtrar-dash {
-    width: auto;
-    min-height: 40px;
-    padding: 8px 18px;
 }
 
 .aviso-respaldos {
