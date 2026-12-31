@@ -238,6 +238,12 @@ Los filtros miden 46 px, llevan el nombre arriba y se aplican al elegir, sin bot
 - **Formulario:** `.ventana` de 640 px con tres grupos separados por una línea: *Quién es*, *Cómo entra al sistema* y *Cuándo trabaja*.
 - **Horario:** `.ventana` de 560 px con una fila de 53 px por día. *Entra* y *Sale* se dicen una vez, arriba. Un día sin marcar dice «No trabaja». En el celular, las horas van debajo del día.
 
+### Productos y juegos (#448)
+
+- **Lista:** tabla de *Producto · Área · Tamaño · Precio · Acciones*; en la pestaña *Juegos*, sin *Área*. Las acciones son las piezas `.btn-fila` y `.btn-fila-texto` (`css/componentes/reportes.css`), las mismas de *Empleados*. «Agotado» y «Desactivado» van junto al nombre.
+- **Formulario:** `.ventana` de 600 px (656 px para un juego). Lo primero es *¿Qué es?* (`.segmento`): un producto pide precio y un juego, su tamaño y sus datos.
+- **Tamaños de juego:** `.ventana` de 640 px con una fila por tamaño; la que se edita lleva el borde de «elegido» y la desactivada se ve más clara.
+
 ## Animaciones
 
 En un sistema de trabajo una animación confirma que algo pasó; no decora ni hace esperar. El Figma son pantallas fijas y no las define, así que estas son las reglas (acordadas con Marcelo el 24/12/2026). Los valores están en `variables.css`.

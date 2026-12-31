@@ -2,6 +2,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+    cuerpoDelFormulario,
+    filtrarCatalogo,
+    textoDeLoQueFalta,
     DIFICULTADES,
     tipoDeCategoria,
     categoriasDelTipo,
@@ -128,4 +131,72 @@ test('"crear" se ofrece si el nombre no existe en el tipo del formulario, aunque
     assert.equal(puedeCrearCategoria(lista, false, '  clásicos '), false);
     assert.equal(puedeCrearCategoria(lista, true, 'Estrategia'), false);
     assert.equal(puedeCrearCategoria(lista, true, '   '), false);
+});
+
+const ITEMS = [
+    { nombre: 'Brownie', category: 'COCINA', activado: true },
+    { nombre: 'Café', category: 'CAFETERIA', activado: false },
+    { nombre: 'Catan', category: 'JUEGO', activado: true }
+];
+const nombres = (filtro) => filtrarCatalogo(ITEMS, filtro).map((i) => i.nombre);
+
+test('el área, Mostrar y la búsqueda se combinan (#448)', () => {
+    assert.deepEqual(nombres({}), ['Brownie', 'Catan']);
+    assert.deepEqual(nombres({ estado: 'inactive' }), ['Café']);
+    assert.deepEqual(nombres({ tipo: 'JUEGO', estado: 'all', busqueda: ' CAT ' }), ['Catan']);
+    assert.deepEqual(nombres({ tipo: 'COCINA', busqueda: 'catan' }), []);
+});
+
+test('se nombra solo lo que falta (#448)', () => {
+    const completo = { nombre: 'Catan', precio: '10', tamano: '1', duracion: '30' };
+    assert.equal(textoDeLoQueFalta(false, completo), '');
+    assert.equal(textoDeLoQueFalta(true, completo), '');
+    assert.equal(textoDeLoQueFalta(false, { ...completo, precio: '' }), 'Falta el precio.');
+    assert.equal(textoDeLoQueFalta(false, { nombre: ' ', precio: '' }), 'Faltan el nombre y el precio.');
+    assert.equal(textoDeLoQueFalta(true, { ...completo, tamano: '' }), 'Elige un tamaño.');
+    assert.equal(textoDeLoQueFalta(true, { ...completo, nombre: '', tamano: '' }), 'Falta el nombre. Elige un tamaño.');
+    assert.equal(textoDeLoQueFalta(true, { ...completo, duracion: '' }), 'Falta la duración.');
+});
+
+const ESCRITO = {
+    queEs: 'COCINA',
+    nombre: ' Brownie ',
+    precio: '26',
+    descripcion: '',
+    categorias: [3]
+};
+
+test('editar no manda `activado` ni la foto: lo desactivado sigue desactivado (#448)', () => {
+    assert.deepEqual(cuerpoDelFormulario(ESCRITO, true), {
+        nombre: 'Brownie',
+        categorias: [3],
+        descripcion: null,
+        precio: 26,
+        zona: 'COCINA'
+    });
+    assert.equal('activado' in cuerpoDelFormulario(ESCRITO, false), false);
+    assert.equal(cuerpoDelFormulario(ESCRITO, false).imagen, null);
+});
+
+test('un juego sin duración mínima la manda vacía, no 0, y no lleva precio (#448)', () => {
+    const juego = cuerpoDelFormulario(
+        {
+            ...ESCRITO,
+            queEs: 'JUEGO',
+            tamano: '2',
+            jugadoresMin: '1',
+            jugadoresMax: '4',
+            duracion: '30',
+            tiempoMinimo: '',
+            edadMinima: '',
+            dificultad: '',
+            enlace: ''
+        },
+        true
+    );
+    assert.equal(juego.tiempo_partida_min, null);
+    assert.equal(juego.tiempo_partida, 30);
+    assert.equal(juego.tamano_id, 2);
+    assert.equal('precio' in juego, false);
+    assert.equal('zona' in juego, false);
 });

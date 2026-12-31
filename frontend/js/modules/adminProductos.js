@@ -1,5 +1,5 @@
 import { authFetch } from '../api.js';
-import { escaparHTML, rutaImagen, mostrarNotificacion } from '../utils.js';
+import { escaparHTML, rutaImagen, mostrarNotificacion, trabajando } from '../utils.js';
 import { pintarEtiquetaTamano, textoOpcionTamano, textoPrecio, textoPrecioCatalogo, colorSeguro } from '../tamanos.js';
 import {
     DIFICULTADES,
@@ -7,278 +7,283 @@ import {
     categoriasDelTipo,
     puedeCrearCategoria,
     etiquetasDelTipo,
-    campoImagen,
-    camposNuevosDeJuego,
-    camposNuevosDeProducto,
-    errorDeDescripcion
+    errorDeDescripcion,
+    filtrarCatalogo,
+    nombreArea,
+    textoDeLoQueFalta,
+    cuerpoDelFormulario
 } from '../catalogoCampos.js';
+import { prepararDialogo } from './dialogo.js';
+
+const SIN_CONEXION = 'Revisa la conexión a internet y vuelve a intentar.';
 
 let allInventory = [];
 let allCategories = [];
 let selectedCategories = [];
 let currentCategory = 'all';
-let currentStatus = 'active';
-let searchStr = '';
 let EDIT_ID = null;
 let ITEM_PARA_TOGGLE = null;
+let CATEGORIA_EDIT_ID = null;
 // Tamaños de juego (#37): el precio de un juego sale de su tamaño
 let allTamanos = [];
 let TAMANO_EDIT_ID = null;
 
+const porId = (id) => document.getElementById(id);
+// Mientras algo se está guardando no se envía dos veces ni se cierra la ventana
+const guardando = (dialogo) => dialogo.querySelector('[aria-busy="true"]') !== null;
+
 export const initAdminProductos = async () => {
-    await loadCategories();
-    await loadTamanos();
-    await loadInventory();
+    allInventory = [];
+    currentCategory = 'all';
     setupEventListeners();
+    await cargarTodo();
 };
 
 const setupEventListeners = () => {
     document.querySelectorAll('.js-cats .filter-opt').forEach((opt) => {
         opt.onclick = () => {
-            document.querySelectorAll('.js-cats .filter-opt').forEach((o) => o.classList.remove('active'));
-            opt.classList.add('active');
+            document.querySelectorAll('.js-cats .filter-opt').forEach((o) => {
+                o.classList.toggle('active', o === opt);
+                o.setAttribute('aria-pressed', String(o === opt));
+            });
             currentCategory = opt.dataset.filter;
             renderInventory();
         };
     });
 
-    document.querySelectorAll('.js-stats .filter-opt').forEach((opt) => {
-        opt.onclick = () => {
-            document.querySelectorAll('.js-stats .filter-opt').forEach((o) => o.classList.remove('active'));
-            opt.classList.add('active');
-            currentStatus = opt.dataset.status;
-            renderInventory();
+    porId('productos-estado-filtro').onchange = () => renderInventory();
+    porId('admin-search-input').oninput = () => renderInventory();
+    porId('productos-reintentar').onclick = cargarTodo;
+    porId('btn-nuevo-producto').onclick = () => openModal();
+    porId('btn-tamanos').onclick = abrirPanelTamanos;
+
+    for (const id of ['product-modal', 'categoria-modal', 'producto-estado-modal', 'tamanos-modal']) {
+        const dialogo = porId(id);
+        prepararDialogo(dialogo, { puedeCerrar: () => !guardando(dialogo) });
+    }
+
+    porId('product-form').onsubmit = (e) => {
+        e.preventDefault();
+        handleSave();
+    };
+    porId('categoria-form').onsubmit = (e) => {
+        e.preventDefault();
+        guardarCategoria();
+    };
+    porId('tamano-form').onsubmit = (e) => {
+        e.preventDefault();
+        guardarTamano();
+    };
+    porId('btn-status-confirm').onclick = handleConfirmToggle;
+    porId('btn-tamano-cancelar').onclick = () => limpiarFormularioTamano();
+
+    document.querySelectorAll('input[name="que-es"]').forEach((radio) => {
+        radio.onchange = () => {
+            // Lo que faltaba en el otro tipo ya no vale
+            porId('form-error-msg').textContent = '';
+            mostrarSegunTipo();
         };
     });
 
-    const searchInput = document.getElementById('admin-search-input');
-    if (searchInput) {
-        searchInput.oninput = (e) => {
-            searchStr = e.target.value.toLowerCase();
-            renderInventory();
-        };
-    }
+    porId('category-tags').addEventListener('click', alClickEnEtiquetas);
 
-    const btnNuevo = document.getElementById('btn-nuevo-producto');
-    if (btnNuevo) btnNuevo.onclick = () => openModal();
-
-    document.getElementById('close-modal')?.addEventListener('click', closeAllModals);
-    document.getElementById('close-status-modal')?.addEventListener('click', closeAllModals);
-    document.getElementById('btn-cancelar')?.addEventListener('click', closeAllModals);
-    document.getElementById('modal-overlay')?.addEventListener('click', closeAllModals);
-    document.getElementById('btn-guardar')?.addEventListener('click', handleSave);
-    document.getElementById('btn-status-confirm')?.addEventListener('click', handleConfirmToggle);
-
-    const selectZona = document.getElementById('prod-zona');
-    if (selectZona) {
-        selectZona.onchange = (e) => {
-            const esJuego = e.target.value === 'JUEGO';
-            const gameFields = document.getElementById('game-only-fields');
-            if (gameFields) {
-                gameFields.style.display = esJuego ? 'flex' : 'none';
-            }
-            // Dificultad, edad mínima y tiempo mínimo (#220): solo de los juegos
-            const camposExtra = document.getElementById('game-only-fields-extra');
-            if (camposExtra) camposExtra.style.display = esJuego ? 'flex' : 'none';
-            // Las categorías de un tipo no sirven para el otro: se quitan las que ya no corresponden
-            selectedCategories = etiquetasDelTipo(selectedCategories, esJuego);
-            renderTags();
-            // Un juego no tiene precio propio: se elige su tamaño (#37)
-            const grupoPrecio = document.getElementById('grupo-precio');
-            if (grupoPrecio) grupoPrecio.style.display = esJuego ? 'none' : '';
-            const grupoEnlace = document.getElementById('grupo-enlace');
-            grupoEnlace.style.display = esJuego ? '' : 'none';
-            document.getElementById('prod-enlace').disabled = !esJuego;
-            const grupoTamano = document.getElementById('grupo-tamano');
-            if (grupoTamano) grupoTamano.style.display = esJuego ? '' : 'none';
-        };
-    }
-
-    document.getElementById('btn-tamanos')?.addEventListener('click', abrirPanelTamanos);
-    document.getElementById('close-tamanos-modal')?.addEventListener('click', closeAllModals);
-    document.getElementById('btn-tamano-guardar')?.addEventListener('click', guardarTamano);
-    document.getElementById('btn-tamano-cancelar')?.addEventListener('click', () => limpiarFormularioTamano());
-
-    document.getElementById('category-tags')?.addEventListener('click', alClickEnEtiquetas);
-
-    const categorySearchInput = document.getElementById('category-search-input');
-    if (categorySearchInput) {
-        categorySearchInput.oninput = (e) => {
-            renderCategoryResults(e.target.value);
-        };
-    }
-
-    document.addEventListener('click', (e) => {
-        const results = document.getElementById('category-results');
-        if (results && !e.target.closest('.category-search-container')) {
-            results.classList.add('hidden');
-        }
+    const buscador = porId('category-search-input');
+    buscador.oninput = () => renderCategoryResults(buscador.value);
+    // Enter aquí no guarda el producto a medio llenar
+    buscador.onkeydown = (e) => {
+        if (e.key === 'Enter') e.preventDefault();
+    };
+    porId('product-modal').addEventListener('click', (e) => {
+        if (!e.target.closest('.producto-categorias')) porId('category-results').hidden = true;
     });
 
-    const fileInput = document.getElementById('file-input');
-    const btnUpload = document.getElementById('btn-upload-img');
-    if (btnUpload && fileInput) {
-        btnUpload.onclick = () => fileInput.click();
-        fileInput.onchange = (e) => {
-            const file = e.target.files[0];
-            if (file) {
-                const reader = new FileReader();
-                reader.onload = (ev) => {
-                    const preview = document.getElementById('preview-img');
-                    if (preview) preview.src = ev.target.result;
-                };
-                reader.readAsDataURL(file);
-            }
-        };
+    porId('preview-img').onerror = () => mostrarFoto(null);
+};
+
+// Lo que se dice encima de la tabla, o en su lugar si no hay nada que mostrar
+const avisar = (texto, { reintentar = false } = {}) => {
+    const estado = porId('productos-estado-texto');
+    if (!estado) return;
+    estado.textContent = texto;
+    estado.classList.toggle('error-descuentos', reintentar);
+    porId('productos-reintentar').hidden = !reintentar;
+};
+
+// Pide una lista; el error lleva el mensaje del servidor, o el de la conexión
+const pedirLista = async (url) => {
+    let res;
+    try {
+        res = await authFetch(url);
+    } catch {
+        throw new Error(SIN_CONEXION);
     }
+    if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.message ?? '');
+    }
+    return res.json();
 };
 
 const loadInventory = async () => {
-    try {
-        const [resP, resJ] = await Promise.all([authFetch('/productos'), authFetch('/juegos')]);
-        let combined = [];
-
-        if (resP.ok) {
-            const data = await resP.json();
-            combined = combined.concat(data.map((p) => ({ ...p, type: 'producto', category: p.zona })));
-        }
-        if (resJ.ok) {
-            const data = await resJ.json();
-            combined = combined.concat(data.map((j) => ({ ...j, type: 'juego', category: 'JUEGO' })));
-        }
-
-        allInventory = combined;
-        renderInventory();
-    } catch (e) {
-        console.error(e);
-    }
+    const [productos, juegos] = await Promise.all([pedirLista('/productos'), pedirLista('/juegos')]);
+    // Primero los productos y después los juegos, cada grupo en el orden del servidor (por nombre)
+    allInventory = [
+        ...productos.map((p) => ({ ...p, type: 'producto', category: p.zona })),
+        ...juegos.map((j) => ({ ...j, type: 'juego', category: 'JUEGO' }))
+    ];
 };
 
 const loadTamanos = async () => {
-    try {
-        const res = await authFetch('/tamanos-juego');
-        if (res.ok) allTamanos = await res.json();
-    } catch (e) {
-        console.error(e);
-    }
+    allTamanos = await pedirLista('/tamanos-juego');
 };
 
 // Géneros de juegos y categorías del menú comparten tabla y se separan por tipo (#216): se piden por
 // separado con ?tipo= para que el selector nunca ofrezca una categoría que la API rechazaría con 400.
 const loadCategories = async () => {
-    try {
-        const respuestas = await Promise.all(
-            [true, false].map((esJuego) => authFetch(`/categorias?tipo=${tipoDeCategoria(esJuego)}`))
-        );
-        const listas = await Promise.all(respuestas.map((res) => (res.ok ? res.json() : [])));
-        allCategories = listas.flat();
-    } catch (e) {
-        console.error(e);
-    }
+    const listas = await Promise.all(
+        [true, false].map((esJuego) => pedirLista(`/categorias?tipo=${tipoDeCategoria(esJuego)}`))
+    );
+    allCategories = listas.flat();
 };
 
-const esJuegoElFormulario = () => document.getElementById('prod-zona')?.value === 'JUEGO';
+// Trae lo que se pide y repinta la tabla. Si algo falla, lo dice en la pantalla y ofrece reintentar.
+const recargar = async (...cargas) => {
+    const fallo = (await Promise.allSettled(cargas.map((cargar) => cargar()))).find((r) => r.status === 'rejected');
+    renderInventory();
+    if (fallo) avisar(`No se pudo cargar la lista. ${fallo.reason.message}`, { reintentar: true });
+};
+
+const cargarTodo = () => recargar(loadCategories, loadTamanos, loadInventory);
+
+const queEsElFormulario = () => document.querySelector('input[name="que-es"]:checked').value;
+const esJuegoElFormulario = () => queEsElFormulario() === 'JUEGO';
+
+const celda = (etiqueta, contenido, clase = '') => {
+    const td = document.createElement('td');
+    td.dataset.label = etiqueta;
+    td.className = clase;
+    td.append(contenido);
+    return td;
+};
+
+const marca = (texto, clase) => {
+    const small = document.createElement('small');
+    small.className = clase;
+    small.textContent = texto;
+    return small;
+};
+
+const boton = (texto, clase, item, alTocar) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = clase;
+    b.textContent = texto;
+    b.setAttribute('aria-label', `${texto}: ${item.nombre}`);
+    b.onclick = () => alTocar(b);
+    return b;
+};
+
+const celdaTamano = (item) => {
+    if (item.type !== 'juego' || !item.tamano) return celda('Tamaño', '—');
+    const etiqueta = document.createElement('span');
+    etiqueta.className = 'etiqueta-tamano';
+    // Etiqueta de color del tamaño, como la del juego en el local (#37)
+    pintarEtiquetaTamano(etiqueta, item.tamano);
+    return celda('Tamaño', etiqueta);
+};
+
+// Un juego sin tamaño no es gratis (#419): no tiene precio ni se puede prestar
+const celdaPrecio = (item) => {
+    const sinTamano = item.type === 'juego' && item.precio == null;
+    return celda('Precio', textoPrecioCatalogo(item), sinTamano ? 'monto producto-sin-tamano' : 'monto');
+};
+
+const fila = (item, soloJuegos) => {
+    const nombre = celda(soloJuegos ? 'Juego' : 'Producto', item.nombre, 'clave');
+    const agotado = item.type === 'producto' && item.estado === false;
+    if (agotado) nombre.append(' ', marca('Agotado', 'producto-agotado'));
+    // Con "Mostrar: Todos" hay que distinguir lo desactivado
+    if (!item.activado) nombre.append(' ', marca('Desactivado', 'producto-desactivado'));
+
+    const acciones = celda('Acciones', '', 'productos-acciones');
+    const editar = boton('Editar', 'btn-fila', item, () => openModal(item));
+    editar.dataset.focoClave = `editar-${item.type}-${item.id}`;
+    acciones.append(editar);
+    if (item.type === 'producto') {
+        const disponibilidad = boton(agotado ? 'Volver a vender' : 'Marcar agotado', 'btn-fila', item, (b) =>
+            cambiarDisponibilidad(item, b)
+        );
+        disponibilidad.dataset.focoClave = `agotado-${item.id}`;
+        acciones.append(disponibilidad);
+    }
+    const cambiar = boton(
+        item.activado ? 'Desactivar' : 'Activar',
+        item.activado ? 'btn-fila-texto peligro' : 'btn-fila-texto',
+        item,
+        () => abrirEstado(item)
+    );
+    cambiar.dataset.focoClave = `estado-${item.type}-${item.id}`;
+    acciones.append(cambiar);
+
+    const tr = document.createElement('tr');
+    tr.append(nombre);
+    if (!soloJuegos) tr.append(celda('Área', nombreArea(item.category)));
+    tr.append(celdaTamano(item), celdaPrecio(item), acciones);
+    return tr;
+};
 
 const renderInventory = () => {
-    const container = document.getElementById('admin-products-container');
-    const template = document.getElementById('template-admin-card');
-    if (!container || !template) return;
+    const filas = porId('productos-filas');
+    if (!filas) return;
 
-    container.innerHTML = '';
-
-    const filtered = allInventory.filter((item) => {
-        const matchCat = currentCategory === 'all' || item.category === currentCategory;
-        const matchStatus = currentStatus === 'all' || (currentStatus === 'active' ? item.activado : !item.activado);
-        const matchSearch = item.nombre.toLowerCase().includes(searchStr);
-        return matchCat && matchStatus && matchSearch;
+    const visibles = filtrarCatalogo(allInventory, {
+        tipo: currentCategory,
+        estado: porId('productos-estado-filtro').value,
+        busqueda: porId('admin-search-input').value
     });
+    const soloJuegos = currentCategory === 'JUEGO';
+    porId('columna-nombre').textContent = soloJuegos ? 'Juego' : 'Producto';
+    porId('columna-area').hidden = soloJuegos;
+    filas.replaceChildren(...visibles.map((item) => fila(item, soloJuegos)));
 
-    filtered.forEach((item) => {
-        const clon = template.content.cloneNode(true);
-        const card = clon.querySelector('.contenedor-producto');
-        const img = clon.querySelector('.prod-img');
+    porId('productos-contenedor').hidden = visibles.length === 0;
+    const buscando = porId('admin-search-input').value.trim() !== '';
+    const sinNada = buscando ? 'Ningún producto coincide con la búsqueda.' : 'No hay productos para mostrar.';
+    avisar(visibles.length === 0 ? sinNada : '');
+};
 
-        card.classList.add(item.activado ? 'activo' : 'inactivo');
-        clon.querySelector('.prod-name').textContent = item.nombre;
-        clon.querySelector('.val-price').textContent = textoPrecioCatalogo(item);
-        // Etiqueta de color del tamaño, como la del juego en el local (#37)
-        pintarEtiquetaTamano(clon.querySelector('.etiqueta-tamano'), item.type === 'juego' ? item.tamano : null);
-
-        const categoriaVisual = item.type === 'juego' ? 'Juego de Mesa' : item.zona;
-        clon.querySelector('.prod-cat').textContent = categoriaVisual;
-
-        const imgDefault =
-            {
-                COCINA: '../assets/productos/default-burger.png',
-                CAFETERIA: '../assets/productos/default-drink.png',
-                JUEGO: '../assets/productos/default-game.png'
-            }[item.category] || '../assets/productos/default-burger.png';
-
-        // Misma función que el POS (#96)
-        img.src = rutaImagen(item.imagen, imgDefault);
-
-        img.onerror = () => {
-            img.src = imgDefault;
-        };
-
-        const boton = clon.querySelector('.btn-disponibilidad');
-        if (item.type === 'producto') {
-            const agotado = item.estado === false;
-            boton.hidden = false;
-            boton.classList.toggle('agotado', agotado);
-            boton.textContent = agotado ? 'Agotado · Reponer' : 'Marcar agotado';
-            boton.onclick = async (evento) => {
-                evento.stopPropagation();
-                boton.disabled = true;
-                try {
-                    const res = await authFetch(`/productos/${item.id}/disponibilidad`, {
-                        method: 'PUT',
-                        body: JSON.stringify({ disponible: agotado })
-                    });
-                    if (!res.ok) throw new Error();
-                    await loadInventory();
-                } catch {
-                    mostrarNotificacion('Error', 'No se pudo cambiar la disponibilidad del producto.');
-                } finally {
-                    boton.disabled = false;
-                }
-            };
-        } else {
-            boton.remove();
+const cambiarDisponibilidad = async (item, control) => {
+    if (control.getAttribute('aria-busy') === 'true') return;
+    await trabajando(control, async () => {
+        try {
+            const res = await authFetch(`/productos/${item.id}/disponibilidad`, {
+                method: 'PUT',
+                body: JSON.stringify({ disponible: item.estado === false })
+            });
+            if (!res.ok) {
+                const err = await res.json().catch(() => ({}));
+                mostrarNotificacion('Error', err.message || 'No se pudo cambiar la disponibilidad del producto.');
+                return;
+            }
+            await recargar(loadInventory);
+        } catch {
+            mostrarNotificacion('Error', `No se pudo cambiar la disponibilidad del producto. ${SIN_CONEXION}`);
         }
-
-        const btnToggle = clon.querySelector('.btn-toggle-status');
-        if (btnToggle) {
-            btnToggle.textContent = item.activado ? 'Anular' : 'Activar';
-
-            btnToggle.onclick = (e) => {
-                e.stopPropagation();
-                toggleStatus(item);
-            };
-        }
-
-        clon.querySelector('.btn-edit-float').onclick = (e) => {
-            e.stopPropagation();
-            openModal(item);
-        };
-
-        container.appendChild(clon);
     });
 };
 
 // El texto llega tal cual lo escribió la persona: se compara en minúsculas, pero "Crear" usa su ortografía
 const renderCategoryResults = (texto) => {
-    const term = texto.toLowerCase();
-    const resultsDiv = document.getElementById('category-results');
-    if (!resultsDiv) return;
+    const term = texto.trim().toLowerCase();
+    const resultados = porId('category-results');
     if (!term) {
-        resultsDiv.classList.add('hidden');
+        resultados.hidden = true;
         return;
     }
 
     const esJuego = esJuegoElFormulario();
     const delTipo = categoriasDelTipo(allCategories, esJuego);
-    const filtered = delTipo.filter(
+    const filtradas = delTipo.filter(
         (c) => c.nombre.toLowerCase().includes(term) && !selectedCategories.find((sel) => sel.id === c.id)
     );
     // Si lo escrito no existe todavía, se ofrece crearla con el tipo del formulario (#220)
@@ -286,90 +291,99 @@ const renderCategoryResults = (texto) => {
     const nombreNuevo = texto.trim();
     const puedeCrear = puedeCrearCategoria(allCategories, esJuego, nombreNuevo);
 
-    const opcionesHTML = filtered
+    const opcionesHTML = filtradas
         .map((c) => {
             const editarHTML = botonEditarHTML(c);
-            return `<div class="category-option" role="button" tabindex="0" data-id="${Number(c.id)}" data-nombre="${escaparHTML(c.nombre)}" data-tipo="${escaparHTML(c.tipo)}">${escaparHTML(c.nombre)} ${editarHTML}</div>`;
+            return `<div class="categoria-fila"><button type="button" class="categoria-opcion" data-id="${Number(c.id)}">${escaparHTML(c.nombre)}</button>${editarHTML}</div>`;
         })
         .join('');
+    const sinNadaHTML = filtradas.length === 0 ? '<p class="categoria-vacia">Ninguna categoría se llama así.</p>' : '';
     const crearHTML = puedeCrear
-        ? `<div class="category-option" role="button" tabindex="0" data-crear="${escaparHTML(nombreNuevo)}"><i class="fa-solid fa-plus"></i> Crear categoría "${escaparHTML(nombreNuevo)}"</div>`
+        ? `<button type="button" class="categoria-opcion" data-crear="${escaparHTML(nombreNuevo)}"><i class="fa-solid fa-plus"></i> Crear la categoría «${escaparHTML(nombreNuevo)}»</button>`
         : '';
-    resultsDiv.innerHTML = opcionesHTML + crearHTML || '<div class="category-option">No hay resultados</div>';
+    resultados.innerHTML = sinNadaHTML + opcionesHTML + crearHTML;
 
-    resultsDiv.querySelectorAll('.category-option').forEach((opt) => {
-        if (opt.dataset.crear !== undefined) opt.onclick = () => crearCategoria(opt.dataset.crear);
-        else if (opt.dataset.id)
-            opt.onclick = (evento) => {
-                if (evento.target.closest('[data-editar-categoria]')) return editarCategoria(Number(opt.dataset.id));
-                addCategoryTag(opt.dataset.id, opt.dataset.nombre, opt.dataset.tipo);
-            };
+    resultados.querySelectorAll('.categoria-opcion').forEach((opcion) => {
+        opcion.onclick = (evento) => {
+            // La opción desaparece al elegirla: que el clic no llegue a la ventana como si fuera fuera del selector
+            evento.stopPropagation();
+            if (opcion.dataset.crear !== undefined) return crearCategoria(opcion.dataset.crear);
+            addCategoryTag(delTipo.find((c) => c.id === Number(opcion.dataset.id)));
+        };
     });
-    resultsDiv.classList.remove('hidden');
+    resultados.querySelectorAll('[data-editar-categoria]').forEach((lapiz) => {
+        lapiz.onclick = () => editarCategoria(Number(lapiz.dataset.editarCategoria));
+    });
+    resultados.hidden = false;
 };
 
 // Crea la categoría con el tipo del formulario: JUEGO desde un juego, PRODUCTO desde un producto (#220)
 const crearCategoria = async (nombre) => {
     const esJuego = esJuegoElFormulario();
     const tipo = tipoDeCategoria(esJuego);
-    const errorEl = document.getElementById('form-error-msg');
+    const errorEl = porId('form-error-msg');
+    errorEl.textContent = '';
     try {
         const res = await authFetch('/categorias', { method: 'POST', body: JSON.stringify({ nombre, tipo }) });
-        if (!res) return;
         if (res.ok) {
             const creada = await res.json();
-            allCategories.push(creada);
-            addCategoryTag(creada.id, creada.nombre, creada.tipo ?? tipo);
-        } else if (errorEl) {
+            const categoria = { ...creada, tipo: creada.tipo ?? tipo };
+            allCategories.push(categoria);
+            addCategoryTag(categoria);
+        } else {
             const err = await res.json().catch(() => ({}));
-            errorEl.textContent = `Error: ${err.message || 'No se pudo crear la categoría'}`;
-            errorEl.className = 'error-text-visible';
+            errorEl.textContent = err.message || 'No se pudo crear la categoría.';
         }
     } catch {
-        if (errorEl) {
-            errorEl.textContent = 'Error de conexión con el servidor.';
-            errorEl.className = 'error-text-visible';
-        }
+        errorEl.textContent = `No se pudo crear la categoría. ${SIN_CONEXION}`;
     }
 };
 
 function botonEditarHTML(categoria) {
-    return `<button type="button" data-editar-categoria="${Number(categoria.id)}" aria-label="Editar nombre de ${escaparHTML(categoria.nombre)}" title="Editar nombre de categoría"><i class="fa-solid fa-pen"></i></button>`;
+    return `<button type="button" data-editar-categoria="${Number(categoria.id)}" aria-label="Cambiar el nombre de ${escaparHTML(categoria.nombre)}" title="Cambiar el nombre de la categoría"><i class="fa-solid fa-pen"></i></button>`;
 }
 
-async function editarCategoria(id) {
+// El nombre se cambia en una ventana propia, encima de la del producto (#448)
+function editarCategoria(id) {
     const categoria = allCategories.find((c) => c.id === id);
     if (!categoria) return;
-    const nombre = window.prompt('Nuevo nombre de la categoría en todo el catálogo:', categoria.nombre)?.trim();
-    if (nombre === undefined || nombre === categoria.nombre) return;
-    const errorEl = document.getElementById('form-error-msg');
-    errorEl.className = 'error-text-hidden';
-    try {
-        if (!nombre) throw new Error('El nombre es obligatorio.');
-        const res = await authFetch(`/categorias/${id}`, { method: 'PUT', body: JSON.stringify({ nombre }) });
-        if (!res) return;
-        const datos = await res.json();
-        if (!res.ok) throw new Error(datos.message || 'No se pudo editar la categoría.');
-        categoria.nombre = datos.nombre;
-        // Los ítems de la pantalla traen su propia copia de las categorías: se vuelve a pedir el inventario
-        // para que no muestren el nombre viejo hasta recargar.
-        await loadInventory();
-        selectedCategories = selectedCategories.map((c) => (c.id === id ? categoria : c));
-        renderTags();
-        document.getElementById('category-search-input').value = '';
-        document.getElementById('category-results').classList.add('hidden');
-        mostrarNotificacion('Categorías', 'Categoría actualizada.', false);
-    } catch (error) {
-        errorEl.textContent = error.message;
-        errorEl.className = 'error-text-visible';
-    }
+    CATEGORIA_EDIT_ID = id;
+    const de = categoria.tipo === 'JUEGO' ? 'juegos' : 'productos';
+    porId('categoria-ayuda').textContent = `Cambia en todos los ${de} que la tienen.`;
+    porId('categoria-nombre').value = categoria.nombre;
+    porId('categoria-error').textContent = '';
+    porId('categoria-modal').showModal();
 }
 
-const addCategoryTag = (id, nombre, tipo) => {
-    selectedCategories.push({ id: parseInt(id), nombre, tipo });
-    const input = document.getElementById('category-search-input');
-    if (input) input.value = '';
-    document.getElementById('category-results')?.classList.add('hidden');
+const guardarCategoria = async () => {
+    const dialogo = porId('categoria-modal');
+    if (guardando(dialogo)) return;
+    const categoria = allCategories.find((c) => c.id === CATEGORIA_EDIT_ID);
+    const errorEl = porId('categoria-error');
+    const nombre = porId('categoria-nombre').value.trim();
+    if (nombre === categoria.nombre) return dialogo.close();
+    errorEl.textContent = nombre ? '' : 'Falta el nombre.';
+    if (!nombre) return;
+
+    const guardado = await trabajando(porId('btn-categoria-guardar'), () =>
+        enviar(`/categorias/${categoria.id}`, 'PUT', { nombre }, errorEl)
+    );
+    if (!guardado) return;
+
+    categoria.nombre = nombre;
+    selectedCategories = selectedCategories.map((c) => (c.id === categoria.id ? categoria : c));
+    renderTags();
+    porId('category-search-input').value = '';
+    porId('category-results').hidden = true;
+    dialogo.close();
+    // Los ítems de la pantalla traen su propia copia de las categorías: se vuelve a pedir el inventario
+    await recargar(loadInventory);
+};
+
+const addCategoryTag = (categoria) => {
+    selectedCategories.push(categoria);
+    porId('category-search-input').value = '';
+    porId('category-results').hidden = true;
     renderTags();
 };
 
@@ -379,17 +393,12 @@ const removeCategoryTag = (id) => {
 };
 
 const renderTags = () => {
-    const container = document.getElementById('category-tags');
-    if (container) {
-        container.innerHTML = selectedCategories
-            .map((c) => {
-                const editarHTML = botonEditarHTML(c);
-                return `
-            <span class="tag">${escaparHTML(c.nombre)}${editarHTML}<i class='fa-solid fa-xmark' data-quitar-categoria="${Number(c.id)}"></i></span>
-        `;
-            })
-            .join('');
-    }
+    porId('category-tags').innerHTML = selectedCategories
+        .map((c) => {
+            const editarHTML = botonEditarHTML(c);
+            return `<span class="tag">${escaparHTML(c.nombre)}${editarHTML}<button type="button" data-quitar-categoria="${Number(c.id)}" aria-label="Quitar ${escaparHTML(c.nombre)}"><i class='fa-solid fa-xmark'></i></button></span>`;
+        })
+        .join('');
 };
 
 // Un solo oyente para el lápiz y la "x" de las etiquetas: la CSP no deja manejadores onclick="…" en el HTML (#179).
@@ -401,224 +410,154 @@ const alClickEnEtiquetas = (evento) => {
     if (quitar) removeCategoryTag(Number(quitar.dataset.quitarCategoria));
 };
 
+// ¿Qué es?: cocina y cafetería piden precio; un juego pide su tamaño y sus datos
+const mostrarSegunTipo = () => {
+    const esJuego = esJuegoElFormulario();
+    const dialogo = porId('product-modal');
+    dialogo.classList.toggle('es-juego', esJuego);
+    dialogo.querySelectorAll('.solo-juego').forEach((el) => (el.hidden = !esJuego));
+    dialogo.querySelectorAll('.solo-producto').forEach((el) => (el.hidden = esJuego));
+    porId('prod-nombre').placeholder = esJuego ? 'Ej.: Catan' : 'Ej.: Pizza napolitana';
+    porId('prod-descripcion').placeholder = esJuego ? 'Ej.: de qué trata' : 'Ej.: los ingredientes';
+    // Las categorías de un tipo no sirven para el otro: se quitan las que ya no corresponden
+    selectedCategories = etiquetasDelTipo(selectedCategories, esJuego);
+    porId('category-results').hidden = true;
+    renderTags();
+};
+
+const mostrarFoto = (imagen) => {
+    const foto = porId('preview-img');
+    foto.hidden = !imagen;
+    porId('sin-foto').hidden = Boolean(imagen);
+    if (imagen) foto.src = rutaImagen(imagen, '');
+};
+
 const openModal = (item = null) => {
     EDIT_ID = item ? item.id : null;
     selectedCategories = (item?.Categoria ?? item?.Categorias ?? []).map(
         (c) => allCategories.find((categoria) => categoria.id === c.id) ?? c
     );
+    const juego = item?.type === 'juego' ? item : null;
 
-    const setVal = (id, val) => {
-        const el = document.getElementById(id);
-        if (el) el.value = val;
-    };
+    porId('form-title').textContent = item ? `Editar ${item.nombre}` : 'Agregar producto';
+    porId('form-error-msg').textContent = '';
+    porId('prod-nombre').value = item?.nombre ?? '';
+    porId('prod-descripcion').value = item?.descripcion ?? '';
+    porId('prod-precio').value = item?.type === 'producto' ? item.precio : '';
+    porId('prod-jug-min').value = juego?.jugadores_min ?? 1;
+    porId('prod-jug-max').value = juego?.jugadores_max ?? 4;
+    porId('prod-tiempo').value = juego?.tiempo_partida ?? 30;
+    porId('prod-tiempo-min').value = juego?.tiempo_partida_min ?? '';
+    porId('prod-edad-minima').value = juego?.edad_minima ?? '';
+    porId('prod-enlace').value = juego?.enlace ?? '';
+    porId('category-search-input').value = '';
+    renderSelectorTamano(juego?.tamano_id ?? null);
+    renderSelectorDificultad(juego?.dificultad);
+    mostrarFoto(item?.imagen);
 
-    const errorEl = document.getElementById('form-error-msg');
-    if (errorEl) {
-        errorEl.textContent = '';
-        errorEl.className = 'error-text-hidden';
+    // Un juego no se puede convertir en producto ni al revés
+    const elegido = juego ? 'JUEGO' : (item?.zona ?? 'COCINA');
+    document.querySelectorAll('input[name="que-es"]').forEach((radio) => {
+        radio.checked = radio.value === elegido;
+        radio.disabled = item !== null && (radio.value === 'JUEGO') !== Boolean(juego);
+    });
+    mostrarSegunTipo();
+
+    porId('product-modal').showModal();
+    porId('product-modal').querySelector('.ventana-cuerpo').scrollTop = 0;
+};
+
+// Envía un cambio. Devuelve true si se guardó; si no, escribe por qué en `errorEl`
+const enviar = async (url, method, data, errorEl) => {
+    try {
+        const res = await authFetch(url, { method, body: JSON.stringify(data) });
+        if (res.ok) return true;
+        const err = await res.json().catch(() => ({}));
+        errorEl.textContent = err.message || 'No se pudo guardar.';
+    } catch {
+        errorEl.textContent = `No se pudo guardar. ${SIN_CONEXION}`;
     }
-
-    const formTitle = document.getElementById('form-title');
-    if (formTitle) formTitle.textContent = item ? 'Editar producto' : 'Nuevo producto';
-
-    setVal('prod-nombre', item ? item.nombre : '');
-    setVal('prod-descripcion', item?.descripcion ?? '');
-    setVal('prod-precio', item ? item.precio : '');
-    setVal('prod-activado', item ? item.activado.toString() : 'true');
-
-    const previewImg = document.getElementById('preview-img');
-    if (previewImg) {
-        previewImg.src = rutaImagen(item?.imagen, '../assets/productos/default-burger.png');
-    }
-
-    const selectZona = document.getElementById('prod-zona');
-    if (selectZona) {
-        const options = selectZona.options;
-        for (const opt of options) opt.disabled = false;
-        selectZona.disabled = false;
-
-        if (item) {
-            if (item.type === 'juego') {
-                selectZona.value = 'JUEGO';
-                selectZona.disabled = true;
-            } else {
-                for (const opt of options) if (opt.value === 'JUEGO') opt.disabled = true;
-                selectZona.value = item.zona;
-            }
-        } else {
-            selectZona.value = 'COCINA';
-        }
-        selectZona.dispatchEvent(new Event('change'));
-    }
-
-    renderSelectorTamano(item?.type === 'juego' ? item.tamano_id : null);
-
-    setVal('prod-jug-min', item?.jugadores_min || 1);
-    setVal('prod-jug-max', item?.jugadores_max || 4);
-    setVal('prod-tiempo', item?.tiempo_partida || 30);
-    renderSelectorDificultad(item?.type === 'juego' ? item.dificultad : null);
-    setVal('prod-enlace', item?.type === 'juego' ? (item.enlace ?? '') : '');
-    setVal('prod-edad-minima', item?.type === 'juego' ? (item.edad_minima ?? '') : '');
-    setVal('prod-tiempo-min', item?.type === 'juego' ? (item.tiempo_partida_min ?? '') : '');
-
-    renderTags();
-
-    const overlay = document.getElementById('modal-overlay');
-    const modal = document.getElementById('product-modal');
-    if (overlay) overlay.className = 'modal-overlay-visible';
-    if (modal) modal.className = 'custom-modal-visible';
+    return false;
 };
 
 const handleSave = async () => {
-    const errorEl = document.getElementById('form-error-msg');
-    const previewImg = document.getElementById('preview-img');
-    const zona = document.getElementById('prod-zona')?.value;
-    const nombre = document.getElementById('prod-nombre')?.value;
-    const precio = parseFloat(document.getElementById('prod-precio')?.value);
-    const tamanoId = parseInt(document.getElementById('prod-tamano')?.value);
-    const esJuego = zona === 'JUEGO';
+    const dialogo = porId('product-modal');
+    if (guardando(dialogo)) return;
 
-    // El precio de un juego sale de su tamaño (#37): se pide el tamaño, no el precio
-    const falta = esJuego ? !nombre || isNaN(tamanoId) : !nombre || isNaN(precio);
-    if (falta) {
-        if (errorEl) {
-            errorEl.textContent = esJuego ? 'Nombre y tamaño son obligatorios.' : 'Nombre y precio son obligatorios.';
-            errorEl.className = 'error-text-visible';
-        }
-        return;
-    }
-
-    const descripcionTexto = document.getElementById('prod-descripcion')?.value ?? '';
-    const errorDescripcion = errorDeDescripcion(descripcionTexto);
-    if (errorDescripcion) {
-        if (errorEl) {
-            errorEl.textContent = errorDescripcion;
-            errorEl.className = 'error-text-visible';
-        }
-        return;
-    }
-
-    const data = {
-        nombre,
-        activado: document.getElementById('prod-activado')?.value === 'true',
-        categorias: selectedCategories.map((c) => c.id),
-        ...campoImagen(previewImg.src, Boolean(EDIT_ID))
+    const datos = {
+        queEs: queEsElFormulario(),
+        nombre: porId('prod-nombre').value,
+        precio: porId('prod-precio').value,
+        tamano: porId('prod-tamano').value,
+        jugadoresMin: porId('prod-jug-min').value,
+        jugadoresMax: porId('prod-jug-max').value,
+        duracion: porId('prod-tiempo').value,
+        tiempoMinimo: porId('prod-tiempo-min').value,
+        edadMinima: porId('prod-edad-minima').value,
+        dificultad: porId('prod-dificultad').value,
+        enlace: porId('prod-enlace').value,
+        descripcion: porId('prod-descripcion').value,
+        categorias: selectedCategories.map((c) => c.id)
     };
+    const esJuego = datos.queEs === 'JUEGO';
+    const errorEl = porId('form-error-msg');
+    errorEl.textContent = textoDeLoQueFalta(esJuego, datos) || errorDeDescripcion(datos.descripcion) || '';
+    if (errorEl.textContent) return;
 
-    if (esJuego) {
-        data.tamano_id = tamanoId;
-        data.jugadores_min = parseInt(document.getElementById('prod-jug-min')?.value);
-        data.jugadores_max = parseInt(document.getElementById('prod-jug-max')?.value);
-        // Obligatorio en la base: sin él, crear un juego desde aquí daba 500 (#28)
-        data.tiempo_partida = parseInt(document.getElementById('prod-tiempo')?.value);
-        // Campos de la landing (#220): opcionales; si el tiempo mínimo pasa al de partida, la API responde 400
-        Object.assign(
-            data,
-            camposNuevosDeJuego({
-                enlace: document.getElementById('prod-enlace').value,
-                descripcion: descripcionTexto,
-                dificultad: document.getElementById('prod-dificultad')?.value,
-                edadMinima: document.getElementById('prod-edad-minima')?.value,
-                tiempoMinimo: document.getElementById('prod-tiempo-min')?.value
-            })
-        );
-    } else {
-        Object.assign(data, camposNuevosDeProducto({ descripcion: descripcionTexto }));
-        data.precio = precio;
-        data.zona = zona;
-    }
-
-    const endpoint = zona === 'JUEGO' ? '/juegos' : '/productos';
+    const endpoint = esJuego ? '/juegos' : '/productos';
     const url = EDIT_ID ? `${endpoint}/${EDIT_ID}` : endpoint;
-
-    try {
-        const res = await authFetch(url, {
-            method: EDIT_ID ? 'PUT' : 'POST',
-            body: JSON.stringify(data)
-        });
-
-        if (res.ok) {
-            closeAllModals();
-            await loadInventory();
-        } else {
-            const err = await res.json();
-            if (errorEl) {
-                errorEl.textContent = `Error: ${err.message || 'No se pudo guardar'}`;
-                errorEl.className = 'error-text-visible';
-            }
-        }
-    } catch (e) {
-        if (errorEl) {
-            errorEl.textContent = 'Error de conexión con el servidor.';
-            errorEl.className = 'error-text-visible';
-        }
+    const guardado = await trabajando(porId('btn-guardar'), () =>
+        enviar(url, EDIT_ID ? 'PUT' : 'POST', cuerpoDelFormulario(datos, EDIT_ID !== null), errorEl)
+    );
+    if (guardado) {
+        dialogo.close();
+        await recargar(loadInventory);
     }
 };
 
-const closeAllModals = () => {
-    document.getElementById('modal-overlay').className = 'modal-overlay-hidden';
-    document.getElementById('product-modal').className = 'custom-modal-hidden';
-    document.getElementById('status-modal').className = 'custom-modal-hidden';
-    const tamanosModal = document.getElementById('tamanos-modal');
-    if (tamanosModal) tamanosModal.className = 'custom-modal-hidden';
-    EDIT_ID = null;
-    ITEM_PARA_TOGGLE = null;
-    selectedCategories = [];
-
-    const fileInput = document.getElementById('file-input');
-    if (fileInput) fileInput.value = '';
-};
-
-const toggleStatus = (item) => {
+const abrirEstado = (item) => {
     ITEM_PARA_TOGGLE = item;
-    const nextStatus = !item.activado;
-    const msg = document.getElementById('status-modal-message');
-    const btnConfirm = document.getElementById('btn-status-confirm');
-
-    if (msg)
-        msg.innerHTML = `¿Deseas <strong>${escaparHTML(nextStatus ? 'activar' : 'desactivar')}</strong> <br> "<strong>${escaparHTML(item.nombre)}</strong>"?`;
-
-    if (btnConfirm) {
-        btnConfirm.className = 'btn-primary ' + (nextStatus ? 'confirm-activar' : 'confirm-desactivar');
-        btnConfirm.textContent = nextStatus ? 'Activar Producto' : 'Desactivar Producto';
-    }
-
-    document.getElementById('status-modal').className = 'custom-modal-visible';
-    document.getElementById('modal-overlay').className = 'modal-overlay-visible';
+    const accion = item.activado ? 'Desactivar' : 'Activar';
+    porId('producto-estado-titulo').textContent = `${accion} ${item.nombre}`;
+    porId('producto-estado-mensaje').textContent = item.activado
+        ? 'Deja de salir al tomar pedidos. No se borra: lo puedes activar cuando quieras.'
+        : 'Vuelve a salir al tomar pedidos.';
+    porId('producto-estado-error').textContent = '';
+    porId('btn-status-confirm').textContent = accion;
+    porId('producto-estado-modal').showModal();
 };
 
 const handleConfirmToggle = async () => {
-    if (!ITEM_PARA_TOGGLE) return;
-    const endpoint =
-        ITEM_PARA_TOGGLE.type === 'producto' ? `/productos/${ITEM_PARA_TOGGLE.id}` : `/juegos/${ITEM_PARA_TOGGLE.id}`;
+    const dialogo = porId('producto-estado-modal');
+    if (guardando(dialogo)) return;
 
-    try {
-        const res = await authFetch(endpoint, {
-            method: 'PUT',
-            body: JSON.stringify({ activado: !ITEM_PARA_TOGGLE.activado })
-        });
-        if (res.ok) {
-            closeAllModals();
-            await loadInventory();
-        }
-    } catch (e) {
-        console.error(e);
+    const errorEl = porId('producto-estado-error');
+    errorEl.textContent = '';
+    const endpoint = ITEM_PARA_TOGGLE.type === 'producto' ? '/productos' : '/juegos';
+    // El 409 de "ya hay uno activo con ese nombre" llega aquí con su mensaje
+    const guardado = await trabajando(porId('btn-status-confirm'), () =>
+        enviar(`${endpoint}/${ITEM_PARA_TOGGLE.id}`, 'PUT', { activado: !ITEM_PARA_TOGGLE.activado }, errorEl)
+    );
+    if (guardado) {
+        dialogo.close();
+        await recargar(loadInventory);
     }
 };
 
 // ---------------------------------------------------------------------------------------------
-// Tamaños de juego (#37, RF-57). D3: se administran aquí, en un panel del catálogo. El nombre va con
+// Tamaños de juego (#37, RF-57). D3: se administran aquí, en una ventana del catálogo. El nombre va con
 // textContent y el color con style.backgroundColor después de validarlo (tamanos.js): nunca en innerHTML.
 
 // Selector del formulario de juego: los tamaños activos ("Mediano · Bs 15.00")
 const renderSelectorTamano = (tamanoIdActual) => {
-    const select = document.getElementById('prod-tamano');
-    if (!select) return;
+    const select = porId('prod-tamano');
     select.replaceChildren();
 
     const vacia = document.createElement('option');
     vacia.value = '';
-    vacia.textContent = allTamanos.some((t) => t.activo) ? 'Elegir tamaño…' : 'Primero cree un tamaño (botón Tamaños)';
+    vacia.textContent = allTamanos.some((t) => t.activo)
+        ? 'Elige un tamaño'
+        : 'Primero crea un tamaño (botón Tamaños de juego)';
     select.appendChild(vacia);
 
     allTamanos
@@ -634,8 +573,7 @@ const renderSelectorTamano = (tamanoIdActual) => {
 
 // Selector de dificultad del formulario de juego: la vacía es "por confirmar" (#220)
 const renderSelectorDificultad = (actual) => {
-    const select = document.getElementById('prod-dificultad');
-    if (!select) return;
+    const select = porId('prod-dificultad');
     select.replaceChildren();
     const vacia = document.createElement('option');
     vacia.value = '';
@@ -651,103 +589,106 @@ const renderSelectorDificultad = (actual) => {
 };
 
 const mostrarErrorTamano = (mensaje) => {
-    const errorEl = document.getElementById('tamano-error-msg');
-    if (!errorEl) return;
-    errorEl.textContent = mensaje || '';
-    errorEl.className = mensaje ? 'error-text-visible' : 'error-text-hidden';
+    porId('tamano-error-msg').textContent = mensaje || '';
 };
 
 const limpiarFormularioTamano = (tamano = null) => {
     TAMANO_EDIT_ID = tamano ? tamano.id : null;
-    const titulo = document.getElementById('tamano-form-titulo');
-    if (titulo) titulo.textContent = tamano ? `Editar tamaño "${tamano.nombre}"` : 'Nuevo tamaño';
-    document.getElementById('tamano-nombre').value = tamano ? tamano.nombre : '';
-    document.getElementById('tamano-precio').value = tamano ? Number(tamano.precio) : '';
+    porId('tamano-form-titulo').textContent = tamano ? `Editar ${tamano.nombre}` : 'Agregar otro tamaño';
+    porId('tamano-nombre').value = tamano ? tamano.nombre : '';
+    porId('tamano-precio').value = tamano ? Number(tamano.precio).toFixed(2) : '';
     // <input type="color"> trabaja en minúsculas; un color inválido vuelve al gris por defecto
-    document.getElementById('tamano-color').value = (colorSeguro(tamano?.color) || '#9E9E9E').toLowerCase();
+    porId('tamano-color').value = (colorSeguro(tamano?.color) || '#9E9E9E').toLowerCase();
+    porId('btn-tamano-guardar').textContent = tamano ? 'Guardar tamaño' : 'Agregar';
+    porId('btn-tamano-cancelar').hidden = !tamano;
+    document.querySelectorAll('.tamano-fila').forEach((li) => {
+        li.classList.toggle('editando', Number(li.dataset.id) === TAMANO_EDIT_ID);
+    });
     mostrarErrorTamano('');
 };
 
 const renderListaTamanos = () => {
-    const lista = document.getElementById('tamanos-lista');
-    const template = document.getElementById('template-tamano-fila');
-    if (!lista || !template) return;
-    lista.replaceChildren();
-
+    const lista = porId('tamanos-lista');
     if (allTamanos.length === 0) {
-        const vacio = document.createElement('p');
+        const vacio = document.createElement('li');
         vacio.textContent = 'Todavía no hay tamaños.';
-        lista.appendChild(vacio);
+        lista.replaceChildren(vacio);
         return;
     }
 
-    allTamanos.forEach((t) => {
-        const clon = template.content.cloneNode(true);
-        const fila = clon.querySelector('.tamano-fila');
-        if (!t.activo) fila.classList.add('inactivo');
-        pintarEtiquetaTamano(clon.querySelector('.etiqueta-tamano'), t);
-        clon.querySelector('.tamano-precio').textContent = textoPrecio(t.precio);
-        clon.querySelector('.tamano-estado').textContent = t.activo ? 'Activo' : 'Desactivado';
-        clon.querySelector('.btn-tamano-editar').onclick = () => limpiarFormularioTamano(t);
-        const btnActivo = clon.querySelector('.btn-tamano-activo');
-        btnActivo.textContent = t.activo ? 'Desactivar' : 'Activar';
-        btnActivo.onclick = () => cambiarActivoTamano(t);
-        lista.appendChild(clon);
-    });
+    lista.replaceChildren(
+        ...allTamanos.map((t) => {
+            const li = document.createElement('li');
+            li.className = t.activo ? 'tamano-fila' : 'tamano-fila inactivo';
+            li.dataset.id = t.id;
+            const etiqueta = document.createElement('span');
+            etiqueta.className = 'etiqueta-tamano';
+            pintarEtiquetaTamano(etiqueta, t);
+            const precio = document.createElement('span');
+            precio.className = 'tamano-precio';
+            precio.textContent = textoPrecio(t.precio);
+            const editar = boton('Editar', 'btn-fila', t, () => {
+                limpiarFormularioTamano(t);
+                porId('tamano-nombre').focus();
+            });
+            const activo = boton(
+                t.activo ? 'Desactivar' : 'Activar',
+                t.activo ? 'btn-fila-texto peligro' : 'btn-fila-texto',
+                t,
+                (b) => cambiarActivoTamano(t, b)
+            );
+            li.append(etiqueta, precio, editar, activo);
+            return li;
+        })
+    );
 };
 
 const abrirPanelTamanos = async () => {
-    await loadTamanos();
-    renderListaTamanos();
+    const dialogo = porId('tamanos-modal');
+    porId('tamanos-lista').replaceChildren();
     limpiarFormularioTamano();
-    document.getElementById('modal-overlay').className = 'modal-overlay-visible';
-    document.getElementById('tamanos-modal').className = 'custom-modal-visible';
+    dialogo.showModal();
+    await recargarTamanos();
 };
 
-// Después de un cambio: la lista del panel y las etiquetas y precios de las tarjetas
+// La lista de la ventana y las etiquetas y precios de la tabla
 const recargarTamanos = async () => {
-    await loadTamanos();
-    renderListaTamanos();
-    await loadInventory();
-};
-
-const enviarTamano = async (url, metodo, datos) => {
     try {
-        const res = await authFetch(url, { method: metodo, body: JSON.stringify(datos) });
-        if (!res) return false;
-        if (res.ok) return true;
-        // 409: nombre repetido o tamaño con juegos (D1); 400: dato inválido. El mensaje lo da la API.
-        const err = await res.json().catch(() => ({}));
-        mostrarErrorTamano(err.message || 'No se pudo guardar el tamaño.');
-        return false;
-    } catch {
-        mostrarErrorTamano('Error de conexión con el servidor.');
-        return false;
-    }
-};
-
-const guardarTamano = async () => {
-    const nombre = document.getElementById('tamano-nombre').value.trim();
-    const precioTexto = document.getElementById('tamano-precio').value;
-    const color = document.getElementById('tamano-color').value;
-
-    if (!nombre || precioTexto === '') {
-        mostrarErrorTamano('Nombre y precio son obligatorios.');
+        await loadTamanos();
+        renderListaTamanos();
+    } catch (error) {
+        mostrarErrorTamano(`No se pudieron cargar los tamaños. ${error.message}`);
         return;
     }
+    await recargar(loadInventory);
+};
 
-    const datos = { nombre, precio: Number(precioTexto), color: color.toUpperCase() };
-    const ok = TAMANO_EDIT_ID
-        ? await enviarTamano(`/tamanos-juego/${TAMANO_EDIT_ID}`, 'PUT', datos)
-        : await enviarTamano('/tamanos-juego', 'POST', datos);
-    if (ok) {
+// 409: nombre repetido o tamaño con juegos (D1); 400: dato inválido. El mensaje lo da la API.
+const guardarTamano = async () => {
+    const dialogo = porId('tamanos-modal');
+    if (guardando(dialogo)) return;
+
+    const nombre = porId('tamano-nombre').value.trim();
+    const precio = porId('tamano-precio').value;
+    mostrarErrorTamano(textoDeLoQueFalta(false, { nombre, precio }));
+    if (!nombre || precio === '') return;
+
+    const datos = { nombre, precio: Number(precio), color: porId('tamano-color').value.toUpperCase() };
+    const url = TAMANO_EDIT_ID ? `/tamanos-juego/${TAMANO_EDIT_ID}` : '/tamanos-juego';
+    const guardado = await trabajando(porId('btn-tamano-guardar'), () =>
+        enviar(url, TAMANO_EDIT_ID ? 'PUT' : 'POST', datos, porId('tamano-error-msg'))
+    );
+    if (guardado) {
         limpiarFormularioTamano();
         await recargarTamanos();
     }
 };
 
-const cambiarActivoTamano = async (tamano) => {
+const cambiarActivoTamano = async (tamano, control) => {
+    if (guardando(porId('tamanos-modal'))) return;
     mostrarErrorTamano('');
-    const ok = await enviarTamano(`/tamanos-juego/${tamano.id}`, 'PUT', { activo: !tamano.activo });
-    if (ok) await recargarTamanos();
+    const guardado = await trabajando(control, () =>
+        enviar(`/tamanos-juego/${tamano.id}`, 'PUT', { activo: !tamano.activo }, porId('tamano-error-msg'))
+    );
+    if (guardado) await recargarTamanos();
 };
