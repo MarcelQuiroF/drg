@@ -228,7 +228,7 @@ Las mismas preguntas en la caja y en el celular del mesero: **¿A qué se aplica
 
 Los botones de estado tenues (anular, agotado) usan `--color-error-suave` y `--color-aviso-suave` de fondo, con el texto en su variable `-texto`.
 
-**Reportes y ajustes** (#402). Las tablas van dentro de una tarjeta, sin fondo en la cabecera; los filtros llevan la etiqueta arriba y el campo en `--color-panel`, también en modo oscuro; el estado de una orden es una etiqueta de color que además dice el estado. Estas piezas están en `css/componentes/reportes.css`; la etiqueta del estado de una orden, en `css/vistas/admin-ordenes.css`. Las gráficas del panel financiero toman sus colores de las variables y se vuelven a dibujar al cambiar de modo.
+**Reportes y ajustes** (#402). Las tablas van dentro de una tarjeta, sin fondo en la cabecera; los filtros llevan la etiqueta arriba y el campo en `--color-panel`, también en modo oscuro; el estado de una orden es una etiqueta de color que además dice el estado. Estas piezas están en `css/componentes/reportes.css`; la etiqueta del estado de una orden, en `css/vistas/admin-ordenes.css`. En el panel financiero (#446), el período es una fila de *opciones elegidas* de 44 px; *Elegir fechas* abre *Desde* y *Hasta* con el período que se veía y cada cambio actualiza los datos; las cifras usan `.cifra`, con *Ingresos* más ancha y ninguna partida en dos líneas, y *Entradas* sale solo si el local cobra entrada por persona o si en el período se cobró alguna. Las gráficas del panel financiero toman sus colores de las variables y se vuelven a dibujar al cambiar de modo.
 
 ### Tabla de reportes y tarjeta de cifra (#445)
 

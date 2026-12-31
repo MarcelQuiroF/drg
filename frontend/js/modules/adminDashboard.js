@@ -1,5 +1,6 @@
 import { authFetch } from '../api.js';
-import { mostrarNotificacion, escaparHTML, fechaLocalISO, sumarDias } from '../utils.js';
+import { mostrarNotificacion, escaparHTML, fechaLocalISO, sumarDias, textoDinero } from '../utils.js';
+import { MODO_ENTRADA, modoDelLocal } from '../entrada.js';
 import { avisarRespaldos } from './adminRespaldos.js';
 
 let chartIngresosInst = null;
@@ -7,9 +8,9 @@ let chartDistribucionInst = null;
 let chartOrdenesInst = null;
 let ultimosDatos = null;
 let observadorDelTema = null;
+let pedido = 0; // si se cambia de período antes de que llegue la respuesta, la anterior no se pinta
 
 export const initAdminDashboard = () => {
-    establecerFechasPredeterminadas();
     configurarFiltros();
     cargarDatosDashboard();
     avisarRespaldos(document.getElementById('aviso-respaldos'));
@@ -25,42 +26,32 @@ const seguirElTema = () => {
     observadorDelTema.observe(document.body, { attributes: true, attributeFilter: ['class'] });
 };
 
-// Nueva función para establecer por defecto la fecha de hoy en ambos inputs
-const establecerFechasPredeterminadas = () => {
-    const fechaHoyStr = fechaLocalISO(); // Formato requerido por el navegador (#27)
-
-    document.getElementById('fecha-inicio').value = fechaHoyStr;
-    document.getElementById('fecha-fin').value = fechaHoyStr;
-};
-
+// Los períodos son radios. "Elegir fechas" abre Desde y Hasta con el período que se estaba viendo, sin volver a
+// pedir los datos; desde ahí, cada cambio de fecha los actualiza
 const configurarFiltros = () => {
     const radios = document.querySelectorAll('input[name="rangoTiempo"]');
-    const btnFiltrar = document.getElementById('btn-filtrar-dash');
+    const fechas = document.getElementById('fechas-propias');
     const inputInicio = document.getElementById('fecha-inicio');
     const inputFin = document.getElementById('fecha-fin');
+    let modoAnterior = document.querySelector('input[name="rangoTiempo"]:checked').value;
 
-    const toggleDates = (modo) => {
-        const isCustom = modo === 'custom';
-        inputInicio.disabled = !isCustom;
-        inputFin.disabled = !isCustom;
-    };
-
-    toggleDates('semana');
-
-    radios.forEach((r) => {
-        r.addEventListener('change', (e) => {
-            toggleDates(e.target.value);
-            if (e.target.value !== 'custom') {
+    radios.forEach((radio) => {
+        radio.addEventListener('change', () => {
+            const propias = radio.value === 'custom';
+            fechas.hidden = !propias;
+            document.getElementById('error-fechas').textContent = '';
+            if (propias) {
+                const { inicio, fin } = calcularRango(modoAnterior, new Date());
+                inputInicio.value = inicio;
+                inputFin.value = fin;
+            } else {
+                modoAnterior = radio.value;
                 cargarDatosDashboard();
             }
         });
     });
 
-    btnFiltrar.addEventListener('click', () => {
-        document.querySelector('input[value="custom"]').checked = true;
-        toggleDates('custom');
-        cargarDatosDashboard();
-    });
+    for (const input of [inputInicio, inputFin]) input.addEventListener('change', cargarDatosDashboard);
 };
 
 export const calcularRango = (modo, fecha) => {
@@ -71,7 +62,7 @@ export const calcularRango = (modo, fecha) => {
         return { inicio: ayer, fin: ayer };
     }
     if (modo === 'estaSemana' || modo === 'semanaAnterior') {
-        // #332: lunes provisional hasta confirmar el inicio de semana con el dueño.
+        // La semana empieza el lunes (RF-46)
         const diasDesdeLunes = (new Date(hoy).getUTCDay() + 6) % 7;
         const lunes = sumarDias(hoy, -diasDesdeLunes);
         if (modo === 'semanaAnterior') return { inicio: sumarDias(lunes, -7), fin: sumarDias(lunes, -1) };
@@ -83,17 +74,36 @@ export const calcularRango = (modo, fecha) => {
     return { inicio: hoy, fin: hoy };
 };
 
+// Qué hacer con las fechas escritas a mano: con una a medias (o con el año todavía sin terminar de escribir)
+// se espera; al revés, se avisa
+export const revisarFechas = (inicio, fin) => {
+    const incompleta = (fecha) => !fecha || fecha < '1000';
+    if (incompleta(inicio) || incompleta(fin)) return { rango: null, error: '' };
+    if (inicio > fin) return { rango: null, error: '«Desde» tiene que ser antes que «Hasta»' };
+    return { rango: { inicio, fin }, error: '' };
+};
+
 const obtenerRangoFechas = () => {
     const modo = document.querySelector('input[name="rangoTiempo"]:checked').value;
     if (modo !== 'custom') return calcularRango(modo, new Date());
 
-    const inicio = document.getElementById('fecha-inicio').value;
-    const fin = document.getElementById('fecha-fin').value;
-    if (!inicio || !fin) {
-        mostrarNotificacion('Aviso', 'Selecciona ambas fechas', true);
-        return null;
+    const { rango, error } = revisarFechas(
+        document.getElementById('fecha-inicio').value,
+        document.getElementById('fecha-fin').value
+    );
+    document.getElementById('error-fechas').textContent = error;
+    return rango;
+};
+
+// Cómo cobra hoy el local; si no se puede leer, por tamaño (la tarjeta sale igual si hubo entradas)
+const leerModoDelLocal = async () => {
+    try {
+        const res = await authFetch('/configuracion');
+        if (res.ok) return modoDelLocal(await res.json()).modo_juegos;
+    } catch (e) {
+        console.error(e);
     }
-    return { inicio, fin };
+    return modoDelLocal(null).modo_juegos;
 };
 
 const cargarDatosDashboard = async () => {
@@ -105,75 +115,98 @@ const cargarDatosDashboard = async () => {
         url += `?inicio=${rango.inicio}&fin=${rango.fin}`;
     }
 
+    const este = ++pedido;
+    const vigente = () => este === pedido && document.getElementById('kpi-ingresos');
     try {
-        const res = await authFetch(url);
-        if (res.ok) {
-            const data = await res.json();
-            actualizarKPIs(data.totales);
-            actualizarEntradas(data.entradas);
-            document.getElementById('kpi-mesas').textContent = textoMesas(data.mesas);
-            document.getElementById('total-atrasos').textContent = data.atrasos.cantidad;
-            const atrasosHTML = listaAtrasosHTML(data.atrasos.empleados);
-            document.getElementById('lista-atrasos').innerHTML = atrasosHTML;
-            ultimosDatos = data;
-            dibujarGraficas(data);
-            actualizarRankings(data.rankings);
-        } else {
+        const [res, modo] = await Promise.all([authFetch(url), leerModoDelLocal()]);
+        const data = res.ok ? await res.json() : null;
+        if (!vigente()) return;
+        if (!data) {
             mostrarNotificacion('Error', 'No se pudieron cargar los datos', true);
+            return;
         }
+        actualizarKPIs(data.totales);
+        actualizarEntradas(modo, data.entradas);
+        document.getElementById('kpi-mesas').textContent = textoMesas(data.mesas);
+        const atrasosHTML = listaAtrasosHTML(data.atrasos.empleados);
+        document.getElementById('lista-atrasos').innerHTML = atrasosHTML;
+        ultimosDatos = data;
+        dibujarGraficas(data);
+        actualizarRankings(data.rankings);
     } catch (e) {
         console.error(e);
-        mostrarNotificacion('Error', 'Fallo de conexión', true);
+        if (vigente()) mostrarNotificacion('Error', 'Fallo de conexión', true);
     }
 };
 
-const actualizarKPIs = (totales) => {
-    document.getElementById('kpi-ingresos').textContent = `Bs ${totales.ingresos.toFixed(2)}`;
-    document.getElementById('kpi-promedio-ingreso').textContent = `Bs ${totales.ingresoPromedioDiario.toFixed(2)}`;
-    document.getElementById('kpi-ordenes').textContent = totales.ordenes;
-    document.getElementById('kpi-promedio-ordenes').textContent = totales.ordenesPromedioDiario.toFixed(1);
-    document.getElementById('kpi-reservas').textContent = totales.reservas;
-
-    const pctQR = totales.ingresos > 0 ? (totales.qr / totales.ingresos) * 100 : 0;
-    const pctEfectivo = totales.ingresos > 0 ? (totales.efectivo / totales.ingresos) * 100 : 0;
-
-    document.getElementById('kpi-qr').textContent = `${pctQR.toFixed(1)}%`;
-    document.getElementById('kpi-efectivo').textContent = `${pctEfectivo.toFixed(1)}%`;
+// "77.5 % en efectivo · 22.5 % por QR"; sin ventas no hay reparto que mostrar
+export const textoReparto = ({ ingresos, efectivo, qr }) => {
+    if (!(ingresos > 0)) return '';
+    const parte = (monto) => ((monto / ingresos) * 100).toFixed(1);
+    return `${parte(efectivo)} % en efectivo · ${parte(qr)} % por QR`;
 };
 
-// Entradas por persona del rango (#233): "N personas · X Bs", como las calcula la API (#231)
-const actualizarEntradas = (entradas) => {
-    const personas = Number(entradas?.personas ?? 0);
-    document.getElementById('kpi-entradas-personas').textContent =
-        `${personas} ${personas === 1 ? 'persona' : 'personas'}`;
-    document.getElementById('kpi-entradas-monto').textContent = `Bs ${Number(entradas?.monto ?? 0).toFixed(2)}`;
+const actualizarKPIs = (totales) => {
+    document.getElementById('kpi-ingresos').textContent = textoDinero(totales.ingresos);
+    document.getElementById('kpi-reparto').textContent = textoReparto(totales);
+    document.getElementById('kpi-promedio-ingreso').textContent = textoDinero(totales.ingresoPromedioDiario);
+    document.getElementById('kpi-ordenes').textContent = totales.ordenes;
+    document.getElementById('kpi-promedio-ordenes').textContent = `${totales.ordenesPromedioDiario.toFixed(1)} por día`;
+    document.getElementById('kpi-reservas').textContent = totales.reservas;
+};
+
+// La tarjeta sale si el local cobra entrada por persona, o si en el período se cobró alguna: cambiar de modo
+// no esconde lo ya cobrado
+export const mostrarEntradas = (modo, entradas) =>
+    modo === MODO_ENTRADA || Number(entradas?.personas ?? 0) > 0 || Number(entradas?.monto ?? 0) > 0;
+
+export const textoPersonas = (personas) => `${personas} ${personas === 1 ? 'persona' : 'personas'}`;
+
+// Entradas por persona del rango (#233), como las calcula la API (#231)
+const actualizarEntradas = (modo, entradas) => {
+    document.getElementById('cifra-entradas').hidden = !mostrarEntradas(modo, entradas);
+    document.getElementById('kpi-entradas-personas').textContent = textoPersonas(Number(entradas?.personas ?? 0));
+    document.getElementById('kpi-entradas-monto').textContent = `${textoDinero(entradas?.monto)} cobrados`;
 };
 
 export const textoMesas = ({ ocupadas, total }) => `${ocupadas} de ${total}`;
 
+// El porcentaje (de un día de sueldo) y los Bs no se suman entre sí
+export const textoDescuentoAtrasos = (porcentaje, monto) => {
+    if (porcentaje > 0) {
+        const bs = monto > 0 ? ` y ${textoDinero(monto)}` : '';
+        return `Se descuenta el ${porcentaje} % de un día${bs}`;
+    }
+    return monto > 0 ? `Se descuentan ${textoDinero(monto)}` : 'No se descuenta nada';
+};
+
 export function listaAtrasosHTML(empleados) {
-    if (!empleados.length) return '<li>Sin atrasos</li>';
+    if (!empleados.length) return '<li>Nadie llegó tarde en estas fechas</li>';
     return empleados
         .map(({ nombre, cantidad, porcentaje_acumulado, monto_acumulado, quitados }) => {
             const atrasos = `${cantidad} ${cantidad === 1 ? 'atraso' : 'atrasos'}`;
-            const quitadosTexto = quitados ? ` · ${quitados} ${quitados === 1 ? 'quitado' : 'quitados'}` : '';
-            const descuento = `Descuento: ${porcentaje_acumulado}% · Bs ${monto_acumulado.toFixed(2)}${quitadosTexto}`;
+            const quitadosTexto = quitados
+                ? ` · ${quitados} ${quitados === 1 ? 'descuento quitado' : 'descuentos quitados'}`
+                : '';
+            const descuento = textoDescuentoAtrasos(porcentaje_acumulado, monto_acumulado) + quitadosTexto;
             return `<li><span><strong>${escaparHTML(nombre)}</strong> · ${escaparHTML(atrasos)}<br>${escaparHTML(descuento)}</span></li>`;
         })
         .join('');
 }
 
+export const textoVeces = (cantidad) => `${cantidad} ${Number(cantidad) === 1 ? 'vez' : 'veces'}`;
+
 const actualizarRankings = (rankings) => {
-    const renderLista = (id, arr, labelUnidad) => {
+    const renderLista = (id, arr) => {
         const ul = document.getElementById(id);
-        ul.innerHTML = arr.length === 0 ? '<li>Sin datos</li>' : '';
+        ul.innerHTML = arr.length === 0 ? '<li>Nada en estas fechas</li>' : '';
         arr.forEach((item) => {
-            ul.innerHTML += `<li><span>${escaparHTML(item[0])}</span> <span class="ranking-qty">${escaparHTML(item[1])} ${escaparHTML(labelUnidad)}</span></li>`;
+            ul.innerHTML += `<li><span>${escaparHTML(item[0])}</span> <span class="ranking-qty">${escaparHTML(textoVeces(item[1]))}</span></li>`;
         });
     };
 
-    renderLista('lista-top-comidas', rankings.comidas, 'veces');
-    renderLista('lista-top-juegos', rankings.juegos, 'veces');
+    renderLista('lista-top-comidas', rankings.comidas);
+    renderLista('lista-top-juegos', rankings.juegos);
 };
 
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
@@ -258,6 +291,12 @@ const dibujarGraficas = (data) => {
                 }
             ]
         },
-        options: { responsive: true, maintainAspectRatio: false, plugins: sinLeyenda, scales: ejes }
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: sinLeyenda,
+            // Las órdenes se cuentan enteras: sin medias marcas en el eje
+            scales: { ...ejes, y: { ...ejes.y, ticks: { precision: 0 } } }
+        }
     });
 };
