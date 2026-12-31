@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { armarLote, calcularSaldos, esRechazoDefinitivo, leerLista } from '../js/modules/cargaMasivaPuntos.js';
+import {
+    armarLote,
+    calcularSaldos,
+    esRechazoDefinitivo,
+    leerLista,
+    textoAplicar,
+    textoListo
+} from '../js/modules/cargaMasivaPuntos.js';
 
 const borrador = {
     filas: [{ telefono: '+591 7001-7501', puntos: '-5' }],
@@ -78,4 +85,12 @@ test('calcula la proyección por número con el saldo devuelto por la API', () =
 test('una respuesta 4xx libera el formulario y un fallo de red o 5xx permite reintentar', () => {
     for (const estado of [400, 403, 409, 499]) assert.equal(esRechazoDefinitivo(estado), true);
     for (const estado of [undefined, 201, 500, 503]) assert.equal(esRechazoDefinitivo(estado), false);
+});
+
+test('los botones y el resultado dicen a cuántos números', () => {
+    assert.equal(textoAplicar(12), 'Aplicar a 12 números');
+    assert.equal(textoAplicar(1), 'Aplicar a 1 número');
+    assert.equal(textoAplicar(undefined), 'Aplicar');
+    assert.equal(textoListo(12), 'Listo: 12 números cambiados');
+    assert.equal(textoListo(1), 'Listo: 1 número cambiado');
 });

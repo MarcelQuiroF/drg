@@ -1,9 +1,12 @@
 import { authFetch } from '../api.js';
 import { AYUDA_CELULAR, leerCelular } from '../../puntos/telefono.js';
 import { generarClave } from '../puntos.js';
+import { prepararDialogo } from './dialogo.js';
 import { textoFechaHora } from '../utils.js';
 
 const POR_PAGINA = 20;
+// Lo que se espera desde la última tecla antes de buscar (#450)
+const ESPERA_BUSQUEDA_MS = 300;
 const TIPOS = {
     ASIGNACION: 'Asignación',
     AJUSTE: 'Ajuste',
@@ -18,51 +21,103 @@ const cobro = (id) => (id === null ? '—' : `#${id}`);
 
 export const puedeRevertir = ({ tipo, revertido }) => tipo !== 'REVERSION' && tipo !== 'CANJE' && !revertido;
 
-export function armarCorreccion(clave, movimientoId, { telefono, puntos, motivo }) {
+const monedas = (n) => `${n} ${n === 1 ? 'Dragomoneda' : 'Dragomonedas'}`;
+
+// El signo se elige aparte (1 suma, -1 quita): la cantidad que se escribe nunca es negativa (#450)
+export function armarCorreccion(clave, movimientoId, { telefono, puntos, motivo }, signo) {
     const razon = motivo.trim();
     if (!razon) throw new Error('Ingresa el motivo.');
     if (movimientoId !== null) return { clave, motivo: razon };
     const numero = leerCelular(telefono);
     if (numero === null) throw new Error(`Ingresa ${AYUDA_CELULAR}.`);
+    if (signo !== 1 && signo !== -1) throw new Error('Elige si vas a sumar o quitar.');
     const cantidad = Number(puntos);
-    if (!Number.isSafeInteger(cantidad) || cantidad === 0) throw new Error('Ingresa un entero distinto de 0.');
-    return { clave, telefono: numero, puntos: cantidad, motivo: razon };
+    if (!Number.isSafeInteger(cantidad) || cantidad <= 0) throw new Error('Ingresa un entero mayor que 0.');
+    return { clave, telefono: numero, puntos: signo * cantidad, motivo: razon };
 }
 
-function boton(texto, accion) {
+// Lo que dice el botón del ajuste: lo que va a pasar al pulsarlo
+export function textoAjuste(signo, puntos) {
+    const cantidad = Number(puntos);
+    const accion = signo === 1 ? 'Sumar' : signo === -1 ? 'Quitar' : null;
+    if (!accion) return 'Ajustar saldo';
+    return Number.isSafeInteger(cantidad) && cantidad > 0 ? `${accion} ${monedas(cantidad)}` : `${accion} Dragomonedas`;
+}
+
+// Qué falta para poder confirmar; '' si no falta nada
+export function faltaEnCorreccion(movimientoId, { telefono = '', puntos = '', motivo = '' }, signo) {
+    const faltan = [];
+    if (movimientoId === null) {
+        if (!telefono.trim()) faltan.push('el celular');
+        if (!signo) faltan.push('si sumas o quitas');
+        if (!(Number(puntos) > 0)) faltan.push('cuántas Dragomonedas');
+    }
+    if (!motivo.trim()) faltan.push('el motivo');
+    if (faltan.length === 0) return '';
+    const ultimo = faltan.pop();
+    return `Falta: ${faltan.length ? `${faltan.join(', ')} y ${ultimo}` : ultimo}.`;
+}
+
+export function textoReversion(telefono, puntos) {
+    const cantidad = Math.abs(puntos);
+    const verbo = puntos > 0 ? 'quita' : 'devuelve';
+    const plural = cantidad === 1 ? '' : 'n';
+    return `Se le ${verbo}${plural} ${monedas(cantidad)} a ${telefono || 'este cliente'}. Queda guardado como otro movimiento.`;
+}
+
+// La paginación solo se ve si hay más de una página
+export function textoPagina({ pagina, total }, nombre) {
+    const paginas = Math.ceil(total / POR_PAGINA);
+    return paginas > 1 ? `Página ${pagina} de ${paginas} · ${total} ${nombre}` : '';
+}
+
+function boton(texto, accion, clase = 'btn-limpiar') {
     const elemento = document.createElement('button');
     elemento.type = 'button';
-    elemento.className = 'btn-limpiar';
+    elemento.className = clase;
     elemento.textContent = texto;
     elemento.addEventListener('click', accion);
     return elemento;
 }
 
-function pintarFilas(cuerpo, filas, columnas) {
+// La cantidad con su signo, primero y en negrita
+function cantidad(puntos) {
+    const elemento = document.createElement('b');
+    elemento.textContent = conSigno(puntos);
+    return elemento;
+}
+
+// `clases` va por columna: la misma que lleva su encabezado
+function pintarFilas(cuerpo, filas, clases, vacio) {
     cuerpo.replaceChildren();
     if (filas.length === 0) {
         const celda = cuerpo.insertRow().insertCell();
-        celda.colSpan = columnas;
-        celda.textContent = 'No hay resultados.';
+        celda.colSpan = clases.length;
+        celda.textContent = vacio;
         return;
     }
     for (const valores of filas) {
         const fila = cuerpo.insertRow();
-        for (const valor of valores) {
+        valores.forEach((valor, columna) => {
             const celda = fila.insertCell();
+            if (clases[columna]) celda.className = clases[columna];
             if (valor instanceof Node) celda.append(valor);
             else celda.textContent = valor ?? '—';
-        }
+        });
     }
 }
 
-function pintarPaginacion(contenedor, { pagina, total }, cargar) {
-    const paginas = Math.max(1, Math.ceil(total / POR_PAGINA));
-    const anterior = boton('Anterior', () => cargar(pagina - 1));
-    const siguiente = boton('Siguiente', () => cargar(pagina + 1));
-    anterior.disabled = pagina <= 1;
-    siguiente.disabled = pagina >= paginas;
-    contenedor.replaceChildren(anterior, `Página ${pagina} de ${paginas} · ${total} resultados`, siguiente);
+function pintarPaginacion(contenedor, datos, nombre, cargar) {
+    const texto = textoPagina(datos, nombre);
+    if (!texto) {
+        contenedor.replaceChildren();
+        return;
+    }
+    const anterior = boton('Anterior', () => cargar(datos.pagina - 1));
+    const siguiente = boton('Siguiente', () => cargar(datos.pagina + 1));
+    anterior.disabled = datos.pagina <= 1;
+    siguiente.disabled = datos.pagina * POR_PAGINA >= datos.total;
+    contenedor.replaceChildren(anterior, texto, siguiente);
 }
 
 async function solicitar(ruta, opciones) {
@@ -95,7 +150,7 @@ function iniciarConfiguracion(formulario, estado, recargar) {
 
     async function cargar() {
         recargar.hidden = true;
-        estado.textContent = 'Cargando configuración…';
+        estado.textContent = 'Cargando las reglas…';
         try {
             mostrar(await solicitar(ruta));
             campos.disabled = false;
@@ -110,7 +165,7 @@ function iniciarConfiguracion(formulario, estado, recargar) {
     formulario.addEventListener('submit', async (evento) => {
         evento.preventDefault();
         campos.disabled = true;
-        estado.textContent = 'Guardando configuración…';
+        estado.textContent = 'Guardando las reglas…';
         try {
             mostrar(
                 await solicitar(ruta, {
@@ -124,7 +179,7 @@ function iniciarConfiguracion(formulario, estado, recargar) {
                     })
                 })
             );
-            estado.textContent = 'Configuración guardada.';
+            estado.textContent = 'Reglas guardadas.';
         } catch (error) {
             estado.textContent = error.message;
         } finally {
@@ -142,13 +197,16 @@ export async function initAdminPuntos() {
     const formulario = $('correccion');
     const ajuste = $('datos-ajuste');
     const motivo = formulario.elements.motivo;
+    const cantidadEscrita = formulario.elements.puntos;
     const confirmar = $('confirmar');
     const cancelacion = $('cancelar');
+    const falta = $('falta');
     const errorCorreccion = $('error-correccion');
     const historial = $('historial');
     let clienteId = null;
     let telefonoSeleccionado = '';
-    let busqueda = new URLSearchParams();
+    let busqueda = '';
+    let esperaBusqueda;
     let filtros = new URLSearchParams();
     let correccion;
     let enviando = false;
@@ -159,7 +217,7 @@ export async function initAdminPuntos() {
         $('aviso').hidden = !mensaje;
     }
 
-    async function cargar(tabla, ruta, pagina, pintar, recargar) {
+    async function cargar(tabla, ruta, pagina, nombre, pintar, recargar) {
         const solicitud = (solicitudes[tabla] ?? 0) + 1;
         solicitudes[tabla] = solicitud;
         const filas = $(`filas-${tabla}`);
@@ -173,7 +231,7 @@ export async function initAdminPuntos() {
                 return recargar(Math.max(1, Math.ceil(datos.total / POR_PAGINA)));
             }
             pintar(filas, datos);
-            pintarPaginacion(navegacion, datos, recargar);
+            pintarPaginacion(navegacion, datos, nombre, recargar);
         } catch (error) {
             if (solicitudes[tabla] === solicitud) {
                 navegacion.replaceChildren(
@@ -184,29 +242,43 @@ export async function initAdminPuntos() {
         }
     }
 
+    function verMovimientos(cliente) {
+        clienteId = cliente.id;
+        telefonoSeleccionado = cliente.telefono ?? '';
+        $('cliente').textContent = `Movimientos de ${cliente.nombre || 'Sin nombre'}`;
+        $('cliente-saldo').textContent = '';
+        historial.hidden = false;
+        $('cliente').focus({ preventScroll: true });
+        $('cliente').scrollIntoView({ block: 'start' });
+        cargarHistorial();
+    }
+
     function cargarClientes(pagina = 1) {
-        const parametros = new URLSearchParams(busqueda);
-        parametros.set('pagina', pagina);
+        const parametros = new URLSearchParams({ busqueda, pagina });
         return cargar(
             'clientes',
             `/puntos/clientes?${parametros}`,
             pagina,
+            'clientes',
             (filas, { clientes }) => {
                 pintarFilas(
                     filas,
-                    clientes.map((cliente) => [
-                        boton(cliente.telefono ?? 'Sin número', () => {
-                            clienteId = cliente.id;
-                            telefonoSeleccionado = cliente.telefono ?? '';
-                            $('cliente').textContent = cliente.telefono ?? 'Historial del cliente';
-                            historial.hidden = false;
-                            cargarHistorial();
-                        }),
-                        cliente.nombre,
-                        cliente.puntos,
-                        textoFechaHora(cliente.ultima_actividad)
-                    ]),
-                    4
+                    clientes.map((cliente) => {
+                        const ver = boton('Ver movimientos', () => verMovimientos(cliente), 'btn-fila');
+                        ver.setAttribute(
+                            'aria-label',
+                            `Ver movimientos: ${cliente.nombre || cliente.telefono || 'Sin nombre'}`
+                        );
+                        return [
+                            cliente.nombre || 'Sin nombre',
+                            cliente.telefono ?? 'Sin número',
+                            cliente.puntos,
+                            textoFechaHora(cliente.ultima_actividad),
+                            ver
+                        ];
+                    }),
+                    ['clave', '', 'monto clave', '', 'monto'],
+                    busqueda ? 'Nadie coincide con la búsqueda.' : 'Todavía no hay clientes con Dragomonedas.'
                 );
             },
             cargarClientes
@@ -219,30 +291,32 @@ export async function initAdminPuntos() {
             'historial',
             `/puntos/clientes/${clienteId}/movimientos?pagina=${pagina}`,
             pagina,
+            'movimientos',
             (filas, { cliente, movimientos }) => {
                 telefonoSeleccionado = cliente.telefono ?? '';
-                $('cliente').textContent = [cliente.telefono, cliente.nombre, `Saldo: ${cliente.puntos}`]
-                    .filter(Boolean)
-                    .join(' · ');
+                $('cliente').textContent = `Movimientos de ${cliente.nombre || 'Sin nombre'}`;
+                $('cliente-saldo').textContent =
+                    `${cliente.telefono ?? 'Sin número'} · tiene ${monedas(cliente.puntos)}`;
                 pintarFilas(
                     filas,
                     movimientos.map((m) => [
                         textoFechaHora(m.fecha),
                         etiquetaMovimiento(m),
-                        conSigno(m.puntos),
-                        m.saldo_resultante,
                         m.empleado,
                         cobro(m.cobro_id),
                         m.motivo,
+                        cantidad(m.puntos),
+                        m.saldo_resultante,
                         puedeRevertir(m)
-                            ? boton('Revertir', () => abrirCorreccion(m))
+                            ? boton('Revertir', () => abrirCorreccion(m), 'btn-fila')
                             : m.revertido
                               ? 'Revertido'
                               : m.tipo === 'CANJE'
                                 ? 'Se revierte al quitar el descuento'
                                 : `Revierte #${m.revierte_a}`
                     ]),
-                    8
+                    ['', '', '', '', '', 'monto', 'monto', 'monto'],
+                    'Este cliente no tiene movimientos.'
                 );
             },
             cargarHistorial
@@ -256,6 +330,7 @@ export async function initAdminPuntos() {
             'control',
             `/puntos/operaciones?${parametros}`,
             pagina,
+            'movimientos',
             (filas, { operaciones, empleados }) => {
                 const selector = $('empleado');
                 const empleado = selector.value;
@@ -267,7 +342,7 @@ export async function initAdminPuntos() {
                         const lineas = document.createElement('ul');
                         for (const linea of o.lineas) {
                             const item = document.createElement('li');
-                            item.textContent = `${linea.telefono ?? 'Sin número'} · ${conSigno(linea.puntos)}`;
+                            item.append(cantidad(linea.puntos), ` · ${linea.telefono ?? 'Sin número'}`);
                             lineas.append(item);
                         }
                         return [
@@ -279,7 +354,8 @@ export async function initAdminPuntos() {
                             lineas
                         ];
                     }),
-                    6
+                    ['', '', '', '', '', ''],
+                    'No hay movimientos con estos filtros.'
                 );
             },
             cargarControl
@@ -291,26 +367,54 @@ export async function initAdminPuntos() {
             $(nombre).hidden = nombre !== seccion;
             $(`ver-${nombre}`).setAttribute('aria-pressed', nombre === seccion);
         }
+        // El buscador y el ajuste son de la pestaña Clientes; están en la cabecera, fuera de la vista
+        document.getElementById('puntos-acciones-clientes').hidden = seccion !== 'clientes';
         if (seccion === 'control') cargarControl();
+    }
+
+    const signoElegido = () => Number(formulario.elements.signo.value) || 0;
+
+    // El botón dice lo que va a pasar y queda apagado mientras falte algo. Con un resultado sin confirmar
+    // solo se puede reintentar lo mismo.
+    function pintarBoton() {
+        const pendiente = Boolean(correccion.cuerpo);
+        const campos = {
+            telefono: formulario.elements.telefono.value,
+            puntos: cantidadEscrita.value,
+            motivo: motivo.value
+        };
+        const faltante = pendiente ? '' : faltaEnCorreccion(correccion.movimientoId, campos, signoElegido());
+        confirmar.textContent = pendiente
+            ? 'Reintentar'
+            : correccion.movimientoId === null
+              ? textoAjuste(signoElegido(), cantidadEscrita.value)
+              : 'Revertir';
+        confirmar.disabled = !enviando && Boolean(faltante);
+        falta.textContent = faltante;
     }
 
     function abrirCorreccion(movimiento = null) {
         correccion = { clave: generarClave(), movimientoId: movimiento?.id ?? null, cuerpo: null };
         formulario.reset();
-        $('dialogo-titulo').textContent = movimiento ? 'Revertir movimiento' : 'Ajustar saldo';
+        $('dialogo-titulo').textContent = movimiento ? 'Revertir este movimiento' : 'Ajustar un saldo';
         $('dialogo-detalle').hidden = !movimiento;
-        $('dialogo-detalle').textContent = movimiento
-            ? `${telefonoSeleccionado} · ${conSigno(movimiento.puntos)} · ${textoFechaHora(movimiento.fecha)}`
-            : '';
+        $('dialogo-detalle').textContent = movimiento ? textoReversion(telefonoSeleccionado, movimiento.puntos) : '';
         ajuste.hidden = Boolean(movimiento);
         ajuste.disabled = ajuste.hidden;
         motivo.readOnly = false;
+        // Con un cliente abierto, el ajuste empieza con su número
         formulario.elements.telefono.value = telefonoSeleccionado;
-        confirmar.textContent = 'Confirmar';
         errorCorreccion.hidden = true;
         avisar();
+        pintarBoton();
         dialogo.showModal();
     }
+
+    formulario.addEventListener('input', () => {
+        // Solo cifras: el signo se elige con «Sumar» o «Quitar»
+        cantidadEscrita.value = cantidadEscrita.value.replace(/\D/g, '');
+        pintarBoton();
+    });
 
     formulario.addEventListener('submit', async (evento) => {
         evento.preventDefault();
@@ -318,10 +422,16 @@ export async function initAdminPuntos() {
         errorCorreccion.hidden = true;
         try {
             correccion.cuerpo ??= JSON.stringify(
-                armarCorreccion(correccion.clave, correccion.movimientoId, Object.fromEntries(new FormData(formulario)))
+                armarCorreccion(
+                    correccion.clave,
+                    correccion.movimientoId,
+                    Object.fromEntries(new FormData(formulario)),
+                    signoElegido()
+                )
             );
             enviando = true;
             confirmar.disabled = true;
+            confirmar.setAttribute('aria-busy', 'true');
             cancelacion.disabled = true;
             ajuste.disabled = true;
             motivo.readOnly = true;
@@ -342,48 +452,52 @@ export async function initAdminPuntos() {
             cargarHistorial();
         } catch (error) {
             errorCorreccion.textContent = correccion.cuerpo
-                ? 'No se pudo confirmar el resultado. Reintenta para enviar la misma corrección.'
+                ? 'No sabemos si se guardó. Reintenta: no se va a aplicar dos veces.'
                 : error.message;
             errorCorreccion.hidden = false;
-            confirmar.textContent = correccion.cuerpo ? 'Reintentar' : 'Confirmar';
         } finally {
             enviando = false;
-            confirmar.disabled = false;
+            confirmar.removeAttribute('aria-busy');
             cancelacion.disabled = false;
             ajuste.disabled = ajuste.hidden || correccion.cuerpo !== null;
             motivo.readOnly = correccion.cuerpo !== null;
+            pintarBoton();
         }
     });
 
-    cancelacion.addEventListener('click', () => dialogo.close());
+    // Cancelar, la × y Escape cierran, salvo mientras la corrección está viajando
+    prepararDialogo(dialogo, { cerrarFuera: false, puedeCerrar: () => !enviando });
     // Si se cierra sin saber si el servidor guardó, al abrir otra corrección habría una clave nueva y
     // se podría aplicar dos veces: se recargan los saldos y se avisa antes de repetirla.
     dialogo.addEventListener('close', () => {
         if (!correccion.cuerpo) return;
         correccion.cuerpo = null;
-        avisar('No se sabe si la corrección se guardó. Revisa el saldo y el historial antes de repetirla.');
+        avisar('No sabemos si se guardó. Revisa el saldo y los movimientos antes de repetirlo.');
         cargarClientes();
         cargarHistorial();
     });
-    dialogo.addEventListener('cancel', (evento) => {
-        if (enviando) evento.preventDefault();
-    });
     $('ver-clientes').addEventListener('click', () => mostrar('clientes'));
     $('ver-control').addEventListener('click', () => mostrar('control'));
-    $('ajustar').addEventListener('click', () => abrirCorreccion());
-    $('buscar').addEventListener('submit', (evento) => {
-        evento.preventDefault();
-        busqueda = new URLSearchParams(new FormData(evento.currentTarget));
-        cargarClientes();
+    document.getElementById('puntos-ajustar').addEventListener('click', () => abrirCorreccion());
+    const buscador = document.getElementById('puntos-busqueda');
+    buscador.addEventListener('input', () => {
+        clearTimeout(esperaBusqueda);
+        esperaBusqueda = setTimeout(() => {
+            if (!buscador.isConnected || buscador.value.trim() === busqueda) return;
+            busqueda = buscador.value.trim();
+            cargarClientes();
+        }, ESPERA_BUSQUEDA_MS);
     });
-    $('filtros').addEventListener('submit', (evento) => {
-        evento.preventDefault();
+    $('filtros').addEventListener('submit', (evento) => evento.preventDefault());
+    // Los filtros se aplican al elegir. Con una sola fecha se ve ese día (como en Descuentos)
+    $('filtros').addEventListener('change', (evento) => {
         filtros = new URLSearchParams(new FormData(evento.currentTarget));
-        cargarControl();
-    });
-    $('limpiar').addEventListener('click', () => {
-        $('filtros').reset();
-        filtros = new URLSearchParams();
+        const desde = filtros.get('desde');
+        const hasta = filtros.get('hasta');
+        if (desde || hasta) {
+            filtros.set('desde', desde || hasta);
+            filtros.set('hasta', hasta || desde);
+        }
         cargarControl();
     });
     await cargarClientes();
