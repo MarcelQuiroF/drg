@@ -3,7 +3,7 @@
 // guardaron quién las abrió y dicen "sin registro".
 import { authFetch } from '../api.js';
 import { fechaLocalISO } from '../utils.js';
-import { quienYCuando } from './adminCierres.js';
+import { horaDelDia } from './adminCierres.js';
 
 export const ESTADOS = { ABIERTA: 'Abierta', PARCIAL: 'Pago parcial', COBRADA: 'Cobrada' };
 const TIPOS = { EFECTIVO: 'efectivo', QR: 'QR' };
@@ -17,24 +17,29 @@ export function textoPagos(cobro) {
 }
 
 function textoDelCobro(cobro, fecha) {
-    const pagos = textoPagos(cobro);
-    return `${quienYCuando(cobro.registrado_por ?? SIN_REGISTRO, cobro.fecha, fecha)} · ${pagos}`;
+    return {
+        texto: (cobro.registrado_por ?? SIN_REGISTRO).nombre,
+        detalle: `${horaDelDia(cobro.fecha, fecha)} · ${textoPagos(cobro)}`
+    };
 }
 
-// Una línea por cobro. Una cuenta que no debía nada (descuento del 100 %) se cierra sin pago: no hay cobro
+// Un dato por cobro: quién y, abajo, a qué hora y cómo pagó. Una cuenta que no debía nada (descuento del
+// 100 %) se cierra sin pago: no hay cobro
 export function textosDeCobros(orden, fecha) {
     if (orden.cobros.length > 0) return orden.cobros.map((cobro) => textoDelCobro(cobro, fecha));
-    return [orden.estado === 'COBRADA' ? 'Cerrada sin pago' : '—'];
+    return [{ texto: orden.estado === 'COBRADA' ? 'Se cerró sin pago' : 'Todavía no' }];
 }
 
-// Las celdas de una orden, en el orden de las columnas de admin-ordenes.html. Cada celda es una lista de líneas
+// Las celdas de una orden, en el orden de las columnas de admin-ordenes.html. Cada celda es una lista de
+// datos: un texto y, si hace falta, su detalle en la línea de abajo
 export function celdasDeLaOrden(orden, fecha) {
+    const abrio = (orden.abierta_por ?? SIN_REGISTRO).nombre;
     return [
-        [`#${orden.id}`],
-        [orden.mesa?.nombre ?? 'Sin mesa'],
-        [quienYCuando(orden.abierta_por ?? SIN_REGISTRO, orden.abierta_en, fecha)],
-        [ESTADOS[orden.estado] ?? orden.estado],
-        [bs(orden.total)],
+        [{ texto: `#${orden.id}` }],
+        [{ texto: orden.mesa?.nombre ?? 'Sin mesa' }],
+        [{ texto: abrio, detalle: horaDelDia(orden.abierta_en, fecha) }],
+        [{ texto: ESTADOS[orden.estado] ?? orden.estado }],
+        [{ texto: bs(orden.total) }],
         textosDeCobros(orden, fecha)
     ];
 }
@@ -53,14 +58,22 @@ function pintarFilas({ fecha, ordenes }) {
     cuerpo.replaceChildren();
     for (const orden of ordenes) {
         const fila = cuerpo.insertRow();
-        for (const lineas of celdasDeLaOrden(orden, fecha)) {
+        for (const datos of celdasDeLaOrden(orden, fecha)) {
             const celda = fila.insertCell();
-            for (const texto of lineas) {
-                const linea = document.createElement('div');
-                linea.textContent = texto;
-                celda.append(linea);
+            for (const { texto, detalle } of datos) {
+                const dato = document.createElement('div');
+                dato.className = 'dato-dos';
+                dato.textContent = texto;
+                if (detalle) {
+                    const abajo = document.createElement('small');
+                    abajo.textContent = detalle;
+                    dato.append(abajo);
+                }
+                celda.append(dato);
             }
         }
+        fila.cells[0].className = 'clave';
+        fila.cells[4].className = 'monto'; // columna Total
         marcarEstado(fila.cells[3].firstChild); // columna Estado
     }
 }

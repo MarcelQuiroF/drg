@@ -33,29 +33,32 @@ const orden = {
     ]
 };
 
-test('muestra quién abrió y una línea por cobro, con la fecha si fue otro día', () => {
+test('muestra quién abrió y un dato por cobro, con el nombre y la hora por separado', () => {
     assert.deepEqual(celdasDeLaOrden(orden, FECHA), [
-        ['#46'],
-        ['Mesa 3'],
-        ['Ana · 19:05'],
-        ['Cobrada'],
-        ['Bs 60.00'],
-        ['Beto · 21:40 · Bs 30.00 efectivo + Bs 5.00 QR', 'Ana · 21/12/2026 00:10 · Bs 25.00 QR']
+        [{ texto: '#46' }],
+        [{ texto: 'Mesa 3' }],
+        [{ texto: 'Ana', detalle: '19:05' }],
+        [{ texto: 'Cobrada' }],
+        [{ texto: 'Bs 60.00' }],
+        [
+            { texto: 'Beto', detalle: '21:40 · Bs 30.00 efectivo + Bs 5.00 QR' },
+            { texto: 'Ana', detalle: '00:10 del 21/12/2026 · Bs 25.00 QR' }
+        ]
     ]);
 });
 
 test('una orden de antes del cambio dice que no hay registro: no toma a quien cobró', () => {
     const [, , abrio, , , cobro] = celdasDeLaOrden({ ...orden, abierta_por: null }, FECHA);
-    assert.deepEqual(abrio, ['Sin registro · 19:05']);
-    assert.match(cobro[0], /^Beto/);
+    assert.deepEqual(abrio, [{ texto: 'Sin registro', detalle: '19:05' }]);
+    assert.equal(cobro[0].texto, 'Beto');
 });
 
 test('un cobro sin quién lo registró también lo dice', () => {
-    const [texto] = textosDeCobros({ ...orden, cobros: [{ ...orden.cobros[0], registrado_por: null }] }, FECHA);
-    assert.match(texto, /^Sin registro · 21:40/);
+    const [dato] = textosDeCobros({ ...orden, cobros: [{ ...orden.cobros[0], registrado_por: null }] }, FECHA);
+    assert.equal(dato.texto, 'Sin registro');
 });
 
-test('sin cobros: una orden abierta no muestra a nadie y una cerrada dice que fue sin pago', () => {
-    assert.deepEqual(textosDeCobros({ ...orden, estado: 'ABIERTA', cobros: [] }, FECHA), ['—']);
-    assert.deepEqual(textosDeCobros({ ...orden, total: 0, cobros: [] }, FECHA), ['Cerrada sin pago']);
+test('sin cobros: una orden abierta todavía no se cobró y una cerrada se cerró sin pago', () => {
+    assert.deepEqual(textosDeCobros({ ...orden, estado: 'ABIERTA', cobros: [] }, FECHA), [{ texto: 'Todavía no' }]);
+    assert.deepEqual(textosDeCobros({ ...orden, total: 0, cobros: [] }, FECHA), [{ texto: 'Se cerró sin pago' }]);
 });

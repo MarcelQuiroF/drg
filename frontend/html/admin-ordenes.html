@@ -3,16 +3,15 @@
 </header>
 
 <div class="contenido contenido-ordenes-dia">
-    <p class="ayuda-cierres">Las órdenes que se abrieron ese día, de la más nueva a la más vieja, con quién abrió y quién cobró cada una.</p>
     <div class="filtros-descuentos">
         <label>Día <input type="date" id="ordenes-dia-fecha"></label>
+        <p id="ordenes-dia-estado" role="status"></p>
     </div>
-    <p id="ordenes-dia-estado" role="status"></p>
     <div class="tabla-descuentos-contenedor">
         <table class="tabla-descuentos" aria-label="Órdenes del día">
             <thead>
                 <tr>
-                    <th>Orden</th><th>Mesa</th><th>Abrió</th><th>Estado</th><th>Total</th><th>Cobró</th>
+                    <th>Orden</th><th>Mesa</th><th>Abrió</th><th>Estado</th><th class="monto">Total</th><th>Cobró</th>
                 </tr>
             </thead>
             <tbody id="ordenes-dia-filas"></tbody>

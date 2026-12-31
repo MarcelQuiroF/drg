@@ -1,4 +1,4 @@
-/* Órdenes de un día (#46). La tabla y el filtro usan las clases de admin-descuentos.css. */
+/* Órdenes de un día (#46). La tabla y el filtro usan las clases de componentes/reportes.css. */
 .contenido.contenido-ordenes-dia {
     flex-direction: column;
     gap: 12px;
@@ -15,18 +15,17 @@
     flex-shrink: 0;
 }
 
-/* Sin esto, los cobros ocupan todo el ancho y las demás columnas quedan partidas en varias líneas */
-.contenido-ordenes-dia tbody td:nth-child(2) {
-    min-width: 100px;
+/* La cantidad de órdenes va al lado de la fecha, a la altura del campo */
+.contenido-ordenes-dia #ordenes-dia-estado {
+    display: flex;
+    align-items: center;
+    min-height: 46px;
+    margin-left: 4px;
+    font-weight: 700;
 }
 
-.contenido-ordenes-dia tbody td:nth-child(3) {
-    min-width: 170px;
-}
-
-.contenido-ordenes-dia tbody td:nth-child(4),
-.contenido-ordenes-dia tbody td:nth-child(5) {
-    white-space: nowrap;
+.ayuda-cierres {
+    color: var(--color-text-secondary);
 }
 
 /* Operaciones por empleado (#47) */

@@ -3,14 +3,14 @@
 </header>
 
 <div class="contenido contenido-cierres">
-    <p class="ayuda-cierres">Lo que quedó guardado al cerrar cada día, del más nuevo al más viejo.</p>
     <p id="cierres-estado" role="status"></p>
     <div class="tabla-descuentos-contenedor">
         <table class="tabla-descuentos" aria-label="Cierres de caja">
             <thead>
                 <tr>
-                    <th>Fecha</th><th>Abrió</th><th>Cerró</th><th>Efectivo</th><th>QR</th>
-                    <th>Monto inicial</th><th>Contado</th><th>Diferencia</th><th>Nota</th>
+                    <th>Fecha</th><th>Quién</th><th class="monto">Monto inicial</th><th class="monto">+ Efectivo</th>
+                    <th class="monto">= Debería haber</th><th class="monto">Contado</th><th class="monto">Diferencia</th>
+                    <th class="monto">QR</th><th>Nota</th>
                 </tr>
             </thead>
             <tbody id="cierres-filas"></tbody>

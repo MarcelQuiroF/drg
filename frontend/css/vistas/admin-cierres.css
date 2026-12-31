@@ -1,13 +1,9 @@
-/* Historial de cierres de caja (#347). La tabla usa las clases de admin-descuentos.css. */
+/* Historial de cierres de caja (#347). La tabla usa las clases de componentes/reportes.css. */
 .contenido.contenido-cierres {
     flex-direction: column;
     gap: 12px;
     min-width: 0;
     padding: 8px 20px 32px;
-}
-
-.ayuda-cierres {
-    color: var(--color-text-secondary);
 }
 
 .paginas-cierres {
@@ -30,22 +26,23 @@
     font-weight: 700;
 }
 
-.tabla-descuentos td.cuadra {
-    color: var(--color-exito-texto);
-    font-weight: 700;
-}
-
-.tabla-descuentos td.no-cuadra {
-    color: var(--color-error-texto);
-    font-weight: 700;
-}
-
 /* Sin esto, en una pantalla baja la columna flex aplasta la tabla y queda con su propio scroll */
 .contenido-cierres .tabla-descuentos-contenedor {
     flex-shrink: 0;
 }
 
-/* Los montos no se parten en dos líneas */
-.contenido-cierres tbody td:nth-child(n + 4):nth-child(-n + 7) {
+/* Son nueve columnas: con menos aire a los lados entran enteras en 1366 px */
+.contenido-cierres .tabla-descuentos th,
+.contenido-cierres .tabla-descuentos td {
+    padding-inline: 6px;
+}
+
+/* Los nombres de quien abrió y cerró no se parten */
+.contenido-cierres td.quien {
     white-space: nowrap;
+}
+
+/* La nota la escribe una persona: sin un ancho mínimo queda de una palabra por línea */
+.contenido-cierres tbody tr:not(.reapertura-cierre) td:last-child {
+    min-width: 90px;
 }

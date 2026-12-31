@@ -4,10 +4,29 @@ import { bs, ESTADOS, marcarEstado, textoPagos } from './adminOrdenes.js';
 
 const campo = (nombre) => document.getElementById('op-' + nombre);
 
+const cuantos = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
+
 export function presentarOperaciones({ ordenes, cobros, totales: t }) {
+    // Las que abrió y todavía no se cobraron enteras (una con pago parcial sigue abierta)
+    const siguen = ordenes.filter((o) => o.estado !== 'COBRADA').length;
     return {
-        resumen: `Órdenes abiertas: ${t.ordenes_abiertas} · Órdenes con cobros: ${t.ordenes_cobradas} · Cobros: ${t.cobros}`,
-        montos: `Efectivo: ${bs(t.efectivo)} · QR: ${bs(t.qr)} · Total recibido: ${bs(t.total)}`,
+        tarjetas: [
+            {
+                titulo: 'Abrió',
+                cifra: cuantos(t.ordenes_abiertas, 'orden', 'órdenes'),
+                detalle: cuantos(siguen, 'sigue abierta', 'siguen abiertas')
+            },
+            {
+                titulo: 'Registró',
+                cifra: cuantos(t.cobros, 'cobro', 'cobros'),
+                detalle: `de ${cuantos(t.ordenes_cobradas, 'orden', 'órdenes')}`
+            },
+            {
+                titulo: 'Recibió',
+                cifra: bs(t.total),
+                detalle: `${bs(t.efectivo)} en efectivo · ${bs(t.qr)} por QR`
+            }
+        ],
         ordenes: ordenes.map((o) => [
             '#' + o.id,
             o.mesa?.nombre ?? 'Sin mesa',
@@ -26,12 +45,32 @@ export function presentarOperaciones({ ordenes, cobros, totales: t }) {
     };
 }
 
-function tabla(nombre, filas, columnas, columnaEstado) {
+function pintarTarjetas(tarjetas) {
+    campo('cifras').replaceChildren(
+        ...tarjetas.map(({ titulo, cifra, detalle }) => {
+            const tarjeta = document.createElement('div');
+            tarjeta.className = 'cifra';
+            const partes = [
+                ['span', titulo],
+                ['b', cifra],
+                ['span', detalle]
+            ];
+            for (const [etiqueta, texto] of partes) {
+                const parte = document.createElement(etiqueta);
+                parte.textContent = texto;
+                tarjeta.append(parte);
+            }
+            return tarjeta;
+        })
+    );
+}
+
+function tabla(nombre, filas, columnaMonto, columnaEstado) {
     const cuerpo = campo(nombre);
     cuerpo.replaceChildren();
     if (!filas.length) {
         const celda = cuerpo.insertRow().insertCell();
-        celda.colSpan = columnas;
+        celda.colSpan = cuerpo.parentElement.tHead.rows[0].cells.length;
         celda.textContent = 'Sin registros en este rango.';
     }
     for (const valores of filas) {
@@ -40,7 +79,10 @@ function tabla(nombre, filas, columnas, columnaEstado) {
             const texto = document.createElement('span');
             texto.textContent = valor;
             if (i === columnaEstado) marcarEstado(texto);
-            fila.insertCell().append(texto);
+            const celda = fila.insertCell();
+            if (i === 0) celda.className = 'clave';
+            if (i === columnaMonto) celda.className = 'monto';
+            celda.append(texto);
         }
     }
 }
@@ -63,7 +105,11 @@ export async function initAdminOperaciones() {
     async function cargar() {
         const actual = ++pedido;
         resultado.hidden = true;
-        if (!empleado.value || !desde.value || !hasta.value || desde.value > hasta.value) {
+        if (!empleado.value) {
+            estado.textContent = 'Elige un empleado para ver sus ventas.';
+            return;
+        }
+        if (!desde.value || !hasta.value || desde.value > hasta.value) {
             estado.textContent = 'Elige un empleado y un rango de fechas válido.';
             return;
         }
@@ -73,11 +119,11 @@ export async function initAdminOperaciones() {
             const datos = await consultar('?' + filtros);
             if (actual !== pedido || !estado.isConnected) return;
             const vista = presentarOperaciones(datos);
-            campo('resumen').textContent = vista.resumen;
-            campo('montos').textContent = vista.montos;
-            tabla('ordenes', vista.ordenes, 5, 3);
-            tabla('cobros', vista.cobros, 6);
-            estado.textContent = vista.ordenes.length || vista.cobros.length ? '' : 'Sin operaciones en este rango.';
+            pintarTarjetas(vista.tarjetas);
+            tabla('ordenes', vista.ordenes, 4, 3);
+            tabla('cobros', vista.cobros, 4);
+            estado.textContent =
+                vista.ordenes.length || vista.cobros.length ? '' : 'No abrió ni cobró nada en esas fechas.';
             resultado.hidden = false;
         } catch (error) {
             if (actual === pedido) estado.textContent = error.message;
@@ -88,7 +134,7 @@ export async function initAdminOperaciones() {
         if (!estado.isConnected) return;
         for (const e of lista) empleado.add(new Option(e.nombre + (e.baja ? ' (baja)' : ''), e.id));
         empleado.disabled = !lista.length;
-        estado.textContent = lista.length ? 'Elige un empleado para consultar sus operaciones.' : 'No hay empleados.';
+        estado.textContent = lista.length ? 'Elige un empleado para ver sus ventas.' : 'No hay empleados.';
         for (const filtro of [empleado, desde, hasta]) filtro.addEventListener('input', cargar);
     } catch (error) {
         estado.textContent = error.message;

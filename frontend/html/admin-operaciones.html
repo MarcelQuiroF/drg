@@ -9,20 +9,19 @@
     </div>
     <p id="op-estado" role="status">Cargando empleados…</p>
     <div id="op-resultado" hidden>
-        <p class="resumen-descuentos" id="op-resumen"></p>
-        <p class="resumen-descuentos" id="op-montos"></p>
+        <div class="cifras" id="op-cifras"></div>
         <h2>Órdenes que abrió</h2>
         <div class="tabla-descuentos-contenedor">
             <table class="tabla-descuentos" aria-label="Órdenes que abrió">
-                <thead><tr><th>Orden</th><th>Mesa</th><th>Apertura</th><th>Estado actual</th><th>Total</th></tr></thead>
+                <thead><tr><th>Orden</th><th>Mesa</th><th>Apertura</th><th>Estado</th><th class="monto">Total</th></tr></thead>
                 <tbody id="op-ordenes"></tbody>
             </table>
         </div>
         <h2>Cobros que registró</h2>
-        <p class="ayuda-cierres">Se incluyen pagos parciales y cobros de órdenes abiertas por otras personas o en días anteriores.</p>
+        <p class="ayuda-cierres">Incluye pagos parciales y órdenes que abrió otra persona, también de otro día.</p>
         <div class="tabla-descuentos-contenedor">
             <table class="tabla-descuentos" aria-label="Cobros que registró">
-                <thead><tr><th>Cobro</th><th>Orden</th><th>Mesa</th><th>Fecha</th><th>Monto</th><th>Pagos</th></tr></thead>
+                <thead><tr><th>Cobro</th><th>Orden</th><th>Mesa</th><th>Fecha</th><th class="monto">Monto</th><th>Pago</th></tr></thead>
                 <tbody id="op-cobros"></tbody>
             </table>
         </div>
