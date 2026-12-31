@@ -1,5 +1,5 @@
 import { escaparHTML, horaLocal, productoDisponible } from '../js/utils.js';
-import { MESA_RESERVADA, textoReserva } from '../js/reservaMesa.js';
+import { MESA_RESERVADA } from '../js/reservaMesa.js';
 import { TEXTOS as TEXTOS_AVISOS } from './avisos.js';
 import {
     agregarProducto,
@@ -26,6 +26,7 @@ import {
     bs,
     categoriasDeZona,
     datosDeDescuento,
+    detalleDeMesa,
     edicionDeLinea,
     entregarLineas,
     estadoDeLinea,
@@ -34,14 +35,18 @@ import {
     lineasDeOrden,
     listosPorComanda,
     porEntregar,
+    precioDeLinea,
+    partesDeReserva,
+    restaDeCuenta,
     textoAvisoListos,
     textoEdicion,
     textoEntrega,
     textoEspera,
     TEXTO_MESA,
+    unidadesPorEstado,
     ZONAS_PRODUCTO
 } from './meseroLogica.js';
-import { conContadores, ESTADOS, nombreMesa } from './logica.js';
+import { conContadores, nombreMesa } from './logica.js';
 import { atributo, cabeceraHTML, conservarFoco, cuentaHTML, marcarPestanas } from './partes.js';
 
 const VIGENCIA_DESHACER = 5000;
@@ -77,6 +82,8 @@ export function crearMesero(ctx) {
             // El catálogo se vuelve a pedir cada vez que se arma un pedido: los precios pueden cambiar en el día
             catalogoAlDia: false,
             carrito: carritoVacio(),
+            // La línea del pedido con el campo de «Otra…» abierto
+            notaAbierta: null,
             zonaCatalogo: 'COCINA',
             categoriaId: null,
             busqueda: '',
@@ -136,7 +143,7 @@ export function crearMesero(ctx) {
     function irA(actual, pantalla, cambios = {}) {
         const m = actual.mesero;
         ctx.pausar();
-        Object.assign(m, { reservaPorConfirmar: null }, cambios, {
+        Object.assign(m, { reservaPorConfirmar: null, notaAbierta: null }, cambios, {
             pantalla,
             linea: null,
             htmlAnterior: null,
@@ -198,8 +205,7 @@ export function crearMesero(ctx) {
     const claveOrden = (id) => `orden-${id}`;
     const claveMesa = (id) => `mesa-${id}`;
 
-    const volverHTML = (accion, texto) =>
-        `<button type="button" class="meseroVolver" data-accion="${escaparHTML(accion)}">← ${escaparHTML(texto)}</button>`;
+    const VOLVER_A_MESAS = { accion: 'mesas', nombre: 'Volver a Mesas' };
 
     function dibujarPestanas(actual) {
         const m = actual.mesero;
@@ -228,7 +234,7 @@ export function crearMesero(ctx) {
         const m = actual.mesero;
         const tarjetas = porEntregar(m.comandas, m.mesas ?? [], m.pisos ?? []);
         const tarjetasHTML = tarjetas
-            .map(({ ordenId, mesa, piso, desde, pagada, lineas }) => {
+            .map(({ ordenId, mesa, piso, desde, pagada, lineas, falta }) => {
                 const lineasHTML = lineas
                     .map(({ listo, producto, comentario }) => {
                         const comentarioHTML = comentario ? `<small>${escaparHTML(comentario)}</small>` : '';
@@ -241,28 +247,32 @@ export function crearMesero(ctx) {
                 const estadoHTML = trabajando
                     ? 'aria-busy="true"'
                     : atributo(actual.bloqueada || m.ocupado, 'disabled');
+                const faltaHTML = falta ? `<p class="meseroFalta">Falta: ${escaparHTML(falta)}</p>` : '';
                 return `<article class="meseroEntrega">
                     <header>
                         <h3>${escaparHTML(nombreMesa(mesa))}</h3>
                         <p>${escaparHTML(textoEspera(desde))}</p>
                     </header>
                     ${detalleHTML}
-                    <ul>${lineasHTML}</ul>
+                    <ul>${lineasHTML}</ul>${faltaHTML}
                     <button type="button" class="btn-primary" data-accion="entregar-mesa" data-id="${Number(ordenId)}"
-                        aria-label="Entregar ${escaparHTML(nombreMesa(mesa))}" ${estadoHTML}>Entregar mesa</button>
+                        aria-label="Marcar entregado: ${escaparHTML(nombreMesa(mesa))}" ${estadoHTML}>Marcar entregado</button>
                 </article>`;
             })
             .join('');
-        const vacioHTML =
-            '<p class="meseroVacio">No hay nada por entregar. Lo que cocina marque como listo aparece aquí.</p>';
+        const vacioHTML = `<div class="meseroAviso">
+                <p><strong>No hay nada por entregar</strong></p>
+                <p>Aquí aparece lo que cocina o cafetería marquen como listo.</p>
+            </div>`;
         return `${cabeceraHTML('Por entregar', 'Lo que ya está listo en cocina o cafetería')}
             ${tarjetasHTML || vacioHTML}${deshacerHTML(actual, false)}`;
     }
 
-    function detalleDeMesa({ estado, listo, reserva }) {
-        if (listo) return `${listo} ${listo === 1 ? 'lista' : 'listas'}`;
-        if (estado === 'reservada' && reserva) return `${horaLocal(reserva.hora)} · ${reserva.cliente || 'Sin nombre'}`;
-        return '';
+    function detalleDeMesaHTML({ tipo, texto, cliente }) {
+        if (!tipo) return '';
+        if (tipo === 'reservada') return `<span><b>${escaparHTML(texto)}</b><br>${escaparHTML(cliente)}</span>`;
+        const claseHTML = tipo === 'proxima' ? 'class="meseroProxima"' : '';
+        return `<span ${claseHTML}>${escaparHTML(texto)}</span>`;
     }
 
     function mesasHTML(actual) {
@@ -282,9 +292,9 @@ export function crearMesero(ctx) {
             .map((item) => {
                 const { mesa, estado } = item;
                 const detalle = detalleDeMesa(item);
-                const detalleHTML = detalle ? `<span>${escaparHTML(detalle)}</span>` : '';
+                const detalleHTML = detalleDeMesaHTML(detalle);
                 const trabajando = m.trabajando === claveMesa(mesa.id);
-                const etiqueta = [nombreMesa(mesa), TEXTO_MESA[estado], detalle].filter(Boolean).join(', ');
+                const etiqueta = [nombreMesa(mesa), TEXTO_MESA[estado], detalle.hablado].filter(Boolean).join(', ');
                 // Solo abrir una mesa escribe en el sistema: ver una ocupada se puede siempre
                 const frenada = estado !== 'ocupada' && (actual.bloqueada || m.ocupado);
                 const estadoHTML = trabajando ? 'aria-busy="true"' : atributo(frenada, 'disabled');
@@ -298,7 +308,7 @@ export function crearMesero(ctx) {
             .join('');
         return `${cabeceraHTML('Mesas', grupos.length > 1 ? '' : elegido.piso.nombre)}${pisosHTML}
             <div class="meseroMesas">${tarjetasHTML}</div>
-            <p class="meseroDetalle">Libre: un toque abre la mesa y va directo a tomar el pedido.</p>`;
+            <p class="meseroDetalle">Toca una mesa libre para abrirla y tomar el pedido.</p>`;
     }
 
     function mesaActual(m) {
@@ -310,25 +320,49 @@ export function crearMesero(ctx) {
     function reservaHTML(actual) {
         const m = actual.mesero;
         const estadoHTML = m.trabajando ? 'aria-busy="true"' : atributo(actual.bloqueada || m.ocupado, 'disabled');
-        return `${cabeceraHTML(nombreMesaActual(m), '', volverHTML('mesas', 'Mesas'))}
+        const { quien, hora, cuantos } = partesDeReserva(m.reservaPorConfirmar);
+        return `${cabeceraHTML(nombreMesaActual(m), 'Reservada', '', VOLVER_A_MESAS)}
             <section class="meseroReserva" aria-labelledby="meseroTituloReserva">
-                <h3 id="meseroTituloReserva">Mesa reservada</h3>
-                <p role="alert">${escaparHTML(textoReserva(m.reservaPorConfirmar))}</p>
-                <p>Si es otra persona, cancela y elige otra mesa.</p>
+                <h3 id="meseroTituloReserva">Esta mesa está reservada</h3>
+                <p role="alert"><b>${escaparHTML(quien)}</b> la reservó para las <b>${escaparHTML(hora)}</b>${escaparHTML(cuantos)}.</p>
+                <p>Si es otra persona, elige otra mesa.</p>
+            </section>
+            <div class="meseroPie">
                 <button type="button" class="btn-primary" data-accion="reserva-si" ${estadoHTML}>Es el cliente de la reserva</button>
-                <button type="button" class="btn-secondary" data-accion="mesas">Cancelar</button>
-            </section>`;
+                <button type="button" class="btn-secondary" data-accion="mesas">Elegir otra mesa</button>
+            </div>`;
     }
 
-    function lineaOrdenHTML(linea) {
+    function lineaOrdenHTML(linea, cobrada) {
         const { clave, texto } = estadoDeLinea(linea);
         const comentarioHTML = linea.comentario ? `<small>${escaparHTML(linea.comentario)}</small>` : '';
+        const precioHTML = cobrada ? `<span class="meseroPrecio">${escaparHTML(precioDeLinea(cobrada))}</span>` : '';
         return `<li><button type="button" class="meseroLinea" data-accion="linea" data-id="${Number(linea.id)}"
                 aria-haspopup="dialog">
-            <strong>${escaparHTML(linea.cantidad)} × ${escaparHTML(linea.nombre)}</strong>
+            <strong>${escaparHTML(linea.cantidad)} × ${escaparHTML(linea.nombre)}</strong>${precioHTML}
             ${comentarioHTML}
             <span class="meseroEstado" data-estado="${escaparHTML(clave)}">${escaparHTML(texto)}</span>
         </button></li>`;
+    }
+
+    // Los juegos y la entrada por persona se cobran en la mesa pero no se tocan desde el celular (#443)
+    function juegoOrdenHTML(juego) {
+        const etiquetaHTML = juego.tipo === 'ENTRADA' ? '' : '<span class="meseroEstado">Juego</span>';
+        return `<li><div class="meseroLinea meseroJuego">
+            <strong>${escaparHTML(juego.cantidad)} × ${escaparHTML(juego.nombre)}</strong>
+            <span class="meseroPrecio">${escaparHTML(precioDeLinea(juego))}</span>
+            ${etiquetaHTML}
+        </div></li>`;
+    }
+
+    function totalHTML(cuenta) {
+        const { subtotal, descuentos, total } = restaDeCuenta(cuenta);
+        const subtotalHTML = subtotal ? `<div><dt>Subtotal</dt><dd>${escaparHTML(subtotal)}</dd></div>` : '';
+        const descuentosHTML = descuentos
+            .map(({ texto, monto }) => `<div><dt>${escaparHTML(texto)}</dt><dd>${escaparHTML(monto)}</dd></div>`)
+            .join('');
+        return `<dl class="meseroTotal">${subtotalHTML}${descuentosHTML}
+            <div><dt>Total</dt><dd>${escaparHTML(total)}</dd></div></dl>`;
     }
 
     // Sin productos, juegos, entrada ni cobros: se abrió por error o se fueron sin pedir
@@ -339,26 +373,26 @@ export function crearMesero(ctx) {
         const m = actual.mesero;
         const titulo = nombreMesaActual(m);
         const frenadoHTML = atributo(actual.bloqueada || m.ocupado, 'disabled');
-        const volver = volverHTML('mesas', 'Mesas');
         if (!m.orden) {
-            return `${cabeceraHTML(titulo, 'Sin orden abierta', volver)}
+            return `${cabeceraHTML(titulo, 'Sin orden abierta', '', VOLVER_A_MESAS)}
                 <p class="meseroVacio">La mesa está libre.</p>
                 <button type="button" class="btn-primary" data-accion="abrir" ${frenadoHTML}>Abrir mesa y tomar pedido</button>
                 ${deshacerHTML(actual, true)}`;
         }
-        const itemsHTML = m.lineas.map(lineaOrdenHTML).join('');
+        const { cuenta } = m;
+        const cobradas = new Map((cuenta?.productos ?? []).map((linea) => [linea.id, linea]));
+        const productosHTML = m.lineas.map((linea) => lineaOrdenHTML(linea, cobradas.get(linea.id))).join('');
+        const juegosHTML = (cuenta?.juegos ?? []).map(juegoOrdenHTML).join('');
+        const itemsHTML = productosHTML + juegosHTML;
+        const vacia = ordenVacia(cuenta);
+        const liberarHTML = vacia
+            ? `<p>¿La abriste por error?</p>
+                <button type="button" class="meseroPeligro" data-accion="liberar" ${frenadoHTML}>Liberar mesa</button>`
+            : '';
         const lineasHTML = itemsHTML
             ? `<ul class="meseroLineas">${itemsHTML}</ul>`
-            : '<p class="meseroVacio">Todavía no hay pedidos en esta mesa.</p>';
-        const { cuenta } = m;
-        const descuentoHTML = cuenta?.descuentos
-            ? `<div><dt>Subtotal</dt><dd>${escaparHTML(bs(cuenta.subtotal))}</dd></div>
-                <div><dt>Descuentos</dt><dd>−${escaparHTML(bs(cuenta.descuentos))}</dd></div>`
-            : '';
-        const cuentaHTML = cuenta
-            ? `<dl class="meseroTotal">${descuentoHTML}
-                <div><dt>Total</dt><dd>${escaparHTML(bs(cuenta.total))}</dd></div></dl>`
-            : '';
+            : `<div class="meseroAviso"><p><strong>Todavía no hay pedidos</strong></p>${liberarHTML}</div>`;
+        const cuentaHTML = cuenta && !vacia ? totalHTML(cuenta) : '';
         const parcialHTML =
             cuenta?.estado === 'PARCIAL'
                 ? '<p role="note" class="meseroNota" data-tipo="aviso">Esta mesa ya tiene un cobro parcial en la caja.</p>'
@@ -367,17 +401,17 @@ export function crearMesero(ctx) {
         const sinEnviarHTML = sinEnviar
             ? `<p role="note" class="meseroNota">Tienes ${escaparHTML(sinEnviar === 1 ? '1 unidad' : `${sinEnviar} unidades`)} sin enviar en esta mesa.</p>`
             : '';
-        const liberarHTML = ordenVacia(cuenta)
-            ? `<button type="button" class="meseroPeligro" data-accion="liberar" ${frenadoHTML}>Liberar mesa</button>`
+        const descuentoHTML = itemsHTML
+            ? `<button type="button" class="btn-secondary" data-accion="descuento" ${frenadoHTML}>Descuento</button>`
             : '';
-        return `${cabeceraHTML(titulo, `Abierta a las ${horaLocal(m.orden.createdAt)}`, volver)}
-            ${lineasHTML}${parcialHTML}${sinEnviarHTML}${liberarHTML}
+        return `${cabeceraHTML(titulo, `Abierta a las ${horaLocal(m.orden.createdAt)}`, '', VOLVER_A_MESAS)}
+            ${lineasHTML}${parcialHTML}${sinEnviarHTML}
             <div class="meseroPie">
                 ${deshacerHTML(actual, true)}
                 ${cuentaHTML}
                 <div class="meseroPieBotones">
-                    <button type="button" class="btn-secondary" data-accion="descuento" ${frenadoHTML}>Descuento</button>
-                    <button type="button" class="btn-primary" data-accion="pedido">+ Agregar pedido</button>
+                    ${descuentoHTML}
+                    <button type="button" class="btn-primary" data-accion="pedido">+ Agregar productos</button>
                 </div>
             </div>`;
     }
@@ -393,7 +427,7 @@ export function crearMesero(ctx) {
         if (!linea) {
             m.linea = null;
             hoja.close();
-            ctx.avisar('Esa línea ya no está en la orden.', 5000);
+            ctx.avisar('Ese producto ya no está en la orden.', 5000);
             return;
         }
         // La cambió otra persona mientras se miraba: guardar lo que se veía pisaría su cambio
@@ -409,13 +443,15 @@ export function crearMesero(ctx) {
         if (!puedeQuitar) abierta.confirmando = false;
         const frenado = actual.bloqueada || m.ocupado;
         const frenadoHTML = atributo(frenado, 'disabled');
-        const contadoresHTML = Object.entries(ESTADOS)
-            .filter(([clave]) => linea[clave] > 0)
-            .map(([clave, texto]) => `<div><dt>${escaparHTML(texto)}</dt><dd>${escaparHTML(linea[clave])}</dd></div>`)
+        const estadosHTML = unidadesPorEstado(linea)
+            .map(
+                ({ clave, texto }) =>
+                    `<li class="meseroEstado" data-estado="${escaparHTML(clave)}">${escaparHTML(texto)}</li>`
+            )
             .join('');
         const comentarioHTML = linea.comentario ? `<p>${escaparHTML(linea.comentario)}</p>` : '';
         const entregarLineaHTML = linea.listo
-            ? `<button type="button" class="btn-primary" data-accion="entregar-linea" ${frenadoHTML}>Entregar · ${escaparHTML(linea.listo)}</button>`
+            ? `<button type="button" class="btn-primary" data-accion="entregar-linea" ${frenadoHTML}>Marcar entregado · ${escaparHTML(linea.listo)}</button>`
             : '';
         let quitarHTML = '';
         if (puedeQuitar) {
@@ -429,15 +465,18 @@ export function crearMesero(ctx) {
         const topeMasHTML = atributo(frenado || abierta.cantidad >= maximo, 'disabled');
         const guardarHTML = abierta.confirmando
             ? ''
-            : `<button type="button" class="btn-primary" data-accion="guardar-linea" ${sinCambiosHTML}>Guardar</button>`;
+            : `<button type="button" class="btn-primary" data-accion="guardar-linea" ${sinCambiosHTML}>Guardar cantidad</button>`;
         const contenidoHTML = `<header>
                 <h2 id="tituloLinea">${escaparHTML(linea.nombre)}</h2>
-                <button type="button" class="meseroVolver" data-accion="cerrar-hoja">Cerrar</button>
+                <button type="button" class="meseroCerrar" data-accion="cerrar-hoja" aria-label="Cerrar">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+                </button>
             </header>
             ${comentarioHTML}
-            <dl class="pedidosContadores">${contadoresHTML}</dl>
+            <ul class="meseroUnidades">${estadosHTML}</ul>
             ${entregarLineaHTML}
             <div class="meseroCantidad">
+                <span aria-hidden="true">Cantidad</span>
                 <button type="button" data-accion="hoja-menos" aria-label="Uno menos" ${topeMenosHTML}>−</button>
                 <output aria-label="Cantidad">${escaparHTML(abierta.cantidad)}</output>
                 <button type="button" data-accion="hoja-mas" aria-label="Uno más" ${topeMasHTML}>+</button>
@@ -482,7 +521,8 @@ export function crearMesero(ctx) {
                     `<button type="button" data-accion="zona" data-id="${escaparHTML(zona)}">${escaparHTML(texto)}</button>`
             )
             .join('');
-        const encabezadoHTML = cabeceraHTML('Pedido', nombreMesaActual(m), volverHTML('orden', 'Orden'));
+        const volver = { accion: 'orden', nombre: 'Volver a la orden' };
+        const encabezadoHTML = cabeceraHTML(nombreMesaActual(m), 'Agregar productos', '', volver);
         raiz.innerHTML = `${encabezadoHTML}
             <input id="meseroBuscar" type="search" autocomplete="off" placeholder="Buscar producto"
                 aria-label="Buscar producto en todo el menú" value="${escaparHTML(m.busqueda)}">
@@ -541,7 +581,7 @@ export function crearMesero(ctx) {
                 return `<li ${elegidoHTML}>
                     <div><strong>${nombreHTML}</strong><span>${escaparHTML(bs(precio))}</span></div>
                     ${restarHTML}
-                    <button type="button" class="btn-primary" data-accion="sumar" data-id="${Number(id)}"
+                    <button type="button" class="btn-secondary" data-accion="sumar" data-id="${Number(id)}"
                         aria-label="Agregar uno de ${nombreHTML}">+</button>
                 </li>`;
             })
@@ -572,7 +612,8 @@ export function crearMesero(ctx) {
 
     function esqueletoRevisar(actual) {
         const m = actual.mesero;
-        const encabezadoHTML = cabeceraHTML('Revisar pedido', nombreMesaActual(m), volverHTML('orden', 'Orden'));
+        const volver = { accion: 'atras-revisar', nombre: 'Volver a agregar productos' };
+        const encabezadoHTML = cabeceraHTML(nombreMesaActual(m), 'Revisar el pedido', '', volver);
         raiz.innerHTML = `${encabezadoHTML}
             <div id="meseroLineas"></div>
             <div class="meseroPie">
@@ -597,9 +638,19 @@ export function crearMesero(ctx) {
                         data-nota="${escaparHTML(nota)}" aria-pressed="${escaparHTML(rapidas.includes(nota))}"
                         ${frenadoHTML}>${escaparHTML(nota)}</button>`
                 ).join('');
+                const producto = m.productos?.find(({ id }) => id === linea.producto_id);
+                const precioHTML = producto ? `<small>${escaparHTML(bs(producto.precio))}</small>` : '';
+                const abierta = m.notaAbierta === indice;
+                const campoHTML =
+                    abierta || libre
+                        ? `<label class="meseroOtraNota"><span>Nota para ${nombreHTML}</span>
+                            <input data-campo="nota" data-indice="${Number(indice)}" autocomplete="off"
+                                maxlength="${Number(largoNotaLibre(linea.comentario))}" value="${escaparHTML(libre)}" ${frenadoHTML}>
+                        </label>`
+                        : '';
                 return `<article class="meseroRevision">
                     <header>
-                        <h3>${nombreHTML}</h3>
+                        <h3>${nombreHTML}${precioHTML}</h3>
                         <div class="meseroCantidad">
                             <button type="button" data-accion="menos" data-indice="${Number(indice)}"
                                 aria-label="Quitar uno de ${nombreHTML}" ${frenadoHTML}>−</button>
@@ -608,10 +659,12 @@ export function crearMesero(ctx) {
                                 aria-label="Agregar uno de ${nombreHTML}" ${frenadoHTML}>+</button>
                         </div>
                     </header>
-                    <div class="meseroCategorias" role="group" aria-label="Notas de ${nombreHTML}">${notasHTML}</div>
-                    <input data-campo="nota" data-indice="${Number(indice)}" maxlength="${Number(largoNotaLibre(linea.comentario))}"
-                        placeholder="Otra nota…" aria-label="Otra nota para ${nombreHTML}" autocomplete="off"
-                        value="${escaparHTML(libre)}" ${frenadoHTML}>
+                    <div class="meseroCategorias" role="group" aria-label="Notas de ${nombreHTML}">${notasHTML}
+                        <button type="button" data-accion="otra-nota" data-indice="${Number(indice)}"
+                            aria-label="Escribir otra nota para ${nombreHTML}" aria-pressed="${escaparHTML(abierta || Boolean(libre))}"
+                            ${frenadoHTML}>Otra…</button>
+                    </div>
+                    ${campoHTML}
                 </article>`;
             })
             .join('');
@@ -638,13 +691,22 @@ export function crearMesero(ctx) {
         else mensaje = m.mensajeEnvio || '';
         if (estado.textContent !== mensaje) estado.textContent = mensaje;
         const estadoHTML = m.enviando ? 'aria-busy="true"' : atributo(sinSenal || (!incierto && !total), 'disabled');
-        const textoEnvio = incierto && !m.enviando ? 'Reintentar el envío' : `Enviar a cocina · ${total}`;
+        const textoEnvio = incierto && !m.enviando ? 'Reintentar el envío' : 'Enviar pedido';
         const enviandoHTML = atributo(m.enviando, 'disabled');
         const otroHTML = incierto
             ? `<button type="button" class="btn-secondary" data-accion="descartar" ${enviandoHTML}>Descartar y revisar la orden</button>`
-            : '<button type="button" class="btn-secondary" data-accion="seguir">← Seguir agregando</button>';
-        const contenidoHTML = `${otroHTML}
-            <button type="button" class="btn-primary" data-accion="enviar" ${estadoHTML}>${escaparHTML(textoEnvio)}</button>`;
+            : '<button type="button" class="btn-secondary" data-accion="seguir">Agregar más</button>';
+        const importe = importeDelCarrito(m.carrito, m.productos ?? []);
+        const importeHTML = total && importe !== null ? `<strong>${escaparHTML(bs(importe))}</strong>` : '';
+        const sumaHTML = total
+            ? `<p class="meseroSuma"><span>${escaparHTML(total === 1 ? '1 producto' : `${total} productos`)}</span>${importeHTML}</p>`
+            : '';
+        // Con el envío en duda los dos botones dicen mucho: van uno debajo del otro
+        const clase = incierto ? '' : 'meseroPieBotones';
+        const contenidoHTML = `${sumaHTML}
+            <div class="${escaparHTML(clase)}">${otroHTML}
+                <button type="button" class="btn-primary" data-accion="enviar" ${estadoHTML}>${escaparHTML(textoEnvio)}</button>
+            </div>`;
         if (m.htmlEnvio !== contenidoHTML) {
             conservarFoco(acciones, () => {
                 acciones.innerHTML = contenidoHTML;
@@ -814,7 +876,7 @@ export function crearMesero(ctx) {
             if (ctx.sesion() !== actual) return;
             m.carrito = carritoVacio();
             guardar(actual);
-            ctx.avisar(repetido ? 'Ese pedido ya estaba guardado.' : 'Pedido enviado a cocina.', 5000);
+            ctx.avisar(repetido ? 'Ese pedido ya estaba guardado.' : 'Pedido enviado.', 5000);
             m.enviando = false;
             irA(actual, 'orden');
         } catch (error) {
@@ -962,7 +1024,7 @@ export function crearMesero(ctx) {
                 abierta.confirmando = false;
                 if (error.estado === 404) {
                     m.linea = null;
-                    ctx.avisar('Esa línea ya no existe. Se actualiza la orden.', 5000);
+                    ctx.avisar('Ese producto ya no existe. Se actualiza la orden.', 5000);
                 } else if ([400, 409].includes(error.estado) && error.codigo !== 'DIA_CERRADO') {
                     abierta.error = error.message;
                 } else {
@@ -1036,6 +1098,8 @@ export function crearMesero(ctx) {
 
     function cambiarCarrito(actual, carrito) {
         const m = actual.mesero;
+        // Al quitar una línea cambian los números: el campo abierto quedaría en otro producto
+        if (carrito.lineas.length !== m.carrito.lineas.length) m.notaAbierta = null;
         m.carrito = carrito;
         m.mensajeEnvio = '';
         guardar(actual);
@@ -1107,6 +1171,13 @@ export function crearMesero(ctx) {
         restar: (actual, { id }) => cambiarCarrito(actual, quitarProducto(actual.mesero.carrito, id)),
         revisar: (actual) => irA(actual, 'revisar'),
         seguir: (actual) => irA(actual, 'pedido'),
+        // Con un envío en duda el pedido no se puede cambiar: atrás lleva a la orden, para ver si llegó
+        'atras-revisar': (actual) => irA(actual, actual.mesero.carrito.envio ? 'orden' : 'pedido'),
+        'otra-nota'(actual, { indice }) {
+            actual.mesero.notaAbierta = indice;
+            dibujarCarrito(actual);
+            raiz.querySelector(`input[data-indice="${Number(indice)}"]`)?.focus();
+        },
         mas: (actual, { indice }) => cambiarCarrito(actual, cambiarCantidad(actual.mesero.carrito, indice, 1)),
         menos: (actual, { indice }) => cambiarCarrito(actual, cambiarCantidad(actual.mesero.carrito, indice, -1)),
         nota: (actual, { indice, boton }) =>

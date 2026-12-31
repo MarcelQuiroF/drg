@@ -1,7 +1,7 @@
 // Lógica de la pantalla del mesero sin DOM (RF-65): lo que está por entregar, agrupar mesas, avisos de "Listo", líneas
 // de la orden, filtros del catálogo y validación del descuento. El dinero lo calcula siempre el servidor; aquí solo se
 // muestra.
-import { textoDinero } from '../js/utils.js';
+import { fechaLocalISO, horaLocal, textoCantidad, textoDinero } from '../js/utils.js';
 import { minutosEspera, moverLineas, nombreMesa, textoMinutos, textoResultado } from './logica.js';
 
 export const ESTADO_MESA = { 0: 'libre', 1: 'ocupada', 3: 'reservada' };
@@ -62,6 +62,51 @@ export function agruparMesas(pisos, mesas, comandas) {
     return grupos.filter(({ mesas: lista }) => lista.length);
 }
 
+// Las reservas de hoy, también las atrasadas. Las de mañana en adelante no se muestran: la mesa hoy está libre (#443)
+const reservaDeHoy = (reservas, ahora) =>
+    (reservas ?? []).find(({ hora }) => fechaLocalISO(hora) <= fechaLocalISO(ahora)) ?? null;
+
+/**
+ * Lo que dice la tarjeta de una mesa debajo de su estado (#443). `hablado` es lo mismo para el lector de pantalla.
+ * @returns {{ tipo: 'entregar'|'reservada'|'proxima'|'', texto: string, cliente: string, hablado: string }}
+ */
+export function detalleDeMesa({ mesa, estado, listo, reserva }, ahora = new Date()) {
+    const nada = { tipo: '', texto: '', cliente: '', hablado: '' };
+    if (listo) {
+        const texto = `${listo} por entregar`;
+        return { ...nada, tipo: 'entregar', texto, hablado: texto };
+    }
+    if (estado === 'reservada' && reserva) {
+        const texto = horaLocal(reserva.hora);
+        const cliente = reserva.cliente || 'Sin nombre';
+        return { tipo: 'reservada', texto, cliente, hablado: `${texto} · ${cliente}` };
+    }
+    const proxima = estado === 'libre' ? reservaDeHoy(mesa.Reservas, ahora) : null;
+    if (!proxima) return nada;
+    const hora = horaLocal(proxima.hora);
+    return { ...nada, tipo: 'proxima', texto: `Reserva ${hora}`, hablado: `reserva a las ${hora}` };
+}
+
+// Las partes del aviso de mesa reservada (RF-06), para resaltar quién y a qué hora (#443)
+export function partesDeReserva({ hora, cantidad_personas: personas, cliente }) {
+    return {
+        quien: cliente || 'Un cliente sin nombre registrado',
+        hora: horaLocal(hora),
+        cuantos: personas ? ` (${personas} ${personas === 1 ? 'persona' : 'personas'})` : ''
+    };
+}
+
+// Lo que de una orden todavía no está listo, junto por producto: "1 × Sandwich de Pollo" (#443)
+function faltaDeOrden(comandas, ordenId) {
+    const faltan = new Map();
+    for (const { orden_id: suya, producto, pendiente, preparando } of comandas) {
+        const unidades = pendiente + preparando;
+        if (suya !== ordenId || !unidades) continue;
+        faltan.set(producto.nombre, (faltan.get(producto.nombre) ?? 0) + unidades);
+    }
+    return [...faltan].map(([nombre, cantidad]) => textoCantidad(cantidad, nombre)).join(', ');
+}
+
 /**
  * Todo lo que ya se puede llevar, una tarjeta por orden (#405): una mesa que pagó y volvió a abrir tiene dos.
  * Lo más viejo va arriba. El servidor guarda cuándo se pidió cada línea, no cuándo quedó lista: se ordena por el pedido.
@@ -80,7 +125,8 @@ export function porEntregar(comandas, mesas = [], pisos = []) {
                 piso: nombreDePiso.get(pisoDe.get(linea.mesa?.id)) ?? '',
                 desde: linea.pedido_en,
                 pagada: linea.orden_pagada,
-                lineas: []
+                lineas: [],
+                falta: faltaDeOrden(comandas, linea.orden_id)
             });
         }
         tarjetas.get(linea.orden_id).lineas.push(linea);
@@ -154,6 +200,7 @@ export function lineasDeOrden(items) {
         .map((item) => ({
             id: item.id,
             nombre: item.Producto?.nombre ?? 'Producto',
+            zona: item.Producto?.zona ?? '',
             comentario: item.comentario || '',
             cantidad: item.cantidad,
             pendiente: item.cantidad_recibido,
@@ -177,13 +224,28 @@ export function edicionDeLinea({ cantidad, empezadas }) {
     };
 }
 
-export function textoEdicion({ cantidad, empezadas }) {
-    if (!empezadas) return 'Pendiente: cocina todavía no empezó.';
+// El área que prepara el producto: un cappuccino ya empezado lo tiene cafetería, no cocina (#443)
+export function textoEdicion({ cantidad, empezadas, zona }) {
+    const area = ZONAS_PRODUCTO[String(zona).toUpperCase()] ?? ZONAS_PRODUCTO.COCINA;
+    if (!empezadas) return `Pendiente: ${area.toLowerCase()} todavía no empezó.`;
     if (empezadas < cantidad) {
-        return `Cocina ya empezó ${empezadas} de ${cantidad}: puedes bajar hasta ${empezadas}, pero no quitar la línea.`;
+        return `${area} ya empezó ${empezadas} de ${cantidad}: puedes bajar hasta ${empezadas}, pero no quitarlo.`;
     }
-    return 'Cocina ya lo empezó: no se puede bajar ni quitar. Sí puedes pedir más.';
+    return `${area} ya lo empezó: no se puede bajar ni quitar. Sí puedes pedir más.`;
 }
+
+// Las unidades de una línea en cada estado, para su ventana: "2 listos para entregar"
+const UNIDADES_POR_ESTADO = {
+    listo: ['listo para entregar', 'listos para entregar'],
+    preparando: ['en preparación', 'en preparación'],
+    pendiente: ['pendiente', 'pendientes'],
+    entregado: ['entregado', 'entregados']
+};
+
+export const unidadesPorEstado = (linea) =>
+    Object.entries(UNIDADES_POR_ESTADO)
+        .filter(([clave]) => linea[clave] > 0)
+        .map(([clave, [una, varias]]) => ({ clave, texto: `${linea[clave]} ${linea[clave] === 1 ? una : varias}` }));
 
 const ESTADOS_DE_LINEA = {
     listo: 'Listo para entregar',
@@ -242,6 +304,34 @@ export function importeDelCarrito(carrito, productos) {
 }
 
 export const bs = textoDinero;
+
+// ---- La cuenta de la mesa (#443) -----------------------------------------------------------
+// Todos los montos salen de GET /ordenes/:id/cuenta. El total, el subtotal y lo que descontó cada descuento llegan ya
+// calculados; el precio de una línea es el precio guardado en ella por su cantidad, en centavos.
+
+export const precioDeLinea = ({ precio_unitario: precio, cantidad }) =>
+    textoDinero((Math.round(Number(precio) * 100) * cantidad) / 100);
+
+function textoDeDescuento(cuenta, { tipo, valor, item }) {
+    const texto = tipo === 'PORCENTAJE' ? `Descuento ${valor} %` : 'Descuento';
+    if (!item) return texto;
+    const lineas = item.tipo === 'producto' ? cuenta.productos : cuenta.juegos;
+    const suya = lineas.find(({ id }) => id === item.id);
+    return suya ? `${texto} · ${suya.nombre}` : texto;
+}
+
+// La cuenta leída como una resta. Sin descuentos no hay subtotal: diría lo mismo que el total.
+export function restaDeCuenta(cuenta) {
+    const descuentos = (cuenta.lista_descuentos ?? []).map((descuento) => ({
+        texto: textoDeDescuento(cuenta, descuento),
+        monto: `− ${textoDinero(descuento.descontado)}`
+    }));
+    return {
+        subtotal: descuentos.length ? textoDinero(cuenta.subtotal) : null,
+        descuentos,
+        total: textoDinero(cuenta.total)
+    };
+}
 
 export function datosDeDescuento({ tipo, valor, motivo }) {
     const numero = Number(String(valor).replace(',', '.'));

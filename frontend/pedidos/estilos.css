@@ -99,17 +99,6 @@ body[data-vista="pedidos"] .pedidosDialogo select {
     margin-top: 0.75rem;
 }
 
-.pedidosContadores {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 0.35rem 0.75rem;
-}
-
-.pedidosContadores dd {
-    font-size: 1.15rem;
-    font-weight: 700;
-}
-
 .pedidosAviso {
     border-left-color: var(--color-exito-texto) !important;
     background: var(--color-exito-suave) !important;
@@ -193,6 +182,20 @@ body[data-vista="pedidos"] .pedidosDialogo select {
     line-height: 1.2;
 }
 
+/* Con la flecha de volver, el título va a su lado y la mesa con su paso debajo (#443) */
+#mesero .meseroCabecera:has(.meseroAtras) {
+    justify-content: flex-start;
+    align-items: center;
+}
+
+#mesero .meseroCabecera:has(.meseroAtras) > div {
+    min-width: 0;
+}
+
+#mesero .meseroCabecera:has(.meseroAtras) h2 {
+    font-size: 1.5rem;
+}
+
 [data-vista="pedidos"] .meseroAtras {
     display: grid;
     flex: 0 0 44px;
@@ -223,15 +226,25 @@ body[data-vista="pedidos"] .pedidosDialogo select {
     font-weight: 400;
 }
 
-[data-vista="pedidos"] .meseroVolver {
-    flex-shrink: 0;
-    padding: 0 0.5rem;
-    border: none;
-    background: none;
-    color: var(--color-error-texto);
-    font-size: 0.875rem;
-    font-weight: 600;
-    cursor: pointer;
+/* Lo que todavía no tiene nada: la orden sin pedidos y *Por entregar* vacía */
+.meseroAviso {
+    display: grid;
+    gap: 0.625rem;
+    justify-items: center;
+    padding: 1.25rem 1rem 1rem;
+    border-radius: var(--radio-tarjeta);
+    background: var(--color-surface);
+    color: var(--color-texto-tenue);
+    text-align: center;
+}
+
+.meseroAviso strong {
+    color: var(--color-text-primary);
+    font-size: 1.05rem;
+}
+
+.meseroAviso .meseroPeligro {
+    min-height: 44px;
 }
 
 .meseroVacio {
@@ -354,8 +367,7 @@ body[data-vista="pedidos"] .pedidosDialogo select {
     background: var(--color-panel);
 }
 
-#mesero #meseroBarra .btn-primary,
-#mesero #meseroEnvio .btn-primary {
+#mesero .meseroPie .btn-primary {
     min-height: 56px;
 }
 
@@ -367,6 +379,15 @@ body[data-vista="pedidos"] .pedidosDialogo select {
 
 #mesero .meseroPieBotones button {
     padding-inline: 0.9rem;
+}
+
+#mesero .meseroPie > .btn-secondary {
+    min-height: 52px;
+}
+
+/* Sin *Descuento*, «Agregar productos» toma todo el ancho */
+.meseroPieBotones > :only-child {
+    grid-column: 1 / -1;
 }
 
 #meseroEnvio {
@@ -443,15 +464,25 @@ body[data-vista="pedidos"] .pedidosDialogo select {
 
 .meseroEntrega ul {
     display: grid;
-    gap: 0.5rem;
+    gap: 0.4rem;
     list-style: none;
-    font-size: 0.9375rem;
+    font-size: 1.05rem;
+    font-weight: 600;
 }
 
 .meseroEntrega small {
     display: block;
     color: var(--color-aviso-texto);
-    font-size: 0.8125rem;
+    font-size: 0.9rem;
+    font-weight: 700;
+}
+
+.meseroFalta {
+    padding: 0.5rem 0.75rem;
+    border-radius: var(--radio-campo);
+    background: var(--color-info-suave);
+    color: var(--color-info-texto);
+    font-size: 0.9rem;
 }
 
 /* Filas de opciones: pisos, zonas y pantallas (grandes); categorías y notas (chicas) */
@@ -479,8 +510,10 @@ body[data-vista="pedidos"] .pedidosDialogo select {
 }
 
 .meseroOpciones [aria-pressed="true"] {
-    background: var(--color-primario);
-    color: var(--blanco);
+    background: var(--color-elegido-suave);
+    color: var(--color-elegido-texto);
+    box-shadow: inset 0 0 0 2px var(--color-elegido-texto);
+    font-weight: 700;
 }
 
 .meseroCategorias {
@@ -503,11 +536,19 @@ body[data-vista="pedidos"] .pedidosDialogo select {
     color: var(--color-elegido-texto);
 }
 
-/* Mesas */
+/* Mesas: tres por fila y todas del mismo alto, aunque una tenga un nombre largo (#443) */
 .meseroMesas {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(6.25rem, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-auto-rows: 1fr;
     gap: 0.6rem;
+}
+
+/* En una tablet entran más */
+@media (min-width: 40rem) {
+    .meseroMesas {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
 }
 
 .meseroMesa {
@@ -516,11 +557,10 @@ body[data-vista="pedidos"] .pedidosDialogo select {
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
     gap: 0.15rem;
     min-width: 0;
-    min-height: 7rem;
-    padding: 0.5rem;
+    min-height: 7.375rem;
+    padding: 0.75rem 0.375rem 0.625rem;
     border: none;
     border-radius: var(--radio-ventana);
     background: var(--color-exito-suave);
@@ -555,16 +595,19 @@ body[data-vista="pedidos"] .pedidosDialogo select {
 
 .meseroMesa span {
     max-width: 100%;
-    overflow: hidden;
-    font-size: 0.75rem;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    font-size: 0.8125rem;
+    line-height: 1.3;
+}
+
+.meseroMesa .meseroProxima {
+    color: var(--color-info-texto);
+    font-weight: 600;
 }
 
 .meseroReserva {
     display: grid;
-    gap: 0.75rem;
-    padding: 1rem;
+    gap: 0.6rem;
+    padding: 1.1rem 1.1rem 1.2rem;
     border-radius: var(--radio-ventana);
     background: var(--color-info-suave);
 }
@@ -587,9 +630,9 @@ body[data-vista="pedidos"] .pedidosDialogo select {
     display: grid;
     grid-template-columns: 1fr auto;
     align-items: baseline;
-    gap: 0.5rem 0.75rem;
+    gap: 0.35rem 0.75rem;
     width: 100%;
-    padding: 0.85rem 2.25rem 0.75rem 1rem;
+    padding: 0.8rem 2.4rem 0.8rem 1rem;
     border: none;
     border-radius: var(--radio-tarjeta);
     background: var(--color-surface);
@@ -601,32 +644,50 @@ body[data-vista="pedidos"] .pedidosDialogo select {
 .meseroLinea::after {
     content: '›';
     position: absolute;
+    top: 50%;
     right: 1rem;
-    bottom: 0.5rem;
+    transform: translateY(-50%);
     color: var(--color-texto-tenue);
     font-size: 1.375rem;
 }
 
 .meseroLinea strong {
-    font-size: 0.9375rem;
+    font-size: 1rem;
     font-weight: 600;
 }
 
 .meseroLinea small {
-    color: var(--color-texto-tenue);
-    font-size: 0.75rem;
-    text-align: right;
+    grid-column: 1 / -1;
+    color: var(--color-aviso-texto);
+    font-size: 0.875rem;
+    font-weight: 700;
+}
+
+.meseroPrecio {
+    grid-column: 2;
+    grid-row: 1;
+    font-size: 0.95rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+/* Un juego no se toca: sin flecha ni mano */
+.meseroJuego {
+    cursor: default;
+}
+
+.meseroJuego::after {
+    content: none;
 }
 
 .meseroEstado {
     grid-column: 1;
     justify-self: start;
-    min-width: 8.75rem;
     padding: 0.2rem 0.75rem;
     border-radius: 1rem;
     background: var(--color-panel);
     color: var(--color-texto-tenue);
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
     font-weight: 600;
     text-align: center;
 }
@@ -650,7 +711,19 @@ body[data-vista="pedidos"] .pedidosDialogo select {
     display: flex;
     justify-content: space-between;
     align-items: baseline;
+    gap: 0.75rem;
     color: var(--color-texto-tenue);
+    font-size: 0.95rem;
+}
+
+.meseroTotal dd {
+    white-space: nowrap;
+}
+
+.meseroTotal div:last-child dt {
+    color: var(--color-text-primary);
+    font-size: 1.05rem;
+    font-weight: 700;
 }
 
 .meseroTotal div:last-child dd {
@@ -692,10 +765,32 @@ body[data-vista="pedidos"] .pedidosDialogo select {
     gap: 0.75rem;
 }
 
-.meseroHoja .pedidosContadores div {
+.meseroUnidades {
     display: flex;
-    gap: 0.35rem;
-    font-size: 0.875rem;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    list-style: none;
+}
+
+[data-vista="pedidos"] .meseroCerrar {
+    display: grid;
+    flex: 0 0 44px;
+    place-items: center;
+    margin-right: -0.625rem;
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--color-text-primary);
+    cursor: pointer;
+}
+
+.meseroCerrar svg {
+    width: 1.25rem;
+    height: 1.25rem;
+    fill: none;
+    stroke: currentcolor;
+    stroke-width: 2.5;
+    stroke-linecap: round;
 }
 
 .meseroHoja h2 {
@@ -707,6 +802,18 @@ body[data-vista="pedidos"] .pedidosDialogo select {
     justify-content: space-between;
     align-items: center;
     gap: 0.25rem;
+}
+
+.meseroHoja .meseroCantidad {
+    justify-content: flex-end;
+    gap: 0.375rem;
+    padding-top: 0.875rem;
+    border-top: 1px solid var(--color-border);
+}
+
+.meseroCantidad > span {
+    margin-right: auto;
+    font-weight: 700;
 }
 
 .meseroCantidad output {
@@ -726,14 +833,15 @@ body[data-vista="pedidos"] .pedidosDialogo select {
 }
 
 [data-vista="pedidos"] .meseroHoja .meseroCantidad button {
-    min-width: 5.6rem;
-    min-height: 64px;
+    width: 52px;
+    min-height: 52px;
     background: var(--color-surface);
     font-size: 1.5rem;
 }
 
 .meseroHoja .meseroCantidad output {
-    font-size: 1.75rem;
+    min-width: 2.5rem;
+    font-size: 1.35rem;
 }
 
 .meseroError {
@@ -772,7 +880,7 @@ body[data-vista="pedidos"] .pedidosDialogo select {
 }
 
 .meseroProductos li[data-elegido] {
-    background: var(--color-panel);
+    box-shadow: inset 0 0 0 2px var(--color-elegido-texto);
 }
 
 .meseroProductos li div {
@@ -782,13 +890,13 @@ body[data-vista="pedidos"] .pedidosDialogo select {
 }
 
 .meseroProductos strong {
-    font-size: 0.875rem;
+    font-size: 0.975rem;
     font-weight: 600;
 }
 
 .meseroProductos span {
-    color: var(--color-aviso-texto);
-    font-size: 0.8125rem;
+    color: var(--color-texto-tenue);
+    font-size: 0.9rem;
 }
 
 .meseroProductos output {
@@ -806,6 +914,7 @@ body[data-vista="pedidos"] .pedidosDialogo select {
 }
 
 #mesero .meseroProductos .btn-secondary {
+    min-height: 44px;
     background: var(--color-neutro);
 }
 
@@ -817,8 +926,8 @@ body[data-vista="pedidos"] .pedidosDialogo select {
 
 .meseroRevision {
     display: grid;
-    gap: 0.75rem;
-    padding: 0.85rem 1rem 1rem;
+    gap: 0.6rem;
+    padding: 0.7rem 0.85rem 0.8rem 1rem;
     border-radius: var(--radio-tarjeta);
     background: var(--color-surface);
 }
@@ -831,16 +940,67 @@ body[data-vista="pedidos"] .pedidosDialogo select {
 }
 
 .meseroRevision h3 {
-    font-size: 0.9375rem;
+    font-size: 1rem;
     font-weight: 600;
 }
 
+.meseroRevision h3 small {
+    display: block;
+    color: var(--color-texto-tenue);
+    font-size: 0.875rem;
+    font-weight: 400;
+}
+
+/* Las notas rápidas se ven todas, sin deslizar */
+.meseroRevision .meseroCategorias {
+    flex-wrap: wrap;
+    gap: 0.375rem;
+    overflow: visible;
+}
+
+.meseroOtraNota {
+    display: grid;
+    gap: 0.375rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+
+/* El campo de «Otra…», sobre la tarjeta blanca, como los demás campos */
+#meseroLineas .meseroOtraNota input {
+    min-height: 48px;
+    border-color: var(--color-border);
+    background: var(--color-campo);
+    font-weight: 400;
+}
+
+.meseroSuma {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    color: var(--color-texto-tenue);
+}
+
+.meseroSuma strong {
+    color: var(--color-text-primary);
+    font-size: 1.35rem;
+}
+
+#meseroEnvio > div:not(.meseroPieBotones) {
+    display: grid;
+    gap: 0.65rem;
+}
+
 [data-vista="pedidos"] .meseroRevision .meseroCategorias button {
+    flex: 1 1 auto;
+    padding: 0 0.5rem;
     background: var(--color-panel);
+    color: var(--color-text-primary);
 }
 
 [data-vista="pedidos"] .meseroRevision .meseroCategorias [aria-pressed="true"] {
     background: var(--color-elegido-suave);
+    color: var(--color-elegido-texto);
+    box-shadow: inset 0 0 0 2px var(--color-elegido-texto);
 }
 
 /* Cuenta */
