@@ -75,11 +75,18 @@ La app de pedidos sigue el modo claro u oscuro del celular (`frontend/pedidos/te
 | Información | `--color-info-suave` | `--color-info-texto` | Mesa reservada, línea en preparación, versión nueva |
 | Éxito | `--color-exito-suave` | `--color-exito-texto` | Mesa libre, línea lista, *Deshacer* |
 | Error | `--color-error-suave` | `--color-error-texto` | *Quitar de la orden*, *Liberar mesa*, *Cerrar sesión* |
-| Opción elegida | `--color-elegido-suave` | `--color-elegido-texto` | Categorías del menú y notas rápidas |
+| Opción elegida | `--color-elegido-suave` | `--color-elegido-texto` | Piso, zona, categorías del menú, notas rápidas y producto ya sumado (con borde del mismo color) |
 
 Se usa con una mano: las tres pestañas y los botones principales quedan abajo y siempre a la vista, y todo lo que se toca mide 44 px o más. El tiempo de *Por entregar* cuenta desde el pedido, porque el sistema no guarda cuándo quedó listo cada plato, y no cambia de color: ⚠ desde cuántos minutos una entrega está atrasada queda pendiente de definir con el dueño.
 
-![Por entregar, mesas y pedido, en oscuro y claro](img/guia-visual/app-mesero.png)
+**Precios y reservas a la vista** (#443):
+
+- La orden muestra el precio de cada línea, también de los juegos (etiqueta *Juego*) y de la entrada por persona, y la cuenta se lee como una resta: subtotal, cada descuento y total. Todos los montos salen de `GET /ordenes/:id/cuenta`.
+- *Mesas* va en tres columnas del mismo alto (seis en una tablet). La tarjeta conserva el número grande y, debajo, «3 por entregar», la hora y el nombre completo de una reserva que aparta la mesa, o «Reserva 20:07» si una mesa libre tiene una reserva hoy.
+- *Por entregar* dice lo que todavía falta de cada orden.
+- Volver es una flecha a la izquierda del título, que dice la mesa y debajo el paso. El único botón rojo es el que sigue: el «+» del menú es neutro.
+
+![Por entregar, mesas y la orden de una mesa, en oscuro y claro](img/guia-visual/app-mesero.png)
 
 ### App del personal: cocina y cafetería (#406)
 

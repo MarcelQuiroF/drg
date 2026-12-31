@@ -29,6 +29,7 @@ import {
     avisosListos,
     categoriasDeZona,
     datosDeDescuento,
+    detalleDeMesa,
     edicionDeLinea,
     entregarLineas,
     esMesero,
@@ -39,10 +40,14 @@ import {
     lineasDeOrden,
     listosPorComanda,
     porEntregar,
+    partesDeReserva,
+    precioDeLinea,
+    restaDeCuenta,
     textoAvisoListos,
     textoEdicion,
     textoEntrega,
-    textoEspera
+    textoEspera,
+    unidadesPorEstado
 } from '../pedidos/meseroLogica.js';
 import { pantallas } from '../pedidos/logica.js';
 import { permisosDe } from '../../backend/src/config/permisos.js';
@@ -279,6 +284,7 @@ test('las líneas de la orden usan los nombres de estado de la API', () => {
     assert.deepEqual(linea, {
         id: 9,
         nombre: 'Café',
+        zona: '',
         comentario: '',
         cantidad: 3,
         pendiente: 1,
@@ -627,4 +633,101 @@ test('se puede quitar y cambiar lo que sigue Pendiente; lo empezado por cocina n
     assert.match(textoEdicion(linea(2, 2)), /no se puede bajar ni quitar/);
     // Una línea que ya pasaba del tope (se cargó en la caja) no se recorta sola al abrirla.
     assert.equal(edicionDeLinea(linea(60, 0)).maximo, 60);
+});
+
+// ---- Precios, juegos y reservas en el celular (#443) ----
+
+// El ejemplo de la issue: 2 Cappuccino, Sandwich, Papas y un Catan, con 10 % de descuento
+const linea443 = (id, nombre, precio, cantidad = 1) => ({ id, nombre, precio_unitario: precio, cantidad });
+const cuentaDeEjemplo = {
+    subtotal: 116,
+    total: 104.4,
+    lista_descuentos: [{ id: 1, tipo: 'PORCENTAJE', valor: 10, item: null, descontado: 11.6 }],
+    productos: [linea443(1, 'Cappuccino', 18, 2), linea443(2, 'Sandwich', 35), linea443(3, 'Papas fritas', 20)],
+    juegos: [linea443(1, 'Catan', 25)]
+};
+
+test('cada línea dice su precio, juegos incluidos, y suman el subtotal que manda el servidor', () => {
+    const { productos, juegos } = cuentaDeEjemplo;
+    assert.deepEqual([...productos, ...juegos].map(precioDeLinea), ['Bs 36.00', 'Bs 35.00', 'Bs 20.00', 'Bs 25.00']);
+    // En centavos: 3 × 0.10 no puede dar 0.30000000000000004
+    assert.equal(precioDeLinea({ precio_unitario: 0.1, cantidad: 3 }), 'Bs 0.30');
+    assert.deepEqual(restaDeCuenta(cuentaDeEjemplo), {
+        subtotal: 'Bs 116.00',
+        descuentos: [{ texto: 'Descuento 10 %', monto: '− Bs 11.60' }],
+        total: 'Bs 104.40'
+    });
+});
+
+test('un descuento de un solo producto dice de cuál es, y sin descuentos no hay subtotal', () => {
+    const descuento = { tipo: 'MONTO', valor: 5, item: { tipo: 'producto', id: 1 }, descontado: 5 };
+    const [fila] = restaDeCuenta({ ...cuentaDeEjemplo, lista_descuentos: [descuento] }).descuentos;
+    assert.equal(fila.texto, 'Descuento · Cappuccino');
+    assert.equal(restaDeCuenta({ ...cuentaDeEjemplo, lista_descuentos: [] }).subtotal, null);
+});
+
+test('la tarjeta de una mesa libre avisa la reserva de hoy y no la de mañana', () => {
+    // Las 16:00 del 30 en Bolivia
+    const ahora = new Date('2026-12-30T20:00:00Z');
+    const libre = (hora) => ({
+        mesa: { Reservas: [{ hora, cliente: 'Andrés' }] },
+        estado: 'libre',
+        listo: 0,
+        reserva: null
+    });
+    const hoy = detalleDeMesa(libre('2026-12-31T00:07:00Z'), ahora);
+    assert.equal(hoy.texto, 'Reserva 20:07');
+    assert.equal(hoy.hablado, 'reserva a las 20:07');
+    assert.equal(detalleDeMesa(libre('2026-12-31T20:00:00Z'), ahora).texto, '');
+});
+
+test('una mesa apartada dice la hora y el nombre; una ocupada, cuánto hay por entregar', () => {
+    const reserva = { hora: '2026-12-30T21:32:00Z', cliente: 'Andrés Demo' };
+    const apartada = detalleDeMesa({ mesa: {}, estado: 'reservada', listo: 0, reserva });
+    assert.deepEqual([apartada.texto, apartada.cliente], ['17:32', 'Andrés Demo']);
+    assert.equal(detalleDeMesa({ mesa: {}, estado: 'ocupada', listo: 3 }).texto, '3 por entregar');
+    assert.equal(detalleDeMesa({ mesa: {}, estado: 'ocupada', listo: 0 }).texto, '');
+});
+
+test('"Por entregar" dice lo que falta de cada orden, junto por producto', () => {
+    const plato = (nombre) => ({ producto: { nombre } });
+    const [tarjeta] = porEntregar([
+        comanda(1, 7, 0),
+        comanda(2, 7, 1, { ...plato('Sandwich de Pollo'), listo: 0, preparando: 1 }),
+        comanda(3, 7, 2, { ...plato('Sandwich de Pollo'), listo: 0, pendiente: 1 }),
+        comanda(4, 7, 3, { ...plato('Nachos'), listo: 0, entregado: 2 }),
+        comanda(5, 8, 3, { ...plato('Jugo'), listo: 0, pendiente: 1 })
+    ]);
+    assert.equal(tarjeta.falta, '2 × Sandwich de Pollo');
+    // Entregar solo toca lo listo
+    assert.deepEqual(
+        tarjeta.lineas.map(({ id }) => id),
+        [1]
+    );
+});
+
+test('los avisos de una línea empezada nombran al área que la prepara', () => {
+    const linea = (zona, empezadas) => ({ cantidad: 2, empezadas, zona });
+    assert.match(textoEdicion(linea('CAFETERIA', 2)), /^Cafetería ya lo empezó/);
+    assert.match(textoEdicion(linea('COCINA', 2)), /^Cocina ya lo empezó/);
+    assert.equal(textoEdicion(linea('CAFETERIA', 0)), 'Pendiente: cafetería todavía no empezó.');
+    assert.match(textoEdicion(linea('CAFETERIA', 1)), /pero no quitarlo\.$/);
+    assert.deepEqual(
+        unidadesPorEstado({ listo: 2, preparando: 0, pendiente: 1, entregado: 0 }).map(({ texto }) => texto),
+        ['2 listos para entregar', '1 pendiente']
+    );
+});
+
+test('el aviso de mesa reservada separa quién, la hora de Bolivia y cuántos son', () => {
+    const hora = '2026-12-30T21:32:00Z';
+    assert.deepEqual(partesDeReserva({ hora, cantidad_personas: 2, cliente: 'Andrés Demo' }), {
+        quien: 'Andrés Demo',
+        hora: '17:32',
+        cuantos: ' (2 personas)'
+    });
+    assert.deepEqual(partesDeReserva({ hora, cantidad_personas: null, cliente: null }), {
+        quien: 'Un cliente sin nombre registrado',
+        hora: '17:32',
+        cuantos: ''
+    });
 });
