@@ -70,7 +70,7 @@ function leerPedido(datos) {
 
     // RF-15: no se puede imprimir sin seleccionar nada
     const { lineas } = datos;
-    if (!Array.isArray(lineas) || lineas.length === 0) throw invalido('Elija al menos una línea.');
+    if (!Array.isArray(lineas) || lineas.length === 0) throw invalido('Elige al menos una línea.');
     if (lineas.length > MAX_LINEAS) throw invalido(`Como máximo ${MAX_LINEAS} líneas por impresión.`);
 
     const vistas = new Set();
@@ -267,7 +267,7 @@ async function registrarEnOrden(orden, pedido, { empleadoId, hora = new Date(), 
             if (!relajado) {
                 throw errorConCodigo(
                     409,
-                    `La línea ${linea} tiene ${pendiente} unidad(es) sin imprimir: para volver a imprimir, desmárquela primero.`,
+                    `La línea ${linea} tiene ${pendiente} unidad(es) sin imprimir: para volver a imprimir, desmárcala primero.`,
                     'SUPERA_PENDIENTE',
                     { linea, pendiente }
                 );

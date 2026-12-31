@@ -368,9 +368,9 @@ function errorPagoSupera(pagos, suma, aCobrar, falta) {
     const mensaje =
         qr && qr.centavos > aCobrar
             ? `El QR (${textoBs(qr.centavos)}) supera lo que corresponde cobrar (${textoBs(aCobrar)}): ` +
-              `devuelva ${textoBs(qr.centavos - aCobrar)} aparte y registre QR ${textoBs(aCobrar)} (RN-14).`
+              `devuelve ${textoBs(qr.centavos - aCobrar)} aparte y registra QR ${textoBs(aCobrar)} (RN-14).`
             : `El pago (${textoBs(suma)}) supera lo que corresponde cobrar (${textoBs(aCobrar)}). ` +
-              'Registre solo lo que corresponde: el efectivo de más es vuelto.';
+              'Registra solo lo que corresponde: el efectivo de más es vuelto.';
     return errorConCodigo(409, mensaje, 'PAGO_SUPERA', { a_cobrar: aBs(aCobrar), falta: aBs(Math.max(0, falta)) });
 }
 
@@ -462,7 +462,7 @@ async function buscarCobroRepetido(clave, huella, empleadoId, transaction) {
 }
 
 const errorCobroClaveUsada = () =>
-    errorClaveUsada('Esa clave ya se usó para otro cobro: revise la cuenta antes de volver a cobrar.');
+    errorClaveUsada('Esa clave ya se usó para otro cobro: revisa la cuenta antes de volver a cobrar.');
 
 async function cobrar(ordenId, { pagos, sel, porItems, empleadoId, clave, huella, revisar }, t) {
     await bloquearDiaAbierto(t);
@@ -503,7 +503,7 @@ async function cobrarOrdenBloqueada(
     // tolerancia. Un descuento nunca cierra la orden solo (liberaría la mesa con el grupo jugando).
     if (pagos.length === 0) {
         if (cuenta.productos.length + cuenta.juegos.length === 0) {
-            throw errorConCodigo(409, 'La orden no tiene ítems: bórrela en lugar de cobrarla.', 'ORDEN_VACIA');
+            throw errorConCodigo(409, 'La orden no tiene ítems: bórrala en lugar de cobrarla.', 'ORDEN_VACIA');
         }
         if (cuenta.falta > TOLERANCIA_CENTAVOS) {
             throw errorConCodigo(
@@ -613,7 +613,7 @@ async function anularCobro(ordenId, cobroId, empleadoId) {
             if (!mesa || mesa.deletedAt || abiertas > 0 || mesa.estado === 1) {
                 throw errorConCodigo(
                     409,
-                    'La mesa ya tiene otra orden abierta: no se puede reabrir esta orden. Cobre o mueva la otra primero.',
+                    'La mesa ya tiene otra orden abierta: no se puede reabrir esta orden. Cobra o mueve la otra primero.',
                     'MESA_OCUPADA'
                 );
             }

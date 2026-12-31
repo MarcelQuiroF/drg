@@ -6,6 +6,7 @@ const {
     comprobarUnidadesPagadas,
     comprobarDescuentosDeLinea,
     // Qué impide quitar una línea: unidades pagadas, empezadas en cocina o dejar solo descuentos (#44)
+    nombreArea,
     comprobarQueSePuedeQuitar,
     unidadesEmpezadas,
     errorConEstado
@@ -118,7 +119,10 @@ async function buscarItemConOrdenBloqueada(id, t) {
     const item = await ContenedorProducto.findByPk(id, { transaction: t });
     if (!item) return null;
     await bloquearOrden(item.orden_id, t);
-    return await ContenedorProducto.findByPk(id, { transaction: t });
+    return await ContenedorProducto.findByPk(id, {
+        transaction: t,
+        include: [{ model: Producto, attributes: ['zona'], paranoid: false }]
+    });
 }
 
 function calcularCantidadRecibida(item, cantidad) {
@@ -126,7 +130,7 @@ function calcularCantidadRecibida(item, cantidad) {
     if (cantidad < empezadas) {
         const error = errorConEstado(
             409,
-            `La cantidad no puede ser menor que las unidades ya empezadas en cocina (${empezadas}).`
+            `${nombreArea(item.Producto.zona)} ya empezó ${empezadas}: la cantidad no puede ser menor.`
         );
         error.datos = { codigo: 'ITEM_EN_PREPARACION', empezadas };
         throw error;
@@ -152,7 +156,7 @@ async function actualizarItem(id, datos) {
                 if (empezadas > 0) {
                     const error = errorConEstado(
                         409,
-                        `Cocina ya empezó ${empezadas} unidad(es) de este ítem: el comentario ya no se puede cambiar. Si hace falta, pida otra línea con el comentario nuevo.`
+                        `${nombreArea(item.Producto.zona)} ya empezó ${empezadas}: la nota ya no se puede cambiar. Si hace falta, pide otro con la nota nueva.`
                     );
                     error.datos = { codigo: 'ITEM_EN_PREPARACION', empezadas };
                     throw error;
@@ -176,7 +180,9 @@ async function actualizarItem(id, datos) {
 
         await actualizarTotalOrden(item.orden_id, t);
 
-        return item;
+        const datosItem = item.toJSON();
+        delete datosItem.Producto;
+        return datosItem;
     });
 }
 

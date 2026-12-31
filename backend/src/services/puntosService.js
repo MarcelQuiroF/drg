@@ -117,7 +117,7 @@ function leerMotivo(motivo) {
 function leerTelefono(valor) {
     const celular = leerCelular(valor);
     if (celular === null) {
-        throw errorConCodigo(400, `El número "${valor ?? ''}" no sirve: escriba ${AYUDA_CELULAR}.`, 'NUMERO_INVALIDO');
+        throw errorConCodigo(400, `El número "${valor ?? ''}" no sirve: escribe ${AYUDA_CELULAR}.`, 'NUMERO_INVALIDO');
     }
     return telefonoGuardado(celular);
 }
@@ -133,7 +133,7 @@ function leerLineas(lineas) {
         if (vistas.has(telefono)) {
             throw errorConEstado(
                 400,
-                `El número ${escribirCelular(telefono)} está dos veces: júntelo en una sola línea.`
+                `El número ${escribirCelular(telefono)} está dos veces: júntalo en una sola línea.`
             );
         }
         vistas.add(telefono);
@@ -202,7 +202,7 @@ async function buscarRepetida(clave, huella, empleadoId, transaction) {
     if (operacion.huella !== huella || operacion.registrado_por !== (empleadoId ?? null)) {
         throw errorConCodigo(
             409,
-            'Esa clave ya se usó para otra operación de Dragomonedas: cierre el diálogo y ábralo de nuevo.',
+            'Esa clave ya se usó para otra operación de Dragomonedas: cierra la ventana y ábrela de nuevo.',
             'CLAVE_USADA'
         );
     }
@@ -261,7 +261,7 @@ async function bloquearClientes(telefonos, transaction, { crear }) {
         const porTelefono = new Map(clientes.map((c) => [c.telefono, c]));
         if (!crear || porTelefono.size === ordenados.length) return porTelefono;
     }
-    throw errorConEstado(409, 'Otro empleado está cambiando a uno de esos clientes: intente de nuevo.');
+    throw errorConEstado(409, 'Otro empleado está cambiando a uno de esos clientes: intenta de nuevo.');
 }
 
 /**
@@ -512,7 +512,7 @@ async function revertirMovimiento(movimientoId, datos = {}, empleadoId) {
         if (operacion.tipo === TIPO.CANJE) {
             throw errorConCodigo(
                 409,
-                'Ese movimiento es un canje: para devolver las monedas, quite su descuento de la orden.',
+                'Ese movimiento es un canje: para devolver las monedas, quita su descuento de la orden.',
                 'ES_CANJE',
                 { descuento_id: operacion.descuento_id }
             );
@@ -910,7 +910,7 @@ function leerLineasCarga(lineas) {
         if (vistas.has(telefono)) {
             throw errorConEstado(
                 400,
-                `El número ${escribirCelular(telefono)} está dos veces: júntelo en una sola línea.`
+                `El número ${escribirCelular(telefono)} está dos veces: júntalo en una sola línea.`
             );
         }
         vistas.add(telefono);

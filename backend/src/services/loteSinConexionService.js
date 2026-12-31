@@ -527,7 +527,7 @@ async function aplicarGrupo(grupo) {
             }
         }
     }
-    throw errorConEstado(500, 'No se pudo aplicar una orden del lote: otra subida la está aplicando. Reintente.');
+    throw errorConEstado(500, 'No se pudo aplicar una orden del lote: otra subida la está aplicando. Reintenta.');
 }
 
 // ---------------------------------------------------------------------------------------------

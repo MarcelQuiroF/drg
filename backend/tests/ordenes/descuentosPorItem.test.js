@@ -319,7 +319,7 @@ describe('DI6b · la entrada con descuento propio no sube sus personas (#263)', 
         const res = await cargar(o.orden.id, personas);
         expect(res.status).toBe(409);
         expect(res.body.codigo).toBe('ITEM_CON_DESCUENTO');
-        expect(res.body.message).toMatch(/quite primero el descuento/);
+        expect(res.body.message).toMatch(/quita primero el descuento/);
         const [linea] = await ContenedorJuego.findAll({ where: { orden_id: o.orden.id, tipo: 'ENTRADA' } });
         expect(linea.cantidad).toBe(cantidad);
         expect(await totalDe(o.orden.id)).toBe(total);

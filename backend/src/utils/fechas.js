@@ -19,7 +19,7 @@ function fechaLocal(fecha = new Date()) {
 
 function validarDia(dia) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dia))) {
-        throw new AppError(400, `Fecha inválida: "${dia}". Use el formato AAAA-MM-DD.`);
+        throw new AppError(400, `Fecha inválida: "${dia}". Usa el formato AAAA-MM-DD.`);
     }
 }
 

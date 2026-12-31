@@ -106,7 +106,7 @@ async function actualizarTotalOrden(ordenId, transaction) {
     if (total < pagado) {
         const error = errorConEstado(
             409,
-            `El total quedaría en ${textoBs(total)} y ya se cobraron ${textoBs(pagado)}: anule un cobro primero.`
+            `El total quedaría en ${textoBs(total)} y ya se cobraron ${textoBs(pagado)}: anula un cobro primero.`
         );
         error.datos = { codigo: 'PAGADO_SUPERA_TOTAL', total: aBs(total), pagado: aBs(pagado) };
         throw error;
@@ -132,6 +132,10 @@ async function pagadoDeOrden(ordenId, transaction) {
 const columnaDeLinea = (linea) =>
     linea instanceof ContenedorProducto ? 'contenedor_producto_id' : 'contenedor_juego_id';
 
+function nombreArea(zona) {
+    return zona === 'CAFETERIA' ? 'Cafetería' : 'Cocina';
+}
+
 // Unidades de una línea pagadas en la cuenta por ítems (cobros activos). Con la orden bloqueada.
 async function unidadesPagadas(linea, transaction) {
     const [{ pagadas }] = await sequelize.query(
@@ -150,7 +154,7 @@ async function comprobarUnidadesPagadas(linea, nuevaCantidad, transaction) {
     if (nuevaCantidad < pagadas) {
         const error = errorConEstado(
             409,
-            `Ya se cobraron ${pagadas} unidad(es) de este ítem: anule ese cobro antes de quitarlas.`
+            `Ya se cobraron ${pagadas} unidad(es) de este ítem: anula ese cobro antes de quitarlas.`
         );
         error.datos = { codigo: 'ITEM_PAGADO', pagadas };
         throw error;
@@ -181,8 +185,8 @@ async function comprobarDescuentosDeLinea(linea, nuevaCantidad, transaction) {
     const error = errorConEstado(
         409,
         nuevaCantidad === 0
-            ? 'El ítem tiene un descuento propio: quite primero el descuento.'
-            : `El descuento propio del ítem (${textoBs(pedido)}) quedaría mayor que el ítem (${textoBs(bruto)}): quite primero el descuento.`
+            ? 'El ítem tiene un descuento propio: quita primero el descuento.'
+            : `El descuento propio del ítem (${textoBs(pedido)}) quedaría mayor que el ítem (${textoBs(bruto)}): quita primero el descuento.`
     );
     error.datos = { codigo: 'ITEM_CON_DESCUENTO', descuentos: propios.map((d) => d.id) };
     throw error;
@@ -198,7 +202,7 @@ async function comprobarQueNoSubeConDescuento(linea, nuevaCantidad, transaction)
     if (propios.length === 0) return;
     const error = errorConEstado(
         409,
-        'La entrada tiene un descuento propio y las personas nuevas lo heredarían: para sumar personas, quite primero el descuento.'
+        'La entrada tiene un descuento propio y las personas nuevas lo heredarían: para sumar personas, quita primero el descuento.'
     );
     error.datos = { codigo: 'ITEM_CON_DESCUENTO', descuentos: propios.map((d) => d.id) };
     throw error;
@@ -229,7 +233,7 @@ async function comprobarQueSePuedeQuitar(linea, transaction, { ignorarEmpezadas 
         const empezadas = unidadesEmpezadas(linea);
         const error = errorConEstado(
             409,
-            `Cocina ya empezó ${empezadas} unidad(es) de este ítem: no se puede quitar. Si no se van a cobrar, aplique un descuento con el motivo.`
+            `${nombreArea(linea.Producto.zona)} ya empezó ${empezadas}: no se puede quitar. Si no se van a cobrar, usa Descuento y escribe el motivo.`
         );
         error.datos = { codigo: 'ITEM_EN_PREPARACION', empezadas };
         throw error;
@@ -250,7 +254,7 @@ async function comprobarQueSePuedeQuitar(linea, transaction, { ignorarEmpezadas 
     if (otras === 0 && (await OrdenDescuento.count({ where: { orden_id: linea.orden_id }, transaction })) > 0) {
         const error = errorConEstado(
             409,
-            'Es el último ítem y la orden tiene descuentos: quite primero los descuentos para no dejar la orden solo con ellos.'
+            'Es el último ítem y la orden tiene descuentos: quita primero los descuentos para no dejar la orden solo con ellos.'
         );
         error.datos = { codigo: 'ORDEN_CON_DESCUENTOS' };
         throw error;
@@ -270,6 +274,7 @@ module.exports = {
     descuentosDeOrdenes,
     leerTotales,
     comprobarQueSePuedeQuitar,
+    nombreArea,
     unidadesEmpezadas,
     contarCobros,
     bloquearOrden,

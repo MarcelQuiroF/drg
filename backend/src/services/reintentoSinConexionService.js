@@ -71,7 +71,7 @@ async function operacionesEnConflicto(ref, t) {
             throw errorConCodigo(
                 409,
                 'SIN_CONFLICTOS',
-                'Esa orden ya no tiene nada en conflicto (quizás otro administrador): vuelva a cargar la revisión.'
+                'Esa orden ya no tiene nada en conflicto (quizás otro administrador): vuelve a cargar la revisión.'
             );
         }
         throw errorConCodigo(404, 'NO_EXISTE', 'La caja no subió nada de esa orden.');
@@ -188,7 +188,7 @@ async function reintentar(cuerpo, quien) {
             if (!(error instanceof Reintentar || error instanceof UniqueConstraintError)) throw error;
         }
     }
-    throw errorConEstado(409, 'Otra operación está usando esa orden. Vuelva a intentar.');
+    throw errorConEstado(409, 'Otra operación está usando esa orden. Vuelve a intentar.');
 }
 
 module.exports = { reintentar };

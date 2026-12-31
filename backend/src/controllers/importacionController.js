@@ -19,7 +19,7 @@ function errorImportacion(error, fila) {
         // SQLSTATE 22: PostgreSQL rechazó el valor por su tipo, rango o longitud.
         if (error.name === 'SequelizeDatabaseError' && error.parent?.code?.startsWith('22')) {
             return datoInvalido(
-                `Dato inválido en la fila ${fila}. Revise el tipo, el rango y la longitud de los valores.`
+                `Dato inválido en la fila ${fila}. Revisa el tipo, el rango y la longitud de los valores.`
             );
         }
     }
@@ -45,7 +45,7 @@ function exigirTipo(categoria, tipo, filaReal) {
     const deQue = { JUEGO: 'de juegos', PRODUCTO: 'de productos' };
     throw datoInvalido(
         `La categoría con ID ${categoria.id} ("${categoria.nombre}") es ${deQue[categoria.tipo]}; ` +
-            `use una ${deQue[tipo]} (Fila ${filaReal}).`
+            `usa una ${deQue[tipo]} (Fila ${filaReal}).`
     );
 }
 
@@ -75,7 +75,7 @@ async function importarProductos(req, res, next) {
             // no aparecía en el POS
             if (!ZONAS_PRODUCTO.includes(normalizarZona(zona))) {
                 throw datoInvalido(
-                    `La zona "${zona ?? ''}" de la fila ${filaReal} no es válida: use ${ZONAS_PRODUCTO.join(' o ')}.`
+                    `La zona "${zona ?? ''}" de la fila ${filaReal} no es válida: usa ${ZONAS_PRODUCTO.join(' o ')}.`
                 );
             }
 
@@ -117,7 +117,7 @@ async function importarJuegos(req, res, next) {
             if (Object.prototype.hasOwnProperty.call(row, 'precio')) {
                 throw datoInvalido(
                     `La planilla tiene la columna "precio" (fila ${filaReal}): el precio de un juego ahora sale de su tamaño. ` +
-                        'Descargue la plantilla nueva y escriba en la columna "tamano" el nombre del tamaño (por ejemplo "Mediano").'
+                        'Descarga la plantilla nueva y escribe en la columna "tamano" el nombre del tamaño (por ejemplo "Mediano").'
                 );
             }
 

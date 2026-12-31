@@ -164,8 +164,8 @@ async function buscarRepetido(clave, ordenId, huella, transaction) {
         throw errorConCodigo(
             409,
             pedido.orden_id !== ordenId
-                ? 'Esa clave ya se usó para un pedido de otra mesa: vuelva a armar el pedido.'
-                : 'Esa clave ya se usó para otro pedido de esta mesa: revise la orden antes de volver a enviar.',
+                ? 'Esa clave ya se usó para un pedido de otra mesa: vuelve a armar el pedido.'
+                : 'Esa clave ya se usó para otro pedido de esta mesa: revisa la orden antes de volver a enviar.',
             'CLAVE_EN_USO'
         );
     }

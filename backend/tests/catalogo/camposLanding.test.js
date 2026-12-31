@@ -266,7 +266,7 @@ describe('Importación por Excel: el tipo de la categoría', () => {
         const res = await importar('juegos', [fila('Importado bien', genero.id), fila('Importado mal', menu.id)]);
         expect(res.status).toBe(400);
         expect(res.body.message).toBe(
-            `La categoría con ID ${menu.id} ("Pizzas") es de productos; use una de juegos (Fila 3).`
+            `La categoría con ID ${menu.id} ("Pizzas") es de productos; usa una de juegos (Fila 3).`
         );
         expect(await Juego.count({ where: { nombre: ['Importado bien', 'Importado mal'] }, paranoid: false })).toBe(0);
 
@@ -279,7 +279,7 @@ describe('Importación por Excel: el tipo de la categoría', () => {
         ]);
         expect(res.status).toBe(400);
         expect(res.body.message).toBe(
-            `La categoría con ID ${genero.id} ("Cooperativo") es de juegos; use una de productos (Fila 2).`
+            `La categoría con ID ${genero.id} ("Cooperativo") es de juegos; usa una de productos (Fila 2).`
         );
         expect(await Producto.count({ where: { nombre: 'Importada' }, paranoid: false })).toBe(0);
     });

@@ -39,6 +39,7 @@ const {
     actualizarTotalOrden,
     comprobarUnidadesPagadas,
     comprobarDescuentosDeLinea,
+    nombreArea,
     comprobarQueSePuedeQuitar,
     unidadesEmpezadas,
     contarCobros
@@ -299,7 +300,7 @@ function claveUsada(existe, que) {
     if (existe) throw new Conflicto('CLAVE_USADA', `El UUID ${que} ya se usó para otra cosa en el servidor.`);
 }
 
-async function lineaDeLaOrden(ref, ctx, { incluirBorradas = false } = {}) {
+async function lineaDeLaOrden(ref, ctx, { incluirBorradas = false, incluirZona = false } = {}) {
     const orden_id = ctx.orden.id;
     const t = ctx.t;
     if (ref.tipo === 'entrada') {
@@ -307,6 +308,8 @@ async function lineaDeLaOrden(ref, ctx, { incluirBorradas = false } = {}) {
     }
     const Modelo = ref.tipo === 'producto' ? ContenedorProducto : ContenedorJuego;
     const opciones = { transaction: t, paranoid: !incluirBorradas };
+    if (ref.tipo === 'producto' && incluirZona)
+        opciones.include = [{ model: Producto, attributes: ['zona'], paranoid: false }];
     if (ref.id !== undefined) return Modelo.findOne({ where: { id: ref.id, orden_id }, ...opciones });
     if (ref.tipo === 'juego') return ContenedorJuego.findOne({ where: { clave: ref.uuid, orden_id }, transaction: t });
     // Una línea de producto pedida sin internet: su id quedó en el resultado del PEDIR (de este grupo o de
@@ -343,14 +346,14 @@ async function comprobarEntradaEnOtraOrden(op, ctx) {
     if (!laCargoLaCaja && (await lineaDeLaOrden({ tipo: 'entrada' }, ctx))) {
         throw new Conflicto(
             'ENTRADA_YA_CARGADA',
-            'La orden elegida ya tiene entradas cargadas: no se sabe si son las mismas personas. Aplíquelo en una mesa libre.'
+            'La orden elegida ya tiene entradas cargadas: no se sabe si son las mismas personas. Aplícalo en una mesa libre.'
         );
     }
     const abrir = ctx.abrir ?? previas.find((p) => p.tipo === 'ABRIR_ORDEN');
     if (abrir && abrir.datos.precio_entrada !== aCentavos(ctx.orden.precio_entrada)) {
         throw new Conflicto(
             'PRECIO_DE_ENTRADA_DISTINTO',
-            'La orden elegida cobra la entrada a otro precio que el de la caja. Aplíquelo en una mesa libre.'
+            'La orden elegida cobra la entrada a otro precio que el de la caja. Aplícalo en una mesa libre.'
         );
     }
 }
@@ -517,7 +520,7 @@ const APLICAR = {
         const orden = await ordenAbierta(ctx);
         const { t } = ctx;
         const ref = op.datos.linea;
-        const linea = await lineaDeLaOrden(ref, ctx);
+        const linea = await lineaDeLaOrden(ref, ctx, { incluirZona: true });
         if (!linea) throw new Conflicto('ITEM_NO_EXISTE', 'La línea no está en la orden o ya se quitó.');
         if (op.datos.cantidad > linea.cantidad) {
             throw new Conflicto(
@@ -545,7 +548,7 @@ const APLICAR = {
                 if (nueva < empezadas) {
                     throw new Conflicto(
                         'ITEM_EN_PREPARACION',
-                        `Cocina ya empezó ${empezadas} unidad(es) de este ítem: no se pueden quitar.`,
+                        `${nombreArea(linea.Producto.zona)} ya empezó ${empezadas}: no se pueden quitar.`,
                         { empezadas }
                     );
                 }
@@ -622,7 +625,7 @@ const APLICAR = {
             throw new Conflicto(
                 'DESCUENTO_EN_OTRA_ORDEN',
                 `El descuento de ${porcentaje} % es de toda la cuenta de la caja: en otra orden descontaría también ` +
-                    'lo que esa orden ya tenía. Aplíquelo en una mesa libre.'
+                    'lo que esa orden ya tenía. Aplícalo en una mesa libre.'
             );
         }
         claveUsada(await Descuento.count({ where: { clave }, paranoid: false, transaction: t }), 'del descuento');
@@ -724,7 +727,7 @@ const APLICAR = {
         if (ctx.enOtraOrden) {
             throw new Conflicto(
                 'LIBERAR_OTRA_ORDEN',
-                'La caja liberó la mesa de su orden: no se libera otra orden. Reintente sin elegir otra orden.'
+                'La caja liberó la mesa de su orden: no se libera otra orden. Reintenta sin elegir otra orden.'
             );
         }
         const lineas =

@@ -162,21 +162,28 @@ describe('P8 · quitar el último ítem (#44)', () => {
 });
 
 describe('Quitar una línea que cocina ya empezó (#44, misma regla que #43)', () => {
-    test('una línea con unidades en preparación no se quita: 409 ITEM_EN_PREPARACION', async () => {
+    test.each([
+        ['Cappuccino', 'Cafetería'],
+        ['Sandwich de Pollo', 'Cocina']
+    ])('%s en preparación no se quita', async (nombre, area) => {
         const orden = await abrirOrden();
         await agregarJuego(orden, 'Catan'); // para que no sea el último ítem
-        const item = await agregarProducto(orden, 'Sandwich de Pollo', 2);
+        const item = await agregarProducto(orden, nombre, 2);
         expect(
             (
-                await cocina
+                await (area === 'Cocina' ? cocina : cafeteria)
                     .post(`/comandas/${item.id}/preparar`)
-                    .send({ desde: 'PENDIENTE', hacia: 'PREPARANDO', cantidad: 1 })
+                    .send({ desde: 'PENDIENTE', hacia: 'PREPARANDO', cantidad: 2 })
             ).status
         ).toBe(200);
 
         const res = await mesero.delete(`/ordenes-productos/${item.id}`);
         expect(res.status).toBe(409); // antes 200: lo que cocina estaba preparando desaparecía
-        expect(res.body).toMatchObject({ codigo: 'ITEM_EN_PREPARACION', empezadas: 1 });
+        expect(res.body).toMatchObject({
+            codigo: 'ITEM_EN_PREPARACION',
+            empezadas: 2,
+            message: `${area} ya empezó 2: no se puede quitar. Si no se van a cobrar, usa Descuento y escribe el motivo.`
+        });
         expect(vivos((await todoDe(orden.id)).productos)).toHaveLength(1);
     });
 
@@ -228,7 +235,10 @@ describe('Borrar una orden da de baja todo lo que cuelga de ella (#44)', () => {
         expect((await Mesa.findByPk(orden.mesa_id)).estado).toBe(0);
     });
 
-    test('con unidades que cocina ya empezó: 409 ITEM_EN_PREPARACION y no se borra nada', async () => {
+    test.each([
+        [1, 'Ya se empezó a preparar 1 producto'],
+        [2, 'Ya se empezaron a preparar 2 productos']
+    ])('con %i unidad(es) ya empezada(s): 409 ITEM_EN_PREPARACION y no se borra nada', async (cantidad, inicio) => {
         const orden = await abrirOrden();
         await agregarProducto(orden, 'Cappuccino');
         const sandwich = await agregarProducto(orden, 'Sandwich de Pollo', 3);
@@ -236,13 +246,17 @@ describe('Borrar una orden da de baja todo lo que cuelga de ella (#44)', () => {
             (
                 await cocina
                     .post(`/comandas/${sandwich.id}/preparar`)
-                    .send({ desde: 'PENDIENTE', hacia: 'PREPARANDO', cantidad: 2 })
+                    .send({ desde: 'PENDIENTE', hacia: 'PREPARANDO', cantidad })
             ).status
         ).toBe(200);
 
         const res = await mesero.delete(`/ordenes/${orden.id}`);
         expect(res.status).toBe(409); // antes 200
-        expect(res.body).toMatchObject({ codigo: 'ITEM_EN_PREPARACION', empezadas: 2 });
+        expect(res.body).toMatchObject({
+            codigo: 'ITEM_EN_PREPARACION',
+            empezadas: cantidad,
+            message: `${inicio}: la orden no se puede borrar. Si no se van a cobrar, usa Descuento y escribe el motivo.`
+        });
         expect(await Orden.findByPk(orden.id)).not.toBeNull();
         expect(vivos((await todoDe(orden.id)).productos)).toHaveLength(2);
         expect((await Mesa.findByPk(orden.mesa_id)).estado).toBe(1);

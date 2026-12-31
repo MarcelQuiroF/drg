@@ -80,7 +80,7 @@ async function buscarOrdenRepetida(clave, huella, transaction) {
     const orden = await Orden.findOne({ where: { clave }, paranoid: false, transaction });
     if (!orden) return null;
     if (orden.huella !== huella) {
-        throw errorClaveUsada('Esa clave ya se usó para abrir otra mesa: vuelva a elegir la mesa.');
+        throw errorClaveUsada('Esa clave ya se usó para abrir otra mesa: vuelve a elegir la mesa.');
     }
     return { orden, repetido: true };
 }
@@ -194,7 +194,7 @@ async function eliminarOrden(id, empleado = {}) {
 
         // #36: borrar una orden con cobros hacía desaparecer su dinero del dashboard y del cierre
         if ((await contarCobros(orden.id, t)) > 0) {
-            const error = errorConEstado(409, 'La orden tiene cobros registrados: anúlelos antes de borrarla.');
+            const error = errorConEstado(409, 'La orden tiene cobros registrados: anúlalos antes de borrarla.');
             error.datos = { codigo: 'ORDEN_CON_COBROS' };
             throw error;
         }
@@ -202,9 +202,13 @@ async function eliminarOrden(id, empleado = {}) {
         const productos = await ContenedorProducto.findAll({ where: { orden_id: orden.id }, transaction: t });
         const empezadas = productos.reduce((suma, linea) => suma + unidadesEmpezadas(linea), 0);
         if (empezadas > 0) {
+            const preparados =
+                empezadas === 1
+                    ? 'Ya se empezó a preparar 1 producto'
+                    : `Ya se empezaron a preparar ${empezadas} productos`;
             const error = errorConEstado(
                 409,
-                `Cocina ya empezó ${empezadas} unidad(es) de esta orden: no se puede borrar. Si no se van a cobrar, aplique un descuento con el motivo.`
+                `${preparados}: la orden no se puede borrar. Si no se van a cobrar, usa Descuento y escribe el motivo.`
             );
             error.datos = { codigo: 'ITEM_EN_PREPARACION', empezadas };
             throw error;
@@ -314,7 +318,7 @@ async function buscarDescuentoRepetido(clave, huella, empleadoId, transaction) {
     if (descuento.huella !== huella || descuento.empleado_id !== (empleadoId ?? null)) {
         throw errorConCodigo(
             409,
-            'Esa clave ya se usó para otro descuento: cierre el diálogo y ábralo de nuevo.',
+            'Esa clave ya se usó para otro descuento: cierra la ventana y ábrela de nuevo.',
             'CLAVE_USADA'
         );
     }
@@ -408,7 +412,7 @@ async function crearDescuento(
     if (totales.productos.length + totales.juegos.length === 0) {
         throw errorConCodigo(
             409,
-            'La orden no tiene productos ni juegos: agregue uno antes del descuento.',
+            'La orden no tiene productos ni juegos: agrega uno antes del descuento.',
             'ORDEN_SIN_ITEMS'
         );
     }
@@ -440,7 +444,7 @@ async function crearDescuento(
         if (pagadas > 0) {
             throw errorConCodigo(
                 409,
-                `Ya se cobraron ${pagadas} unidad(es) de este ítem: anule ese cobro antes de ponerle un descuento propio.`,
+                `Ya se cobraron ${pagadas} unidad(es) de este ítem: anula ese cobro antes de ponerle un descuento propio.`,
                 'ITEM_PAGADO',
                 { pagadas }
             );
@@ -478,7 +482,7 @@ async function crearDescuento(
         throw errorConCodigo(
             409,
             `El descuento (${textoBs(enBs)}) supera lo que falta por pagar (${textoBs(porPagar)}) y ` +
-                `ya se cobraron ${textoBs(pagado)}: anule un cobro primero.`,
+                `ya se cobraron ${textoBs(pagado)}: anula un cobro primero.`,
             'PAGADO_SUPERA_TOTAL',
             { descuento_bs: aBs(enBs), por_pagar: aBs(porPagar) }
         );
@@ -487,7 +491,7 @@ async function crearDescuento(
         throw errorConCodigo(
             409,
             `El descuento (${textoBs(enBs)}) supera lo que queda por pagar (${textoBs(porPagar)}): ` +
-                'la orden quedaría en Bs 0.00. Confirme para aplicarlo igual.',
+                'la orden quedaría en Bs 0.00. Confirma para aplicarlo igual.',
             'DESCUENTO_SUPERA_TOTAL',
             { descuento_bs: aBs(enBs), por_pagar: aBs(porPagar) }
         );
@@ -497,7 +501,7 @@ async function crearDescuento(
         throw errorConCodigo(
             409,
             `Las Dragomonedas valen ${textoBs(enBs + sobra)} y solo se descuentan ${textoBs(enBs)}: ` +
-                `se pierden ${textoBs(sobra)}, porque no se da vuelto. Confirme para aplicarlo igual.`,
+                `se pierden ${textoBs(sobra)}, porque no se da vuelto. Confirma para aplicarlo igual.`,
             'CANJE_CON_SOBRANTE',
             { descuento_bs: aBs(enBs), sobra_bs: aBs(sobra) }
         );
@@ -555,7 +559,7 @@ async function canjear(ordenId, datos = {}, empleadoId = null) {
     if (datos.monto !== undefined || datos.porcentaje !== undefined) {
         throw errorConEstado(
             400,
-            'El descuento de un canje lo calcula el sistema: mande solo las Dragomonedas. Si la pantalla pide el monto, recárguela.'
+            'El descuento de un canje lo calcula el sistema: manda solo las Dragomonedas. Si la pantalla pide el monto, recárgala.'
         );
     }
     const clave = leerClave(datos.clave);
@@ -656,7 +660,7 @@ async function quitarDescuentoDeOrden(orden, id, empleado, t) {
         if (pagadas > 0) {
             throw errorConCodigo(
                 409,
-                `Ya se cobraron ${pagadas} unidad(es) del ítem de este descuento: anule ese cobro antes de quitarlo.`,
+                `Ya se cobraron ${pagadas} unidad(es) del ítem de este descuento: anula ese cobro antes de quitarlo.`,
                 'ITEM_PAGADO',
                 { pagadas }
             );
@@ -708,7 +712,7 @@ async function registrarLlegadaConfirmada(mesaId, reservaId, transaction) {
         const error = errorConEstado(
             409,
             'Esa reserva ya no está pendiente en esta mesa (la cancelaron, venció, cambió o ya llegó). ' +
-                'Revísela y vuelva a abrir la mesa.'
+                'Revísala y vuelve a abrir la mesa.'
         );
         error.datos = { codigo: 'RESERVA_CAMBIO' };
         throw error;
@@ -729,7 +733,7 @@ async function errorMesaReservada(reserva, transaction) {
     const error = errorConEstado(
         409,
         `La mesa tiene una reserva a las ${horaDe(reserva.hora)}${nombre ? ` a nombre de ${nombre}` : ''}. ` +
-            'Confirme que es ese cliente para abrir la orden.'
+            'Confirma que es ese cliente para abrir la orden.'
     );
     error.datos = {
         codigo: 'MESA_RESERVADA',

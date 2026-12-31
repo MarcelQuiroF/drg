@@ -52,7 +52,7 @@ async function buscarPrestamoRepetido(clave, huella, transaction) {
     const linea = await ContenedorJuego.findOne({ where: { clave }, paranoid: false, transaction });
     if (!linea) return null;
     if (linea.huella !== huella) {
-        throw errorClaveUsada('Esa clave ya se usó para otro préstamo: vuelva a elegir el juego.');
+        throw errorClaveUsada('Esa clave ya se usó para otro préstamo: vuelve a elegir el juego.');
     }
     return { linea: await conNombreDelJuego(linea.id, transaction), repetido: true };
 }
@@ -73,7 +73,7 @@ async function prestarJuego(datos, { clave, huella, revisar }, t) {
     // por juego (PUT /ordenes/:id/modo-juegos, D7).
     if (orden.modo_juegos === MODOS.ENTRADA) {
         const error = new Error(
-            'La orden cobra la entrada por persona: los juegos no se prestan sueltos. Cargue las personas o pase la orden a cobro por juego.'
+            'La orden cobra la entrada por persona: los juegos no se prestan sueltos. Carga las personas o pasa la orden a cobro por juego.'
         );
         error.status = 409;
         error.datos = { codigo: 'ORDEN_EN_MODO_ENTRADA' };
@@ -92,7 +92,7 @@ async function prestarJuego(datos, { clave, huella, revisar }, t) {
     if (!juego) throw errorConEstado(404, 'El juego no existe.');
     if (!juego.tamano) {
         // Los juegos del catálogo inicial entran sin tamaño (P-36, #217): hasta que lo tengan, no se prestan gratis
-        const error = new Error(`El juego "${juego.nombre}" no tiene tamaño: asígnele uno en el catálogo.`);
+        const error = new Error(`El juego "${juego.nombre}" no tiene tamaño: asígnale uno en el catálogo.`);
         error.status = 409;
         error.datos = { codigo: 'JUEGO_SIN_TAMANO' };
         throw error;
@@ -183,7 +183,7 @@ async function actualizarJuego(id, datos) {
             if (cantidad > linea.cantidad) {
                 const error = errorConEstado(
                     409,
-                    'La cantidad de un juego solo se puede bajar: para otra copia, preste el juego otra vez (se cobra al precio de hoy).'
+                    'La cantidad de un juego solo se puede bajar: para otra copia, presta el juego otra vez (se cobra al precio de hoy).'
                 );
                 error.datos = { codigo: 'CANTIDAD_SOLO_BAJA', cantidad: linea.cantidad };
                 throw error;

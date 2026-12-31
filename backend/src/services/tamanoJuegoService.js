@@ -64,7 +64,7 @@ async function actualizarTamano(id, datos) {
                 if (juegos > 0) {
                     throw errorConCodigo(
                         409,
-                        `El tamaño "${tamano.nombre}" tiene ${juegos} juego(s): asígneles otro tamaño antes de desactivarlo.`,
+                        `El tamaño "${tamano.nombre}" tiene ${juegos} juego(s): asígnales otro tamaño antes de desactivarlo.`,
                         'TAMANO_CON_JUEGOS',
                         { juegos }
                     );
@@ -88,7 +88,7 @@ async function obtenerTamanoAsignable(tamanoId, transaction) {
             : null;
     if (!tamano) throw errorConCodigo(400, 'El tamaño elegido no existe.', 'TAMANO_NO_EXISTE');
     if (!tamano.activo) {
-        throw errorConCodigo(409, `El tamaño "${tamano.nombre}" está desactivado: elija otro.`, 'TAMANO_INACTIVO');
+        throw errorConCodigo(409, `El tamaño "${tamano.nombre}" está desactivado: elige otro.`, 'TAMANO_INACTIVO');
     }
     return tamano;
 }

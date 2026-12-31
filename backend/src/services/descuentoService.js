@@ -73,7 +73,7 @@ function filtrosDelPedido({ desde, hasta, empleado_id: empleadoId }) {
     const where = {};
     if (desde || hasta) {
         if (!desde || !hasta) {
-            throw errorConEstado(400, 'Indique las dos fechas del rango (desde y hasta), o ninguna para ver todo.');
+            throw errorConEstado(400, 'Indica las dos fechas del rango (desde y hasta), o ninguna para ver todo.');
         }
         // Días de Bolivia (#27). inicioDelDia/finDelDia validan el formato (400)
         const inicio = inicioDelDia(desde);

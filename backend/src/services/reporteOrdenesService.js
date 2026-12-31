@@ -104,7 +104,7 @@ async function operacionesPorEmpleado({ empleado_id: id, desde, hasta }) {
         desde = fechaLocal();
         hasta = desde;
     }
-    if (!desde || !hasta) throw errorConEstado(400, 'Indique desde y hasta.');
+    if (!desde || !hasta) throw errorConEstado(400, 'Indica desde y hasta.');
     inicioValido(desde);
     inicioValido(hasta);
     const { empleado_id: empleadoId, createdAt: rango } = filtrosDelPedido({ empleado_id: id, desde, hasta });

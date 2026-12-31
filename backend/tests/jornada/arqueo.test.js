@@ -127,7 +127,7 @@ describe('AR2 · lo contado al cerrar', () => {
         expect(aviso.body).toEqual({
             success: false,
             status: 409,
-            message: 'El dinero contado no coincide con lo que debería haber en la caja. Cuéntelo otra vez.',
+            message: 'El dinero contado no coincide con lo que debería haber en la caja. Cuéntalo otra vez.',
             codigo: 'ARQUEO_NO_CUADRA'
         });
         expect(await hayDiaAbierto()).toBe(true);
