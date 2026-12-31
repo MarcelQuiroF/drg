@@ -9,6 +9,7 @@ import {
     etiquetasDelTipo,
     enteroOpcional,
     textoOpcional,
+    campoImagen,
     camposNuevosDeJuego,
     camposNuevosDeProducto,
     errorDeDescripcion
@@ -91,6 +92,19 @@ test('camposNuevosDeJuego arma el cuerpo con null para lo que está vacío', () 
             tiempo_partida_min: 20
         }
     );
+});
+
+test('al editar sin elegir foto se omite imagen, aunque producto y juego compartan id (#462)', () => {
+    assert.deepEqual(campoImagen('/imagenes/juego.jpg', true), {});
+    assert.deepEqual(campoImagen('/imagenes/producto.jpg', true), {});
+    assert.deepEqual(campoImagen('/assets/productos/default-burger.png', true), {});
+});
+
+test('al crear sin foto se envía null y una foto elegida se envía tanto al crear como al editar', () => {
+    const imagen = 'data:image/png;base64,AAAA';
+    assert.deepEqual(campoImagen('/assets/productos/default-burger.png', false), { imagen: null });
+    assert.deepEqual(campoImagen(imagen, false), { imagen });
+    assert.deepEqual(campoImagen(imagen, true), { imagen });
 });
 
 test('camposNuevosDeProducto solo lleva la descripción', () => {

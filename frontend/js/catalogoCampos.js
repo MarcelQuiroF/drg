@@ -53,6 +53,12 @@ export const textoOpcional = (texto) => {
     return limpio === '' ? null : limpio;
 };
 
+// Al editar sin foto nueva, la API conserva la imagen si se omite el campo (#462).
+export const campoImagen = (vistaPrevia, editando) => {
+    if (vistaPrevia.startsWith('data:image')) return { imagen: vistaPrevia };
+    return editando ? {} : { imagen: null };
+};
+
 // Campos nuevos de un juego, listos para el cuerpo del POST/PUT.
 export const camposNuevosDeJuego = ({ descripcion, dificultad, edadMinima, tiempoMinimo, enlace }) => ({
     enlace: textoOpcional(enlace),
