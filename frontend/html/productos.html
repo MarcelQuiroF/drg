@@ -66,17 +66,6 @@
                     </div>
 
                     <div class="acciones-orden">
-                        <div id="notepad-modal" class="notepad-hidden">
-                            <div class="notepad-content">
-                                <div class="notepad-header">
-                                    <h3>Notas de la mesa</h3>
-                                    <button type="button" id="close-notepad" class="close-btn boton-plano" aria-label="Cerrar">&times;</button>
-                                </div>
-
-                                <textarea id="notepad-textarea" aria-label="Notas de la mesa" placeholder="Escribe..."></textarea>
-                            </div>
-                        </div>
-
                         <button type="button" class="agregar-descuento" disabled>Descuento</button>
                         <button type="button" id="btn-notepad" disabled>Nota de la mesa</button>
                         <button type="button" class="imprimir" disabled>Imprimir</button>
@@ -147,37 +136,78 @@
 
 <div id="modal-overlay" class="modal-overlay-hidden"></div>
 
-<div id="comment-modal" class="custom-modal-hidden">
-    <div class="modal-content">
-        <div class="modal-header">
-            <h3>Agregar Nota al Producto</h3>
-            <button type="button" id="close-comment-modal" class="close-btn boton-plano" aria-label="Cerrar">&times;</button>
+<!-- Las ventanas de la orden (#434). Los textos con nombres los pone js/modules/productos.js -->
+<dialog id="notepad-modal" class="ventana ventana-orden" aria-labelledby="notepad-titulo">
+    <header class="ventana-cabecera">
+        <h2 id="notepad-titulo">Nota de la mesa</h2>
+        <button type="button" class="ventana-cerrar boton-plano" data-cerrar aria-label="Cerrar">&times;</button>
+    </header>
+    <div class="ventana-cuerpo">
+        <div class="campo">
+            <textarea id="notepad-textarea" rows="4" aria-labelledby="notepad-titulo" autofocus></textarea>
         </div>
-        <div class="modal-body">
-            <textarea id="comment-textarea" aria-label="Nota del producto" placeholder="Ej: Sin cebolla, término medio..."></textarea>
-        </div>
-        <div class="modal-footer">
-            <button id="btn-cancel-comment" class="btn-secondary">Cancelar</button>
-            <button id="btn-save-comment" class="btn-primary">Guardar</button>
-        </div>
+        <p id="notepad-error" class="ventana-error" role="alert" hidden></p>
     </div>
-</div>
+    <footer class="ventana-pie">
+        <div class="ventana-botones">
+            <button type="button" id="btn-descartar-notepad" class="btn-secondary" hidden>Salir sin guardar</button>
+            <button type="button" id="btn-save-notepad" class="btn-primary">Guardar nota</button>
+        </div>
+    </footer>
+</dialog>
 
-<div id="delete-modal" class="custom-modal-hidden">
-    <div class="modal-content">
-        <div class="modal-header">
-            <h3>Confirmar eliminación</h3>
-            <button type="button" id="close-delete-modal" class="close-btn boton-plano" aria-label="Cerrar">&times;</button>
+<dialog id="comment-modal" class="ventana ventana-orden" aria-labelledby="comment-titulo">
+    <header class="ventana-cabecera">
+        <h2 id="comment-titulo">Nota</h2>
+        <button type="button" class="ventana-cerrar boton-plano" data-cerrar aria-label="Cerrar">&times;</button>
+    </header>
+    <div class="ventana-cuerpo">
+        <div class="campo">
+            <span aria-hidden="true">Nota</span>
+            <textarea id="comment-textarea" rows="3" aria-label="Nota" placeholder="Ej.: sin cebolla, término medio" autofocus></textarea>
+            <small id="comment-ayuda">La lee quien lo prepara.</small>
         </div>
-        <div class="modal-body">
-            <p id="delete-modal-message">¿Estás seguro de que deseas eliminar este producto de la orden?</p>
-        </div>
-        <div class="modal-footer">
-            <button id="btn-cancel-delete" class="btn-secondary">Cancelar</button>
-            <button id="btn-confirm-delete" class="btn-danger">Eliminar</button>
-        </div>
+        <p id="comment-error" class="ventana-error" role="alert" hidden></p>
     </div>
-</div>
+    <footer class="ventana-pie">
+        <div class="ventana-botones">
+            <button type="button" class="btn-secondary" data-cerrar>Cancelar</button>
+            <button type="button" id="btn-save-comment" class="btn-primary">Guardar nota</button>
+        </div>
+    </footer>
+</dialog>
+
+<dialog id="quitar-modal" class="ventana ventana-orden" aria-labelledby="quitar-titulo" aria-describedby="quitar-texto">
+    <header class="ventana-cabecera">
+        <h2 id="quitar-titulo">Quitar</h2>
+        <button type="button" class="ventana-cerrar boton-plano" data-cerrar aria-label="Cerrar">&times;</button>
+    </header>
+    <div class="ventana-cuerpo">
+        <p id="quitar-texto"></p>
+    </div>
+    <footer class="ventana-pie">
+        <div class="ventana-botones">
+            <button type="button" class="btn-secondary" data-cerrar autofocus>Cancelar</button>
+            <button type="button" id="btn-confirm-delete" class="btn-primary">Quitar</button>
+        </div>
+    </footer>
+</dialog>
+
+<dialog id="empezado-modal" class="ventana ventana-orden" aria-labelledby="empezado-titulo" aria-describedby="empezado-hecho">
+    <header class="ventana-cabecera">
+        <h2 id="empezado-titulo">No se puede quitar</h2>
+        <button type="button" class="ventana-cerrar boton-plano" data-cerrar aria-label="Cerrar">&times;</button>
+    </header>
+    <div class="ventana-cuerpo">
+        <p id="empezado-hecho"></p>
+        <p id="empezado-salida" class="ventana-secundario"></p>
+    </div>
+    <footer class="ventana-pie">
+        <div class="ventana-botones">
+            <button type="button" class="btn-primary" data-cerrar autofocus>Entendido</button>
+        </div>
+    </footer>
+</dialog>
 
 <div id="notification-modal" class="custom-modal-hidden">
     <div class="modal-content">

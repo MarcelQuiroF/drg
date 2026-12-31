@@ -19,6 +19,8 @@ import { generarClave } from '../puntos.js';
 import { resultadosDelMenu, datosDeProducto, hayBusqueda, textoHallados } from '../menuDeLaCaja.js';
 import { abrirConfirmandoReserva } from '../reservaMesa.js';
 import { preguntarReserva } from './preguntarReserva.js';
+import { prepararDialogo } from './dialogo.js';
+import { ITEM_EN_PREPARACION, textoNoSePuedeQuitar, textoQuitar } from '../ventanasOrden.js';
 import {
     MODO_ENTRADA,
     esLineaEntrada,
@@ -105,9 +107,6 @@ const verificarOrdenActiva = async (mesaId) => {
             if (ordenes.length > 0) {
                 ORDEN_ACTUAL_ID = ordenes[0].id;
                 ORDEN_ACTUAL = ordenes[0];
-                const notepad = document.getElementById('notepad-textarea');
-                if (notepad) notepad.value = ordenes[0].notas || '';
-
                 activarAcciones(true);
                 await cargarDetalleOrden(ORDEN_ACTUAL_ID);
             } else {
@@ -316,7 +315,7 @@ const cambiarEntrada = async (item, cambio) => {
     const nuevas = ajustarPersonas(item.cantidad, cambio);
     if (nuevas === 0) {
         ITEM_PARA_ELIMINAR = { ...item, endpoint: '/ordenes-juegos' };
-        abrirModalEliminar('Entrada');
+        abrirModalEliminar();
         return;
     }
     await guardarEntrada(nuevas);
@@ -378,6 +377,18 @@ const pintarCatalogo = () => {
 // Abre la orden de la mesa una sola vez aunque haya varios clics seguidos. Devuelve el id
 // de la orden, o null si el servidor la rechazó (mesa ocupada, desactivada…) o si la mesa está reservada y el
 // personal canceló (#49). El aviso no abrió nada, así que el segundo pedido lleva la misma clave.
+const volverAMesas = () => {
+    cargarHTML('../html/mesas.html', initMesas);
+    activarMenu('menu-mesas');
+    sessionStorage.removeItem('mesaSeleccionada');
+};
+
+const preguntarPorLaReserva = (reserva) =>
+    preguntarReserva(reserva, {
+        mesa: document.querySelector('.titulo-mesa').textContent,
+        alElegirOtra: volverAMesas
+    });
+
 const abrirOrdenUnaVez = (mesaId) => {
     if (!APERTURA_EN_CURSO) {
         APERTURA_EN_CURSO = (async () => {
@@ -392,7 +403,7 @@ const abrirOrdenUnaVez = (mesaId) => {
                     })
                 });
                 return { ok: res.ok, datos: await res.json().catch(() => ({})) };
-            }, preguntarReserva);
+            }, preguntarPorLaReserva);
             if (!respuesta) return null;
             const { ok, datos: dataOrden } = respuesta;
             if (!ok) {
@@ -500,6 +511,7 @@ const cargarDetalleOrden = async (ordenId) => {
                 prods.map((i) => ({
                     id: i.id,
                     nombre: i.Producto.nombre,
+                    zona: i.Producto.zona,
                     precio: i.precio_unitario,
                     cantidad: i.cantidad,
                     comentario: i.comentario,
@@ -566,7 +578,7 @@ const cargarDetalleOrden = async (ordenId) => {
             }
             btnComentario.onclick = () => {
                 ITEM_PARA_COMENTAR = { id: item.id, tipo: item.tipo };
-                abrirModalComentario(item.comentario || '');
+                abrirModalComentario(item);
             };
 
             // Cada botón dice de qué ítem es, y lleva una clave para recuperar el foco
@@ -614,12 +626,14 @@ const prepararEliminacionDescuento = (ordenId, descuentoId, nombreDescuento) => 
         id: descuentoId,
         ordenId: ordenId,
         nombre: nombreDescuento,
-        tipo: 'descuento'
+        tipo: 'descuento',
+        monedas: LISTA_DESCUENTOS.find((d) => d.id === descuentoId)?.canje?.monedas
     };
 
-    abrirModalEliminar(nombreDescuento);
+    abrirModalEliminar();
 };
 
+// Devuelve null si se guardó, o lo que hay que mostrar en la ventana
 const guardarComentario = async (itemId, tipo, comentario) => {
     try {
         const endpoint = tipo === 'producto' ? `/ordenes-productos/${itemId}` : `/ordenes-juegos/${itemId}`;
@@ -628,17 +642,26 @@ const guardarComentario = async (itemId, tipo, comentario) => {
             method: 'PUT',
             body: JSON.stringify({ comentario: comentario })
         });
-
-        if (res.ok) {
-            cargarDetalleOrden(ORDEN_ACTUAL_ID);
-        } else {
-            // #202: con unidades ya empezadas en cocina el servidor responde 409 y explica por qué
-            const error = await res.json().catch(() => ({}));
-            mostrarNotificacion('Error', error.message || 'Hubo un problema al guardar la nota del producto.');
-        }
+        if (res.ok) return null;
+        // #202: con unidades ya empezadas el servidor responde 409 y explica por qué
+        const error = await res.json().catch(() => ({}));
+        return error.message || 'Hubo un problema al guardar la nota del producto.';
     } catch (error) {
         console.error('Error guardando comentario:', error);
+        return 'No se pudo guardar la nota. Revisa la conexión.';
     }
+};
+
+// 409 al bajar o quitar algo que cocina o cafetería ya empezó (RF-76): se dice cuál, quién y cómo seguir.
+// Devuelve false si el error es otro.
+const avisarSiEmpezado = (item, datos) => {
+    if (datos.codigo !== ITEM_EN_PREPARACION) return false;
+    const { titulo, hecho, salida } = textoNoSePuedeQuitar(item, datos.empezadas);
+    document.getElementById('empezado-titulo').textContent = titulo;
+    document.getElementById('empezado-hecho').textContent = hecho;
+    document.getElementById('empezado-salida').textContent = salida;
+    document.getElementById('empezado-modal').showModal();
+    return true;
 };
 
 const gestionarCantidad = async (item, cambio) => {
@@ -654,95 +677,99 @@ const gestionarCantidad = async (item, cambio) => {
             });
             if (res.ok) verificarOrdenActiva(sessionStorage.getItem('mesaSeleccionada'));
             else {
-                // 409: ITEM_PAGADO, ITEM_CON_DESCUENTO (#248), unidades que cocina ya empezó…
+                // 409: ITEM_PAGADO, ITEM_CON_DESCUENTO (#248), unidades ya empezadas…
                 const datos = await res.json().catch(() => ({}));
-                mostrarNotificacion('Aviso', datos.message || 'No se pudo cambiar la cantidad.');
+                if (!avisarSiEmpezado(item, datos))
+                    mostrarNotificacion('Aviso', datos.message || 'No se pudo cambiar la cantidad.');
             }
         } else {
             ITEM_PARA_ELIMINAR = { ...item, endpoint };
-            abrirModalEliminar(item.nombre);
+            abrirModalEliminar();
         }
     } catch (error) {
         console.error('Error gestionando cantidad:', error);
     }
 };
 
+// La nota de la mesa: se guarda con su botón, con la × y con Escape. Si no se pudo, la ventana lo dice y no se cierra
 const initNotepadLogic = () => {
-    const btn = document.getElementById('btn-notepad');
-    const modal = document.getElementById('notepad-modal');
+    const boton = document.getElementById('btn-notepad');
+    const dialogo = document.getElementById('notepad-modal');
     const textarea = document.getElementById('notepad-textarea');
-    const closeBtn = document.getElementById('close-notepad');
+    const guardar = document.getElementById('btn-save-notepad');
+    const descartar = document.getElementById('btn-descartar-notepad');
+    const error = document.getElementById('notepad-error');
+    const cerrar = dialogo.querySelector('.ventana-cerrar');
+    let guardando = false;
 
-    const closeAndSave = async () => {
-        if (!modal.classList.contains('notepad-visible')) return;
-
-        modal.classList.remove('notepad-visible');
-
-        if (ORDEN_ACTUAL_ID && textarea) {
-            try {
-                await authFetch(`/ordenes/${ORDEN_ACTUAL_ID}`, {
-                    method: 'PUT',
-                    body: JSON.stringify({ notas: textarea.value })
-                });
-            } catch (err) {
-                console.error('Failed to save notes:', err);
-            }
+    const guardarYCerrar = async () => {
+        if (guardando) return;
+        // Sin cambios no hay nada que guardar
+        if (textarea.value === (ORDEN_ACTUAL?.notas || '')) return dialogo.close();
+        guardando = true;
+        error.hidden = true;
+        const notas = textarea.value;
+        let mensaje = null;
+        try {
+            const res = await trabajando(guardar, () =>
+                authFetch(`/ordenes/${ORDEN_ACTUAL_ID}`, { method: 'PUT', body: JSON.stringify({ notas }) })
+            );
+            if (!res.ok) mensaje = (await res.json().catch(() => ({}))).message || 'No se pudo guardar la nota.';
+        } catch (fallo) {
+            console.error('Error guardando la nota de la mesa:', fallo);
+            mensaje = 'No se pudo guardar la nota. Revisa la conexión.';
         }
+        guardando = false;
+        if (!mensaje) {
+            if (ORDEN_ACTUAL) ORDEN_ACTUAL.notas = notas;
+            dialogo.close();
+            return;
+        }
+        error.textContent = mensaje;
+        error.hidden = false;
+        // ⚠ No estaba dibujado: sin esta salida, un fallo que se repite dejaría la ventana trabada
+        descartar.hidden = false;
     };
 
-    if (btn)
-        btn.onclick = (e) => {
-            e.stopPropagation();
-            modal.classList.toggle('notepad-visible');
-            if (modal.classList.contains('notepad-visible')) textarea.focus();
-        };
-
-    if (closeBtn)
-        closeBtn.onclick = (e) => {
-            e.stopPropagation();
-            closeAndSave();
-        };
+    boton.onclick = () => {
+        textarea.value = ORDEN_ACTUAL?.notas || '';
+        error.hidden = true;
+        descartar.hidden = true;
+        document.getElementById('notepad-titulo').textContent =
+            `Nota de ${document.querySelector('.titulo-mesa').textContent}`;
+        dialogo.showModal();
+    };
+    guardar.onclick = guardarYCerrar;
+    cerrar.onclick = guardarYCerrar;
+    descartar.onclick = () => dialogo.close();
+    dialogo.addEventListener('cancel', (e) => {
+        e.preventDefault();
+        guardarYCerrar();
+    });
 };
 
-const abrirModalComentario = (comentarioActual) => {
-    const modal = document.getElementById('comment-modal');
-    const overlay = document.getElementById('modal-overlay');
-    const textarea = document.getElementById('comment-textarea');
-
-    textarea.value = comentarioActual;
-    modal.classList.add('custom-modal-visible');
-    overlay.classList.add('modal-overlay-visible');
-    textarea.focus();
-};
-
-const cerrarModalComentario = () => {
-    document.getElementById('comment-modal').classList.remove('custom-modal-visible');
-    document.getElementById('modal-overlay').classList.remove('modal-overlay-visible');
-    ITEM_PARA_COMENTAR = null;
+const abrirModalComentario = ({ nombre, tipo, comentario }) => {
+    document.getElementById('comment-titulo').textContent = `Nota para ${nombre}`;
+    // A un juego no lo prepara nadie
+    document.getElementById('comment-ayuda').hidden = tipo !== 'producto';
+    document.getElementById('comment-error').hidden = true;
+    document.getElementById('comment-textarea').value = comentario || '';
+    document.getElementById('comment-modal').showModal();
 };
 
 // #44: quitar el último ítem ya no cierra ni borra la orden (antes se borraba sin registro): queda
 // vacía y el botón "Liberar mesa" la borra
-const abrirModalEliminar = (nombreProducto) => {
-    const modal = document.getElementById('delete-modal');
-    const overlay = document.getElementById('modal-overlay');
-    const message = document.getElementById('delete-modal-message');
-
-    message.textContent = `¿Eliminar "${nombreProducto}" de la orden?`;
-
-    modal.classList.add('custom-modal-visible');
-    overlay.classList.add('modal-overlay-visible');
+const abrirModalEliminar = () => {
+    const { titulo, texto, boton } = textoQuitar(ITEM_PARA_ELIMINAR);
+    document.getElementById('quitar-titulo').textContent = titulo;
+    document.getElementById('quitar-texto').textContent = texto;
+    document.getElementById('btn-confirm-delete').textContent = boton;
+    document.getElementById('quitar-modal').showModal();
 };
 
 const mostrarLiberarMesa = (visible) => {
     const boton = document.getElementById('btn-liberar-mesa');
     if (boton) boton.hidden = !visible;
-};
-
-const cerrarModalEliminar = () => {
-    document.getElementById('delete-modal').classList.remove('custom-modal-visible');
-    document.getElementById('modal-overlay').classList.remove('modal-overlay-visible');
-    ITEM_PARA_ELIMINAR = null;
 };
 
 const inicializarEventosProductos = () => {
@@ -772,22 +799,23 @@ const inicializarEventosProductos = () => {
     if (btnCambiarModo)
         btnCambiarModo.onclick = () => trabajando(btnCambiarModo, () => cambiarModoOrden(btnCambiarModo.dataset.modo));
 
-    // MODAL DE COMENTARIO
+    // VENTANAS DE LA ORDEN (#434)
+    for (const id of ['comment-modal', 'quitar-modal', 'empezado-modal']) prepararDialogo(document.getElementById(id));
+
     const btnSaveComment = document.getElementById('btn-save-comment');
-    if (btnSaveComment)
-        btnSaveComment.onclick = async () => {
-            if (ITEM_PARA_COMENTAR) {
-                const nuevoComentario = document.getElementById('comment-textarea').value;
-                await trabajando(btnSaveComment, () =>
-                    guardarComentario(ITEM_PARA_COMENTAR.id, ITEM_PARA_COMENTAR.tipo, nuevoComentario)
-                );
-                cerrarModalComentario();
-            }
-        };
-    const btnCancelComment = document.getElementById('btn-cancel-comment');
-    if (btnCancelComment) btnCancelComment.onclick = cerrarModalComentario;
-    const closeCommentModal = document.getElementById('close-comment-modal');
-    if (closeCommentModal) closeCommentModal.onclick = cerrarModalComentario;
+    btnSaveComment.onclick = async () => {
+        if (!ITEM_PARA_COMENTAR) return;
+        const { id, tipo } = ITEM_PARA_COMENTAR;
+        const nuevoComentario = document.getElementById('comment-textarea').value;
+        const mensaje = await trabajando(btnSaveComment, () => guardarComentario(id, tipo, nuevoComentario));
+        const error = document.getElementById('comment-error');
+        error.textContent = mensaje ?? '';
+        error.hidden = !mensaje;
+        if (mensaje) return;
+        // Se cierra antes de repintar, para que el foco vuelva al botón de la línea
+        document.getElementById('comment-modal').close();
+        cargarDetalleOrden(ORDEN_ACTUAL_ID);
+    };
 
     // DESCUENTO (#251): el mismo diálogo que usa el modal de cobro. Toda la cuenta o un ítem, y canje de Dragomonedas
     const btnDescuento = document.querySelector('.agregar-descuento');
@@ -809,9 +837,7 @@ const inicializarEventosProductos = () => {
             abrirModalCobro(ORDEN_ACTUAL_ID, {
                 alCobrar: (mensaje) => {
                     mostrarNotificacion('¡Éxito!', mensaje, false);
-                    cargarHTML('../html/mesas.html', initMesas);
-                    activarMenu('menu-mesas');
-                    sessionStorage.removeItem('mesaSeleccionada');
+                    volverAMesas();
                 },
                 alCambiar: () => verificarOrdenActiva(sessionStorage.getItem('mesaSeleccionada'))
             });
@@ -828,38 +854,31 @@ const inicializarEventosProductos = () => {
         };
     }
 
-    // MODAL DE ELIMINAR ITEM
+    // QUITAR UN ÍTEM O UN DESCUENTO
     const btnConfirmDelete = document.getElementById('btn-confirm-delete');
     if (btnConfirmDelete)
         btnConfirmDelete.onclick = async () => {
-            if (ITEM_PARA_ELIMINAR) {
-                btnConfirmDelete.setAttribute('aria-busy', 'true');
-                try {
-                    let res;
-                    if (ITEM_PARA_ELIMINAR.tipo === 'descuento') {
-                        res = await authFetch(
-                            `/ordenes/${ITEM_PARA_ELIMINAR.ordenId}/descuento/${ITEM_PARA_ELIMINAR.id}`,
-                            { method: 'DELETE' }
-                        );
-                    } else {
-                        res = await authFetch(`${ITEM_PARA_ELIMINAR.endpoint}/${ITEM_PARA_ELIMINAR.id}`, {
-                            method: 'DELETE'
-                        });
-                    }
-
-                    if (res.ok) {
-                        verificarOrdenActiva(sessionStorage.getItem('mesaSeleccionada'));
-                    } else {
-                        // 409: unidades pagadas, empezadas en cocina o un descuento que quedaría solo (#44)
-                        const data = await res.json().catch(() => ({}));
-                        mostrarNotificacion('Aviso', data.message || 'No se pudo quitar el ítem.');
-                    }
-                } catch (error) {
-                    console.error('Error al eliminar:', error);
-                } finally {
-                    btnConfirmDelete.removeAttribute('aria-busy');
-                    cerrarModalEliminar();
+            const item = ITEM_PARA_ELIMINAR;
+            if (!item) return;
+            const url =
+                item.tipo === 'descuento'
+                    ? `/ordenes/${item.ordenId}/descuento/${item.id}`
+                    : `${item.endpoint}/${item.id}`;
+            const dialogo = document.getElementById('quitar-modal');
+            try {
+                const res = await trabajando(btnConfirmDelete, () => authFetch(url, { method: 'DELETE' }));
+                dialogo.close();
+                if (res.ok) {
+                    verificarOrdenActiva(sessionStorage.getItem('mesaSeleccionada'));
+                    return;
                 }
+                // 409: unidades pagadas o ya empezadas, o un descuento que quedaría solo (#44)
+                const data = await res.json().catch(() => ({}));
+                if (!avisarSiEmpezado(item, data))
+                    mostrarNotificacion('Aviso', data.message || 'No se pudo quitar el ítem.');
+            } catch (error) {
+                console.error('Error al eliminar:', error);
+                dialogo.close();
             }
         };
     // LIBERAR MESA (#44): borra la orden vacía. El servidor la rechaza (409) si tiene cobros o algo
@@ -874,21 +893,12 @@ const inicializarEventosProductos = () => {
             if (!res) return;
             if (res.ok) {
                 ORDEN_ACTUAL_ID = null;
-                cargarHTML('../html/mesas.html', initMesas);
-                activarMenu('menu-mesas');
-                sessionStorage.removeItem('mesaSeleccionada');
+                volverAMesas();
             } else {
                 const data = await res.json().catch(() => ({}));
                 mostrarNotificacion('Aviso', data.message || 'No se pudo liberar la mesa.');
             }
         };
-    const btnCancelDelete = document.getElementById('btn-cancel-delete');
-    if (btnCancelDelete) btnCancelDelete.onclick = cerrarModalEliminar;
-
-    // NUEVO: Funcionalidad de la X en Eliminar
-    const closeDeleteModal = document.getElementById('close-delete-modal');
-    if (closeDeleteModal) closeDeleteModal.onclick = cerrarModalEliminar;
-
     // MOVER LA ORDEN A OTRA MESA (#38): después de moverla, la vista pasa a la mesa nueva
     const btnMover = document.getElementById('btn-mover-orden');
     if (btnMover)
@@ -902,8 +912,6 @@ const inicializarEventosProductos = () => {
     if (overlay)
         overlay.onclick = () => {
             cerrarNotificacion();
-            cerrarModalComentario();
-            cerrarModalEliminar();
             cerrarModalCobro();
         };
 };

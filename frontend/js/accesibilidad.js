@@ -5,7 +5,7 @@
 //   - al cerrarse, el foco vuelve a lo que la abrió.
 // Los <dialog> con showModal() ya hacen todo eso solos en el navegador, y aquí se dejan en paz.
 
-const VENTANAS = '.custom-modal-visible, .notepad-visible, .mover-orden-fondo';
+const VENTANAS = '.custom-modal-visible';
 const ENFOCABLES = 'a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
 const sePuedeEnfocar = (el) => !el.disabled && el.type !== 'hidden' && el.getClientRects().length > 0;
