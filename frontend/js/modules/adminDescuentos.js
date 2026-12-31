@@ -16,51 +16,77 @@ async function cargarEmpleados() {
     $('descuentos-empleado').insertAdjacentHTML('beforeend', opcionesHTML);
 }
 
-function detalleHTML({ orden, hora, item, canje }) {
-    const { reserva, mesa } = orden;
-    const origen = reserva
-        ? `Reserva #${reserva.id} · ${textoFechaHora(reserva.hora)} · ${reserva.cliente || 'Sin nombre'}`
-        : 'Sin reserva';
-    const linea = item ? `${item.nombre} (${item.tipo} #${item.id})` : 'Toda la cuenta';
-    const monedas = canje
-        ? `${canje.telefono || 'Sin número'} · ${canje.nombre || 'Sin nombre'} · ${canje.monedas} Dragomonedas`
-        : 'Sin canje';
-    return `<details>
-        <summary>Orden #${escaparHTML(orden.id)} (${escaparHTML(orden.cobrada ? 'cobrada' : 'abierta')})</summary>
-        <div>${escaparHTML(mesa?.nombre || 'Sin mesa')} · Apertura ${escaparHTML(orden.hora)} · Descuento ${escaparHTML(hora)}</div>
-        <div>${escaparHTML(origen)}</div>
-        <div>${escaparHTML(linea)}</div>
-        <div>${escaparHTML(monedas)}</div>
-    </details>`;
+export function textoResumen({ cantidad, descontado }) {
+    return {
+        cantidad: `${cantidad} ${cantidad === 1 ? 'descuento' : 'descuentos'}`,
+        total: `${bs(descontado)} en total`
+    };
+}
+
+// Lo que se ve al abrir un descuento, como [nombre, valor]. Sin Dragomonedas o sin reserva, esa parte no sale
+export function partesDelDetalle({ orden, hora, item, canje }) {
+    const partes = [['Se aplicó a', item ? item.nombre : 'Toda la cuenta']];
+    if (canje) {
+        const telefono = canje.telefono ? ` (${canje.telefono})` : '';
+        partes.push(['Dragomonedas', `${canje.monedas} de ${canje.nombre || 'Sin nombre'}${telefono}`]);
+    }
+    const { reserva } = orden;
+    if (reserva) partes.push(['Reserva', `${reserva.cliente || 'Sin nombre'}, ${textoFechaHora(reserva.hora)}`]);
+    partes.push(['Hora', `La orden se abrió a las ${orden.hora} y se descontó a las ${hora}`]);
+    return partes;
+}
+
+function filaHTML(d) {
+    const { orden } = d;
+    const valor = d.tipo === 'MONTO' ? bs(d.valor) : `${Number(d.valor)} %`;
+    const empleadoHTML = d.empleado ? escaparHTML(d.empleado.nombre) : '<span class="sin-registro">sin registro</span>';
+    const motivoHTML = d.motivo ? escaparHTML(d.motivo) : '<span class="sin-registro">sin motivo</span>';
+    const detalleHTML = partesDelDetalle(d)
+        .map(([nombre, dato]) => `<div><dt>${escaparHTML(nombre)}</dt><dd>${escaparHTML(dato)}</dd></div>`)
+        .join('');
+    const idDetalleHTML = `detalle-descuento-${escaparHTML(d.id)}`;
+    return `<tr class="descuento-fila">
+            <td>${escaparHTML(textoFechaHora(d.fecha))}</td>
+            <td><b>#${escaparHTML(orden.id)}</b> · ${escaparHTML(orden.cobrada ? 'cobrada' : 'abierta')}</td>
+            <td>${escaparHTML(d.mesa ? d.mesa.nombre : '—')}</td>
+            <td class="monto">${escaparHTML(valor)}</td>
+            <td class="monto">${escaparHTML(bs(d.descontado))}</td>
+            <td>${motivoHTML}</td>
+            <td>${empleadoHTML}</td>
+            <td class="abre">
+                <button type="button" class="boton-detalle boton-plano" aria-expanded="false"
+                    aria-controls="${idDetalleHTML}" aria-label="Detalle del descuento de la orden #${escaparHTML(orden.id)}">
+                    <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+                </button>
+            </td>
+        </tr>
+        <tr id="${idDetalleHTML}" hidden>
+            <td colspan="8"><dl class="detalle-descuento">${detalleHTML}</dl></td>
+        </tr>`;
+}
+
+// Un toque en la fila (o Enter en su flecha) abre o cierra el detalle que va debajo
+export function alternarDetalle(fila) {
+    const boton = fila.querySelector('.boton-detalle');
+    const abierto = boton.getAttribute('aria-expanded') !== 'true';
+    boton.setAttribute('aria-expanded', String(abierto));
+    boton.firstElementChild.className = `fa-solid fa-chevron-${abierto ? 'up' : 'down'}`;
+    fila.nextElementSibling.hidden = !abierto;
 }
 
 function pintar({ descuentos, totales }) {
-    $('resumen-descuentos').textContent = `${totales.cantidad} descuento(s) · ${bs(totales.descontado)} descontados`;
+    const resumen = textoResumen(totales);
+    $('resumen-descuentos').innerHTML = `<b>${escaparHTML(resumen.cantidad)}</b> · ${escaparHTML(resumen.total)}`;
+    $('nota-descuentos').hidden = descuentos.length === 0;
     if (descuentos.length === 0) {
-        $('tabla-descuentos-cuerpo').innerHTML = '<tr><td colspan="7">No hay descuentos con estos filtros.</td></tr>';
+        $('tabla-descuentos-cuerpo').innerHTML = '<tr><td colspan="8">No hay descuentos con estos filtros.</td></tr>';
         return;
     }
-    const filasHTML = descuentos
-        .map((d) => {
-            const valor = d.tipo === 'MONTO' ? bs(d.valor) : `${Number(d.valor)} %`;
-            const ordenHTML = detalleHTML(d);
-            const empleadoHTML = d.empleado
-                ? escaparHTML(d.empleado.nombre)
-                : '<span class="sin-registro">sin registro</span>';
-            const motivoHTML = d.motivo ? escaparHTML(d.motivo) : '<span class="sin-registro">sin motivo</span>';
-            return `<tr>
-                <td>${escaparHTML(textoFechaHora(d.fecha))}</td>
-                <td>${ordenHTML}</td>
-                <td>${escaparHTML(d.mesa ? d.mesa.nombre : '—')}</td>
-                <td class="monto">${escaparHTML(valor)}</td>
-                <td class="monto">${escaparHTML(bs(d.descontado))}</td>
-                <td>${motivoHTML}</td>
-                <td>${empleadoHTML}</td>
-            </tr>`;
-        })
-        .join('');
+    const filasHTML = descuentos.map(filaHTML).join('');
     $('tabla-descuentos-cuerpo').innerHTML = filasHTML;
 }
+
+let pedido = 0; // con filtros que se aplican solos, una respuesta vieja puede llegar después: no se pinta
 
 async function cargarDescuentos() {
     const filtros = new URLSearchParams();
@@ -74,24 +100,33 @@ async function cargarDescuentos() {
     if (empleado) filtros.set('empleado_id', empleado);
     if ($('descuentos-con-canje').checked) filtros.set('con_canje', '1');
 
-    const res = await authFetch(`/descuentos?${filtros}`);
-    const cuerpo = await res.json().catch(() => ({}));
-    $('error-descuentos').hidden = res.ok;
-    if (!res.ok) {
-        $('error-descuentos').textContent = cuerpo.message || 'No se pudieron cargar los descuentos.';
-        return;
+    const este = ++pedido;
+    const error = $('error-descuentos');
+    error.hidden = true;
+    try {
+        const res = await authFetch(`/descuentos?${filtros}`);
+        const cuerpo = await res.json().catch(() => null);
+        if (este !== pedido || !error.isConnected) return;
+        if (!res.ok || !cuerpo) throw new Error(cuerpo?.message || 'No se pudieron cargar los descuentos.');
+        pintar(cuerpo);
+    } catch (fallo) {
+        if (este !== pedido) return;
+        // Lo que hay en la tabla es de otros filtros: se quita
+        $('tabla-descuentos-cuerpo').innerHTML = '';
+        $('resumen-descuentos').textContent = '';
+        $('nota-descuentos').hidden = true;
+        error.textContent = fallo.message;
+        error.hidden = false;
     }
-    pintar(cuerpo);
 }
 
 export async function initAdminDescuentos() {
-    $('filtros-descuentos').addEventListener('submit', (e) => {
-        e.preventDefault();
-        cargarDescuentos();
-    });
-    $('descuentos-limpiar').addEventListener('click', () => {
-        $('filtros-descuentos').reset();
-        cargarDescuentos();
+    const filtros = $('filtros-descuentos');
+    filtros.addEventListener('submit', (e) => e.preventDefault());
+    filtros.addEventListener('change', cargarDescuentos);
+    $('tabla-descuentos-cuerpo').addEventListener('click', (e) => {
+        const fila = e.target.closest('.descuento-fila');
+        if (fila) alternarDetalle(fila);
     });
     await cargarEmpleados();
     await cargarDescuentos();

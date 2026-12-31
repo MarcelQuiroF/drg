@@ -13,28 +13,28 @@
                 <option value="">Todos</option>
             </select>
         </label>
-        <label>Solo con canje <input type="checkbox" id="descuentos-con-canje"></label>
-        <button type="submit" class="btn-add">Filtrar</button>
-        <button type="button" class="btn-limpiar" id="descuentos-limpiar">Ver todo</button>
+        <label class="opcion-filtro"><input type="checkbox" id="descuentos-con-canje"> Solo con Dragomonedas</label>
     </form>
 
-    <p class="resumen-descuentos" id="resumen-descuentos"></p>
-    <p class="error-descuentos" id="error-descuentos" hidden></p>
+    <p class="resumen-descuentos" id="resumen-descuentos" role="status"></p>
+    <p class="error-descuentos" id="error-descuentos" role="alert" hidden></p>
 
     <div class="tabla-descuentos-contenedor">
-        <table class="tabla-descuentos">
+        <table class="tabla-descuentos" aria-label="Descuentos">
             <thead>
                 <tr>
                     <th>Fecha</th>
                     <th>Orden</th>
                     <th>Mesa</th>
-                    <th>Descuento</th>
-                    <th>Descontado</th>
+                    <th class="monto">Descuento</th>
+                    <th class="monto">Descontado</th>
                     <th>Motivo</th>
                     <th>Aplicó</th>
+                    <th aria-label="Detalle"></th>
                 </tr>
             </thead>
             <tbody id="tabla-descuentos-cuerpo"></tbody>
         </table>
     </div>
+    <p class="nota-descuentos" id="nota-descuentos" hidden>Toca una fila para ver la reserva, el producto y las Dragomonedas de ese descuento.</p>
 </div>

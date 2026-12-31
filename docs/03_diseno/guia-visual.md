@@ -193,7 +193,21 @@ Lo que se toca para agregar al pedido: nombre, precio y «+», sin dibujo (el mi
 
 Los botones de estado tenues (anular, agotado) usan `--color-error-suave` y `--color-aviso-suave` de fondo, con el texto en su variable `-texto`.
 
-**Reportes y ajustes** (#402). Las tablas van dentro de una tarjeta, sin fondo en la cabecera; los filtros llevan la etiqueta arriba y el campo en `--color-panel`, también en modo oscuro; el estado de una orden es una etiqueta de color que además dice el estado. Estas piezas están en `css/vistas/admin-descuentos.css` y `admin-ordenes.css`. Las gráficas del panel financiero toman sus colores de las variables y se vuelven a dibujar al cambiar de modo.
+**Reportes y ajustes** (#402). Las tablas van dentro de una tarjeta, sin fondo en la cabecera; los filtros llevan la etiqueta arriba y el campo en `--color-panel`, también en modo oscuro; el estado de una orden es una etiqueta de color que además dice el estado. Estas piezas están en `css/componentes/reportes.css`; la etiqueta del estado de una orden, en `css/vistas/admin-ordenes.css`. Las gráficas del panel financiero toman sus colores de las variables y se vuelven a dibujar al cambiar de modo.
+
+### Tabla de reportes y tarjeta de cifra (#445)
+
+Las usan *Cierres de caja*, *Órdenes del día*, *Ventas por empleado* y *Descuentos* (`css/componentes/reportes.css`).
+
+| Pieza | Cómo se usa | Cómo se ve |
+|-------|-------------|------------|
+| Tabla | `.tabla-descuentos` dentro de `.tabla-descuentos-contenedor` | Línea debajo del encabezado y una más suave entre filas; la primera columna (`.clave`) en negrita |
+| Monto | `.monto` en el `<th>` y en sus `<td>` | A la derecha, sin partirse y con cifras del mismo ancho (`tabular-nums`) |
+| Quién y a qué hora | `.dato-dos` con la hora en un `<small>` | El nombre arriba y la hora abajo, en texto secundario |
+| Diferencia de caja | `.etiqueta-diferencia` con `.cuadra`, `.faltan` o `.sobran` | Verde, roja o naranja, y siempre con el texto. Si no se anotó o no se puede calcular, texto sin etiqueta |
+| Cifra | `.cifras` con una `.cifra` por dato | Qué es, el número grande y, debajo, lo que lo explica |
+
+Los filtros miden 46 px, llevan el nombre arriba y se aplican al elegir, sin botón. Si se pide algo nuevo antes de que llegue la respuesta, la vieja no se pinta.
 
 ## Animaciones
 

@@ -10,68 +10,113 @@ const SIN_DATO = 'No se anotó';
 const bs = (n) => (n === null || n === undefined ? SIN_DATO : `Bs ${Number(n).toFixed(2)}`);
 const nombre = (empleado) => empleado?.nombre ?? '—';
 
-// "Ana · 22:10". Si fue otro día (se cerró pasada la medianoche), lleva también la fecha.
-export function quienYCuando(empleado, instante, fecha) {
+// '22:10'. Si fue otro día (se cerró pasada la medianoche), lleva también la fecha: '00:30 del 21/12/2026'
+export function horaDelDia(instante, fecha) {
     const dia = fechaLocalISO(new Date(instante));
-    const otroDia = dia === fecha ? '' : `${textoFecha(dia)} `;
-    return `${nombre(empleado)} · ${otroDia}${horaLocal(new Date(instante))}`;
+    const hora = horaLocal(new Date(instante));
+    return dia === fecha ? hora : `${hora} del ${textoFecha(dia)}`;
+}
+
+// Quién abrió y quién cerró: un solo nombre si fue la misma persona
+export function quienDelDia({ fecha, abridor, cerrador, abierta_en: abiertaEn, cerrada_en: cerradaEn }) {
+    const misma = abridor && cerrador && abridor.id === cerrador.id;
+    return {
+        nombres: misma ? [nombre(abridor)] : [`Abrió ${nombre(abridor)}`, `Cerró ${nombre(cerrador)}`],
+        horas: `De ${horaDelDia(abiertaEn, fecha)} a ${horaDelDia(cerradaEn, fecha)}`
+    };
 }
 
 // Los montos y la nota de un cierre guardado. `caja` no existe en los cierres anteriores al arqueo (#65).
+// Lo que debería haber sale de `caja.esperado`: es lo que se guardó al cerrar, no una suma de esta pantalla.
 export function montosDelCierre(resumen, montoInicial) {
     const caja = resumen?.caja;
+    let esperado = SIN_DATO;
     let diferencia = SIN_DATO;
     // Con arqueo pero sin monto inicial no hubo con qué comparar (día abierto antes de #65)
-    if (caja) diferencia = textoDiferencia(caja.diferencia);
+    if (caja) {
+        esperado = caja.esperado === null ? 'No se puede calcular' : bs(caja.esperado);
+        diferencia = textoDiferencia(caja.diferencia);
+    }
     return {
         efectivo: bs(resumen?.efectivo),
         qr: bs(resumen?.qr),
         inicial: bs(montoInicial),
+        esperado,
         contado: bs(caja?.contado),
         diferencia,
         nota: caja ? (caja.nota ?? '—') : SIN_DATO
     };
 }
 
-// Las celdas de un día, en el orden de las columnas de admin-cierres.html
+// Las celdas de un día, en el orden de las columnas de admin-cierres.html. La de Quién no es un texto:
+// lleva los nombres y, abajo, las horas.
 export function celdasDelDia(jornada) {
-    const { fecha, abridor, cerrador, abierta_en: abiertaEn, cerrada_en: cerradaEn } = jornada;
     const m = montosDelCierre(jornada.resumen, jornada.monto_inicial);
     return [
-        textoFecha(fecha),
-        quienYCuando(abridor, abiertaEn, fecha),
-        quienYCuando(cerrador, cerradaEn, fecha),
-        m.efectivo,
-        m.qr,
+        textoFecha(jornada.fecha),
+        quienDelDia(jornada),
         m.inicial,
+        m.efectivo,
+        m.esperado,
         m.contado,
         m.diferencia,
+        m.qr,
         m.nota
     ];
 }
 
-// Para pintar la columna Diferencia: cuadra, no cuadra o no se anotó (entonces, sin color)
+// El color de la etiqueta de Diferencia: cuadra, faltan o sobran. Sin diferencia anotada no lleva etiqueta
 export function claseDeDiferencia(resumen) {
     const diferencia = resumen?.caja?.diferencia;
     if (diferencia === null || diferencia === undefined) return '';
-    return diferencia === 0 ? 'cuadra' : 'no-cuadra';
+    if (diferencia === 0) return 'cuadra';
+    return diferencia < 0 ? 'faltan' : 'sobran';
 }
 
 // Por cada reapertura: quién, cuándo y por qué, y el cierre que se deshizo
 export function textosDeReapertura(jornada) {
     const { fecha, monto_inicial: montoInicial } = jornada;
     return (jornada.reaperturas ?? []).map((r) => {
-        const m = montosDelCierre(r.resumen_anterior, montoInicial);
+        const anterior = r.resumen_anterior;
+        const m = montosDelCierre(anterior, montoInicial);
+        const partes = [`efectivo ${m.efectivo}`, `QR ${m.qr}`, `contado ${m.contado}`];
+        if (anterior?.caja) partes.push(m.diferencia);
+        // La nota explica una diferencia de ese cierre: si la hubo, no se pierde
+        if (anterior?.caja?.nota) partes.push(`nota: ${anterior.caja.nota}`);
         return {
-            reapertura: `Reabierto por ${quienYCuando(r.reabridor, r.reabierta_en, fecha)}. Motivo: ${r.motivo}`,
-            anterior:
-                `Cierre anterior (${quienYCuando(r.cerradorAnterior, r.cierre_anterior_en, fecha)}): ` +
-                `efectivo ${m.efectivo} · QR ${m.qr} · contado ${m.contado} · arqueo: ${m.diferencia} · nota ${m.nota}`
+            reapertura: `${nombre(r.reabridor)} reabrió el día a las ${horaDelDia(r.reabierta_en, fecha)}: ${r.motivo}`,
+            anterior: `Antes de reabrir: ${partes.join(' · ')}`
         };
     });
 }
 
+// La línea de abajo de la tabla. Con una sola página no hay a dónde ir: solo dice cuántos días son
+export function textoPaginas({ pagina, total, por_pagina: porPagina }) {
+    const paginas = Math.max(1, Math.ceil(total / porPagina));
+    const dias = `${total} ${total === 1 ? 'día cerrado' : 'días cerrados'}`;
+    return { paginas, texto: paginas > 1 ? `Página ${pagina} de ${paginas} · ${dias}` : dias };
+}
+
 const $ = (id) => document.getElementById(id);
+
+function celdaMonto(fila, texto) {
+    const celda = fila.insertCell();
+    celda.className = 'monto';
+    celda.textContent = texto;
+    return celda;
+}
+
+function pintarQuien(celda, { nombres, horas }) {
+    celda.className = 'quien dato-dos';
+    for (const texto of nombres) {
+        const linea = document.createElement('div');
+        linea.textContent = texto;
+        celda.append(linea);
+    }
+    const abajo = document.createElement('small');
+    abajo.textContent = horas;
+    celda.append(abajo);
+}
 
 // Todo entra con textContent: el motivo y la nota los escribe una persona
 function pintarFilas(cierres) {
@@ -79,8 +124,25 @@ function pintarFilas(cierres) {
     cuerpo.replaceChildren();
     for (const jornada of cierres) {
         const fila = cuerpo.insertRow();
-        for (const texto of celdasDelDia(jornada)) fila.insertCell().textContent = texto;
-        fila.cells[7].className = claseDeDiferencia(jornada.resumen); // columna Diferencia
+        const [dia, quien, ...resto] = celdasDelDia(jornada);
+        const celdaDia = fila.insertCell();
+        celdaDia.className = 'clave';
+        celdaDia.textContent = dia;
+        pintarQuien(fila.insertCell(), quien);
+        // Las cinco primeras son montos, después Diferencia, QR y Nota
+        const nota = resto.pop();
+        const [inicial, efectivo, esperado, contado, diferencia, qr] = resto;
+        for (const texto of [inicial, efectivo, esperado, contado]) celdaMonto(fila, texto);
+        const clase = claseDeDiferencia(jornada.resumen);
+        const celdaDiferencia = celdaMonto(fila, clase ? '' : diferencia);
+        if (clase) {
+            const etiqueta = document.createElement('span');
+            etiqueta.className = `etiqueta-diferencia ${clase}`;
+            etiqueta.textContent = diferencia;
+            celdaDiferencia.append(etiqueta);
+        }
+        celdaMonto(fila, qr);
+        fila.insertCell().textContent = nota;
 
         const reaperturas = textosDeReapertura(jornada);
         if (reaperturas.length === 0) continue;
@@ -98,22 +160,27 @@ function pintarFilas(cierres) {
     }
 }
 
-function pintarPaginas({ pagina, total, por_pagina: porPagina }) {
-    const paginas = Math.max(1, Math.ceil(total / porPagina));
-    const boton = (texto, destino, activo) => {
+function pintarPaginas(datos) {
+    const { pagina, total } = datos;
+    const { paginas, texto } = textoPaginas(datos);
+    const boton = (etiqueta, destino, activo) => {
         const elemento = document.createElement('button');
         elemento.type = 'button';
         elemento.className = 'btn-limpiar';
-        elemento.textContent = texto;
+        elemento.textContent = etiqueta;
         elemento.disabled = !activo;
         elemento.addEventListener('click', () => cargar(destino));
         return elemento;
     };
-    $('cierres-paginas').replaceChildren(
-        boton('Más nuevos', pagina - 1, pagina > 1),
-        `Página ${pagina} de ${paginas} · ${total} ${total === 1 ? 'día cerrado' : 'días cerrados'}`,
-        boton('Más viejos', pagina + 1, pagina < paginas)
-    );
+    let partes = [texto];
+    if (paginas > 1) {
+        partes = [
+            boton('Más nuevos', pagina - 1, pagina > 1),
+            texto,
+            boton('Más viejos', pagina + 1, pagina < paginas)
+        ];
+    }
+    $('cierres-paginas').replaceChildren(...(total === 0 ? [] : partes));
 }
 
 async function cargar(pagina) {

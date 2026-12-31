@@ -84,7 +84,11 @@ test('separa la apertura del cobro de otra orden y muestra hora boliviana y pago
     assert.deepEqual(vista.cobros, [
         ['#7', '#4', 'Sin mesa', '02/09/2026 23:59', 'Bs 2.45', 'Bs 2.35 efectivo + Bs 0.10 QR']
     ]);
-    assert.equal(vista.montos, 'Efectivo: Bs 2.35 · QR: Bs 0.10 · Total recibido: Bs 2.45');
+    assert.deepEqual(vista.tarjetas, [
+        { titulo: 'Abrió', cifra: '1 orden', detalle: '1 sigue abierta' },
+        { titulo: 'Registró', cifra: '1 cobro', detalle: 'de 1 orden' },
+        { titulo: 'Recibió', cifra: 'Bs 2.45', detalle: 'Bs 2.35 en efectivo · Bs 0.10 por QR' }
+    ]);
 });
 
 test('un rango vacío muestra cifras en cero y ninguna fila', () => {
@@ -95,6 +99,18 @@ test('un rango vacío muestra cifras en cero y ninguna fila', () => {
     });
     assert.deepEqual(vista.ordenes, []);
     assert.deepEqual(vista.cobros, []);
-    assert.equal(vista.resumen, 'Órdenes abiertas: 0 · Órdenes con cobros: 0 · Cobros: 0');
-    assert.match(vista.montos, /Total recibido: Bs 0\.00/);
+    assert.deepEqual(
+        vista.tarjetas.map((t) => `${t.cifra} / ${t.detalle}`),
+        ['0 órdenes / 0 siguen abiertas', '0 cobros / de 0 órdenes', 'Bs 0.00 / Bs 0.00 en efectivo · Bs 0.00 por QR']
+    );
+});
+
+test('siguen abiertas cuenta las que abrió y no están cobradas, también con pago parcial', () => {
+    const orden = (id, estado) => ({ id, abierta_en: '2026-12-20T23:05:00Z', estado, total: 10 });
+    const [abrio] = presentarOperaciones({
+        totales: { ...totales, ordenes_abiertas: 5 },
+        ordenes: ['ABIERTA', 'ABIERTA', 'PARCIAL', 'COBRADA', 'COBRADA'].map((estado, i) => orden(i + 1, estado)),
+        cobros: []
+    }).tarjetas;
+    assert.deepEqual(abrio, { titulo: 'Abrió', cifra: '5 órdenes', detalle: '3 siguen abiertas' });
 });
