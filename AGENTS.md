@@ -50,6 +50,7 @@ cd backend && npm install && npm test # pruebas del backend
 - `npm test` necesita `DATABASE_URL_TEST` en `backend/.env` (o en el entorno): una base **aparte** cuyo nombre termine en `_test`. Las pruebas la crean, la vacían y se niegan a correr contra la base de `DATABASE_URL`. Ver `backend/.env.example`.
 - Si el PR agrega una migración: probarla con datos, no solo en una base vacía (`up` → `down` → `up` sin perder filas). Toda migración tiene `down`. Una migración ya mergeada no se edita: se agrega otra.
 - Si el PR cambia la API, se actualiza `endpoints.md`; si cambia tablas, `modelo-datos.md`; si cambia permisos, `permisos.md`. En el mismo PR.
+- Si el PR agrega una pieza o un módulo, o cambia dónde corre algo, se actualiza `docs/03_diseno/arquitectura.md`. En el mismo PR.
 
 ## Pruebas
 
