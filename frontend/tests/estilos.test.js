@@ -184,13 +184,7 @@ test('todas las hojas enlazadas existen y ninguna hoja queda sin enlazar', () =>
 
 test('toda clase de la pantalla de la orden tiene su regla, salvo las que solo usa el JS (#477)', () => {
     // #434 borró sin querer las reglas del resumen de la orden (#433) y ninguna prueba lo notó
-    const GANCHOS = [
-        'icono-busqueda',
-        'agregar-descuento',
-        'imprimir',
-        'item-comentario-texto',
-        'btn-cobrar-confirmar'
-    ];
+    const GANCHOS = ['icono-busqueda', 'agregar-descuento', 'imprimir', 'item-comentario-texto'];
     const html = htmls.find((h) => h.nombre === 'html/productos.html').texto;
     const clases = new Set([...html.matchAll(/\bclass="([^"]+)"/g)].flatMap((m) => m[1].split(/\s+/)));
     const conRegla = new Set(
