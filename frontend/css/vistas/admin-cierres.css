@@ -44,5 +44,5 @@
 
 /* La nota la escribe una persona: sin un ancho mínimo queda de una palabra por línea */
 .contenido-cierres tbody tr:not(.reapertura-cierre) td:last-child {
-    min-width: 120px;
+    min-width: 90px;
 }
