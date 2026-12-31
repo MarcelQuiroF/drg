@@ -1,15 +1,21 @@
 import { API_URL } from './api.js';
+import { pedirIngreso } from './ingreso.js';
 import { paginaDeInicio, usaLaWeb } from './inicioPorRol.js';
+import { trabajando } from './utils.js';
 
 const loginForm = document.getElementById('loginForm');
 
 // Motivo por el que se volvió al login (sesión vencida o token inválido, #26), puesto por api.js
-const avisoLogin = sessionStorage.getItem('aviso_login');
 const avisoEl = document.getElementById('aviso-login');
-if (avisoLogin && avisoEl) {
-    avisoEl.textContent = avisoLogin;
-    avisoEl.hidden = false;
+
+// Con el aviso vacío se esconde. Al volver a escribirlo, el lector de pantalla lo anuncia otra vez
+function mostrarAviso(mensaje) {
+    if (!avisoEl) return;
+    avisoEl.textContent = mensaje ?? '';
+    avisoEl.hidden = !mensaje;
 }
+
+mostrarAviso(sessionStorage.getItem('aviso_login'));
 sessionStorage.removeItem('aviso_login');
 
 // El estado del día (abierto o cerrado) ya no se guarda en este navegador: lo consulta la pantalla
@@ -17,35 +23,40 @@ sessionStorage.removeItem('aviso_login');
 localStorage.removeItem('dia_cerrado');
 
 if (loginForm) {
+    const boton = loginForm.querySelector('button[type="submit"]');
+    // El giro del botón no frena un segundo Enter: esto sí
+    let entrando = false;
+
     loginForm.addEventListener('submit', async (e) => {
         e.preventDefault();
+        if (entrando) return;
+        entrando = true;
+        mostrarAviso(null);
 
         const ci = document.getElementById('ci').value;
         const contrasenia = document.getElementById('password').value;
 
-        try {
-            const response = await fetch(`${API_URL}/auth/login`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ ci, contrasenia })
-            });
+        const ingreso = await trabajando(boton, () => pedirIngreso(`${API_URL}/auth/login`, { ci, contrasenia }));
 
-            const data = await response.json();
-
-            if (response.ok) {
-                const rolUsuario = data.empleado.rol;
-                // Cocina y cafetería van a la PWA del personal sin guardar la sesión de la web (#200)
-                if (usaLaWeb(rolUsuario)) {
-                    localStorage.setItem('token_drg', data.token);
-                    localStorage.setItem('usuario_rol', rolUsuario);
-                }
-                window.location.href = paginaDeInicio(rolUsuario);
-            } else {
-                alert(data.message || 'Error al iniciar sesión');
-            }
-        } catch (error) {
-            console.error('Error:', error);
-            alert('No se pudo conectar con el servidor. Revisa que el backend esté corriendo.');
+        if (ingreso.mensaje) {
+            entrando = false;
+            mostrarAviso(ingreso.mensaje);
+            return;
         }
+
+        // La página siguiente tarda en cargar: el botón sigue trabajando hasta entonces
+        boton.setAttribute('aria-busy', 'true');
+        // Cocina y cafetería van a la PWA del personal sin guardar la sesión de la web (#200)
+        if (usaLaWeb(ingreso.rol)) {
+            localStorage.setItem('token_drg', ingreso.token);
+            localStorage.setItem('usuario_rol', ingreso.rol);
+        }
+        window.location.href = paginaDeInicio(ingreso.rol);
+    });
+
+    // Al volver con "Atrás", el navegador puede restaurar la página tal como quedó
+    window.addEventListener('pageshow', () => {
+        entrando = false;
+        boton.removeAttribute('aria-busy');
     });
 }

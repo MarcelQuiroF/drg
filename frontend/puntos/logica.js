@@ -10,6 +10,13 @@ export function consultaInicial(guardado) {
     return { telefono: consultar ? guardado : '', consultar };
 }
 
+// La frase del pie cambia con el saldo a la vista: ahí la casilla permite que el número no se guarde
+export function textoDelPie(conSaldo) {
+    return conSaldo
+        ? 'Con la casilla marcada, tu número se guarda solo en este celular.'
+        : 'Tu número se guarda solo en este celular, para mostrarte tu saldo la próxima vez.';
+}
+
 export function telefonoParaGuardar(telefono, recordar = true) {
     return recordar && esGuardable(telefono) ? telefono : null;
 }

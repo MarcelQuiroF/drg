@@ -1,4 +1,11 @@
-import { armarVista, consultaInicial, consultarPuntos, NOMBRE_PUNTOS, telefonoParaGuardar } from './logica.js';
+import {
+    armarVista,
+    consultaInicial,
+    consultarPuntos,
+    NOMBRE_PUNTOS,
+    telefonoParaGuardar,
+    textoDelPie
+} from './logica.js';
 import { leerCelular } from './telefono.js';
 
 const formulario = document.querySelector('#consulta');
@@ -10,6 +17,7 @@ const cantidad = document.querySelector('#cantidad');
 const accionesSaldo = document.querySelector('#acciones-saldo');
 const recordar = document.querySelector('#recordar');
 const etiquetaRecordar = document.querySelector('.recordar');
+const pie = document.querySelector('footer');
 const claveTelefono = 'drg.puntos.telefono';
 
 let telefonoConsultado;
@@ -54,6 +62,7 @@ function mostrarVista(vista) {
         cantidad.textContent = String(vista.puntos);
         accionesSaldo.hidden = false;
         etiquetaRecordar.hidden = false;
+        pie.textContent = textoDelPie(true);
         recordar.focus();
     }
 }
@@ -100,6 +109,7 @@ document.querySelector('#otra-consulta').addEventListener('click', () => {
     cantidad.textContent = '';
     accionesSaldo.hidden = true;
     formulario.hidden = false;
+    pie.textContent = textoDelPie(false);
     campo.value = '';
     campo.focus();
 });

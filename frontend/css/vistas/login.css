@@ -13,10 +13,12 @@ body.pagina-login {
 }
 
 .contenedorLogin {
+    box-sizing: border-box;
     display: flex;
     width: 100%;
     max-width: 1040px;
-    min-height: 620px;
+    /* En una pantalla baja se achica: el formulario tiene que entrar en 650 px de alto (#442) */
+    min-height: min(620px, calc(100vh - 48px));
     /* El contorno separa el recuadro del fondo, sobre todo en claro (pedido de Marcelo) */
     border: 2px solid var(--color-border);
     border-radius: 24px;
@@ -49,31 +51,14 @@ body.pagina-login {
 .dragon-logo {
     align-self: center;
     width: 150px;
-    margin-bottom: 32px;
+    margin-bottom: 24px;
 }
 
 .title {
-    margin: 0 0 8px;
+    margin: 0 0 28px;
     text-align: center;
-    font-size: 1.35rem;
-    font-weight: 400;
-}
-
-.title strong {
-    color: var(--color-primario);
+    font-size: 1.6rem;
     font-weight: 700;
-}
-
-/* Sobre el fondo oscuro, el rojo de marca no llega al contraste AA como texto */
-body.dark-mode .title strong {
-    color: var(--color-error-texto);
-}
-
-.subtitle {
-    margin: 0 0 32px;
-    text-align: center;
-    font-size: 0.85rem;
-    color: var(--color-text-secondary);
 }
 
 .input-group {
@@ -81,20 +66,22 @@ body.dark-mode .title strong {
     flex-direction: column;
     gap: 6px;
     margin-bottom: 20px;
-    font-size: 0.85rem;
-    color: var(--color-text-secondary);
+    font-size: 0.95rem;
+    font-weight: 600;
 }
 
 .input-group input {
     box-sizing: border-box;
     width: 100%;
-    padding: 14px 20px;
+    min-height: 50px;
+    padding: 0 16px;
     border: 1px solid transparent;
-    border-radius: 24px;
+    border-radius: var(--radio-campo);
     background-color: var(--color-panel);
     color: var(--color-text-primary);
     font: inherit;
     font-size: 1rem;
+    font-weight: 400;
 }
 
 body.dark-mode .input-group input {
@@ -103,14 +90,16 @@ body.dark-mode .input-group input {
 
 .primary-btn {
     display: block;
-    min-width: 200px;
-    margin: 12px auto 0;
-    padding: 14px 28px;
+    width: 100%;
+    min-height: 52px;
+    margin-top: 12px;
+    padding: 0 28px;
     border: 0;
-    border-radius: 24px;
+    border-radius: var(--radio-boton);
     background-color: var(--color-primario);
     color: var(--blanco);
     font: inherit;
+    font-size: 1.05rem;
     font-weight: 600;
     cursor: pointer;
     transition: var(--transicion-boton);
@@ -133,6 +122,18 @@ body.dark-mode .input-group input {
     background-color: var(--color-error-fondo);
     color: var(--color-primario-oscuro);
     font-size: 0.95rem;
+}
+
+/* Pantalla baja: se achica lo de arriba para que también entre con el aviso de error (#442) */
+@media screen and (max-height: 700px) {
+    .seccionFormulario {
+        padding-block: 24px;
+    }
+
+    .dragon-logo {
+        width: 120px;
+        margin-bottom: 16px;
+    }
 }
 
 /* Celular y tablet (RNF-03, #73): queda solo el formulario, a todo el ancho. */
