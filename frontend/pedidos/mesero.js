@@ -694,7 +694,7 @@ export function crearMesero(ctx) {
         const sinSenal = actual.bloqueada;
         const total = unidades(m.carrito);
         const incierto = Boolean(m.carrito.envio);
-        let mensaje = '';
+        let mensaje;
         if (m.enviando) mensaje = 'Enviando…';
         else if (incierto) {
             mensaje = m.mensajeEnvio || 'No sabemos si llegó. Reintenta: no se duplica. Si prefieres, revisa la orden.';
