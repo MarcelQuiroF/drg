@@ -4,10 +4,10 @@
 // El POS no calcula dinero (ADR-009): el precio de la entrada y el total de la orden los manda la API. Aquí solo
 // se arman textos y se decide qué botones se ven.
 
+import { textoDinero } from './utils.js';
+
 export const MODO_ENTRADA = 'ENTRADA';
 export const MODO_TAMANO = 'TAMANO';
-
-const textoBs = (valor) => Number(valor ?? 0).toFixed(2);
 
 // Una línea de juegos de la orden: ¿es la entrada por persona? (los préstamos traen `Juego`, la entrada no)
 export const esLineaEntrada = (linea) => linea?.tipo === 'ENTRADA';
@@ -23,7 +23,7 @@ export const modoDelLocal = (filas) => {
 
 // Texto de la franja que va arriba de la orden. `precio_entrada` solo existe si la orden empezó en entrada.
 export const textoModo = (orden) => {
-    if (orden?.modo_juegos === MODO_ENTRADA) return `Entrada por persona · ${textoBs(orden.precio_entrada)} Bs`;
+    if (orden?.modo_juegos === MODO_ENTRADA) return `Entrada por persona · ${textoDinero(orden.precio_entrada)}`;
     return 'Por juego';
 };
 
@@ -33,11 +33,11 @@ export const personasCargadas = (lineasJuegos) => {
     return entrada ? Number(entrada.cantidad) || 0 : 0;
 };
 
-// "Entrada × 4 — 40.00 Bs" (el subtotal es precio guardado × unidades, como el resto de la lista)
+// "Entrada × 4 — Bs 40.00" (el subtotal es precio guardado × unidades, como el resto de la lista)
 export const textoLineaEntrada = (linea) => {
     const cantidad = Number(linea.cantidad) || 0;
     const subtotal = Number(linea.precio_unitario ?? 0) * cantidad;
-    return `Entrada × ${cantidad} — ${textoBs(subtotal)} Bs`;
+    return `Entrada × ${cantidad} — ${textoDinero(subtotal)}`;
 };
 
 // ¿Se ofrece cambiar el modo de la orden? Solo sin juegos ni entradas cargadas (si no, el servidor responde 409).

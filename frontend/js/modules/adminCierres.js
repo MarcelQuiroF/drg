@@ -3,18 +3,17 @@
 // como "No se anotó", que no es lo mismo que 0.
 import { authFetch } from '../api.js';
 import { textoDiferencia } from '../arqueo.js';
-import { fechaLocalISO, horaLocal } from '../utils.js';
+import { fechaLocalISO, horaLocal, textoFecha } from '../utils.js';
 
 const SIN_DATO = 'No se anotó';
 
 const bs = (n) => (n === null || n === undefined ? SIN_DATO : `Bs ${Number(n).toFixed(2)}`);
-const fechaCorta = (fecha) => fecha.split('-').reverse().join('/');
 const nombre = (empleado) => empleado?.nombre ?? '—';
 
 // "Ana · 22:10". Si fue otro día (se cerró pasada la medianoche), lleva también la fecha.
 export function quienYCuando(empleado, instante, fecha) {
     const dia = fechaLocalISO(new Date(instante));
-    const otroDia = dia === fecha ? '' : `${fechaCorta(dia)} `;
+    const otroDia = dia === fecha ? '' : `${textoFecha(dia)} `;
     return `${nombre(empleado)} · ${otroDia}${horaLocal(new Date(instante))}`;
 }
 
@@ -39,7 +38,7 @@ export function celdasDelDia(jornada) {
     const { fecha, abridor, cerrador, abierta_en: abiertaEn, cerrada_en: cerradaEn } = jornada;
     const m = montosDelCierre(jornada.resumen, jornada.monto_inicial);
     return [
-        fechaCorta(fecha),
+        textoFecha(fecha),
         quienYCuando(abridor, abiertaEn, fecha),
         quienYCuando(cerrador, cerradaEn, fecha),
         m.efectivo,

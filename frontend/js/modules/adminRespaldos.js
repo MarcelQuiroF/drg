@@ -1,7 +1,7 @@
 // Respaldos de la base en el panel del administrador (#75, RF-54): el estado y el botón van en Configuración,
 // y en la pantalla de inicio solo sale un aviso si algo anda mal.
 import { authFetch } from '../api.js';
-import { fechaLocalISO, horaLocal } from '../utils.js';
+import { textoFechaHora } from '../utils.js';
 
 const ORIGENES = {
     DIARIO: 'el de cada madrugada',
@@ -9,8 +9,6 @@ const ORIGENES = {
     MANUAL: 'hecho a mano',
     ACTUALIZACION: 'antes de actualizar el sistema'
 };
-
-const fechaYHora = (fecha) => `${fechaLocalISO(fecha)} ${horaLocal(fecha)}`;
 
 export function tamanoLegible(bytes) {
     return bytes < 1024 * 1024
@@ -27,7 +25,7 @@ export function problemasDeRespaldo(estado) {
     else if (estado.atrasado) problemas.push('El último respaldo tiene más de un día.');
     if (estado.ultimo_error) {
         const { fecha, mensaje } = estado.ultimo_error;
-        problemas.push(`El intento del ${fechaYHora(fecha)} falló: ${mensaje}`);
+        problemas.push(`El intento del ${textoFechaHora(fecha)} falló: ${mensaje}`);
     }
     if (!estado.copia_externa_configurada) {
         problemas.push('No hay copia fuera del servidor: si se pierde el servidor, se pierden también los respaldos.');
@@ -41,9 +39,9 @@ export function resumenDeRespaldo(estado) {
     if (!estado.ultimo) return [];
     const { fecha, tamano, origen } = estado.ultimo;
     const comoSeHizo = ORIGENES[origen] ? `, ${ORIGENES[origen]}` : '';
-    const lineas = [`Último respaldo: ${fechaYHora(fecha)} (${tamanoLegible(tamano)}${comoSeHizo}).`];
+    const lineas = [`Último respaldo: ${textoFechaHora(fecha)} (${tamanoLegible(tamano)}${comoSeHizo}).`];
     if (estado.ultima_copia_externa) {
-        lineas.push(`Última copia fuera del servidor: ${fechaYHora(estado.ultima_copia_externa)}.`);
+        lineas.push(`Última copia fuera del servidor: ${textoFechaHora(estado.ultima_copia_externa)}.`);
     }
     lineas.push(`Respaldos guardados: ${estado.guardados}.`);
     return lineas;

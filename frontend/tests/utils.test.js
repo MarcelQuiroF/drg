@@ -2,7 +2,7 @@
 // sin dependencias: `npm run test:frontend` desde la raíz (también corre en el CI).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { escaparHTML, urlSegura, productoDisponible } from '../js/utils.js';
+import { escaparHTML, urlSegura, productoDisponible, textoCantidad, textoDinero, nombreRol } from '../js/utils.js';
 
 test('solo se ofrecen productos activos que no estén agotados', () => {
     for (const activado of [true, false]) {
@@ -60,4 +60,22 @@ test('urlSegura rechaza javascript:, data: y textos que no son URL', () => {
     assert.equal(urlSegura('reglas del juego'), null);
     assert.equal(urlSegura(''), null);
     assert.equal(urlSegura(null), null);
+});
+
+// #428: un solo formato para el dinero, las cantidades y el rol
+test('el dinero lleva «Bs» delante y dos decimales, venga como número o como texto', () => {
+    assert.equal(textoDinero(104.4), 'Bs 104.40');
+    assert.equal(textoDinero('11.6'), 'Bs 11.60');
+    assert.equal(textoDinero(null), 'Bs 0.00');
+});
+
+test('la cantidad se escribe con «×»', () => {
+    assert.equal(textoCantidad(2, 'Cappuccino'), '2 × Cappuccino');
+});
+
+test('el rol se muestra con su nombre; uno desconocido sale como viene', () => {
+    assert.equal(nombreRol('CAFETERIA'), 'Cafetería');
+    assert.equal(nombreRol('ADMIN'), 'Administrador');
+    assert.equal(nombreRol('OTRO'), 'OTRO');
+    assert.equal(nombreRol(undefined), '');
 });

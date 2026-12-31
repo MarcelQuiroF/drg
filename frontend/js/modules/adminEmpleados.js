@@ -1,5 +1,5 @@
 import { authFetch } from '../api.js';
-import { mostrarNotificacion, escaparHTML } from '../utils.js';
+import { mostrarNotificacion, escaparHTML, nombreRol } from '../utils.js';
 
 // RF-73: el servidor exige lo mismo (utils/contrasenia.js); aquí solo se avisa antes de enviar
 const LARGO_MINIMO_CONTRASENIA = 8;
@@ -112,7 +112,7 @@ const renderEmployees = () => {
 
         card.classList.add(emp.activo ? 'activo' : 'inactivo');
         clon.querySelector('.prod-name').textContent = emp.nombre;
-        clon.querySelector('.prod-cat').textContent = emp.rol;
+        clon.querySelector('.prod-cat').textContent = nombreRol(emp.rol);
         clon.querySelector('.employee-ci-text').textContent = `CI: ${emp.ci}`;
 
         const btnToggle = clon.querySelector('.btn-toggle-status');

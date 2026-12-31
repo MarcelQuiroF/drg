@@ -32,7 +32,7 @@ test('modoDelLocal: por tamaño no tiene precio de entrada, y sin datos cae en p
 });
 
 test('textoModo muestra el modo de la orden con el precio que manda la API', () => {
-    assert.equal(textoModo({ modo_juegos: 'ENTRADA', precio_entrada: '10.00' }), 'Entrada por persona · 10.00 Bs');
+    assert.equal(textoModo({ modo_juegos: 'ENTRADA', precio_entrada: '10.00' }), 'Entrada por persona · Bs 10.00');
     assert.equal(textoModo({ modo_juegos: 'TAMANO', precio_entrada: null }), 'Por juego');
     assert.equal(textoModo({ modo_juegos: 'TAMANO', precio_entrada: '10.00' }), 'Por juego');
 });
@@ -49,9 +49,9 @@ test('esLineaEntrada y personasCargadas distinguen la entrada de un préstamo', 
     assert.equal(personasCargadas(undefined), 0);
 });
 
-test('textoLineaEntrada: "Entrada × 4 — 40.00 Bs"', () => {
-    assert.equal(textoLineaEntrada({ cantidad: 4, precio_unitario: '10.00' }), 'Entrada × 4 — 40.00 Bs');
-    assert.equal(textoLineaEntrada({ cantidad: 1, precio_unitario: 12.5 }), 'Entrada × 1 — 12.50 Bs');
+test('textoLineaEntrada: "Entrada × 4 — Bs 40.00"', () => {
+    assert.equal(textoLineaEntrada({ cantidad: 4, precio_unitario: '10.00' }), 'Entrada × 4 — Bs 40.00');
+    assert.equal(textoLineaEntrada({ cantidad: 1, precio_unitario: 12.5 }), 'Entrada × 1 — Bs 12.50');
 });
 
 test('opcionCambioModo: pasar a cobro por juego solo si no hay juegos ni entradas cargadas', () => {

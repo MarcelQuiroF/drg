@@ -9,8 +9,7 @@ import {
     armarReintento,
     mensajeDeReintento,
     textoDeReintento,
-    bsDeCentavos,
-    fechaCorta
+    bsDeCentavos
 } from '../js/modules/adminSinConexion.js';
 
 const nombres = { productos: { 7: 'Café' }, juegos: { 3: 'Catan' } };
@@ -84,11 +83,6 @@ test('se resuelven juntas las pendientes de la orden: conflictos y avisos sin re
     assert.deepEqual(idsPendientes(grupo), [1, 2]);
     assert.deepEqual(armarResolucion(grupo, '  Se cobró a mano.  '), { operaciones: [1, 2], nota: 'Se cobró a mano.' });
     assert.throws(() => armarResolucion(grupo, '   '), /nota/);
-});
-
-test('el día se muestra como en la pantalla del día', () => {
-    assert.equal(fechaCorta('2026-12-17'), '17/12/2026');
-    assert.equal(fechaCorta(undefined), '—');
 });
 
 test('el título dice qué orden y qué mesa', () => {

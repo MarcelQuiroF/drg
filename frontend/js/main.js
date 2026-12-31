@@ -3,7 +3,7 @@ import { iniciarMenuMovil } from './menuMovil.js';
 import { authFetch, cerrarSesion } from './api.js';
 import { cerrarNotificacion } from './utils.js';
 import { paginaDeInicio, usaLaWeb } from './inicioPorRol.js';
-import { cargarHTML } from './utils.js';
+import { cargarHTML, nombreRol } from './utils.js';
 
 import { initMesas } from './modules/mesas.js';
 import { cargarProductosPage } from './modules/productos.js';
@@ -185,7 +185,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             const nombreEl = document.getElementById('user-name');
             const rolEl = document.getElementById('user-role');
             if (nombreEl) nombreEl.textContent = data.empleado.nombre;
-            if (rolEl) rolEl.textContent = data.empleado.rol;
+            if (rolEl) rolEl.textContent = nombreRol(data.empleado.rol);
             // El perfil trae el rol de la base (#60). Si el administrador lo cambió después del login,
             // se guarda el nuevo y se recarga la pantalla que le toca, para que el menú coincida con lo
             // que el servidor le deja hacer

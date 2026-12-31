@@ -39,7 +39,7 @@ export async function manejarSesion(response, avisarSinPermiso = true) {
         const cuerpo = await response.json().catch(() => ({}));
         localStorage.removeItem('token_drg');
         localStorage.removeItem('usuario_rol');
-        sessionStorage.setItem('aviso_login', cuerpo.message || 'La sesión terminó. Vuelva a iniciar sesión.');
+        sessionStorage.setItem('aviso_login', cuerpo.message || 'La sesión terminó. Vuelve a iniciar sesión.');
         window.location.href = RUTA_LOGIN;
         return sinRespuesta();
     }

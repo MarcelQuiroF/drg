@@ -58,6 +58,44 @@ export const sumarDias = (fechaISO, dias) => {
     return new Date(Date.UTC(anio, mes - 1, dia + dias)).toISOString().slice(0, 10);
 };
 
+// Cómo se escriben en pantalla el dinero, las cantidades, las fechas y el rol (#428). Un solo lugar, para que
+// la caja y el celular digan lo mismo. El papel de la comanda tiene su propio formato y no usa estas funciones.
+// La hora en pantalla es horaLocal ('17:32').
+
+// '30/12/2026', desde un 'AAAA-MM-DD' (una fecha sin hora) o desde un instante
+export const textoFecha = (valor) => {
+    const dia = /^\d{4}-\d{2}-\d{2}$/.test(valor) ? valor : fechaLocalISO(valor);
+    return dia.split('-').reverse().join('/');
+};
+
+// '30/12/2026 17:32'
+export const textoFechaHora = (instante) => `${textoFecha(instante)} ${horaLocal(instante)}`;
+
+// 'Hoy', 'Mañana' o la fecha, según el día de Bolivia en `ahora`
+export const diaRelativo = (instante, ahora = new Date()) => {
+    const dia = fechaLocalISO(instante);
+    const hoy = fechaLocalISO(ahora);
+    if (dia === hoy) return 'Hoy';
+    return dia === sumarDias(hoy, 1) ? 'Mañana' : textoFecha(dia);
+};
+
+// 'Bs 104.40'. Lo que se resta lleva el signo delante: '− Bs 11.60'
+export const textoDinero = (valor) => `Bs ${Number(valor ?? 0).toFixed(2)}`;
+
+// '2 × Cappuccino'
+export const textoCantidad = (cantidad, nombre) => `${cantidad} × ${nombre}`;
+
+const ROLES = Object.freeze({
+    MESERO: 'Mesero',
+    CAJERO: 'Cajero',
+    ADMIN: 'Administrador',
+    COCINA: 'Cocina',
+    CAFETERIA: 'Cafetería'
+});
+
+// El nombre de un rol para mostrar; uno desconocido sale como viene
+export const nombreRol = (rol) => ROLES[rol] ?? rol ?? '';
+
 let intervaloGlobal = null;
 
 export const iniciarAutoRefresco = (callback, segundos = 30) => {

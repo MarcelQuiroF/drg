@@ -1,20 +1,10 @@
 // Control de descuentos del administrador (#39, RF-49). Lista todos los descuentos aplicados, con
 // el motivo y quién los aplicó, filtrable por fechas (días de Bolivia) y por empleado.
 import { authFetch } from '../api.js';
-import { escaparHTML, ZONA_HORARIA } from '../utils.js';
+import { escaparHTML, textoFechaHora } from '../utils.js';
 
 const $ = (id) => document.getElementById(id);
 const bs = (n) => `Bs ${Number(n || 0).toFixed(2)}`;
-const fechaHora = (instante) =>
-    new Date(instante).toLocaleString('es-BO', {
-        timeZone: ZONA_HORARIA,
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: false
-    });
 
 async function cargarEmpleados() {
     const res = await authFetch('/empleados');
@@ -29,7 +19,7 @@ async function cargarEmpleados() {
 function detalleHTML({ orden, hora, item, canje }) {
     const { reserva, mesa } = orden;
     const origen = reserva
-        ? `Reserva #${reserva.id} · ${fechaHora(reserva.hora)} · ${reserva.cliente || 'Sin nombre'}`
+        ? `Reserva #${reserva.id} · ${textoFechaHora(reserva.hora)} · ${reserva.cliente || 'Sin nombre'}`
         : 'Sin reserva';
     const linea = item ? `${item.nombre} (${item.tipo} #${item.id})` : 'Toda la cuenta';
     const monedas = canje
@@ -59,7 +49,7 @@ function pintar({ descuentos, totales }) {
                 : '<span class="sin-registro">sin registro</span>';
             const motivoHTML = d.motivo ? escaparHTML(d.motivo) : '<span class="sin-registro">sin motivo</span>';
             return `<tr>
-                <td>${escaparHTML(fechaHora(d.fecha))}</td>
+                <td>${escaparHTML(textoFechaHora(d.fecha))}</td>
                 <td>${ordenHTML}</td>
                 <td>${escaparHTML(d.mesa ? d.mesa.nombre : '—')}</td>
                 <td class="monto">${escaparHTML(valor)}</td>

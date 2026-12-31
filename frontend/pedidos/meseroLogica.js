@@ -1,6 +1,7 @@
 // Lógica de la pantalla del mesero sin DOM (RF-65): lo que está por entregar, agrupar mesas, avisos de "Listo", líneas
 // de la orden, filtros del catálogo y validación del descuento. El dinero lo calcula siempre el servidor; aquí solo se
 // muestra.
+import { textoDinero } from '../js/utils.js';
 import { minutosEspera, moverLineas, nombreMesa, textoMinutos, textoResultado } from './logica.js';
 
 export const ESTADO_MESA = { 0: 'libre', 1: 'ocupada', 3: 'reservada' };
@@ -240,7 +241,7 @@ export function importeDelCarrito(carrito, productos) {
     return centavos / 100;
 }
 
-export const bs = (valor) => `${Number(valor ?? 0).toFixed(2)} Bs`;
+export const bs = textoDinero;
 
 export function datosDeDescuento({ tipo, valor, motivo }) {
     const numero = Number(String(valor).replace(',', '.'));

@@ -20,8 +20,8 @@ const alDia = {
 
 test('con todo al día muestra la fecha de Bolivia y el tamaño, sin avisos (#75)', () => {
     assert.deepEqual(resumenDeRespaldo(alDia), [
-        'Último respaldo: 2026-12-23 21:15 (2.5 MB, al cerrar el día).',
-        'Última copia fuera del servidor: 2026-12-23 21:15.',
+        'Último respaldo: 23/12/2026 21:15 (2.5 MB, al cerrar el día).',
+        'Última copia fuera del servidor: 23/12/2026 21:15.',
         'Respaldos guardados: 3.'
     ]);
     assert.deepEqual(problemasDeRespaldo(alDia), []);
@@ -32,7 +32,7 @@ test('avisa si el último es viejo o el siguiente falló, con el detalle solo en
     assert.match(avisoDeInicio({ ...alDia, atrasado: true }), /más de un día/);
     const ultimo_error = { fecha: '2026-12-24T08:15:00.000Z', origen: 'DIARIO', mensaje: 'disco lleno' };
     const conError = { ...alDia, ultimo_error };
-    assert.deepEqual(problemasDeRespaldo(conError), ['El intento del 2026-12-24 04:15 falló: disco lleno']);
+    assert.deepEqual(problemasDeRespaldo(conError), ['El intento del 24/12/2026 04:15 falló: disco lleno']);
     assert.equal(avisoDeInicio(conError), 'Respaldos: el último intento falló. El detalle está en Configuración.');
     assert.match(avisoDeInicio({ ...alDia, ultimo: null, atrasado: true }), /todavía no hay/);
 });
@@ -54,7 +54,7 @@ test('lo que falta configurar se dice en Configuración y no en el inicio', () =
 
 test('un respaldo hecho antes de #75 no trae el origen', () => {
     const ultimo = { ...alDia.ultimo, origen: null, copia_externa: null };
-    assert.equal(resumenDeRespaldo({ ...alDia, ultimo })[0], 'Último respaldo: 2026-12-23 21:15 (2.5 MB).');
+    assert.equal(resumenDeRespaldo({ ...alDia, ultimo })[0], 'Último respaldo: 23/12/2026 21:15 (2.5 MB).');
     assert.equal(tamanoLegible(143_535), '140 KB');
     assert.equal(tamanoLegible(10), '1 KB');
 });

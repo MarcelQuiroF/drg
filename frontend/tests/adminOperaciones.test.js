@@ -80,9 +80,9 @@ test('separa la apertura del cobro de otra orden y muestra hora boliviana y pago
             }
         ]
     });
-    assert.deepEqual(vista.ordenes, [['#5', '<Mesa>', '2026-09-02 23:59', 'Pago parcial', 'Bs 25.00']]);
+    assert.deepEqual(vista.ordenes, [['#5', '<Mesa>', '02/09/2026 23:59', 'Pago parcial', 'Bs 25.00']]);
     assert.deepEqual(vista.cobros, [
-        ['#7', '#4', 'Sin mesa', '2026-09-02 23:59', 'Bs 2.45', 'Bs 2.35 efectivo + Bs 0.10 QR']
+        ['#7', '#4', 'Sin mesa', '02/09/2026 23:59', 'Bs 2.45', 'Bs 2.35 efectivo + Bs 0.10 QR']
     ]);
     assert.equal(vista.montos, 'Efectivo: Bs 2.35 · QR: Bs 0.10 · Total recibido: Bs 2.45');
 });

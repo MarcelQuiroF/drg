@@ -5,7 +5,7 @@
 // Reintentar (#302, decisión 16) sí aplica: vuelve a intentar todo lo que la caja registró en esa orden,
 // después de arreglar la causa. Si la mesa estaba ocupada, se puede elegir otra mesa u otra orden abierta.
 import { authFetch } from '../api.js';
-import { escaparHTML, ZONA_HORARIA } from '../utils.js';
+import { escaparHTML, textoFecha, textoFechaHora } from '../utils.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -14,20 +14,8 @@ export const bsDeCentavos = (centavos) => `Bs ${(Number(centavos || 0) / 100).to
 
 const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
 
-// "2026-12-17" → "17/12/2026"
-export const fechaCorta = (fecha) => (fecha ? fecha.split('-').reverse().join('/') : '—');
-
-const fechaHora = (instante) =>
-    instante
-        ? new Date(instante).toLocaleString('es-BO', {
-              timeZone: ZONA_HORARIA,
-              day: '2-digit',
-              month: '2-digit',
-              hour: '2-digit',
-              minute: '2-digit',
-              hour12: false
-          })
-        : '—';
+// Sin dato se muestra una raya
+const fechaHora = (instante) => (instante ? textoFechaHora(instante) : '—');
 
 // Qué explicación ve el administrador para los conflictos y avisos más comunes. Un código que no esté
 // aquí se muestra tal cual, con el mensaje del servidor.
@@ -301,7 +289,7 @@ function grupoHTML(grupo, { nombres, destinos }, indice) {
         : '';
     return `<article class="orden-sin-conexion${grupo.bloquea_cierre ? ' bloquea' : ''}">
         <h2>${escaparHTML(tituloDeOrden(grupo))} ${etiquetaHTML}</h2>
-        <p class="ayuda-sin-conexion">Día ${escaparHTML(fechaCorta(dia))} · subido desde ${escaparHTML(
+        <p class="ayuda-sin-conexion">Día ${escaparHTML(dia ? textoFecha(dia) : '—')} · subido desde ${escaparHTML(
             grupo.operaciones[0]?.lote.dispositivo ?? 'la caja'
         )}</p>
         <div class="tabla-sin-conexion-contenedor">

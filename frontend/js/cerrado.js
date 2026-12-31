@@ -6,13 +6,10 @@
 import { authFetch, cerrarSesion } from './api.js';
 import { leerCaja } from './almacenCaja.js';
 import { crearAvisos, filasDelCierre, textoConteoAnterior, textoSinEntregar } from './arqueo.js';
-import { escaparHTML, ZONA_HORARIA } from './utils.js';
+import { escaparHTML, horaLocal, textoFecha } from './utils.js';
 
 const $ = (id) => document.getElementById(id);
 
-const fechaCorta = (fecha) => (fecha ? fecha.split('-').reverse().join('/') : '');
-const hora = (instante) =>
-    new Date(instante).toLocaleTimeString('es-BO', { timeZone: ZONA_HORARIA, hour: '2-digit', minute: '2-digit' });
 const bs = (n) => `Bs ${Number(n || 0).toFixed(2)}`;
 
 function mostrarResumen(jornada) {
@@ -67,7 +64,7 @@ function mostrarSinConfirmar(asistencias = []) {
         'Hay llegadas sin confirmar. Puede volver y confirmarlas en Asistencia, o cerrar así: el administrador las verá sin confirmar.',
         asistencias.map(
             ({ empleado, estado, fecha_hora_llegada }) =>
-                `${empleado.nombre} · ${estado === 'PRESENTE' ? hora(fecha_hora_llegada) : estado}`
+                `${empleado.nombre} · ${estado === 'PRESENTE' ? horaLocal(fecha_hora_llegada) : estado}`
         )
     );
 }
@@ -117,7 +114,7 @@ function mostrarReaperturas(reaperturas = []) {
         ...reaperturas.map((r) => {
             const li = document.createElement('li');
             const quien = r.reabridor?.nombre ?? 'el administrador';
-            li.textContent = `Reabierto por ${quien} a las ${hora(r.reabierta_en)}: ${r.motivo}`;
+            li.textContent = `Reabierto por ${quien} a las ${horaLocal(r.reabierta_en)}: ${r.motivo}`;
             return li;
         })
     );
@@ -148,7 +145,7 @@ function pintar({ abierta, jornada }) {
 
     if (abierta) {
         $('texto-estado').textContent =
-            `El día ${fechaCorta(jornada.fecha)} está abierto desde las ${hora(jornada.abierta_en)}` +
+            `El día ${textoFecha(jornada.fecha)} está abierto desde las ${horaLocal(jornada.abierta_en)}` +
             (jornada.abridor ? ` (lo abrió ${jornada.abridor.nombre}).` : '.');
         $('texto-form').textContent =
             'Para cerrar el día, cuente el dinero de la caja y escriba el total, su CI y su contraseña. Quien tenía turno y no marcó su llegada queda con falta.';
@@ -158,7 +155,7 @@ function pintar({ abierta, jornada }) {
         $('btn-volver').hidden = false;
     } else {
         $('texto-estado').textContent = jornada
-            ? `El día ${fechaCorta(jornada.fecha)} se cerró a las ${hora(jornada.cerrada_en)}` +
+            ? `El día ${textoFecha(jornada.fecha)} se cerró a las ${horaLocal(jornada.cerrada_en)}` +
               (jornada.cerrador ? ` (lo cerró ${jornada.cerrador.nombre}).` : '.')
             : 'Todavía no se abrió ningún día.';
         $('texto-form').textContent =

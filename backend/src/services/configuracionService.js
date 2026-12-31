@@ -80,7 +80,7 @@ function normalizar(clave, valor) {
     if (!Number.isSafeInteger(centavos) || centavos < definicion.minimo * 100 || centavos > definicion.maximo * 100) {
         throw errorConEstado(
             400,
-            `${nombre} tiene que ser un monto de ${definicion.minimo} a ${definicion.maximo} Bs con hasta dos decimales.`
+            `${nombre} tiene que ser un monto de Bs ${definicion.minimo} a Bs ${definicion.maximo}, con hasta dos decimales.`
         );
     }
     return centavosATexto(centavos);

@@ -1,5 +1,5 @@
 import { authFetch } from '../api.js';
-import { fechaLocalISO, horaLocal } from '../utils.js';
+import { textoDinero, textoFechaHora } from '../utils.js';
 import { prepararRespaldos } from './adminRespaldos.js';
 
 export function armarReservas(claves, datos) {
@@ -23,12 +23,13 @@ export function mostrarValor(campo, valor) {
     if (valor === null || valor === undefined) return '—';
     const opcion = campo?.opciones?.find((item) => item.valor === valor);
     if (opcion) return opcion.etiqueta;
+    if (campo?.unidad === 'Bs') return textoDinero(valor);
     return campo?.unidad ? `${valor} ${campo.unidad}` : String(valor);
 }
 
 export function filaCambio(cambio, campo) {
     return [
-        `${fechaLocalISO(cambio.fecha)} ${horaLocal(cambio.fecha)}`,
+        textoFechaHora(cambio.fecha),
         cambio.empleado?.nombre ?? '—',
         cambio.etiqueta,
         mostrarValor(campo, cambio.valor_anterior),
@@ -182,7 +183,7 @@ async function prepararAsistencias(vista) {
         tramos.replaceChildren(...datos.atrasos.map(filaTramo));
         const cambio = datos.ultimo_cambio;
         formulario.querySelector('#ultimo-cambio-asistencias').textContent = cambio
-            ? `Último cambio: ${cambio.empleado?.nombre ?? '—'}, ${fechaLocalISO(cambio.fecha)} ${horaLocal(cambio.fecha)}`
+            ? `Último cambio: ${cambio.empleado?.nombre ?? '—'}, ${textoFechaHora(cambio.fecha)}`
             : '';
     }
 

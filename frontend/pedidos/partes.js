@@ -1,15 +1,7 @@
 // Piezas que comparten las pantallas del mesero (#405) y las de cocina y cafetería (#406): cabecera, barra de abajo,
 // pestaña Cuenta y el foco del teclado al volver a dibujar.
-import { escaparHTML } from '../js/utils.js';
+import { escaparHTML, nombreRol } from '../js/utils.js';
 import { ZONAS } from './logica.js';
-
-const ROLES = {
-    MESERO: 'Mesero',
-    CAJERO: 'Cajero',
-    ADMIN: 'Administrador',
-    COCINA: 'Cocina',
-    CAFETERIA: 'Cafetería'
-};
 
 export const atributo = (si, nombre) => (si ? nombre : '');
 
@@ -69,7 +61,7 @@ export function cuentaHTML(actual, { avisosHTML = '', hayVersion = false, frenad
     const versionHTML = hayVersion
         ? `<button type="button" class="meseroVersion" data-accion="version" ${frenadoHTML}>Hay una versión nueva: tocar para actualizar</button>`
         : '';
-    return `${cabeceraHTML('Cuenta', [nombre, ROLES[rol] ?? rol].filter(Boolean).join(' · '))}
+    return `${cabeceraHTML('Cuenta', [nombre, nombreRol(rol)].filter(Boolean).join(' · '))}
         ${avisosHTML}${zonasHTML}${versionHTML}
         <button type="button" class="meseroPeligro meseroSalir" data-accion="salir" ${frenadoHTML}>Cerrar sesión</button>`;
 }
