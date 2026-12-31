@@ -9,36 +9,77 @@
 }
 
 [data-vista="admin-configuracion"] a#abrir-puntos {
-    color: var(--color-info-texto);
+    color: var(--color-text-primary);
     font-weight: 700;
-}
-
-/* Escritorio: reservas, cobro y cierre en tres columnas; asistencia ancha con Dragomonedas y respaldos al lado */
-@media (min-width: 1200px) {
-    [data-vista="admin-configuracion"] #admin-configuracion {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-
-    [data-vista="admin-configuracion"] .formularios-configuracion,
-    [data-vista="admin-configuracion"] #estado-catalogo,
-    [data-vista="admin-configuracion"] section:has(#estado-historial) {
-        grid-column: 1 / -1;
-    }
-
-    [data-vista="admin-configuracion"] section:has(#config-asistencias) {
-        grid-column: 1 / 3;
-        grid-row: span 2;
-    }
 }
 
 [data-vista="admin-configuracion"] #estado-catalogo:empty {
     display: none;
 }
 
-[data-vista="admin-configuracion"] .formularios-configuracion {
+[data-vista="admin-configuracion"] .columna-configuracion {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
     gap: 16px;
+    min-width: 0;
+}
+
+/* Pantalla de la caja: dos columnas; el aviso de respaldos y el estado cruzan las dos */
+@media (min-width: 1100px) {
+    [data-vista="admin-configuracion"] #admin-configuracion {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    [data-vista="admin-configuracion"] :is(#aviso-respaldo, #estado-catalogo) {
+        grid-column: 1 / -1;
+    }
+}
+
+[data-vista="admin-configuracion"] :is(#aviso-respaldo, #config-respaldos)[hidden] {
+    display: none;
+}
+
+[data-vista="admin-configuracion"] #aviso-respaldo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 20px;
+    padding: 16px 20px;
+    border-radius: var(--radio-tarjeta);
+    background: var(--color-error-suave);
+    color: var(--color-error-texto);
+}
+
+[data-vista="admin-configuracion"] #aviso-respaldo > i {
+    font-size: 1.4rem;
+}
+
+[data-vista="admin-configuracion"] #respaldo-graves {
+    display: grid;
+    flex: 1;
+    gap: 8px;
+    min-width: 220px;
+}
+
+[data-vista="admin-configuracion"] #respaldo-graves strong {
+    font-size: 1.05rem;
+}
+
+[data-vista="admin-configuracion"] #respaldo-notas:not(:empty) {
+    margin-top: 10px;
+    padding: 10px 14px;
+    border-radius: var(--radio-campo);
+    background: var(--color-aviso-suave);
+    color: var(--color-aviso-texto);
+}
+
+[data-vista="admin-configuracion"] #respaldar-ahora {
+    margin-top: 14px;
+}
+
+[data-vista="admin-configuracion"] #aviso-respaldo #respaldar-ahora {
+    margin-top: 0;
 }
 
 [data-vista="admin-configuracion"] section {
@@ -55,70 +96,121 @@
     margin-bottom: 12px;
 }
 
-[data-vista="admin-configuracion"] fieldset {
-    display: grid;
-    gap: 16px;
-    border: 0;
-    min-width: 0;
-    margin-top: 14px;
-}
-
-[data-vista="admin-configuracion"] label {
-    display: grid;
-    gap: 6px;
+[data-vista="admin-configuracion"] section > p {
     color: var(--color-text-secondary);
 }
 
-[data-vista="admin-configuracion"] :is(input, select) {
-    width: 100%;
+[data-vista="admin-configuracion"] fieldset {
+    display: grid;
+    gap: 12px;
+    border: 0;
     min-width: 0;
-    min-height: 42px;
-    padding: 9px 14px;
+    margin-top: 10px;
+}
+
+[data-vista="admin-configuracion"] :is(input, select) {
+    min-width: 0;
+    min-height: 44px;
+    padding: 8px 10px;
     background: var(--color-panel);
     color: var(--color-text-primary);
-    border: 1px solid transparent;
+    border: 1px solid var(--color-border);
     border-radius: var(--radio-campo);
+}
+
+[data-vista="admin-configuracion"] input {
+    width: 76px;
+}
+
+[data-vista="admin-configuracion"] :is(.ajuste, .descuento-asistencia) {
+    border-top: 1px solid var(--color-border);
+    padding-top: 12px;
+}
+
+[data-vista="admin-configuracion"] .ajuste {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+}
+
+[data-vista="admin-configuracion"] .ajuste-texto {
+    display: grid;
+    flex: 1;
+    gap: 4px;
+    min-width: 200px;
+}
+
+[data-vista="admin-configuracion"] .ajuste-texto label {
+    font-weight: 700;
+}
+
+[data-vista="admin-configuracion"] .ajuste-texto small {
+    color: var(--color-text-secondary);
+    font-size: 0.85rem;
+}
+
+[data-vista="admin-configuracion"] .ajuste-valor {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
 }
 
 [data-vista="admin-configuracion"] #tramos-atraso {
     display: grid;
-    gap: 10px;
+    gap: 12px;
 }
 
 [data-vista="admin-configuracion"] .descuento-asistencia {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
 }
 
-[data-vista="admin-configuracion"] .descuento-asistencia > span {
-    width: 70px;
+[data-vista="admin-configuracion"] .descuento-asistencia[data-motivo] > span {
+    margin-right: auto;
+    font-weight: 700;
 }
 
-[data-vista="admin-configuracion"] .descuento-asistencia :is(input, select) {
-    width: auto;
+/* En un tramo van seis piezas en una línea: más juntas que en el resto de la pantalla */
+[data-vista="admin-configuracion"] #tramos-atraso .descuento-asistencia {
+    gap: 6px;
 }
 
-[data-vista="admin-configuracion"] .descuento-asistencia input {
-    width: 100px;
+[data-vista="admin-configuracion"] #tramos-atraso input {
+    width: 62px;
+    padding-inline: 8px;
+}
+
+[data-vista="admin-configuracion"] #tramos-atraso select {
+    padding-inline: 4px;
+}
+
+[data-vista="admin-configuracion"] #tramos-atraso .btn-add {
+    margin-left: auto;
+    padding-inline: 12px;
+}
+
+[data-vista="admin-configuracion"] .botones-descuentos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
 }
 
 [data-vista="admin-configuracion"] .btn-add {
     justify-self: start;
 }
 
-[data-vista="admin-configuracion"] :is(#agregar-tramo, #tramos-atraso .btn-add) {
-    background: var(--color-neutro);
-    color: var(--color-text-primary);
+/* `.btn-add` es flex: sin esto, el atributo hidden no lo esconde */
+[data-vista="admin-configuracion"] .btn-add[hidden] {
+    display: none;
 }
 
 [data-vista="admin-configuracion"] [role="status"]:not(:empty) {
     margin-block: 10px;
-}
-
-[data-vista="admin-configuracion"] .tabla-descuentos {
-    min-width: 680px;
 }
 
 /* La tabla del historial ya está dentro de una tarjeta */
@@ -126,18 +218,18 @@
     padding: 0;
 }
 
-[data-vista="admin-configuracion"] .tabla-descuentos td:first-child {
-    white-space: nowrap;
+[data-vista="admin-configuracion"] .tabla-descuentos {
+    min-width: 0;
 }
 
-[data-vista="admin-configuracion"] #respaldo-problemas:not(:empty) {
-    margin-top: 10px;
-    padding: 10px 14px;
-    border-radius: var(--radio-campo);
-    background: var(--color-error-suave);
-    color: var(--color-error-texto);
+[data-vista="admin-configuracion"] .tabla-descuentos td {
+    vertical-align: top;
 }
 
-[data-vista="admin-configuracion"] #respaldar-ahora {
-    margin-top: 14px;
+[data-vista="admin-configuracion"] .tabla-descuentos td :is(span, small) {
+    display: block;
+}
+
+[data-vista="admin-configuracion"] .tabla-descuentos td small {
+    color: var(--color-text-secondary);
 }

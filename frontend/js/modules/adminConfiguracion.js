@@ -2,10 +2,21 @@ import { authFetch } from '../api.js';
 import { textoDinero, textoFechaHora } from '../utils.js';
 import { prepararRespaldos } from './adminRespaldos.js';
 
+// El orden de las preguntas lo fija la pantalla: GET /configuracion llega ordenado por clave
+const ORDEN = [
+    'minutos_tolerancia',
+    'ventana_llegada',
+    'ventana_bloqueo',
+    'modo_cobro_juegos',
+    'precio_entrada',
+    'avisar_comida_sin_entregar'
+];
+const FALTAN_MINUTOS = 'Escribe los minutos, sin decimales';
+
 export function armarReservas(claves, datos) {
     const configuraciones = claves.map((clave) => {
         const valor = datos[clave];
-        if (valor === '' || !Number.isInteger(Number(valor))) throw new Error('Ingresa minutos enteros.');
+        if (valor === '' || !Number.isInteger(Number(valor))) throw new Error(FALTAN_MINUTOS);
         return { clave, valor: Number(valor) };
     });
     return { configuraciones };
@@ -19,22 +30,63 @@ export function armarCierre(datos) {
     return { avisar_comida_sin_entregar: datos.avisar_comida_sin_entregar };
 }
 
+// Los interruptores de las Dragomonedas se guardan como 1 y 0
+const esSiNo = (campo) => campo?.tipo === 'ENTERO' && campo.minimo === 0 && campo.maximo === 1;
+
 export function mostrarValor(campo, valor) {
     if (valor === null || valor === undefined) return '—';
     const opcion = campo?.opciones?.find((item) => item.valor === valor);
     if (opcion) return opcion.etiqueta;
+    if (esSiNo(campo)) return Number(valor) === 1 ? 'sí' : 'no';
     if (campo?.unidad === 'Bs') return textoDinero(valor);
     return campo?.unidad ? `${valor} ${campo.unidad}` : String(valor);
 }
 
+export function textoCambio(campo, anterior, nuevo) {
+    const texto = (valor) => {
+        const mostrado = mostrarValor(campo, valor);
+        // Las opciones son frases («No avisar»): entre comillas se ve dónde empieza y termina cada una
+        return campo?.opciones?.some((item) => item.valor === valor) ? `«${mostrado}»` : mostrado;
+    };
+    const { unidad } = campo ?? {};
+    // «De 45 a 60 min»: la unidad una sola vez. El dinero la lleva adelante, en los dos
+    const desde = unidad && unidad !== 'Bs' && anterior !== null && anterior !== undefined ? anterior : texto(anterior);
+    return `De ${desde} a ${texto(nuevo)}`;
+}
+
+// Las dos columnas de una fila del historial, cada una con su línea principal y la de abajo
 export function filaCambio(cambio, campo) {
     return [
-        textoFechaHora(cambio.fecha),
-        cambio.empleado?.nombre ?? '—',
-        cambio.etiqueta,
-        mostrarValor(campo, cambio.valor_anterior),
-        mostrarValor(campo, cambio.valor_nuevo)
+        [textoFechaHora(cambio.fecha), cambio.empleado?.nombre ?? '—'],
+        [cambio.etiqueta, textoCambio(campo, cambio.valor_anterior, cambio.valor_nuevo)]
     ];
+}
+
+// Lo escrito en un formulario, para saber si cambió: «10» y «10.00» son el mismo número
+export function huella(valores) {
+    return JSON.stringify(valores, (clave, valor) =>
+        typeof valor === 'string' && valor.trim() !== '' && Number.isFinite(Number(valor)) ? Number(valor) : valor
+    );
+}
+
+// «Guardar» queda apagado mientras lo escrito sea igual a lo último guardado
+function vigilarCambios(formulario, leer) {
+    const boton = formulario.querySelector('[type="submit"]');
+    let guardado = huella(leer());
+    const revisar = () => {
+        boton.disabled = huella(leer()) === guardado;
+    };
+    formulario.addEventListener('input', revisar);
+    formulario.addEventListener('change', revisar);
+    revisar();
+    return {
+        boton,
+        revisar,
+        guardar(valores = leer()) {
+            guardado = huella(valores);
+            revisar();
+        }
+    };
 }
 
 async function pedir(ruta, datos) {
@@ -45,10 +97,16 @@ async function pedir(ruta, datos) {
     return cuerpo;
 }
 
+function elemento(etiqueta, texto, propiedades = {}) {
+    const nuevo = Object.assign(document.createElement(etiqueta), propiedades);
+    if (texto !== undefined) nuevo.textContent = texto;
+    return nuevo;
+}
+
+// La pregunta y su ayuda a la izquierda; el control y su unidad a la derecha
 function crearCampo(campo) {
-    const etiqueta = document.createElement('label');
-    etiqueta.textContent = campo.unidad ? `${campo.etiqueta} (${campo.unidad})` : campo.etiqueta;
-    const control = document.createElement(campo.tipo === 'OPCION' ? 'select' : 'input');
+    const id = `ajuste-${campo.clave}`;
+    const control = elemento(campo.tipo === 'OPCION' ? 'select' : 'input', undefined, { id });
     if (campo.tipo === 'OPCION') {
         for (const opcion of campo.opciones) control.add(new Option(opcion.etiqueta, opcion.valor));
     } else {
@@ -60,8 +118,33 @@ function crearCampo(campo) {
     control.name = campo.clave;
     control.required = true;
     control.value = campo.valor;
-    etiqueta.append(control);
-    return etiqueta;
+    if (campo.unidad === 'min') {
+        control.addEventListener('invalid', () => {
+            const { valueMissing, badInput, stepMismatch } = control.validity;
+            if (valueMissing || badInput || stepMismatch) control.setCustomValidity(FALTAN_MINUTOS);
+        });
+        control.addEventListener('input', () => control.setCustomValidity(''));
+    }
+
+    const texto = elemento('div', undefined, { className: 'ajuste-texto' });
+    texto.append(
+        elemento('label', campo.etiqueta, { htmlFor: id }),
+        elemento('small', campo.ayuda, { id: `${id}-ayuda` })
+    );
+    const valor = elemento('span', undefined, { className: 'ajuste-valor' });
+    const descrito = [`${id}-ayuda`];
+    if (campo.unidad) {
+        const unidad = elemento('span', campo.unidad, { id: `${id}-unidad` });
+        descrito.push(unidad.id);
+        valor.append(...(campo.unidad === 'Bs' ? [unidad, control] : [control, unidad]));
+    } else {
+        valor.append(control);
+    }
+    control.setAttribute('aria-describedby', descrito.join(' '));
+
+    const fila = elemento('div', undefined, { className: 'ajuste' });
+    fila.append(texto, valor);
+    return fila;
 }
 
 function prepararFormulario(
@@ -74,21 +157,28 @@ function prepararFormulario(
 ) {
     const grupo = formulario.querySelector('fieldset');
     const estado = formulario.querySelector('[role="status"]');
-    grupo.prepend(...campos.map(crearCampo));
+    grupo.prepend(...[...campos].sort((a, b) => ORDEN.indexOf(a.clave) - ORDEN.indexOf(b.clave)).map(crearCampo));
     grupo.disabled = false;
+    const leer = () => Object.fromEntries(new FormData(formulario));
+    const cambios = vigilarCambios(formulario, leer);
     formulario.addEventListener('submit', async (evento) => {
         evento.preventDefault();
-        const datos = Object.fromEntries(new FormData(formulario));
+        const datos = leer();
+        cambios.boton.setAttribute('aria-busy', 'true');
         grupo.disabled = true;
         estado.textContent = 'Guardando…';
         try {
             await pedir(ruta, armarPedido(datos));
+            cambios.guardar(datos);
             estado.textContent = mensajeExito;
             actualizarHistorial();
         } catch (error) {
             estado.textContent = error.message;
         } finally {
+            cambios.boton.removeAttribute('aria-busy');
             grupo.disabled = false;
+            // Recién ahora: un fieldset apagado no entrega sus valores a FormData
+            cambios.revisar();
         }
     });
 }
@@ -119,7 +209,7 @@ function controlesDeValor(nombre, { tipo, valor }, minimo) {
         'tipo',
         `Unidad: ${nombre}`,
         [
-            ['PORCENTAJE', '% del pago del día'],
+            ['PORCENTAJE', '% del día'],
             ['MONTO', 'Bs fijos']
         ],
         tipo
@@ -148,12 +238,13 @@ function filaTramo(tramo) {
         tramo.condicion
     );
     const minutos = numero('minutos', 'Minutos de atraso', tramo.minutos, { min: 0, max: 1439 });
-    const quitar = document.createElement('button');
-    quitar.type = 'button';
-    quitar.className = 'btn-add';
-    quitar.textContent = 'Quitar';
+    const quitar = elemento('button', 'Quitar', { type: 'button', className: 'btn-add btn-neutro' });
+    const nombrar = () =>
+        quitar.setAttribute('aria-label', minutos.value ? `Quitar: tramo de ${minutos.value} min` : 'Quitar el tramo');
+    minutos.addEventListener('input', nombrar);
+    nombrar();
     quitar.onclick = () => fila.remove();
-    fila.append(condicion, minutos, 'min', ...controlesDeValor('atraso', tramo, 1), quitar);
+    fila.append(condicion, minutos, elemento('span', 'min tarde'), ...controlesDeValor('atraso', tramo, 1), quitar);
     return fila;
 }
 
@@ -176,6 +267,14 @@ async function prepararAsistencias(vista) {
     const tramos = formulario.querySelector('#tramos-atraso');
     const fila = (motivo) => formulario.querySelector(`[data-motivo="${motivo}"]`);
 
+    const leer = () => ({
+        falta: leerFila(fila('falta')),
+        permiso: leerFila(fila('permiso')),
+        atrasos: [...tramos.children].map(leerFila)
+    });
+    // Se crea con la primera carga: antes no hay con qué comparar
+    let cambios;
+
     function pintar(datos) {
         for (const motivo of ['falta', 'permiso']) {
             fila(motivo).replaceChildren(fila(motivo).firstElementChild, ...controlesDeValor(motivo, datos[motivo], 0));
@@ -183,7 +282,7 @@ async function prepararAsistencias(vista) {
         tramos.replaceChildren(...datos.atrasos.map(filaTramo));
         const cambio = datos.ultimo_cambio;
         formulario.querySelector('#ultimo-cambio-asistencias').textContent = cambio
-            ? `Último cambio: ${cambio.empleado?.nombre ?? '—'}, ${textoFechaHora(cambio.fecha)}`
+            ? `Último cambio: ${textoFechaHora(cambio.fecha)}, ${cambio.empleado?.nombre ?? '—'}`
             : '';
     }
 
@@ -191,27 +290,29 @@ async function prepararAsistencias(vista) {
         tramos.append(filaTramo({ condicion: 'DESDE', minutos: '', tipo: 'PORCENTAJE', valor: '' }));
         tramos.lastElementChild.querySelector('input').focus();
     };
+    // Agregar o quitar un tramo también es un cambio; el clic llega aquí después de hacerlo
+    formulario.addEventListener('click', () => cambios?.revisar());
     formulario.addEventListener('submit', async (evento) => {
         evento.preventDefault();
-        const datos = {
-            falta: leerFila(fila('falta')),
-            permiso: leerFila(fila('permiso')),
-            atrasos: [...tramos.children].map(leerFila)
-        };
+        const datos = leer();
+        cambios.boton.setAttribute('aria-busy', 'true');
         grupo.disabled = true;
         estado.textContent = 'Guardando…';
         try {
             pintar(await pedir('/asistencias', datos));
+            cambios.guardar();
             estado.textContent = 'Cambios guardados.';
         } catch (error) {
             estado.textContent = error.message;
         } finally {
+            cambios.boton.removeAttribute('aria-busy');
             grupo.disabled = false;
         }
     });
     try {
         pintar(await pedir('/asistencias'));
         grupo.disabled = false;
+        cambios = vigilarCambios(formulario, leer);
     } catch (error) {
         estado.textContent = 'No se pudieron cargar los descuentos. ' + error.message;
     }
@@ -228,7 +329,7 @@ export async function initAdminConfiguracion() {
     });
 
     prepararAsistencias(vista);
-    prepararRespaldos(vista.querySelector('#config-respaldos'));
+    prepararRespaldos(vista.querySelector('#config-respaldos'), vista.querySelector('#aviso-respaldo'));
 
     let catalogo = [];
     let consulta = 0;
@@ -242,8 +343,11 @@ export async function initAdminConfiguracion() {
             for (const cambio of cambios) {
                 const campo = catalogo.find((item) => item.clave === cambio.clave);
                 const fila = cuerpo.insertRow();
-                for (const valor of filaCambio(cambio, campo)) fila.insertCell().textContent = valor;
+                for (const [principal, secundario] of filaCambio(cambio, campo)) {
+                    fila.insertCell().append(elemento('span', principal), elemento('small', secundario));
+                }
             }
+            vista.querySelector('#historial-configuracion').hidden = !cambios.length;
             aviso.textContent = cambios.length ? '' : 'Todavía no hay cambios.';
         } catch (error) {
             if (consulta === actual) aviso.textContent = 'No se pudo actualizar el historial. ' + error.message;

@@ -6,7 +6,9 @@ import {
     armarCobro,
     armarDescuento,
     mostrarValor,
-    filaCambio
+    filaCambio,
+    textoCambio,
+    huella
 } from '../js/modules/adminConfiguracion.js';
 
 test('reservas envía solo los tiempos como números y conserva el cero', () => {
@@ -55,18 +57,43 @@ test('el historial muestra opciones y unidades del catálogo y conserva valores 
     assert.equal(mostrarValor(undefined, null), '—');
 });
 
-test('el historial muestra la fecha boliviana, el empleado y ambos importes', () => {
+test('el historial dice quién y cuándo, y debajo de la pregunta qué cambió (#451)', () => {
     assert.deepEqual(
         filaCambio(
             {
                 fecha: '2026-12-16T01:05:00Z',
                 empleado: { nombre: 'Admin' },
-                etiqueta: 'Entrada',
-                valor_anterior: '0.00',
-                valor_nuevo: '7.50'
+                etiqueta: 'Entrada por persona',
+                valor_anterior: '8.00',
+                valor_nuevo: '10.00'
             },
             { unidad: 'Bs' }
         ),
-        ['15/12/2026 21:05', 'Admin', 'Entrada', 'Bs 0.00', 'Bs 7.50']
+        [
+            ['15/12/2026 21:05', 'Admin'],
+            ['Entrada por persona', 'De Bs 8.00 a Bs 10.00']
+        ]
     );
+});
+
+test('cada cambio pone la unidad una vez, y un 1 o 0 se lee como sí o no (#451)', () => {
+    assert.equal(textoCambio({ tipo: 'ENTERO', unidad: 'min', minimo: 0, maximo: 1440 }, '45', '60'), 'De 45 a 60 min');
+    assert.equal(textoCambio({ tipo: 'ENTERO', minimo: 0, maximo: 1 }, '0', '1'), 'De no a sí');
+    const aviso = {
+        opciones: [
+            { valor: 'SI', etiqueta: 'Sí, avisar' },
+            { valor: 'NO', etiqueta: 'No avisar' }
+        ]
+    };
+    assert.equal(textoCambio(aviso, 'SI', 'NO'), 'De «Sí, avisar» a «No avisar»');
+    assert.equal(textoCambio(undefined, 'a', 'b'), 'De a a b');
+});
+
+test('«Guardar» compara con lo guardado: volver al mismo valor o escribirlo distinto no es un cambio (#451)', () => {
+    const guardado = huella({ minutos_tolerancia: '30', precio_entrada: '10.00', modo: 'TAMANO' });
+    assert.equal(huella({ minutos_tolerancia: '30', precio_entrada: '10', modo: 'TAMANO' }), guardado);
+    assert.notEqual(huella({ minutos_tolerancia: '20', precio_entrada: '10.00', modo: 'TAMANO' }), guardado);
+    assert.notEqual(huella({ minutos_tolerancia: '', precio_entrada: '10.00', modo: 'TAMANO' }), guardado);
+    // Un tramo de más o de menos también es un cambio
+    assert.notEqual(huella({ atrasos: [{ minutos: 10 }] }), huella({ atrasos: [] }));
 });
