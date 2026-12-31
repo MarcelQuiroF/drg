@@ -127,6 +127,18 @@ describe('POST /asistencias calcula el descuento con la hora del servidor', () =
         expect(registrada.DescuentoAtraso).toMatchObject({ descuento_porcentual: 20 });
     });
 
+    test('las asistencias de hoy traen los minutos de atraso (#440)', async () => {
+        const { res } = await llegarALas('11:47:30');
+        const hoy = (await cajero.get('/asistencias/hoy')).body;
+        expect(hoy.find((a) => a.id === res.body.data.id).minutos).toBe(107);
+    });
+
+    test('un permiso trae 0 minutos aunque se marque tarde (#440)', async () => {
+        const { res } = await llegarALas('11:00:00', { estado: 'PERMISO' });
+        const hoy = (await cajero.get('/asistencias/hoy')).body;
+        expect(hoy.find((a) => a.id === res.body.data.id).minutos).toBe(0);
+    });
+
     test('un permiso no se calcula como llegada tarde ni descuenta, y una falta no se registra a mano (#335)', async () => {
         const { res } = await llegarALas('11:00:00', { estado: 'PERMISO' });
         expect(res.status).toBe(201);

@@ -1,6 +1,7 @@
 import { authFetch } from '../api.js';
 import { fechaLocalISO, mostrarNotificacion, textoFecha } from '../utils.js';
-import { calcularSueldoNeto, lineasDescuento, textoDescuento } from '../sueldoNeto.js';
+import { calcularSueldoNeto, lineasDescuento, textoDescuento, textoDescuentoDelDia } from '../sueldoNeto.js';
+import { prepararDialogo } from './dialogo.js';
 
 function elemento(tipo, texto) {
     const nodo = document.createElement(tipo);
@@ -8,9 +9,44 @@ function elemento(tipo, texto) {
     return nodo;
 }
 
-function descripcion(a) {
-    const motivo = a.estado === 'PRESENTE' ? (a.minutos ? 'Atraso de ' + a.minutos + ' min' : 'Presente') : a.estado;
-    return textoFecha(a.fecha) + ' · ' + motivo + (a.aprobado ? '' : ' · Sin confirmar');
+export function quePaso({ estado, minutos }) {
+    if (estado === 'FALTA') return 'Falta';
+    if (estado === 'PERMISO') return 'Permiso';
+    return minutos ? `Llegó ${minutos} min tarde` : 'A tiempo';
+}
+
+// Lo que hay que mirar de un mes: atrasos, faltas, permisos, descuentos y lo que falta confirmar
+export const porRevisar = (asistencias) =>
+    asistencias.filter(
+        (a) => a.minutos || a.descuento_original || a.monto_original || a.estado !== 'PRESENTE' || !a.aprobado
+    );
+
+// Primero quien tiene más para revisar; si empatan, por nombre
+export const ordenar = (empleados) =>
+    [...empleados].sort(
+        (a, b) =>
+            porRevisar(b.asistencias).length - porRevisar(a.asistencias).length ||
+            a.nombre.localeCompare(b.nombre, 'es')
+    );
+
+const contar = (cantidad, uno, varios) => (cantidad ? [`${cantidad} ${cantidad === 1 ? uno : varios}`] : []);
+
+// '1 falta · 2 atrasos · Atrasos acumulados: 30 % de un día'. Lo acumulado es solo de los atrasos (RN-11), y los
+// porcentajes y los montos no se suman entre sí: se escriben los dos.
+export function resumen({ asistencias, porcentaje_acumulado: porcentaje, monto_acumulado: monto }) {
+    const partes = [
+        ...contar(asistencias.filter((a) => a.estado === 'FALTA').length, 'falta', 'faltas'),
+        ...contar(asistencias.filter((a) => a.estado === 'PRESENTE' && a.minutos).length, 'atraso', 'atrasos'),
+        ...contar(asistencias.filter((a) => a.estado === 'PERMISO').length, 'permiso', 'permisos')
+    ];
+    const acumulado = [porcentaje ? `${porcentaje} % de un día` : '', textoDescuento(0, monto)].filter(Boolean);
+    if (acumulado.length) partes.push('Atrasos acumulados: ' + acumulado.join(' y '));
+    if (!partes.length) {
+        partes.push(
+            ...contar(asistencias.filter((a) => !a.aprobado).length, 'llegada sin confirmar', 'llegadas sin confirmar')
+        );
+    }
+    return partes.join(' · ') || 'Sin faltas, atrasos ni permisos';
 }
 
 function abrirNeto(empleado, mes) {
@@ -20,8 +56,9 @@ function abrirNeto(empleado, mes) {
     const lista = document.getElementById('lineas-neto');
     const dias = empleado.dias_de_trabajo_del_mes;
     const lineas = lineasDescuento(empleado.asistencias);
-    document.getElementById('titulo-neto').textContent = 'Sueldo neto · ' + empleado.nombre;
-    document.getElementById('dias-neto').textContent = mes + ' · ' + dias + ' días con horario';
+    document.getElementById('titulo-neto').textContent = 'Sueldo neto de ' + empleado.nombre;
+    document.getElementById('dias-neto').textContent =
+        mes.split('-').reverse().join('/') + ' · ' + dias + ' días con horario';
 
     function calcular() {
         const neto = calcularSueldoNeto(sueldo.valueAsNumber, dias, lineas);
@@ -33,10 +70,7 @@ function abrirNeto(empleado, mes) {
     }
 
     for (const linea of lineas) {
-        const etiqueta = elemento(
-            'label',
-            descripcion(linea) + ' · ' + (textoDescuento(linea.porcentaje, linea.monto) || 'sin descuento') + ' '
-        );
+        const etiqueta = document.createElement('label');
         const casilla = document.createElement('input');
         casilla.type = 'checkbox';
         casilla.checked = linea.aceptado;
@@ -44,7 +78,13 @@ function abrirNeto(empleado, mes) {
             linea.aceptado = casilla.checked;
             calcular();
         };
-        etiqueta.append(casilla, ' Aceptado');
+        const partes = [
+            textoFecha(linea.fecha),
+            quePaso(linea),
+            ...(linea.aprobado ? [] : ['Sin confirmar']),
+            textoDescuentoDelDia(linea.porcentaje, linea.monto) || 'Sin descuento'
+        ];
+        etiqueta.append(casilla, elemento('span', partes.join(' · ')));
         lista.append(etiqueta);
     }
     if (!lineas.length) lista.textContent = 'Sin descuentos ni asistencias pendientes.';
@@ -55,7 +95,7 @@ function abrirNeto(empleado, mes) {
         resultado.textContent = '';
         lista.replaceChildren();
     };
-    document.getElementById('cerrar-neto').onclick = () => ventana.close();
+    prepararDialogo(ventana, { cerrarFuera: false });
     calcular();
     ventana.showModal();
     sueldo.focus();
@@ -78,54 +118,74 @@ async function cambiarDescuento(asistencia, recargar) {
     await recargar();
 }
 
-function renglon(asistencia, recargar) {
+function celda(etiqueta, ...contenido) {
+    const td = document.createElement('td');
+    if (etiqueta) td.dataset.label = etiqueta;
+    td.append(...contenido);
+    return td;
+}
+
+function renglon(asistencia, nombre, recargar) {
     const { descuento_quitado: quitado } = asistencia;
-    const original = textoDescuento(asistencia.descuento_original, asistencia.monto_original);
-    const texto = descripcion(asistencia) + ' · ' + (original || 'sin descuento') + (quitado ? ' quitado' : '');
-    const nodo = elemento('p', texto + ' ');
-    nodo.className = 'renglon-asistencia';
+    const original = textoDescuentoDelDia(asistencia.descuento_original, asistencia.monto_original);
+    const fecha = textoFecha(asistencia.fecha);
+
+    const paso = [elemento('span', quePaso(asistencia))];
+    if (!asistencia.aprobado) {
+        const aviso = elemento('span', 'Sin confirmar');
+        aviso.className = 'sin-confirmar';
+        paso.push(aviso);
+    }
+    const descuento = elemento('span', original || 'Sin descuento');
+    if (quitado) descuento.className = 'quitado';
+    const acciones = [];
     if (original) {
-        const boton = elemento('button', quitado ? 'Restaurar descuento' : 'Quitar descuento');
+        const texto = quitado ? 'Restaurar descuento' : 'Quitar descuento';
+        const boton = elemento('button', texto);
         boton.type = 'button';
-        boton.className = quitado ? 'btn-limpiar' : 'btn-quitar';
+        boton.className = 'btn-secondary';
+        boton.setAttribute('aria-label', `${texto}: ${nombre}, ${fecha}`);
         boton.onclick = () => {
             boton.disabled = true;
             cambiarDescuento(asistencia, recargar);
         };
-        nodo.append(boton);
+        acciones.push(boton);
     }
-    return nodo;
+
+    const tr = document.createElement('tr');
+    tr.append(
+        celda('Fecha', fecha),
+        celda('Qué pasó', ...paso),
+        celda('Descuento', ...(quitado ? [descuento, ' Quitado'] : [descuento])),
+        celda('', ...acciones)
+    );
+    return tr;
 }
 
-// Los porcentajes y los montos no se pueden sumar entre sí: se muestran los dos
-function acumulado({ porcentaje_acumulado: porcentaje, monto_acumulado: monto }) {
-    return porcentaje + ' %' + (monto ? ' y ' + textoDescuento(0, monto) : '');
+function tabla(empleado, filas, recargar) {
+    const tabla = document.createElement('table');
+    tabla.className = 'tabla-fichas';
+    const cabecera = tabla.createTHead().insertRow();
+    for (const titulo of ['Fecha', 'Qué pasó', 'Descuento', '']) {
+        const th = elemento(titulo ? 'th' : 'td', titulo);
+        cabecera.append(th);
+    }
+    tabla.createTBody().append(...filas.map((a) => renglon(a, empleado.nombre, recargar)));
+    return tabla;
 }
 
 function ficha(empleado, mes, recargar) {
     const ficha = document.createElement('article');
-    const boton = elemento('button', 'Sueldo neto');
-    boton.className = 'btn-limpiar btn-neto';
+    const cabecera = document.createElement('header');
+    const boton = elemento('button', 'Calcular sueldo neto');
+    boton.type = 'button';
+    boton.className = 'btn-secondary btn-neto';
+    boton.setAttribute('aria-label', 'Calcular el sueldo neto de ' + empleado.nombre);
     boton.onclick = () => abrirNeto(empleado, mes);
-    ficha.append(
-        elemento('h3', empleado.nombre),
-        elemento('strong', 'Atrasos acumulados · ' + acumulado(empleado)),
-        boton
-    );
-    if (empleado.sin_confirmar) {
-        const aviso = elemento('p', 'Llegadas sin confirmar · ' + empleado.sin_confirmar);
-        aviso.className = 'aviso-sin-confirmar';
-        ficha.append(aviso);
-    }
-    const porRevisar = empleado.asistencias.filter(
-        (a) => a.minutos || a.descuento_original || a.monto_original || a.estado !== 'PRESENTE' || !a.aprobado
-    );
-    for (const a of porRevisar) ficha.append(renglon(a, recargar));
-    if (!porRevisar.length) {
-        const nada = elemento('p', 'Sin atrasos, faltas ni permisos este mes.');
-        nada.className = 'sin-novedad';
-        ficha.append(nada);
-    }
+    cabecera.append(elemento('h2', empleado.nombre), elemento('p', resumen(empleado)), boton);
+    ficha.append(cabecera);
+    const filas = porRevisar(empleado.asistencias);
+    if (filas.length) ficha.append(tabla(empleado, filas, recargar));
     return ficha;
 }
 
@@ -143,7 +203,7 @@ export function initAdminAsistencias() {
             if (!respuesta.ok) throw new Error('Error al consultar asistencias');
             const { empleados } = await respuesta.json();
             if (mes !== selector.value) return;
-            lista.replaceChildren(...empleados.map((empleado) => ficha(empleado, mes, cargar)));
+            lista.replaceChildren(...ordenar(empleados).map((empleado) => ficha(empleado, mes, cargar)));
             if (!empleados.length) lista.textContent = 'No hay empleados para este mes.';
         } catch {
             if (mes === selector.value)

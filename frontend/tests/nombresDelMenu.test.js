@@ -30,7 +30,6 @@ const titulo = (pantalla) =>
 
 // Sin título propio todavía. La issue que se lo pone quita la opción de esta lista.
 const SIN_TITULO = {
-    Asistencia: '#440',
     'Modo oscuro': 'no abre una pantalla'
 };
 

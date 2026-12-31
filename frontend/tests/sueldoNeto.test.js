@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calcularSueldoNeto, lineasDescuento, textoDescuento } from '../js/sueldoNeto.js';
+import { calcularSueldoNeto, lineasDescuento, textoDescuento, textoDescuentoDelDia } from '../js/sueldoNeto.js';
 
 test('aplica solo atrasos y faltas confirmados hasta cambiar las casillas', () => {
     const lineas = lineasDescuento([
@@ -67,4 +67,10 @@ test('el descuento se escribe en % o en Bs', () => {
     assert.equal(textoDescuento(null, '12.50'), 'Bs 12.50');
     assert.equal(textoDescuento(0, 0), '');
     assert.equal(textoDescuento(undefined, undefined), '');
+});
+
+test('en una lista, el porcentaje se lee «del día» y el monto en Bs (#440)', () => {
+    assert.equal(textoDescuentoDelDia(100, 0), '100 % del día');
+    assert.equal(textoDescuentoDelDia(0, 12.5), 'Bs 12.50');
+    assert.equal(textoDescuentoDelDia(0, 0), '');
 });

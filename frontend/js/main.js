@@ -56,11 +56,6 @@ document.addEventListener('click', (e) => {
             document.getElementById('close-delete-modal')?.click();
         }
 
-        const modalAprobar = document.getElementById('modal-aprobar');
-        if (modalAprobar && modalAprobar.classList.contains('custom-modal-visible')) {
-            document.getElementById('btn-cerrar-aprobar')?.click();
-        }
-
         const reservaModal = document.getElementById('reserva-modal');
         if (reservaModal && reservaModal.classList.contains('custom-modal-visible')) {
             document.getElementById('close-reserva-modal')?.click();

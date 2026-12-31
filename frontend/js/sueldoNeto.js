@@ -7,6 +7,12 @@ export function textoDescuento(porcentaje, monto) {
     return Number(monto) > 0 ? 'Bs ' + Number(monto).toFixed(2) : '';
 }
 
+// El descuento como se lee en una lista: '100 % del día', 'Bs 12.50' o '' si no hay
+export function textoDescuentoDelDia(porcentaje, monto) {
+    const texto = textoDescuento(porcentaje, monto);
+    return texto.endsWith('%') ? texto + ' del día' : texto;
+}
+
 // ⚠ Valor de prueba (#62): se preseleccionan solo los descuentos de registros confirmados.
 export function lineasDescuento(asistencias) {
     return asistencias
