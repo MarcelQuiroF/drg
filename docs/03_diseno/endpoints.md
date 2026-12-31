@@ -1731,7 +1731,7 @@ La respuesta 200 incluye `mes` y `empleados`. Cada empleado activo o con registr
 * ⚠ Lo hecho sin internet queda a nombre de quien tenía la sesión abierta en la caja (P-51).
 * **Errores:** `400` si `fecha` no es un día válido con el formato `AAAA-MM-DD`.
 
-### Operaciones por empleado (#47, RF-50)
+### Ventas por empleado (#47, RF-50)
 
 Ambas consultas requieren `reportes.ver` (solo ADMIN). Sin sesión válida devuelven 401 y sin permiso, 403.
 
@@ -2644,7 +2644,7 @@ El día de trabajo (jornada) se abre, se cierra y se reabre en el servidor (#34,
     {
       "success": false,
       "status": 409,
-      "message": "No se puede cerrar el día: hay 2 operación(es) del modo sin internet en conflicto (1 orden(es)). El administrador las resuelve en Administración → Sin internet.",
+      "message": "No se puede cerrar el día: hay 2 operación(es) del modo sin internet en conflicto (1 orden(es)). El administrador las resuelve en Administración → Órdenes sin internet.",
       "codigo": "CONFLICTOS_SIN_RESOLVER",
       "conflictos": 2,
       "ordenesEnConflicto": [{ "orden": "c9…", "orden_id": null }]

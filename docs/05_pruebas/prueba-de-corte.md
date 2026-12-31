@@ -7,7 +7,7 @@ Recorre un corte completo: la caja trabaja sin internet, vuelve la conexión, su
 ## 1. Preparación
 
 - Un servidor de prueba con HTTPS (o `localhost`) y datos ficticios, nunca el del local en horario de atención.
-- La caja: un navegador marcado como caja por el administrador (Administración → Sin internet) y con la sesión del cajero.
+- La caja: un navegador marcado como caja por el administrador (Administración → Órdenes sin internet) y con la sesión del cajero.
 - Un segundo equipo con la sesión de un mesero, que **no** pierde la conexión.
 - El día abierto y una orden abierta con internet en la mesa A (2 unidades de un mismo producto).
 - Para cortar: desconectar la red **solo de la caja**. Para probar que la sesión vence, el servidor de prueba puede arrancar con `JWT_EXPIRATION=150s`.
@@ -26,7 +26,7 @@ Recorre un corte completo: la caja trabaja sin internet, vuelve la conexión, su
 | 8 | Esperar a que venza la sesión y reconectar | Pide iniciar sesión; la cola no se pierde |
 | 9 | Iniciar sesión y cortar mientras sube, de modo que la respuesta no llegue; reconectar | Sube todo **una sola vez** |
 | 10 | Intentar cerrar el día | No deja: hay conflictos (mesa C ocupada) |
-| 11 | Administración → Sin internet: aplicar lo de la mesa C en la orden abierta de esa mesa y marcar los avisos revisados | Lo de la caja entra en líneas nuevas, como entregado, y no queda nada pendiente |
+| 11 | Administración → Órdenes sin internet: aplicar lo de la mesa C en la orden abierta de esa mesa y marcar los avisos revisados | Lo de la caja entra en líneas nuevas, como entregado, y no queda nada pendiente |
 | 12 | Cobrar las órdenes abiertas y cerrar el día, contando el monto inicial más el efectivo cobrado | El resumen coincide con la suma de lo cobrado, por efectivo y por QR, y el arqueo sale sin diferencia |
 
 ## 3. Resultado del 22/12/2026

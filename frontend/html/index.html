@@ -29,11 +29,6 @@
 </head>
 
 <body class="app">
-    <button type="button" class="dark-mode-btn boton-plano" id="dark-mode-btn" aria-label="Cambiar entre modo claro y oscuro">
-        <i class='fa-solid fa-moon icono-negro'></i> 
-        <i class='fa-solid fa-sun icono-negro'></i> 
-    </button>
-
     <button type="button" class="abrir-menu" id="abrir-menu" aria-label="Abrir el menú" aria-controls="sidebar" aria-expanded="false">
         <i class="fa-solid fa-bars"></i>
     </button>
@@ -61,16 +56,15 @@
                 <li class="menu-item menu-item-static">
                     <a href="#" class="menu-link" id="menu-reservar">
                         <i class="fa-solid fa-ticket"></i>
-                        <span>Reservar</span>
+                        <span>Reservas</span>
                     </a>
                 </li>
                 <li class="menu-item menu-item-static" hidden>
                     <a href="#" class="menu-link" id="menu-puntos">
                         <i class="fa-solid fa-coins"></i>
-                        <span>Puntos</span>
+                        <span>Dragomonedas</span>
                     </a>
                 </li>
-                <li class="menu-item menu-item-static">
                 <li class="menu-item menu-item-static">
                     <a href="#" class="menu-link" id="menu-asistencia">
                         <i class="fa-solid fa-business-time"></i>
@@ -86,8 +80,14 @@
                 <li class="menu-item menu-item-static">
                     <a href="cerrado.html" class="menu-link">
                         <i class='fa-solid fa-folder-closed'></i> 
-                        <span>Cerrar día</span>
+                        <span>Cerrar el día</span>
                     </a>
+                </li>
+                <li class="menu-item menu-item-static">
+                    <button type="button" class="menu-link menu-tema boton-plano" id="dark-mode-btn">
+                        <i class="fa-solid fa-moon"></i>
+                        <span>Modo oscuro</span>
+                    </button>
                 </li>
             </ul>
 

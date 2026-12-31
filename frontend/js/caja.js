@@ -38,7 +38,7 @@ function pintarEstado() {
     pendientes.textContent = sinSubir ? `${sinSubir} operación(es) sin subir` : '';
     const enConflicto = Number(localStorage.getItem('caja-conflictos')) || 0;
     conflictos.hidden = enConflicto === 0;
-    conflictos.textContent = `${enConflicto} en conflicto: avise al administrador (Sin internet) · Entendido`;
+    conflictos.textContent = `${enConflicto} en conflicto: avise al administrador (Órdenes sin internet) · Entendido`;
 }
 conflictos.addEventListener('click', () => {
     localStorage.removeItem('caja-conflictos');

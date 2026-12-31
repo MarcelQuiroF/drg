@@ -1,0 +1,59 @@
+// El menú y el título de cada pantalla se llaman igual (#430), para que no se separen otra vez.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const leer = (ruta) => readFileSync(new URL(`../${ruta}`, import.meta.url), 'utf8');
+const principal = leer('js/main.js');
+const reservas = leer('js/modules/reservas.js');
+
+// Cada opción del menú, en orden: { id, nombre }
+const opciones = (pagina) =>
+    [
+        ...leer(`html/${pagina}`).matchAll(/<(a|button) [^>]*class="menu-link[^"]*"([^>]*)>.*?<span>([^<]+)<\/span>/gs)
+    ].map(([, , atributos, nombre]) => ({ id: atributos.match(/id="([^"]+)"/)?.[1] ?? '', nombre }));
+
+// Qué pantalla abre cada opción, según el código que la conecta
+function pantallaDe(id) {
+    if (id === 'menu-reservar') return reservas.match(/cargarHTML\('\.\.\/html\/([\w-]+\.html)'/)[1];
+    const desde = principal.indexOf(id === 'menu-puntos' ? 'async function habilitarMenuPuntos' : `'${id}'`);
+    assert.ok(desde >= 0, `main.js no conecta ${id}`);
+    return principal.slice(desde).match(/cargarHTML\('\.\.\/html\/([\w-]+\.html)'/)[1];
+}
+
+const titulo = (pantalla) => leer(`html/${pantalla}`).match(/<h1 class="[^"]*titulo-pagina[^"]*">([^<]+)<\/h1>/)?.[1];
+
+// Sin título propio todavía. La issue que se lo pone quita la opción de esta lista.
+const SIN_TITULO = {
+    Asistencia: '#440',
+    'Cerrar el día': '#441',
+    'Modo oscuro': 'no abre una pantalla'
+};
+
+for (const [pagina, cuantas] of [
+    ['index.html', 6],
+    ['indexAdmin.html', 14]
+]) {
+    test(`en ${pagina}, cada opción del menú se llama como el título de su pantalla`, () => {
+        const lista = opciones(pagina);
+        assert.equal(lista.length, cuantas);
+        for (const { id, nombre } of lista) {
+            if (nombre in SIN_TITULO) continue;
+            assert.equal(titulo(pantallaDe(id)), nombre, id);
+        }
+    });
+}
+
+test('el menú de administración va en cuatro grupos, en este orden', () => {
+    const grupos = [...leer('html/indexAdmin.html').matchAll(/<li class="menu-grupo">([^<]+)<\/li>/g)].map(
+        ([, g]) => g
+    );
+    assert.deepEqual(grupos, ['Dinero', 'Personal', 'Local y menú', 'Clientes y sistema']);
+});
+
+test('«Modo oscuro» es una opción con su nombre en los dos menús', () => {
+    for (const pagina of ['index.html', 'indexAdmin.html']) {
+        const opcion = opciones(pagina).find((o) => o.id === 'dark-mode-btn');
+        assert.equal(opcion?.nombre, 'Modo oscuro', pagina);
+    }
+});

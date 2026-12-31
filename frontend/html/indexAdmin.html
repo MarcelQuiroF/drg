@@ -33,11 +33,6 @@
     <script src="../js/tema.js"></script>
 </head>
 <body class="app">
-    <button type="button" class="dark-mode-btn boton-plano" id="dark-mode-btn" aria-label="Cambiar entre modo claro y oscuro">
-        <i class='fa-solid fa-moon icono-negro'></i> 
-        <i class='fa-solid fa-sun icono-negro'></i> 
-    </button>
-
     <button type="button" class="abrir-menu" id="abrir-menu" aria-label="Abrir el menú" aria-controls="sidebar" aria-expanded="false">
         <i class="fa-solid fa-bars"></i>
     </button>
@@ -56,10 +51,11 @@
 
         <div class="menu-container">
             <ul class="menu">
+                <li class="menu-grupo">Dinero</li>
                 <li class="menu-item menu-item-static active">
                     <a href="#" class="menu-link" id="menu-admin-registros">
                         <i class='fa-solid fa-chart-column'></i> 
-                        <span>Ver registros</span>
+                        <span>Panel financiero</span>
                     </a>
                 </li>
                 <li class="menu-item menu-item-static">
@@ -69,15 +65,28 @@
                     </a>
                 </li>
                 <li class="menu-item menu-item-static">
-                    <a href="#" class="menu-link" id="menu-admin-operaciones">
-                        <i class="fa-solid fa-user-clock"></i>
-                        <span>Operaciones</span>
-                    </a>
-                </li>
-                <li class="menu-item menu-item-static">
                     <a href="#" class="menu-link" id="menu-admin-ordenes">
                         <i class="fa-solid fa-receipt"></i>
                         <span>Órdenes del día</span>
+                    </a>
+                </li>
+                <li class="menu-item menu-item-static">
+                    <a href="#" class="menu-link" id="menu-admin-operaciones">
+                        <i class="fa-solid fa-user-clock"></i>
+                        <span>Ventas por empleado</span>
+                    </a>
+                </li>
+                <li class="menu-item menu-item-static">
+                    <a href="#" class="menu-link" id="menu-admin-descuentos">
+                        <i class='fa-solid fa-percent'></i> 
+                        <span>Descuentos</span>
+                    </a>
+                </li>
+                <li class="menu-grupo">Personal</li>
+                <li class="menu-item menu-item-static">
+                    <a href="#" class="menu-link" id="menu-admin-empleados">
+                        <i class='fa-solid fa-address-card'></i> 
+                        <span>Empleados</span>
                     </a>
                 </li>
                 <li class="menu-item menu-item-static">
@@ -86,22 +95,17 @@
                         <span>Asistencias del mes</span>
                     </a>
                 </li>
-                <li class="menu-item menu-item-static">
-                    <a href="#" class="menu-link" id="menu-admin-empleados">
-                        <i class='fa-solid fa-address-card'></i> 
-                        <span>Gestionar empleado</span>
-                    </a>
-                </li>
+                <li class="menu-grupo">Local y menú</li>
                 <li class="menu-item menu-item-static">
                     <a href="#" class="menu-link" id="menu-admin-productos">
                         <i class='fa-solid fa-box'></i> 
-                        <span>Gestionar productos</span>
+                        <span>Productos</span>
                     </a>
                 </li>
                 <li class="menu-item menu-item-static">
                     <a href="#" class="menu-link" id="menu-admin-espacio">
                         <i class='fa-solid fa-map'></i> 
-                        <span>Gestionar espacio</span>
+                        <span>Pisos y mesas</span>
                     </a>
                 </li>
                 <li class="menu-item menu-item-static">
@@ -110,12 +114,7 @@
                         <span>Importar Excel</span>
                     </a>
                 </li>
-                <li class="menu-item menu-item-static">
-                    <a href="#" class="menu-link" id="menu-admin-descuentos">
-                        <i class='fa-solid fa-percent'></i> 
-                        <span>Control de descuentos</span>
-                    </a>
-                </li>
+                <li class="menu-grupo">Clientes y sistema</li>
                 <li class="menu-item menu-item-static">
                     <a href="#" class="menu-link" id="menu-admin-puntos">
                         <i class="fa-solid fa-coins"></i>
@@ -131,13 +130,22 @@
                 <li class="menu-item menu-item-static">
                     <a href="#" class="menu-link" id="menu-admin-sin-conexion">
                         <i class="fa-solid fa-wifi"></i>
-                        <span>Sin internet</span>
+                        <span>Órdenes sin internet</span>
                     </a>
                 </li>
             </ul>
         </div>
 
         <div class="footer">
+            <ul class="menu">
+                <li class="menu-item menu-item-static">
+                    <button type="button" class="menu-link menu-tema boton-plano" id="dark-mode-btn">
+                        <i class="fa-solid fa-moon"></i>
+                        <span>Modo oscuro</span>
+                    </button>
+                </li>
+            </ul>
+
             <div class="user">
                 <div class="user-data">
                     <span class="name" id="user-name">Cargando...</span>

@@ -41,6 +41,10 @@ body.app {
     color: var(--color-text-primary);
 }
 
+.tituloCabecera .titulo-pagina {
+    font-size: inherit;
+}
+
 .informacion {
     display: flex;
     justify-content: flex-end;
@@ -76,6 +80,28 @@ body.app {
     .cabezeraCuerpo {
         flex-wrap: wrap;
         gap: 8px;
+    }
+
+    /* El título va al lado del botón del menú (#430), y no en una fila debajo de él */
+    .cuerpo:has(.titulo-pagina),
+    .sidebar.minimize ~ .cuerpo:has(.titulo-pagina) {
+        padding-top: 8px;
+    }
+
+    /* La cabecera que lleva el título, sea cual sea su clase, pierde su margen de arriba y de la izquierda */
+    body.app .cuerpo :has(> .titulo-pagina),
+    body.app .cuerpo :has(> * > .titulo-pagina) {
+        padding-top: 0;
+        padding-inline: 0;
+    }
+
+    body.app .titulo-pagina {
+        display: flex;
+        align-items: center;
+        min-height: 44px;
+        margin: 0;
+        padding-left: 52px;
+        font-size: 1.4rem;
     }
 
     .informacion {

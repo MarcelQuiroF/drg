@@ -36,7 +36,7 @@ Anotar en una hoja: fecha y hora, mesa, número del cliente y cuántos puntos. *
 ## 4. Al volver el internet
 
 1. Iniciar sesión si la caja lo pide y **esperar a que suba todo**. No cargar a mano lo que se hizo en la caja: se duplicaría.
-2. Si aparecen **conflictos** (por ejemplo, un mesero abrió la misma mesa), los resuelve el administrador en **Administración → Sin internet**.
+2. Si aparecen **conflictos** (por ejemplo, un mesero abrió la misma mesa), los resuelve el administrador en **Administración → Órdenes sin internet**.
 3. Cargar lo anotado en papel (Dragomonedas, anulaciones, movimientos de mesa).
 4. Cerrar el día, con el dinero que se contó en la caja. El sistema no deja hacerlo con conflictos sin resolver.
 

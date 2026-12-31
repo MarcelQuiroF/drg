@@ -301,7 +301,7 @@ ssh -i $env:USERPROFILE\.ssh\drg-nube -L 8080:127.0.0.1:3000 ubuntu@IP_SERVIDOR
 Abre **`http://localhost:8080`**. Es el sistema real, pero por el túnel cifrado de SSH y directo a Node (todavía no hay Nginx).
 
 1. Entra como `ADMIN` con la CI y la contraseña que pusiste en `npm run admin:crear`.
-2. Los empleados reales los crea el ADMIN desde **Gestionar empleado**, cada uno con una contraseña que **no uses en ningún otro lado**.
+2. Los empleados reales los crea el ADMIN desde **Empleados**, cada uno con una contraseña que **no uses en ningún otro lado**.
 3. Los pisos, mesas y clientes reales se cargan desde el panel; el catálogo, con `npm run catalogo:cargar` (sección 5.1), y después el admin asigna el tamaño a cada juego. ⚠ Qué otros datos base hacen falta y cómo se cargan sin el seed: ver el pendiente de la sección 5.1.
 4. **Si el seed ya se cargó alguna vez en este servidor** (una instalación anterior a #188): **desactiva o borra** a los usuarios de prueba (CI `1234567LP`, `2345678LP` y `3456789LP`, y desde #200 `4567890LP` y `5678901LP`) después de crear al administrador real (el sistema no deja desactivar al último administrador activo, por eso se crea primero el real), y revisa los datos ficticios (clientes, productos, juegos, mesas y pisos). ⚠ Qué se borra y qué se deja lo decide Marcelo con el dueño.
 
