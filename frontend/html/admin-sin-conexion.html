@@ -16,16 +16,9 @@
                 <option value="resueltas">Ya resueltas</option>
             </select>
         </label>
-        <button type="button" class="btn-limpiar" id="sin-conexion-recargar">Actualizar</button>
     </div>
 
-    <p class="resumen-sin-conexion" id="sin-conexion-resumen"></p>
-    <p class="ayuda-sin-conexion" id="sin-conexion-ayuda">
-        <strong>Reintentar</strong> vuelve a aplicar todo lo que la caja registró en esa orden: primero arregle la
-        causa (por ejemplo, reabra el día). <strong>Resolver sin aplicar</strong> no carga nada en el sistema:
-        primero corrija en la caja lo que haga falta (cobrar, quitar, descontar) y después escriba en la nota
-        qué se hizo.
-    </p>
+    <p class="resumen-sin-conexion" id="sin-conexion-resumen" role="status" hidden></p>
     <p class="hecho-sin-conexion" id="sin-conexion-hecho" role="status" hidden></p>
     <p class="error-sin-conexion" id="sin-conexion-error" role="alert" hidden></p>
 

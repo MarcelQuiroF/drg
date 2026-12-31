@@ -9,6 +9,12 @@ import {
     armarReintento,
     mensajeDeReintento,
     textoDeReintento,
+    textosDeResolucion,
+    textoDelResumen,
+    quePaso,
+    porQue,
+    grupoHTML,
+    EXPLICACIONES,
     bsDeCentavos
 } from '../js/modules/adminSinConexion.js';
 
@@ -117,30 +123,117 @@ test('#302: el reintento lleva la orden como la nombró la caja y, si se eligió
     assert.deepEqual(armarReintento(grupo), { orden: 'c9' });
     assert.deepEqual(armarReintento(grupo, 'mesa:8'), { orden: 'c9', destino: { mesa_id: 8 } });
     assert.deepEqual(armarReintento(grupo, 'orden:120'), { orden: 'c9', destino: { orden_id: 120 } });
-    // Apretó "Aplicar en otra mesa u orden" sin elegir: no se reintenta donde decía la caja sin querer
-    assert.throws(() => armarReintento(grupo, ''), /Elija/);
+    // Apretó "Aplicar ahí" sin elegir: no se reintenta donde decía la caja sin querer
+    assert.throws(() => armarReintento(grupo, ''), /Elige/);
 });
 
-test('#302: dice si se aplicó o si sigue en conflicto, y qué queda por revisar', () => {
+test('#302: dice si se guardó o no, y si queda algo por revisar', () => {
     const aplicada = { estado: 'APLICADA', orden_id: 120, operaciones: 3, avisos: 0 };
-    assert.equal(mensajeDeReintento(aplicada), 'Se aplicó lo de la caja en la orden #120 (3 operaciones).');
-    assert.match(mensajeDeReintento({ ...aplicada, avisos: 1 }), /Queda por revisar: 1 operación con avisos\.$/);
+    assert.equal(mensajeDeReintento(aplicada), 'Listo: quedó en la orden #120.');
+    assert.equal(
+        mensajeDeReintento({ ...aplicada, avisos: 1 }),
+        'Listo: quedó en la orden #120. Todavía hay algo por revisar.'
+    );
     assert.equal(
         mensajeDeReintento({ estado: 'CONFLICTO', motivo: 'DIA_CERRADO', mensaje: 'El día se cerró.' }),
-        'No se aplicó nada, sigue en conflicto (DIA_CERRADO): El día se cerró.'
+        'No se guardó nada: el día se cerró. Arregla eso y vuelve a intentar.'
     );
 });
 
-test('#302: queda a la vista quién reintentó y qué eligió', () => {
+test('#302: queda a la vista quién reintentó, qué eligió y cuándo', () => {
     const op = {
         estado: 'APLICADA',
         reintentada_en: '2026-12-23T18:30:00Z',
         reintentada_por: { id: 1, nombre: 'Ana' },
         destino: { orden_id: 120, mesa: { id: 3, nombre: 'Mesa 3' } }
     };
-    assert.match(textoDeReintento(op), /^Se aplicó al reintentar en la orden #120 \(Mesa 3\): Ana, 23\/12.*14:30$/);
+    assert.equal(
+        textoDeReintento(op),
+        'Ana la aplicó al reintentar en la orden #120 (Mesa 3) el 23/12/2026 a las 14:30'
+    );
     const enMesa = { ...op, estado: 'CONFLICTO', destino: { orden_id: null, mesa: { id: 8, nombre: 'Mesa 8' } } };
-    assert.match(textoDeReintento(enMesa), /^Se intentó aplicar en otra mesa \(Mesa 8\)/);
-    assert.match(textoDeReintento({ ...op, destino: null }), /^Se aplicó al reintentar: Ana/);
+    assert.equal(textoDeReintento(enMesa), 'Ana lo intentó en la Mesa 8 el 23/12/2026 a las 14:30');
+    assert.match(textoDeReintento({ ...op, destino: null }), /^Ana la aplicó al reintentar el /);
     assert.equal(textoDeReintento({ ...op, reintentada_en: null }), '');
+});
+
+test('#452: quién resolvió o revisó, una línea por vez y con la nota como se escribió', () => {
+    const base = { resuelta_en: '2026-12-23T18:30:00Z', resuelta_por: { nombre: 'Ana' }, nota_resolucion: 'Se cobró' };
+    assert.deepEqual(
+        textosDeResolucion([
+            { ...base, estado: 'APLICADA' },
+            { ...base, estado: 'DESCARTADA' }
+        ]),
+        ['Ana la resolvió el 23/12/2026 a las 14:30: Se cobró']
+    );
+    assert.match(textosDeResolucion([{ ...base, estado: 'APLICADA' }])[0], /^Ana la revisó /);
+});
+
+test('#452: manda el mensaje del servidor, que puede traer un monto o una cantidad', () => {
+    assert.equal(
+        porQue('ITEM_EN_PREPARACION', 'Cocina ya empezó 2: no se pueden quitar.'),
+        'Cocina ya empezó 2: no se pueden quitar.'
+    );
+    assert.equal(porQue('DIA_CERRADO', null), EXPLICACIONES.DIA_CERRADO);
+    // Un motivo que la pantalla no conoce muestra el mensaje
+    assert.equal(porQue('ALGO_NUEVO', 'Falta el dato X.'), 'Falta el dato X.');
+    assert.equal(porQue('ALGO_NUEVO', null), 'No se pudo guardar.');
+});
+
+test('#452: «Qué pasó» no muestra códigos en mayúsculas', () => {
+    const otra = {
+        estado: 'CONFLICTO',
+        motivo: 'ORDEN_EN_CONFLICTO',
+        mensaje: 'No se aplicó: la operación 1 de esta orden quedó en conflicto (MESA_OCUPADA).'
+    };
+    assert.deepEqual(quePaso(otra), [EXPLICACIONES.ORDEN_EN_CONFLICTO]);
+    assert.deepEqual(quePaso({ estado: 'DESCARTADA', motivo: 'ORDEN_EN_CONFLICTO' }), [
+        EXPLICACIONES.ORDEN_EN_CONFLICTO
+    ]);
+    assert.deepEqual(quePaso({ estado: 'APLICADA', avisos: [{ codigo: 'AVISO_NUEVO' }] }), [
+        'Hay algo para revisar en esta operación.'
+    ]);
+    assert.deepEqual(quePaso({ estado: 'APLICADA', avisos: [] }), ['Se guardó.']);
+});
+
+test('#452: el resumen cuenta órdenes y cuántas no dejan cerrar el día', () => {
+    const orden = (bloquea) => ({ bloquea_cierre: bloquea });
+    assert.deepEqual(textoDelResumen({ estado: 'pendientes', ordenes: [orden(true)] }), {
+        cuantas: '1 orden por revisar',
+        resto: ' · no deja cerrar el día'
+    });
+    assert.deepEqual(textoDelResumen({ ordenes: [orden(true), orden(true), orden(false)] }), {
+        cuantas: '3 órdenes por revisar',
+        resto: ' · 2 no dejan cerrar el día'
+    });
+    assert.match(textoDelResumen({ ordenes: [orden(false)], hay_mas: true }).resto, /^\. Se ven las primeras\./);
+    assert.equal(textoDelResumen({ ordenes: [] }), null);
+    assert.equal(textoDelResumen({ estado: 'resueltas', ordenes: [orden(false)] }), null);
+});
+
+test('#452: la tarjeta ofrece las dos salidas, apagadas hasta tener el dato, y sin códigos', () => {
+    const op = {
+        id: 1,
+        tipo: 'ABRIR_ORDEN',
+        datos: {},
+        estado: 'CONFLICTO',
+        motivo: 'MESA_OCUPADA',
+        mensaje: 'La mesa se ocupó en el servidor durante el corte.',
+        avisos: [],
+        ocurrio_en: '2026-12-30T22:20:00Z',
+        lote: { dispositivo: 'caja', jornada: { fecha: '2026-12-30' }, sesion: { nombre: '<b>Cajero' } }
+    };
+    const tarjeta = { ...grupo, operaciones: [op], conflictos: 1, bloquea_cierre: true, puede_elegir_destino: true };
+    const html = grupoHTML(tarjeta, { nombres, destinos: null }, 0);
+    assert.match(html, /30\/12 18:20/);
+    assert.match(html, /data-label="Qué pasó">La mesa se ocupó/);
+    assert.match(html, /value="destino" disabled>Aplicar ahí/);
+    assert.match(html, /disabled>Resolver sin aplicar/);
+    assert.match(html, /&lt;b&gt;Cajero/);
+    assert.doesNotMatch(html, /MESA_OCUPADA/);
+    // Solo con avisos: ya se guardó, no hay nada que reintentar
+    const avisada = { ...op, estado: 'APLICADA', motivo: null, avisos: [{ codigo: 'HORA_CORREGIDA' }] };
+    const solo = grupoHTML({ ...tarjeta, operaciones: [avisada], conflictos: 0 }, { nombres }, 0);
+    assert.match(solo, /Ya se guardó\. Revisa lo que cambió\./);
+    assert.doesNotMatch(solo, /Reintentar|HORA_CORREGIDA/);
 });

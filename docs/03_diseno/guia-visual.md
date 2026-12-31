@@ -269,6 +269,13 @@ Los filtros miden 46 px, llevan el nombre arriba y se aplican al elegir, sin bot
 - **Ajustar:** `.ventana` con *¿Sumar o quitar?* (`.segmento`, sin ninguno elegido al abrir) y la cantidad siempre positiva. El botón dice lo que va a pasar (*Quitar 2 Dragomonedas*); apagado, `.motivo-apagado` dice qué falta.
 - **Cantidades:** con signo, en negrita y antes del número: **+12** · 70000111.
 
+### Órdenes sin internet (#452)
+
+- **Sin nada pendiente:** ícono verde, el título *No hay nada por revisar* y una frase que dice para qué sirve la pantalla. No hay botones que explicar.
+- **Con algo pendiente:** una línea arriba («1 orden por revisar · no deja cerrar el día») y una tarjeta por orden, con la tabla *Hora · Qué registró la caja · Qué pasó · Quién*. No se muestran códigos: manda el mensaje del servidor y, si no hay, la explicación de la pantalla. En el celular cada fila es una ficha.
+- **Dos salidas, cada una con su explicación al lado de su botón:** *Volver a intentar* (*Reintentar*, rojo) y *Resolver sin aplicar*. *Aplicar ahí* y *Resolver sin aplicar* están apagados hasta elegir o escribir. Con solo avisos queda una: *Marcar como revisada*.
+- La lista se vuelve a pedir al volver a la ventana. Lo que está a medio escribir se conserva.
+
 ## Animaciones
 
 En un sistema de trabajo una animación confirma que algo pasó; no decora ni hace esperar. El Figma son pantallas fijas y no las define, así que estas son las reglas (acordadas con Marcelo el 24/12/2026). Los valores están en `variables.css`.
