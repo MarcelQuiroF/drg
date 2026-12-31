@@ -1,6 +1,6 @@
 'use strict';
 
-// Configuración de ESLint (formato "flat config", ESLint 9) para todo el repositorio.
+// Configuración de ESLint (formato "flat config", ESLint 10) para todo el repositorio.
 // - backend/: Node.js con CommonJS (require / module.exports).
 // - frontend/js/: navegador con módulos ES (import / export).
 // - frontend/tests/: pruebas del frontend con el test runner de Node (módulos ES).
