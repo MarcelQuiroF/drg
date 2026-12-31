@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
     MOTIVO_CANJE,
     armarPedido,
@@ -9,6 +10,7 @@ import {
     lineasParaDescuento,
     mensajeDeError,
     nombreDeLinea,
+    revisarDescuento,
     seConfirma,
     textoDescontado,
     textoDescuento,
@@ -16,6 +18,7 @@ import {
     textoValorCanje,
     tipoDeItem
 } from '../js/descuento.js';
+import { FORMA_INICIAL } from '../js/valorDescuento.js';
 
 const CLAVE = '5c0a7f3e-2b1d-4e8a-9c6f-0d3b7e1a4f22';
 const base = { ordenId: 12, tipo: 'M', valor: '15', motivo: 'Cumpleaños', clave: CLAVE };
@@ -53,12 +56,11 @@ test('un canje va a /canjes con el número normalizado y las monedas, sin monto 
 });
 
 test('los Bs de un canje se muestran mientras se escriben las monedas', () => {
-    assert.equal(textoValorCanje(20, ''), '1 Dragomoneda = Bs 20.00');
-    assert.equal(textoValorCanje(20, '3'), '3 Dragomonedas = Bs 60.00');
-    assert.equal(textoValorCanje(0.1, '3'), '3 Dragomonedas = Bs 0.30');
+    assert.equal(textoValorCanje(20, '2'), 'Valen Bs 40.00.');
+    assert.equal(textoValorCanje(20, '1'), 'Vale Bs 20.00.');
+    assert.equal(textoValorCanje(0.1, '3'), 'Valen Bs 0.30.');
     // Algo que no son monedas muestra cuánto vale una
-    for (const puntos of ['0', '-2', '1.5', 'abc'])
-        assert.equal(textoValorCanje(20, puntos), '1 Dragomoneda = Bs 20.00');
+    for (const puntos of ['', '0', '-2', '1.5', 'abc']) assert.equal(textoValorCanje(20, puntos), 'Una vale Bs 20.00.');
 });
 
 test('solo los dos avisos del servidor se aplican igual con un segundo clic', () => {
@@ -91,12 +93,16 @@ test('rechaza lo que el servidor rechazaría, con un mensaje claro', () => {
         }
         return null;
     };
-    assert.match(mensaje({ valor: '' }), /valor válido/);
-    assert.match(mensaje({ valor: '0' }), /valor válido/);
-    assert.match(mensaje({ valor: 'abc' }), /valor válido/);
+    assert.match(mensaje({ valor: '' }), /valor mayor que 0/);
+    assert.match(mensaje({ valor: '0' }), /valor mayor que 0/);
+    // "1e2" y "0x10" son números para el navegador, no para quien los escribe
+    for (const valor of ['abc', '-5', '1e2', '0x10', '.', '1.2.3'])
+        assert.match(mensaje({ valor }), /valor mayor que 0/, valor);
     assert.match(mensaje({ tipo: 'P', valor: '12.5' }), /entero de 1 a 100/);
     assert.match(mensaje({ tipo: 'P', valor: '150' }), /entero de 1 a 100/);
     assert.match(mensaje({ valor: '1.234' }), /2 decimales/);
+    assert.match(mensaje({ valor: '1.000' }), /2 decimales/); // mil, no Bs 1.00
+    assert.match(mensaje({ faltaItem: true }), /Elige a qué producto o juego/); // nunca pasa a toda la cuenta
     assert.match(mensaje({ motivo: ' a ' }), /motivo es obligatorio/);
     assert.match(mensaje({ motivo: 'x'.repeat(256) }), /255/);
     assert.match(mensaje({ canje: { telefono: '123', puntos: '5' } }), /celular boliviano/);
@@ -127,7 +133,8 @@ test('solo se ofrecen las líneas sin unidades pagadas, con el 4 × Nombre de la
 });
 
 test('el saldo y los errores del canje', () => {
-    assert.equal(textoSaldo({ telefono: '71234567', puntos: 70, nuevo: false }), 'Saldo actual: 70 Dragomonedas');
+    assert.equal(textoSaldo({ telefono: '71234567', puntos: 70, nuevo: false }), 'Tiene 70 Dragomonedas.');
+    assert.equal(textoSaldo({ telefono: '71234567', puntos: 1, nuevo: false }), 'Tiene 1 Dragomoneda.');
     assert.match(textoSaldo({ telefono: '61112222', puntos: 0, nuevo: true }), /Número nuevo/);
     assert.equal(
         mensajeDeError({ codigo: 'SALDO_INSUFICIENTE', telefono: '71234567', saldo: 20, message: 'x' }),
@@ -140,6 +147,43 @@ test('el saldo y los errores del canje', () => {
     // Los demás 409 muestran el mensaje del servidor
     assert.equal(mensajeDeError({ codigo: 'ITEM_PAGADO', message: 'Esa línea ya se pagó.' }), 'Esa línea ya se pagó.');
     assert.equal(mensajeDeError({}), 'No se pudo aplicar el descuento.');
+});
+
+test('el botón repite lo que va a pasar, y apagado dice qué falta (#437)', () => {
+    const revisar = (cambios) => revisarDescuento({ tipo: 'P', valor: '', motivo: '', ...cambios });
+    const apagado = (falta, corregir = false) => ({ listo: false, boton: 'Aplicar descuento', falta, corregir });
+    const listo = (boton) => ({ listo: true, boton, falta: '', corregir: false });
+
+    assert.deepEqual(revisar(), apagado('Escribe el porcentaje y el motivo.'));
+    assert.deepEqual(revisar({ tipo: 'M' }), apagado('Escribe el monto y el motivo.'));
+    assert.deepEqual(revisar({ valor: '10' }), apagado('Escribe el motivo.'));
+    assert.deepEqual(revisar({ motivo: 'Cumpleaños' }), apagado('Escribe el porcentaje.'));
+    assert.deepEqual(revisar({ valor: '10', motivo: 'Cumpleaños' }), listo('Aplicar 10 %'));
+    assert.deepEqual(revisar({ tipo: 'M', valor: '10', motivo: 'Cumpleaños' }), listo('Aplicar Bs 10.00'));
+
+    // Mal escrito se dice aunque falte el motivo; un motivo a medio escribir no es un error
+    assert.deepEqual(revisar({ valor: '150' }), apagado('El porcentaje es un número entero de 1 a 100.', true));
+    assert.equal(revisar({ valor: '10', motivo: 'Cu' }).corregir, false);
+    assert.equal(revisar({ valor: '10', motivo: 'Cu' }).listo, false);
+    assert.match(revisar({ valor: '10', motivo: 'Cumpleaños', faltaItem: true }).falta, /^Elige a qué producto/);
+
+    const canje = (telefono, puntos, motivo = MOTIVO_CANJE) => revisar({ motivo, canje: { telefono, puntos } });
+    assert.deepEqual(canje('', ''), apagado('Escribe el celular del cliente y las Dragomonedas.'));
+    assert.deepEqual(canje('', '', ''), apagado('Escribe el celular del cliente, las Dragomonedas y el motivo.'));
+    assert.equal(canje('7123', '2').listo, false);
+    assert.equal(canje('70000111', '0').corregir, true);
+    assert.deepEqual(canje('70000111', '2'), listo('Canjear 2 Dragomonedas'));
+    assert.deepEqual(canje('70000111', '1'), listo('Canjear 1 Dragomoneda'));
+});
+
+test('la ventana no deja marcada ninguna forma: con cuál empieza se decide en un solo lugar (#454)', () => {
+    assert.ok(['P', 'M'].includes(FORMA_INICIAL));
+    for (const pagina of ['../html/index.html', '../pedidos/index.html']) {
+        const html = readFileSync(new URL(pagina, import.meta.url), 'utf8');
+        const formas = html.match(/<input type="radio" name="tipo"[^>]*>/g);
+        assert.ok(formas.length >= 2, pagina);
+        assert.ok(!formas.some((radio) => radio.includes('checked')), pagina);
+    }
 });
 
 const lista = [

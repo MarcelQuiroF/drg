@@ -132,6 +132,8 @@ Se escriben una sola vez y cada pantalla las usa en su issue del diseño del 30/
 | Texto de ejemplo | Mostrar la forma de lo que se escribe («Ej.: …») | `placeholder`, sin clase. No reemplaza a la etiqueta | `--color-text-secondary` |
 | Ventana | Una tarea corta sin salir de la pantalla | `.ventana` con `.ventana-cabecera` (título y `.ventana-cerrar`), `.ventana-cuerpo` y `.ventana-pie` con `.ventana-botones` | Título y botones fijos; se desplaza solo el cuerpo |
 | Campo | Cada dato de un formulario | `.campo` con la etiqueta, el campo y, si hace falta, `<small>` de ayuda | Etiqueta arriba, campo de 46 px |
+| Fila de opciones (#437) | Pocas opciones cortas en una pregunta | `.segmento` con etiquetas `.opcion`, cada una con su radio | Del mismo ancho, sin el círculo; si no entran, la última baja |
+| Unidad en el campo (#437) | Un número en Bs o en % | `.campo-unidad` con el campo y un `[data-unidad]`: `P` va detrás, `M` va delante | «Bs 10.00» o «10 %» dentro del campo |
 
 Un botón que está guardando no está apagado: lleva `aria-busy="true"` y se ve trabajando. Mientras haya uno así en la pantalla, los demás botones frenados no pierden el relleno, para que no parpadeen.
 
@@ -186,6 +188,19 @@ Lo que se toca para agregar al pedido: nombre, precio y «+», sin dibujo (el mi
 - **En el celular** (700 px o menos) es una sola columna con el botón fijo abajo.
 
 ![Cobrar un monto con vuelto, en claro, y sin nada por cobrar, en oscuro](img/guia-visual/cobrar.png)
+
+### Aplicar un descuento (#437)
+
+Las mismas preguntas en la caja y en el celular del mesero: **¿A qué se aplica?** (solo en la caja), **¿Cómo se descuenta?** y **Motivo**. Las reglas y los textos comunes están en `frontend/js/valorDescuento.js`.
+
+- **Empieza en Porcentaje** en los dos lados. ⚠ Pendiente de definir con el dueño (#454): se cambia en `FORMA_INICIAL`.
+- **La unidad va dentro del campo**, y al cambiar de porcentaje a monto el número se borra: un 10 no pasa a ser Bs 10.00 sin que nadie lo note.
+- **El botón repite lo que va a pasar:** *Aplicar 10 %*, *Aplicar Bs 10.00* o *Canjear 2 Dragomonedas*. Apagado dice *Aplicar descuento* y, encima, `.motivo-apagado` con lo que falta; en `--color-error-texto` si el número está mal escrito.
+- **«¿A cuál?» no trae nada elegido**, para no descontar el primer producto de la lista sin querer.
+- **Los avisos del servidor** (la cuenta queda en 0, las monedas valen más de lo que descuentan) salen encima del botón, que pasa a decir *Aplicar igual*. Cambiar un dato vuelve a avisar.
+- **En el celular** es una hoja que sube desde abajo (`.meseroHoja`), solo para toda la cuenta y sin Dragomonedas.
+
+![Bs 10.00 a un producto en claro, canje de Dragomonedas en oscuro y la app del mesero](img/guia-visual/descuento.png)
 
 ### Imprimir la comanda (#435)
 

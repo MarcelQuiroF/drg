@@ -235,6 +235,68 @@ label.opcion {
     outline-offset: 2px;
 }
 
+/* Fila de opciones del mismo ancho (#437): radios con .opcion, sin el círculo. La elegida se nota por fondo y borde */
+.segmento {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+/* Si una palabra no entra (tres opciones en 320 px), la última baja a otra fila */
+.segmento label.opcion {
+    position: relative;
+    flex: 1 1 0;
+    min-width: min-content;
+    justify-content: center;
+    padding: 4px 8px;
+    text-align: center;
+    font-size: 0.9rem;
+    line-height: 1.2;
+}
+
+.segmento input[type='radio'] {
+    position: absolute;
+    opacity: 0;
+}
+
+.segmento label.opcion:has(input:disabled) {
+    background-color: transparent;
+    box-shadow: inset 0 0 0 1px var(--color-border);
+    color: var(--color-text-secondary);
+    cursor: default;
+}
+
+/* Un número con su unidad dentro del campo (#437): "Bs" va delante y "%", detrás */
+.campo-unidad {
+    position: relative;
+    display: block;
+}
+
+.campo-unidad [data-unidad] {
+    position: absolute;
+    top: 50%;
+    left: 14px;
+    transform: translateY(-50%);
+    font-weight: 700;
+    color: var(--color-text-secondary);
+    pointer-events: none;
+}
+
+.campo-unidad [data-unidad='P'] {
+    right: 16px;
+    left: auto;
+}
+
+.campo .campo-unidad input[name] {
+    padding: 0 44px;
+    font-size: 1.2rem;
+    font-weight: 600;
+}
+
+.campo .campo-unidad:has([data-unidad='P']) input[name] {
+    padding-inline-start: 12px;
+}
+
 /* Celular y tablet (#73): fecha y hora, o piso y mesa, pasan a dos líneas si no entran. */
 @media screen and (max-width: 900px) {
     .form-row {
