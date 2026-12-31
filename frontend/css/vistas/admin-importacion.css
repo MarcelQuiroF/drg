@@ -1,108 +1,153 @@
-/* Vista Importación masiva (Excel). */
+/* Importar Excel (#449): una tarjeta por cosa que se importa, con sus tres pasos numerados. */
 .contenido.importacion-contenido {
-    flex-direction: row;
-    gap: 20px;
-    align-items: flex-start;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+    align-content: start;
+    gap: 16px;
+    padding: 8px 20px 32px;
 }
 
-.importacion-panel {
+.importacion-tarjeta {
+    min-width: 0;
+    padding: 6px 20px 8px;
     border-radius: var(--radio-ventana);
-    padding: 24px;
-    background-color: var(--color-panel);
+    background: var(--color-surface);
     color: var(--color-text-primary);
 }
 
-.importacion-panel h3 {
-    font-size: 1.4rem;
+.importacion-tarjeta h2 {
+    padding: 12px 0 6px;
+    font-size: 1.25rem;
 }
 
-.importacion-panel.importacion-referencia {
-    flex: 1;
-    min-width: 260px;
-    background-color: var(--color-surface);
+.importacion-pasos {
+    list-style: none;
+    padding: 0;
+    counter-reset: paso;
 }
 
-.importacion-referencia h3 {
-    font-size: 1.05rem;
-}
-
-.importacion-ayuda {
-    font-size: 0.85rem;
+.importacion-pasos > li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+    gap: 8px;
+    position: relative;
+    padding: 14px 0 14px 46px;
+    border-top: 1px solid var(--color-border);
+    font-size: 0.93rem;
+    line-height: 1.5;
     color: var(--color-text-secondary);
 }
 
-.importacion-ayuda b {
+.importacion-pasos > li:first-child {
+    border-top: 0;
+}
+
+.importacion-pasos > li::before {
+    counter-increment: paso;
+    content: counter(paso);
+    position: absolute;
+    top: 14px;
+    left: 0;
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: var(--color-elegido-suave);
+    color: var(--color-elegido-texto);
+    font-weight: 700;
+}
+
+.importacion-pasos h3 {
+    font-size: 1rem;
+    line-height: 30px;
     color: var(--color-text-primary);
 }
 
-.importacion-ayuda.importacion-ayuda-referencia {
-    margin: 8px 0 16px;
-}
-
-.importacion-ayuda.importacion-ayuda-formato {
-    margin: 14px 0 18px;
-    line-height: 1.6;
+.importacion-pasos b {
+    color: var(--color-text-primary);
     overflow-wrap: anywhere;
 }
 
-.importacion-ayuda code {
-    font-family: inherit;
+.importacion-pasos .btn-secondary,
+.importacion-pasos .btn-primary {
+    width: auto;
+    min-height: 46px;
 }
 
-.importacion-lista-referencia {
-    display: grid;
-    gap: 8px;
-    list-style: none;
+.importacion-categorias {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
     padding: 0;
+    list-style: none;
 }
 
-.importacion-columna {
-    flex: 2.4;
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    min-width: min(100%, 340px);
-}
-
-.btn-secondary.importacion-btn-plantilla {
-    margin-bottom: 18px;
-    font-size: 0.85rem;
-}
-
-.importacion-formulario {
-    display: flex;
-    flex-direction: column;
-    gap: 18px;
-}
-
-.importacion-formulario .importacion-archivo {
-    width: 100%;
-    padding: 28px 20px;
-    border-radius: var(--radio-boton);
-    background-color: var(--color-surface);
-    color: var(--color-text-secondary);
-    cursor: pointer;
-}
-
-.importacion-categoria {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 12px;
-    padding: 12px 14px;
-    border-radius: var(--radio-campo);
-    background-color: var(--color-panel);
-}
-
-.importacion-categoria .importacion-categoria-nombre {
+.importacion-categorias li {
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: var(--color-panel);
     color: var(--color-text-primary);
-    font-weight: 700;
+    font-size: 0.88rem;
 }
 
-.importacion-categoria .importacion-categoria-id {
-    color: var(--color-aviso-texto);
-    font-weight: 700;
-    font-size: 0.85rem;
-    white-space: nowrap;
+.importacion-pasos form {
+    display: grid;
+    justify-items: start;
+    gap: 8px;
+}
+
+.importacion-elegido {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 1rem;
+}
+
+.importacion-elegido:empty {
+    display: none;
+}
+
+.importacion-elegido i {
+    font-size: 1.2rem;
+    color: var(--color-exito-texto);
+}
+
+.importacion-botones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+/* El campo de archivo no se ve, pero sigue recibiendo el foco del teclado; su etiqueta es el botón */
+.importacion-archivo {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+}
+
+.importacion-elegir {
+    display: inline-flex;
+    align-items: center;
+}
+
+.importacion-archivo:focus-visible + .importacion-elegir {
+    outline: 3px solid var(--color-foco);
+    outline-offset: 2px;
+}
+
+.importacion-archivo:disabled + .importacion-elegir {
+    opacity: 0.55;
+    cursor: default;
+}
+
+.importacion-pasos .motivo-apagado[hidden] {
+    display: none;
+}
+
+.importacion-pasos .motivo-apagado {
+    margin: 0;
+    text-align: left;
 }

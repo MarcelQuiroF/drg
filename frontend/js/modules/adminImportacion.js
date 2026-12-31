@@ -1,116 +1,147 @@
 import { authFetch } from '../api.js';
-import { mostrarNotificacion, escaparHTML } from '../utils.js';
+import { mostrarNotificacion, trabajando } from '../utils.js';
+import { textoDeImportacionFallida } from '../importacionTextos.js';
+
+const IMPORTACIONES = [
+    {
+        plural: 'productos',
+        tipo: 'PRODUCTO',
+        plantilla: 'productos',
+        boton: 'btn-plantilla-prod',
+        archivo: 'Plantilla_Productos.xlsx',
+        importado: 'Productos importados'
+    },
+    {
+        plural: 'juegos',
+        tipo: 'JUEGO',
+        plantilla: 'juegos',
+        boton: 'btn-plantilla-juegos',
+        archivo: 'Plantilla_Juegos.xlsx',
+        importado: 'Juegos importados'
+    }
+];
+
+const porId = (id) => document.getElementById(id);
 
 export const initAdminImportacion = async () => {
-    await cargarCategoriasReferencia();
-    configurarFormularios();
+    // Los formularios se conectan antes de pedir nada: un envío sin manejador recargaría la página
+    IMPORTACIONES.forEach(configurar);
+    await Promise.all(IMPORTACIONES.map(cargarCategorias));
 };
 
-const cargarCategoriasReferencia = async () => {
-    try {
-        const res = await authFetch('/categorias');
-        if (res.ok) {
-            const categorias = await res.json();
-            const ul = document.getElementById('lista-categorias-ref');
-            ul.innerHTML = '';
+const configurar = (importacion) => {
+    const { plural, plantilla, boton, archivo } = importacion;
+    porId(`file-${plural}`).onchange = () => mostrarEleccion(plural);
+    porId(`form-import-${plural}`).onsubmit = (e) => {
+        e.preventDefault();
+        subirExcel(importacion);
+    };
+    porId(boton).onclick = () => descargarArchivoExcel(`/importacion/plantillas/${plantilla}`, archivo);
+};
 
-            categorias.forEach((cat) => {
-                ul.innerHTML += `
-                    <li class="importacion-categoria">
-                        <span class="importacion-categoria-nombre">${escaparHTML(cat.nombre)}</span>
-                        <span class="importacion-categoria-id">ID: ${Number(cat.id)}</span>
-                    </li>
-                `;
-            });
-        }
-    } catch (e) {
-        console.error('Error cargando categorías:', e);
+// El nombre del archivo elegido, "Elegir otro" y el botón de subir encendido; sin archivo, todo lo contrario
+const mostrarEleccion = (plural) => {
+    const input = porId(`file-${plural}`);
+    if (!input) return;
+    const file = input.files[0];
+
+    const elegido = porId(`elegido-${plural}`);
+    elegido.replaceChildren();
+    if (file) {
+        const icono = document.createElement('i');
+        icono.className = 'fa-solid fa-file-excel';
+        icono.setAttribute('aria-hidden', 'true');
+        const nombre = document.createElement('b');
+        nombre.textContent = file.name;
+        elegido.append(icono, nombre);
+    }
+
+    const texto = file ? 'Elegir otro' : 'Elegir archivo';
+    porId(`elegir-${plural}`).textContent = texto;
+    input.setAttribute('aria-label', `${texto} de ${plural}`);
+    porId(`btn-submit-${plural}`).disabled = !file;
+    porId(`motivo-${plural}`).hidden = Boolean(file);
+};
+
+// En cada tarjeta, solo las categorías de su tipo (#216)
+const cargarCategorias = async ({ plural, tipo }) => {
+    const lista = porId(`categorias-${plural}`);
+    const decir = (texto) => {
+        const li = document.createElement('li');
+        li.textContent = texto;
+        lista.replaceChildren(li);
+    };
+    try {
+        const res = await authFetch(`/categorias?tipo=${tipo}`);
+        if (!res.ok) return decir('No se pudieron cargar las categorías.');
+        const categorias = await res.json();
+        if (categorias.length === 0) return decir('Todavía no hay categorías: créalas en Productos.');
+        lista.replaceChildren(
+            ...categorias.map((cat) => {
+                const li = document.createElement('li');
+                const numero = document.createElement('b');
+                numero.textContent = cat.id;
+                li.append(`${cat.nombre} = `, numero);
+                return li;
+            })
+        );
+    } catch {
+        decir('No se pudieron cargar las categorías.');
     }
 };
 
-const configurarFormularios = () => {
-    document.getElementById('form-import-productos').addEventListener('submit', (e) => {
-        e.preventDefault();
-        subirExcel('file-productos', '/importacion/productos', 'btn-submit-productos');
-    });
+const subirExcel = async ({ plural, importado }) => {
+    const input = porId(`file-${plural}`);
+    const btn = porId(`btn-submit-${plural}`);
+    if (input.files.length === 0 || btn.getAttribute('aria-busy') === 'true') return;
 
-    document.getElementById('form-import-juegos').addEventListener('submit', (e) => {
-        e.preventDefault();
-        subirExcel('file-juegos', '/importacion/juegos', 'btn-submit-juegos');
-    });
-
-    // CORREGIDO: Quitamos el '/api/v1' manual para que lo maneje authFetch
-    document.getElementById('btn-plantilla-prod').addEventListener('click', () => {
-        descargarArchivoExcel('/importacion/plantillas/productos', 'Plantilla_Productos.xlsx');
-    });
-
-    document.getElementById('btn-plantilla-juegos').addEventListener('click', () => {
-        descargarArchivoExcel('/importacion/plantillas/juegos', 'Plantilla_Juegos.xlsx');
-    });
-};
-
-const subirExcel = async (inputId, endpoint, btnId) => {
-    const input = document.getElementById(inputId);
-    const btn = document.getElementById(btnId);
-
-    if (input.files.length === 0) return;
-
-    const file = input.files[0];
     const formData = new FormData();
-    formData.append('archivoExcel', file);
+    formData.append('archivoExcel', input.files[0]);
 
     const textoOriginal = btn.textContent;
-    btn.textContent = 'Procesando...';
-    btn.disabled = true;
+    btn.textContent = 'Subiendo…';
+    input.disabled = true;
 
-    try {
-        // authFetch no pone Content-Type con un FormData y aplica las reglas de sesión (#26)
-        const response = await authFetch(endpoint, { method: 'POST', body: formData });
+    await trabajando(btn, async () => {
+        try {
+            // authFetch no pone Content-Type con un FormData y aplica las reglas de sesión (#26)
+            const response = await authFetch(`/importacion/${plural}`, { method: 'POST', body: formData });
+            const result = await response.json();
 
-        const result = await response.json();
-
-        if (response.ok) {
-            mostrarNotificacion('¡Éxito!', result.message, false);
-            input.value = '';
-        } else {
-            mostrarNotificacion('Error en la importación', result.message, true);
+            if (response.ok) mostrarNotificacion(importado, 'Ya están en el catálogo.', false);
+            else {
+                mostrarNotificacion('No se importó nada', textoDeImportacionFallida(response.status, result.message));
+            }
+        } catch {
+            mostrarNotificacion(
+                'No se importó nada',
+                'No se pudo conectar con el servidor. Elige el archivo otra vez.'
+            );
         }
-    } catch (error) {
-        mostrarNotificacion('Error', 'No se pudo conectar con el servidor.', true);
-    } finally {
-        btn.textContent = textoOriginal;
-        btn.disabled = false;
-    }
+    });
+
+    btn.textContent = textoOriginal;
+    input.disabled = false;
+    // Siempre se vuelve a elegir: si la planilla cambió en el disco, el navegador ya no la deja enviar
+    input.value = '';
+    mostrarEleccion(plural);
 };
 
-// NUEVA: Función genérica para descargar archivos protegidos con Token
 const descargarArchivoExcel = async (endpoint, nombreArchivo) => {
     try {
         const res = await authFetch(endpoint);
+        if (!res.ok) return mostrarNotificacion('Error', 'No se pudo generar la plantilla.');
 
-        if (res.ok) {
-            // Convertimos la respuesta del servidor en un Blob
-            const blob = await res.blob();
-
-            // Creamos una URL temporal
-            const url = window.URL.createObjectURL(blob);
-
-            // Creamos un enlace invisible y forzamos la descarga
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = nombreArchivo;
-
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-
-            // Liberamos memoria
-            window.URL.revokeObjectURL(url);
-        } else {
-            mostrarNotificacion('Error', 'No se pudo generar la plantilla.', true);
-        }
+        const url = window.URL.createObjectURL(await res.blob());
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = nombreArchivo;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.URL.revokeObjectURL(url);
     } catch (error) {
-        mostrarNotificacion('Error', 'Fallo de conexión al descargar.', true);
+        mostrarNotificacion('Error', 'Fallo de conexión al descargar.');
         console.error(error);
     }
 };

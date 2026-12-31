@@ -1,4 +1,4 @@
-/* Panel de administración: cabecera, buscador, tarjetas, filtros, modales, etiquetas y formularios que comparten todas las vistas admin (antes admin-productos.css). */
+/* Panel de administración: cabecera, buscador, filtros y ventanas que comparten las vistas admin (antes admin-productos.css). */
 .main-header {
     display: flex;
     justify-content: space-between;
@@ -131,122 +131,6 @@ body.dark-mode .header-right .search-box input {
     border-bottom-color: var(--color-primario);
 }
 
-.content-area {
-    flex-grow: 1;
-    overflow-y: auto;
-    padding: 4px 0 40px;
-    height: calc(100vh - 180px);
-}
-
-.content-area::-webkit-scrollbar {
-    width: 8px;
-}
-.content-area::-webkit-scrollbar-thumb {
-    background-color: var(--color-neutro);
-    border-radius: 4px;
-}
-
-/* Tarjeta de producto, juego, empleado, piso o mesa */
-.contenedor-producto {
-    background-color: var(--color-surface);
-    border-radius: var(--radio-tarjeta);
-    padding: 34px 16px 16px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    position: relative;
-    overflow: hidden;
-}
-
-/* La franja de arriba dice si está activo */
-.status-bar {
-    position: absolute;
-    inset: 0 0 auto;
-    height: 5px;
-}
-
-.prod-info {
-    flex-grow: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 6px;
-    margin: 16px 0;
-    text-align: center;
-    overflow-wrap: anywhere;
-}
-
-.prod-name {
-    color: var(--color-text-primary);
-    font-weight: 700;
-    font-size: 16px;
-}
-
-.prod-cat {
-    color: var(--color-primario);
-    font-weight: 700;
-    font-size: 12px;
-    text-transform: uppercase;
-}
-
-body.dark-mode .prod-cat {
-    color: var(--color-error-texto);
-}
-
-.prod-footer {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    width: 100%;
-}
-
-.btn-toggle-status {
-    border: none;
-    margin: 0;
-    min-height: 34px;
-    min-width: 96px;
-    padding: 7px 14px;
-    border-radius: var(--radio-campo);
-    font-weight: 700;
-    font-size: 13px;
-    cursor: pointer;
-    transition: var(--transicion-boton);
-}
-
-.btn-toggle-status {
-    background-color: var(--color-neutro);
-    color: var(--color-text-primary);
-}
-
-.btn-toggle-status:hover {
-    background-color: var(--color-neutro-hover);
-}
-
-/* Anular un producto o juego va en rojo tenue; "Activar" queda neutro */
-.contenedor-producto.activo .btn-toggle-status.btn-anular {
-    min-width: 64px;
-    background-color: var(--color-error-suave);
-    color: var(--color-error-texto);
-}
-
-.btn-toggle-status:hover,
-.prod-footer .btn-disponibilidad:hover {
-    filter: brightness(0.93);
-}
-
-.contenedor-producto.activo .status-bar {
-    background-color: var(--color-exito-texto);
-}
-.contenedor-producto.inactivo .status-bar {
-    background-color: var(--color-error-texto);
-}
-
-.contenedor-producto.inactivo .prod-info {
-    opacity: 0.6;
-}
-
 .modal-overlay-visible {
     position: fixed;
     top: 0;
@@ -335,49 +219,6 @@ body.dark-mode .prod-cat {
     background-color: var(--color-neutro-hover);
 }
 
-.fields-section {
-    min-width: 0;
-}
-
-.admin-form-row {
-    display: flex;
-    gap: 15px;
-    margin-bottom: 5px;
-}
-
-.admin-form-group {
-    margin-bottom: 15px;
-    display: flex;
-    flex-direction: column;
-}
-.admin-form-row .admin-form-group {
-    flex: 1;
-    min-width: 0;
-}
-
-.admin-form-group label {
-    font-size: 13px;
-    color: var(--color-text-secondary);
-    margin-bottom: 6px;
-}
-
-.admin-form-group input,
-.admin-form-group select,
-.admin-form-group textarea {
-    background: var(--color-campo);
-    border: 1px solid var(--color-border);
-    color: var(--color-text-primary);
-    min-height: 42px;
-    padding: 10px 14px;
-    border-radius: var(--radio-campo);
-    font: inherit;
-    font-size: 14px;
-}
-
-.admin-form-group textarea {
-    resize: vertical;
-}
-
 .modal-footer {
     display: flex;
     gap: 12px;
@@ -390,33 +231,6 @@ body.dark-mode .prod-cat {
     width: auto;
     margin: 0;
     min-height: 46px;
-}
-
-.btn-edit-float {
-    position: absolute;
-    top: 17px;
-    left: 12px;
-    background-color: var(--color-neutro);
-    color: var(--color-text-primary);
-    width: 34px;
-    height: 34px;
-    border-radius: var(--radio-campo);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    z-index: 1;
-    transition: var(--transicion-boton);
-}
-
-body.dark-mode .btn-edit-float {
-    background-color: var(--color-panel);
-}
-
-.btn-edit-float:hover,
-body.dark-mode .btn-edit-float:hover {
-    background-color: var(--color-primario);
-    color: var(--blanco);
 }
 
 .contenido {
@@ -479,85 +293,12 @@ body.dark-mode .btn-edit-float:hover {
     padding: 12px;
 }
 
-/* Confirmación de activar o desactivar (productos, empleados y espacio). Por id: el JS reescribe las clases al abrir */
-#status-modal {
-    width: 400px;
-    max-width: 90%;
-}
-
-#status-modal .modal-content {
-    text-align: center;
-}
-
-#status-modal .modal-header {
-    border-bottom: none;
-    margin-bottom: 0;
-    padding-bottom: 0;
-}
-
-#status-modal .modal-body {
-    padding: 10px 0 30px 0;
-}
-
-#status-modal .modal-confirmar-texto {
-    color: var(--color-text-primary);
-    font-size: 1.1rem;
-    line-height: 1.4;
-}
-
-#status-modal .modal-footer {
-    justify-content: center;
-    border-top: none;
-}
-
-#status-modal .modal-footer button {
-    padding: 12px 20px;
-}
-
-/* Otros modales del panel */
-#piso-modal {
-    width: 500px;
-}
-
-#piso-modal .modal-content {
-    max-width: 100%;
-}
-
-.ayuda-modal {
-    font-size: 0.85rem;
-    color: var(--color-text-secondary);
-    margin-bottom: 15px;
-}
-
-.ayuda-clave {
-    color: var(--color-text-secondary);
-    font-size: 0.75rem;
-    margin-top: 4px;
-}
-
 .horarios-empleado {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
     gap: 8px;
     margin-bottom: 4px;
-}
-
-/* Textos de las tarjetas de empleados y de espacio */
-.prod-info .detalle-tarjeta {
-    font-size: 13px;
-    color: var(--color-text-secondary);
-}
-
-.admin-form-group.mitad {
-    width: 50%;
-}
-
-.admin-sin-resultados {
-    grid-column: 1 / -1;
-    text-align: center;
-    color: var(--color-text-secondary);
-    padding: 20px;
 }
 
 .sin-horarios {
@@ -583,11 +324,6 @@ body.dark-mode .btn-edit-float:hover {
 
     .filter-section > .filter-group:not(:first-child) {
         margin-left: 0;
-    }
-
-    .admin-form-row {
-        flex-direction: column;
-        gap: 0;
     }
 
     .modal-content {
