@@ -182,6 +182,24 @@ test('todas las hojas enlazadas existen y ninguna hoja queda sin enlazar', () =>
     assert.deepEqual(sinEnlazar, []);
 });
 
+test('toda clase de la pantalla de la orden tiene su regla, salvo las que solo usa el JS (#477)', () => {
+    // #434 borró sin querer las reglas del resumen de la orden (#433) y ninguna prueba lo notó
+    const GANCHOS = [
+        'icono-busqueda',
+        'agregar-descuento',
+        'imprimir',
+        'item-comentario-texto',
+        'btn-cobrar-confirmar'
+    ];
+    const html = htmls.find((h) => h.nombre === 'html/productos.html').texto;
+    const clases = new Set([...html.matchAll(/\bclass="([^"]+)"/g)].flatMap((m) => m[1].split(/\s+/)));
+    const conRegla = new Set(
+        hojas.flatMap((h) => selectoresDe(h.texto).flatMap((s) => [...s.matchAll(/\.([\w-]+)/g)].map((m) => m[1])))
+    );
+    const sinRegla = [...clases].filter((c) => !conRegla.has(c) && !c.startsWith('fa-') && !GANCHOS.includes(c));
+    assert.deepEqual(sinRegla, []);
+});
+
 test('toda variable que se usa está definida (en variables.css o en la misma hoja)', () => {
     // Antes (#72) --color-text-light se usaba sin estar definida: el navegador la ignoraba en silencio
     const globales = new Set(

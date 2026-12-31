@@ -324,6 +324,113 @@ body.dark-mode .producto-card:hover {
     color: var(--color-primario);
 }
 
+/* Modo de cobro de los juegos (#233) */
+.modo-orden {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-inline: 4px;
+    font-size: 0.85rem;
+    color: var(--color-text-secondary);
+}
+
+.modo-orden[hidden] {
+    display: none;
+}
+
+.modo-orden-boton {
+    min-height: 40px;
+    padding: 6px 14px;
+    border: none;
+    border-radius: var(--radio-boton);
+    background: var(--color-neutro);
+    color: var(--color-text-primary);
+    font-weight: 700;
+    cursor: pointer;
+}
+
+/* La cuenta, como una resta */
+.resumen-orden {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding-top: 8px;
+    border-top: 2px solid var(--color-border);
+}
+
+.resumen-orden[hidden],
+.fila-cuenta[hidden] {
+    display: none;
+}
+
+.fila-cuenta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-inline: 4px;
+}
+
+#fila-subtotal {
+    justify-content: space-between;
+    padding-left: 52px;
+    color: var(--color-text-secondary);
+}
+
+.fila-descuento {
+    color: var(--color-exito-texto);
+    font-size: 0.9rem;
+    font-weight: 700;
+}
+
+.fila-descuento.es-canje {
+    color: var(--color-aviso-texto);
+}
+
+.fila-descuento .btn-quitar-descuento {
+    flex: 0 0 40px;
+    min-height: 40px;
+    color: var(--color-text-secondary);
+    cursor: pointer;
+}
+
+.fila-descuento .btn-quitar-descuento:hover {
+    color: var(--color-error-texto);
+}
+
+.descuento-texto {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.descuento-monto {
+    white-space: nowrap;
+}
+
+.informacion-total {
+    display: flex;
+    justify-content: space-between;
+    padding: 4px 4px 0;
+    font-size: 1.5rem;
+    font-weight: 800;
+}
+
+.liberar {
+    width: 100%;
+    min-height: 46px;
+    border: none;
+    border-radius: var(--radio-boton);
+    background: color-mix(in srgb, var(--color-primario) 16%, transparent);
+    color: var(--color-error-texto);
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.liberar[hidden] {
+    display: none;
+}
+
 /* --- Ventanas de la vista (las comparte con modales.css el nombre de clase, no el aspecto) --- */
 [data-vista='productos'] .modal-overlay-hidden {
     display: none;
