@@ -6,13 +6,14 @@ import {
     mostrarNotificacion,
     cerrarNotificacion,
     trabajando,
-    textoCantidad
+    textoCantidad,
+    textoDinero
 } from '../utils.js';
 import { initMesas } from './mesas.js';
 import { abrirMoverOrden } from './moverOrden.js';
 import { abrirModalCobro, cerrarModalCobro } from './cobrar.js';
 import { abrirDialogoDescuento } from './descuento.js';
-import { descuentosDeLinea, descuentosGenerales, textoDescuento, tipoDeItem } from '../descuento.js';
+import { resumenDeCuenta } from '../cuentaOrden.js';
 import { pintarEtiquetaTamano } from '../tamanos.js';
 import { generarClave } from '../puntos.js';
 import { resultadosDelMenu, datosDeProducto, hayBusqueda, textoHallados } from '../menuDeLaCaja.js';
@@ -44,6 +45,8 @@ let ITEM_PARA_ELIMINAR = null;
 // la sección de juegos y la franja del modo (#233). Salen de la API, no se calculan aquí.
 let ORDEN_ACTUAL = null;
 let LINEAS_JUEGOS = [];
+// Cuenta las veces que se pide el detalle de la orden: solo se pinta la respuesta más nueva
+let PEDIDO_DETALLE = 0;
 // Los descuentos de la cuenta (lista_descuentos), para avisar antes de sumar personas a una entrada con descuento (#263)
 let LISTA_DESCUENTOS = [];
 // El menú (#432): la pestaña abierta, los dos catálogos ya pedidos (null mientras llegan) y el modo de cobro.
@@ -64,8 +67,7 @@ export const cargarProductosPage = async (mesaId) => {
 
         sessionStorage.setItem('mesaSeleccionada', mesaId);
 
-        const tituloMesa = document.querySelector('.titulo-mesa');
-        if (tituloMesa) tituloMesa.textContent = `Mesa (ID: ${mesaId})`;
+        pintarTitulo(mesaId);
 
         ORDEN_ACTUAL_ID = null;
         ORDEN_ACTUAL = null;
@@ -81,6 +83,20 @@ export const cargarProductosPage = async (mesaId) => {
     }
 };
 
+// El nombre que le puso el administrador (#433)
+const pintarTitulo = async (mesaId) => {
+    const titulo = document.querySelector('.titulo-mesa');
+    if (!titulo) return;
+    try {
+        const res = await authFetch('/mesas');
+        if (!res?.ok) return;
+        const mesa = (await res.json()).find((m) => m.id === Number(mesaId));
+        if (mesa) titulo.textContent = mesa.nombre;
+    } catch (error) {
+        console.error('Error leyendo la mesa:', error);
+    }
+};
+
 const verificarOrdenActiva = async (mesaId) => {
     try {
         const res = await authFetch(`/ordenes?mesa_id=${mesaId}&finalizado=false`);
@@ -92,19 +108,10 @@ const verificarOrdenActiva = async (mesaId) => {
                 const notepad = document.getElementById('notepad-textarea');
                 if (notepad) notepad.value = ordenes[0].notas || '';
 
-                actualizarTotalVisual(ordenes[0].total);
-                actualizarFaltaVisual(ORDEN_ACTUAL_ID);
-                cargarDetalleOrden(ORDEN_ACTUAL_ID);
+                activarAcciones(true);
+                await cargarDetalleOrden(ORDEN_ACTUAL_ID);
             } else {
-                ORDEN_ACTUAL = null;
-                LINEAS_JUEGOS = [];
-                LISTA_DESCUENTOS = [];
-                pintarModoOrden();
-                const panelMesa = document.getElementById('mesa-productos');
-                if (panelMesa) panelMesa.innerHTML = '';
-                actualizarTotalVisual(0);
-                actualizarFaltaVisual(null);
-                mostrarLiberarMesa(false);
+                mostrarSinOrden();
             }
         }
     } catch (error) {
@@ -152,7 +159,26 @@ const modoDeLaMesa = async () => {
     return modoDelLocal(null);
 };
 
-// Franja de arriba de la orden: el modo y, si se puede, el botón para cambiarlo
+// Los cinco botones de la orden (#433). Sin orden abierta van apagados: la nota de la mesa se perdía sin avisar
+const activarAcciones = (activas) => {
+    for (const boton of document.querySelectorAll('.acciones-orden > button, .cobrar')) boton.disabled = !activas;
+};
+
+const mostrarSinOrden = () => {
+    PEDIDO_DETALLE++;
+    ORDEN_ACTUAL_ID = null;
+    ORDEN_ACTUAL = null;
+    LINEAS_JUEGOS = [];
+    LISTA_DESCUENTOS = [];
+    document.getElementById('mesa-productos')?.replaceChildren();
+    document.getElementById('sin-orden')?.removeAttribute('hidden');
+    document.getElementById('resumen-orden')?.setAttribute('hidden', '');
+    activarAcciones(false);
+    pintarModoOrden();
+    mostrarLiberarMesa(false);
+};
+
+// Cómo se cobran los juegos: el modo y, si se puede, el botón para cambiarlo
 const pintarModoOrden = () => {
     const franja = document.getElementById('modo-orden');
     if (!franja) return;
@@ -411,59 +437,60 @@ const agregarItemAOrden = async (item, esJuego) => {
             verificarOrdenActiva(sessionStorage.getItem('mesaSeleccionada'));
         } else {
             mostrarNotificacion('Error', 'No se pudo agregar el producto.');
+            // La orden pudo quedar recién abierta aunque el producto no entró: la pantalla tiene que mostrarla
+            verificarOrdenActiva(sessionStorage.getItem('mesaSeleccionada'));
         }
     } catch (error) {
         console.error('Error agregando item:', error);
     }
 };
 
-// Una fila de descuento de la orden (de toda la cuenta o de una línea), con su papelera. Texto: "− Bs 15.00 ·
-// Canje de Dragomonedas · 71234567" (todo viene de la API; textContent no interpreta HTML). Quitar un canje
-// devuelve las monedas, y el servidor pide el permiso (puntos.canjear).
-const filaDeDescuento = (template, ordenId, desc) => {
-    const clon = template.content.cloneNode(true);
+// La resta de la cuenta: subtotal, cada descuento con su papelera y total (textContent no interpreta HTML).
+// Quitar un canje devuelve las monedas, y el servidor pide el permiso (puntos.canjear).
+const pintarResumen = (ordenId, cuenta) => {
+    const resumen = resumenDeCuenta(cuenta);
+    document.getElementById('fila-subtotal').hidden = !resumen.subtotal;
+    document.getElementById('subtotal-mesa').textContent = resumen.subtotal ?? '';
+    document.getElementById('total-mesa').textContent = resumen.total;
+    const falta = document.getElementById('falta-mesa');
+    falta.hidden = !resumen.pagado;
+    falta.textContent = resumen.pagado ?? '';
 
-    const texto = clon.querySelector('.item-texto');
-    texto.textContent = textoDescuento(desc);
-    texto.classList.add('item-descuento-texto');
-    clon.querySelector('.item-subtotal').classList.add('item-descuento-precio');
-    clon.querySelector('.item-orden').classList.add('item-descuento');
-    if (desc.canje) clon.querySelector('.item-orden').classList.add('item-canje');
-
-    clon.querySelector('.btn-restar').style.display = 'none';
-    clon.querySelector('.btn-comentario').style.display = 'none';
-
-    const btnBasura = document.createElement('button');
-    btnBasura.type = 'button';
-    btnBasura.className = 'btn-quitar-descuento boton-plano';
-    btnBasura.title = desc.canje ? 'Quitar el canje (devuelve las Dragomonedas)' : 'Eliminar descuento';
-    btnBasura.setAttribute('aria-label', btnBasura.title);
-    btnBasura.dataset.focoClave = `descuento-${desc.id}`;
-    const icono = document.createElement('i');
-    icono.className = 'fa-solid fa-trash';
-    btnBasura.appendChild(icono);
-    clon.querySelector('.item-orden-izquierda').prepend(btnBasura);
-    btnBasura.onclick = () => prepararEliminacionDescuento(ordenId, desc.id, desc.motivo || 'Descuento');
-    return clon;
+    const template = document.getElementById('template-descuento-orden');
+    const filas = resumen.descuentos.map((desc) => {
+        const fila = template.content.firstElementChild.cloneNode(true);
+        fila.classList.toggle('es-canje', desc.canje);
+        fila.querySelector('.descuento-texto').textContent = desc.texto;
+        fila.querySelector('.descuento-monto').textContent = desc.monto;
+        const boton = fila.querySelector('.btn-quitar-descuento');
+        boton.title = desc.canje ? 'Quitar el canje (devuelve las Dragomonedas)' : 'Eliminar descuento';
+        boton.setAttribute('aria-label', boton.title);
+        boton.dataset.focoClave = `descuento-${desc.id}`;
+        boton.onclick = () => prepararEliminacionDescuento(ordenId, desc.id, desc.motivo);
+        return fila;
+    });
+    document.getElementById('descuentos-mesa').replaceChildren(...filas);
+    document.getElementById('resumen-orden').hidden = false;
 };
 
+// Pinta las líneas y la cuenta de la orden. Se borra lo anterior recién cuando llega la respuesta: así dos pedidos
+// seguidos no duplican las líneas
 const cargarDetalleOrden = async (ordenId) => {
     const contenedor = document.getElementById('mesa-productos');
     if (!contenedor) return;
-    // La cuenta se vuelve a pintar tras cada cambio: el foco del teclado vuelve al mismo botón
-    const focoClave = contenedor.contains(document.activeElement) ? document.activeElement.dataset.focoClave : null;
-    contenedor.innerHTML = '';
+    const pedido = ++PEDIDO_DETALLE;
+    const panel = contenedor.closest('.cuerpo-productos');
 
     const template = document.getElementById('template-item-orden');
 
     try {
-        // Los descuentos salen de la cuenta de la API (#251): cada uno trae su ítem, lo que de verdad descontó
-        // y, si es un canje, el número y las monedas. Ningún monto se calcula en el navegador.
+        // Los descuentos y los totales salen de la cuenta de la API (#251): ningún total se calcula en el navegador.
         const [resProd, resJuegos, resCuenta] = await Promise.all([
             authFetch(`/ordenes-productos?orden_id=${ordenId}`),
             authFetch(`/ordenes-juegos?orden_id=${ordenId}`),
             authFetch(`/ordenes/${ordenId}/cuenta`)
         ]);
+        if (pedido !== PEDIDO_DETALLE) return;
 
         let items = [];
 
@@ -508,79 +535,75 @@ const cargarDetalleOrden = async (ordenId) => {
                 )
             );
         }
+        const cuenta = resCuenta.ok ? await resCuenta.json() : null;
+        if (pedido !== PEDIDO_DETALLE) return;
+        LISTA_DESCUENTOS = cuenta?.lista_descuentos ?? [];
         pintarModoOrden();
-
-        let listaDescuentos = [];
-        if (resCuenta.ok) listaDescuentos = (await resCuenta.json()).lista_descuentos ?? [];
-        LISTA_DESCUENTOS = listaDescuentos;
 
         // #44: una orden vacía no se borra sola; el botón la borra y libera la mesa
         mostrarLiberarMesa(items.length === 0);
 
-        items.forEach((item) => {
+        // La cuenta se vuelve a pintar tras cada cambio: el foco del teclado vuelve al mismo botón
+        const focoClave = panel.contains(document.activeElement) ? document.activeElement.dataset.focoClave : null;
+
+        const filas = items.map((item) => {
             const clon = template.content.cloneNode(true);
 
             const esEntrada = item.tipo === 'entrada';
-            // "Entrada × 4 — Bs 40.00": el precio es el que se guardó al abrir la orden
             clon.querySelector('.item-texto').textContent = esEntrada
                 ? item.textoLinea
                 : textoCantidad(item.cantidad, item.nombre);
-            clon.querySelector('.item-subtotal').textContent = esEntrada
-                ? ''
-                : `Bs ${(item.precio * item.cantidad).toFixed(2)}`;
+            // El precio es el que se guardó al agregar la línea
+            clon.querySelector('.item-subtotal').textContent = textoDinero(item.precio * item.cantidad);
 
-            const iconComentario = clon.querySelector('.btn-comentario');
-            const textComentario = clon.querySelector('.item-comentario-texto');
-            if (item.comentario && item.comentario.trim() !== '') {
-                textComentario.textContent = `"${item.comentario}"`;
-                const icono = iconComentario.querySelector('i');
-                icono.classList.replace('fa-regular', 'fa-solid');
-                icono.classList.replace('fa-comment-dots', 'fa-comment');
-                iconComentario.classList.add('con-comentario');
+            const nombreAccesible = esEntrada ? 'la entrada' : item.nombre;
+            const btnComentario = clon.querySelector('.btn-comentario');
+            const nota = item.comentario?.trim() ?? '';
+            if (nota !== '') {
+                clon.querySelector('.item-comentario-texto').textContent = nota;
+                clon.querySelector('.btn-comentario i').className = 'fa-solid fa-comment';
+                btnComentario.classList.add('con-comentario');
             }
-            iconComentario.onclick = () => {
+            btnComentario.onclick = () => {
                 ITEM_PARA_COMENTAR = { id: item.id, tipo: item.tipo };
                 abrirModalComentario(item.comentario || '');
             };
 
             // Cada botón dice de qué ítem es, y lleva una clave para recuperar el foco
-            const nombreAccesible = esEntrada ? 'la entrada' : item.nombre;
-            for (const [clase, accion] of [
-                ['btn-restar', 'Restar 1 a'],
-                ['btn-sumar', 'Sumar 1 a'],
-                ['btn-comentario', 'Comentar']
+            for (const [clase, etiqueta] of [
+                ['btn-restar', `Restar 1 a ${nombreAccesible}`],
+                ['btn-sumar', `Sumar 1 a ${nombreAccesible}`],
+                [
+                    'btn-comentario',
+                    nota ? `Cambiar la nota de ${nombreAccesible}: ${nota}` : `Agregar nota a ${nombreAccesible}`
+                ]
             ]) {
                 const boton = clon.querySelector(`.${clase}`);
-                boton.setAttribute('aria-label', `${accion} ${nombreAccesible}`);
+                boton.setAttribute('aria-label', etiqueta);
+                boton.title = etiqueta;
                 boton.dataset.focoClave = `${clase}-${item.tipo}-${item.id}`;
             }
 
-            const btnRestar = clon.querySelector('.btn-restar');
-            btnRestar.onclick = () => gestionarCantidad(item, -1);
+            clon.querySelector('.btn-restar').onclick = () => gestionarCantidad(item, -1);
 
             // La entrada se cambia con el total de personas (PUT /entrada), no con el PUT de juegos (#42)
             if (esEntrada) {
-                iconComentario.style.display = 'none';
+                btnComentario.hidden = true;
                 const btnSumar = clon.querySelector('.btn-sumar');
                 btnSumar.hidden = false;
                 btnSumar.onclick = () => cambiarEntrada(item, 1);
             }
-
-            contenedor.appendChild(clon);
-            // Los descuentos propios de la línea, debajo de ella (#251)
-            for (const desc of descuentosDeLinea(listaDescuentos, tipoDeItem(item.tipo), item.id)) {
-                contenedor.appendChild(filaDeDescuento(template, ordenId, desc));
-            }
+            return clon;
         });
+        contenedor.replaceChildren(...filas);
+        document.getElementById('sin-orden').hidden = true;
 
-        const generales = descuentosGenerales(listaDescuentos);
-        if (generales.length > 0) {
-            const hr = document.createElement('div');
-            hr.className = 'cuenta-separador';
-            contenedor.appendChild(hr);
-            for (const desc of generales) contenedor.appendChild(filaDeDescuento(template, ordenId, desc));
+        if (cuenta) pintarResumen(ordenId, cuenta);
+        else {
+            document.getElementById('total-mesa').textContent = '—';
+            document.getElementById('resumen-orden').hidden = false;
         }
-        if (focoClave) contenedor.querySelector(`[data-foco-clave="${focoClave}"]`)?.focus();
+        if (focoClave) panel.querySelector(`[data-foco-clave="${focoClave}"]`)?.focus();
     } catch (error) {
         console.error('Error cargando detalle:', error);
     }
@@ -607,7 +630,7 @@ const guardarComentario = async (itemId, tipo, comentario) => {
         });
 
         if (res.ok) {
-            cargarDetalleOrden(sessionStorage.getItem('mesaSeleccionada') ? ORDEN_ACTUAL_ID : null);
+            cargarDetalleOrden(ORDEN_ACTUAL_ID);
         } else {
             // #202: con unidades ya empezadas en cocina el servidor responde 409 y explica por qué
             const error = await res.json().catch(() => ({}));
@@ -641,30 +664,6 @@ const gestionarCantidad = async (item, cambio) => {
         }
     } catch (error) {
         console.error('Error gestionando cantidad:', error);
-    }
-};
-
-const actualizarTotalVisual = (total) => {
-    const el = document.getElementById('total-mesa');
-    if (el) el.textContent = `Bs ${parseFloat(total).toFixed(2)}`;
-};
-
-// #36: con pagos parciales, "Falta Bs X" debajo del total (de la cuenta de la API)
-const actualizarFaltaVisual = async (ordenId) => {
-    const el = document.getElementById('falta-mesa');
-    if (!el) return;
-    el.hidden = true;
-    if (!ordenId) return;
-    try {
-        const res = await authFetch(`/ordenes/${ordenId}/cuenta`);
-        if (!res.ok || ordenId !== ORDEN_ACTUAL_ID) return;
-        const cuenta = await res.json();
-        if (cuenta.pagado > 0) {
-            el.textContent = `Pagado Bs ${cuenta.pagado.toFixed(2)} · Falta Bs ${cuenta.falta.toFixed(2)}`;
-            el.hidden = false;
-        }
-    } catch (error) {
-        console.error('Error leyendo la cuenta:', error);
     }
 };
 
@@ -759,6 +758,15 @@ const inicializarEventosProductos = () => {
     if (inputBusqueda) inputBusqueda.oninput = pintarCatalogo;
 
     initNotepadLogic();
+
+    // En el celular el menú va debajo de la orden: este botón baja hasta él (#433)
+    const btnAgregar = document.getElementById('btn-ir-al-menu');
+    if (btnAgregar)
+        btnAgregar.onclick = () => {
+            const titulo = document.getElementById('titulo-menu');
+            titulo.focus({ preventScroll: true });
+            titulo.scrollIntoView({ block: 'start' });
+        };
 
     const btnCambiarModo = document.getElementById('btn-cambiar-modo');
     if (btnCambiarModo)

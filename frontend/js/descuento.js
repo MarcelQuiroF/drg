@@ -128,18 +128,20 @@ export function mensajeDeError(datos, porDefecto = 'No se pudo aplicar el descue
 // ---------------------------------------------------------------------------------------------
 
 /**
- * Un descuento de lista_descuentos (GET /ordenes/:id/cuenta): `descontado` son los Bs que de verdad
- * descontó, ya calculados por el servidor. Ejemplo: "− Bs 15.00 · Canje de Dragomonedas · 71234567".
+ * Cómo se nombra un descuento de lista_descuentos (GET /ordenes/:id/cuenta): "Descuento 10 % · Cliente frecuente".
+ * El monto va aparte (textoDescontado), en su columna (#433).
  */
 export function textoDescuento(descuento) {
-    const partes = [`− ${textoDinero(descuento.descontado)}`];
-    if (descuento.tipo === 'PORCENTAJE') partes.push(`${descuento.valor} %`);
-    partes.push(descuento.motivo || 'Descuento');
+    const partes = [descuento.tipo === 'PORCENTAJE' ? `Descuento ${descuento.valor} %` : 'Descuento'];
+    if (descuento.motivo) partes.push(descuento.motivo);
     if (descuento.canje) {
         partes.push(descuento.canje.telefono ?? 'número borrado');
     }
     return partes.join(' · ');
 }
+
+/** "− Bs 15.00": los Bs que de verdad descontó, ya calculados por el servidor */
+export const textoDescontado = (descuento) => `− ${textoDinero(descuento.descontado)}`;
 
 /** Los descuentos propios de una línea: item = { tipo: 'producto'|'juego', id } */
 export const descuentosDeLinea = (lista, tipo, id) =>

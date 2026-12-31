@@ -10,6 +10,7 @@ import {
     mensajeDeError,
     nombreDeLinea,
     seConfirma,
+    textoDescontado,
     textoDescuento,
     textoSaldo,
     textoValorCanje,
@@ -156,12 +157,13 @@ const lista = [
 ];
 
 test('cada descuento se muestra con lo que descontó el servidor, su motivo y el número del canje', () => {
-    assert.equal(textoDescuento(lista[1]), '− Bs 15.00 · Canje de Dragomonedas · 71234567');
-    assert.equal(textoDescuento(lista[0]), '− Bs 1.80 · 10 % · Cliente frecuente');
-    assert.equal(textoDescuento({ ...lista[2], motivo: '' }), '− Bs 2.00 · Descuento');
+    assert.equal(textoDescuento(lista[1]), 'Descuento · Canje de Dragomonedas · 71234567');
+    assert.equal(textoDescuento(lista[0]), 'Descuento 10 % · Cliente frecuente');
+    assert.equal(textoDescuento({ ...lista[2], motivo: '' }), 'Descuento');
+    assert.equal(textoDescontado(lista[1]), '− Bs 15.00');
     assert.equal(
         textoDescuento({ ...lista[1], canje: { telefono: null, puntos: 30 } }),
-        '− Bs 15.00 · Canje de Dragomonedas · número borrado'
+        'Descuento · Canje de Dragomonedas · número borrado'
     );
 });
 

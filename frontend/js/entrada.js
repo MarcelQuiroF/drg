@@ -4,7 +4,7 @@
 // El POS no calcula dinero (ADR-009): el precio de la entrada y el total de la orden los manda la API. Aquí solo
 // se arman textos y se decide qué botones se ven.
 
-import { textoDinero } from './utils.js';
+import { textoCantidad, textoDinero } from './utils.js';
 
 export const MODO_ENTRADA = 'ENTRADA';
 export const MODO_TAMANO = 'TAMANO';
@@ -21,10 +21,12 @@ export const modoDelLocal = (filas) => {
     return { modo_juegos: modo, precio_entrada: modo === MODO_ENTRADA && precio != null ? String(precio) : null };
 };
 
-// Texto de la franja que va arriba de la orden. `precio_entrada` solo existe si la orden empezó en entrada.
+// Cómo se cobran los juegos en la orden. `precio_entrada` solo existe si la orden empezó en entrada.
 export const textoModo = (orden) => {
-    if (orden?.modo_juegos === MODO_ENTRADA) return `Entrada por persona · ${textoDinero(orden.precio_entrada)}`;
-    return 'Por juego';
+    if (orden?.modo_juegos === MODO_ENTRADA) {
+        return `Juegos: entrada por persona, ${textoDinero(orden.precio_entrada)}`;
+    }
+    return 'Juegos: se cobra por juego';
 };
 
 // Cuántas personas tiene cargadas la orden (0 si no hay línea de entrada)
@@ -33,19 +35,15 @@ export const personasCargadas = (lineasJuegos) => {
     return entrada ? Number(entrada.cantidad) || 0 : 0;
 };
 
-// "Entrada × 4 — Bs 40.00" (el subtotal es precio guardado × unidades, como el resto de la lista)
-export const textoLineaEntrada = (linea) => {
-    const cantidad = Number(linea.cantidad) || 0;
-    const subtotal = Number(linea.precio_unitario ?? 0) * cantidad;
-    return `Entrada × ${cantidad} — ${textoDinero(subtotal)}`;
-};
+// "4 × Entrada", como el resto de las líneas; su monto va en la columna de la derecha
+export const textoLineaEntrada = (linea) => textoCantidad(Number(linea.cantidad) || 0, 'Entrada');
 
 // ¿Se ofrece cambiar el modo de la orden? Solo sin juegos ni entradas cargadas (si no, el servidor responde 409).
 // Una orden que empezó por tamaño no tiene precio de entrada y no puede pasar a entrada (D7 del plan de #228).
 // Devuelve null o { modo, texto }.
 export const opcionCambioModo = (orden, lineasJuegos) => {
     if (!orden || (lineasJuegos ?? []).length > 0) return null;
-    if (orden.modo_juegos === MODO_ENTRADA) return { modo: MODO_TAMANO, texto: 'Cobrar esta orden por juego' };
+    if (orden.modo_juegos === MODO_ENTRADA) return { modo: MODO_TAMANO, texto: 'Cobrar por juego' };
     if (orden.precio_entrada != null) return { modo: MODO_ENTRADA, texto: 'Volver a entrada por persona' };
     return null;
 };
@@ -63,7 +61,7 @@ export const mensajeDeError = (datos, respaldo) =>
 // personas que se suman lo heredarían, así que el servidor responde 409 ITEM_CON_DESCUENTO. El POS avisa antes
 // de mandar el pedido (el servidor sigue siendo el que decide). Bajar las personas no se frena aquí.
 export const AVISO_ENTRADA_CON_DESCUENTO =
-    'La entrada tiene un descuento propio y las personas nuevas lo heredarían: para sumar personas, quite primero el descuento.';
+    'La entrada tiene un descuento propio y las personas nuevas lo heredarían: para sumar personas, quita primero el descuento.';
 
 // `listaDescuentos` es la `lista_descuentos` de GET /ordenes/:id/cuenta; un descuento propio trae item { tipo, id }.
 // Devuelve el aviso, o null si se puede mandar.
