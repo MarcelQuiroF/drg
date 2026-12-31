@@ -245,6 +245,7 @@ PORT=3000
 DATABASE_URL=postgres://drg:${CLAVE_DB}@127.0.0.1:5432/mesa_dragon
 JWT_SECRET=$(openssl rand -hex 32)
 JWT_EXPIRATION=8h
+FOTOS_DIR=/var/lib/drg/fotos
 EOF
 chmod 600 .env
 unset CLAVE_DB
@@ -260,10 +261,19 @@ unset CLAVE_DB
 | `REGISTRO_ACCESOS_DIR` | **vacía** (no se escribe) | Carpeta del registro de accesos (sección 13). Sin ella, `backend/logs/`, que está en `.gitignore`. |
 | `AVISOS_CLAVE_PUBLICA`, `AVISOS_CLAVE_PRIVADA`, `AVISOS_CONTACTO` | nada todavía: se agregan en la sección 7.5 | Avisos de "Listo" en el celular del mesero (#386). Van las tres juntas; sin ellas no hay avisos y lo demás funciona igual. |
 | `PORT` | `3000` | Nginx le hace proxy a este puerto, que **no se abre** en ningún firewall. |
+| `FOTOS_DIR` | `/var/lib/drg/fotos` (ruta completa) | Fotos subidas desde el panel (#463). Sin ella irían a `backend/fotos`, donde Nginx no puede entrar para mostrarlas en la landing. Ver abajo. |
 
 **`CORS_ORIGINS`.** Con este despliegue **no hace falta**: el sistema y la PWA llaman a la API desde su propio origen (Nginx le pasa cada subdominio a la misma app), y CORS solo interviene cuando *otro* origen llama a la API. Sin la variable, solo se aceptan `localhost` y `127.0.0.1`, que en el servidor no sirven a nadie de afuera: es lo más seguro. Si algún día otro sitio tiene que llamar a la API desde el navegador (la landing con datos de la API, o una app web aparte), se agrega **solo ese origen**, completo y sin ruta: `CORS_ORIGINS=https://puntos.midominio.example`. Un valor mal escrito (con ruta, con `*`) detiene el arranque con un mensaje claro, a propósito.
 
 **`LANDING_ORIGINS`.** Tampoco hace falta: Nginx pasa `GET /api/v1/publico/catalogo` del dominio de la landing a la misma app (§7.2), así que para el navegador la página y la API están en el **mismo origen** y no hay CORS. La variable sigue existiendo para el caso de publicar la landing en otro servidor (por ejemplo, si se vuelve atrás a Cloudflare Pages): ahí se escribe el origen completo y sin ruta, y solo vale para esa ruta.
+
+**La carpeta de fotos** se crea una vez, a nombre del usuario de la app y legible por Nginx (`755`):
+
+```bash
+sudo install -d -o "$USER" -g "$USER" -m 755 /var/lib/drg /var/lib/drg/fotos
+```
+
+En un servidor ya armado, además se agrega `FOTOS_DIR` al `.env` **antes** de actualizar.
 
 `backend/.env` está en `.gitignore`. **No se copia al repo ni se pega en una conversación.**
 
@@ -519,7 +529,15 @@ server {
         include snippets/drg-proxy.conf;
     }
 
-    # Importación de Excel: el único lugar donde se aceptan archivos grandes
+    # Subida de fotos (#463): la app acepta hasta 2 MB por foto; el margen es por el formato multipart
+    location = /api/v1/fotos {
+        client_max_body_size 3m;
+        limit_req zone=drg_api burst=60 nodelay;
+        proxy_pass http://127.0.0.1:3000;
+        include snippets/drg-proxy.conf;
+    }
+
+    # Importación de Excel: acepta archivos más grandes
     location /api/v1/importacion/ {
         client_max_body_size 10m;
         limit_req zone=drg_api burst=60 nodelay;
@@ -612,9 +630,8 @@ server {
     location /juegos/      { expires 1d; }
     location /images/      { expires 1d; }
 
-    # ⚠ Pendiente de #463: fotos subidas desde el panel. Al definirse la carpeta, se descomenta y se
-    # reemplaza CARPETA_DE_FOTOS (y se le da permiso de lectura al usuario www-data).
-    # location /fotos/ { alias CARPETA_DE_FOTOS/; expires 1d; }
+    # Fotos subidas desde el panel (#463, FOTOS_DIR). Cada foto tiene un nombre único y no cambia.
+    location /fotos/ { alias /var/lib/drg/fotos/; expires 1y; }
 
     # La única ruta de la API en este dominio: el catálogo público (#218), solo lectura. El
     # Cache-Control y el ETag los pone la app. El add_header evita que aquí se repitan las cabeceras de
@@ -686,7 +703,7 @@ chmod 700 ~/scripts/publicar-landing.sh
 
 - **`VITE_API_URL`** queda **vacía**: se fija al compilar y vacía significa «el mismo dominio». No crees un `landing/.env` en el servidor.
 - **Datos del catálogo:** la landing lee los juegos y el menú de la API (`GET /api/v1/publico/catalogo`, #218). Un cambio en el panel se ve en unos 5 minutos, sin volver a compilar.
-- **Fotos del catálogo inicial:** van dentro de la compilación (`/juegos/`). ⚠ Las que se suban desde el panel (`/fotos/`) dependen de #463: carpeta, variables, respaldo y tamaño máximo de subida en Nginx.
+- **Fotos:** las del catálogo inicial van dentro de la compilación (`/juegos/`). Las que se suben desde el panel (#463) quedan en `FOTOS_DIR` (sección 4.5): Nginx las lee de ahí en `/fotos/`, sin volver a compilar.
 - **Copias en Cloudflare:** si un cambio de foto no se ve, **Caching → Configuration → Purge Everything**.
 - **Probar:** `curl -I https://midominio.example` responde 200 con la cabecera `server: cloudflare`; `https://midominio.example/api/v1/publico/catalogo` trae el catálogo; `https://midominio.example/api/v1/empleados` da 404.
 - ⚠ pendiente de definir con el dueño: de quién es la cuenta de Cloudflare del dominio (como el proveedor del servidor, sección 0).
@@ -769,6 +786,7 @@ Implementa el [ADR-004](../03_diseno/adr/004-respaldos.md) y RF-54 (#75) para el
 | **Cuándo** | Cada madrugada a las 04:15 (cron), al cerrar el día, a mano desde *Configuración → Respaldos* y antes de cada actualización (sección 11) |
 | **Qué guarda** | Toda la base, en un archivo `drg-AAAAMMDD-HHMMSS.dump` (hora de Bolivia), y al lado un `.json` con las filas que tenía cada tabla |
 | **Dónde** | En el servidor, en `RESPALDOS_DIR`, y cifrado fuera de él (9.3 y 9.4) |
+| **Fotos subidas** | Cada respaldo copia las fotos nuevas a `RESPALDOS_DIR/fotos/` y nunca borra ahí. Con `RESPALDO_SUBIR`, cada foto nueva sale cifrada como `foto-<uuid>.<ext>.gpg`, con el mismo script (#463) |
 | **Cuántos quedan en el servidor** | Todos los de los últimos 14 días y el primero de cada uno de los últimos 12 meses (⚠ valores de prueba, `backend/src/config/respaldos.js`) |
 | **Cómo se vigila** | El administrador ve la fecha del último en *Configuración*, y un aviso en la pantalla de inicio si tiene más de un día o si algo falló |
 
@@ -826,7 +844,7 @@ Después de cada respaldo, la app llama al programa de `RESPALDO_SUBIR` con la r
 **Opción A · Cloudflare R2**
 
 1. En el panel de Cloudflare → **R2** → crea un *bucket* privado `drg-respaldos`.
-2. En el *bucket* → **Settings**: en **Bucket lock rules**, una regla que retenga todo **30 días** (⚠ valor de prueba); en **Object lifecycle rules**, borrar lo que tenga más de **365 días** (⚠ valor de prueba). Con dos respaldos por día de 5 MB son unos 4 GB al año.
+2. En el *bucket* → **Settings**: en **Bucket lock rules**, una regla que retenga todo **30 días** (⚠ valor de prueba); en **Object lifecycle rules**, borrar lo que tenga más de **365 días** y cuyo nombre empiece con **`drg-`** (el prefijo es obligatorio: sin él se borrarían las copias de las fotos, `foto-…`, que se suben una sola vez) (⚠ valor de prueba). Con dos respaldos por día de 5 MB son unos 4 GB al año.
 3. **R2 → Manage API Tokens** → token con permiso **Object Read & Write**, solo para ese *bucket*. Muestra dos claves una sola vez.
 4. En el servidor (reemplaza lo que está en mayúsculas):
 
@@ -906,6 +924,13 @@ Sola, sin su `.json`, no se puede comparar: el comando lo avisa y muestra cuánt
 
 *Detalle:* `pg_restore` restaura en la misma versión de PostgreSQL o en una más nueva, no en una más vieja.
 
+**Las fotos.** `respaldo:restaurar` las devuelve desde la carpeta `fotos/` que esté **junto al `.dump`**. En el servidor ya está (`/var/backups/drg/fotos/`). Si solo queda la copia de afuera, baja las `foto-*.gpg` junto con el respaldo, descífralas en tu PC (en *Git Bash*) y súbelas a una carpeta `fotos/` al lado del `.dump`:
+
+```bash
+mkdir -p fotos
+for f in foto-*.gpg; do gpg --decrypt "$f" > "fotos/${f%.gpg}"; done
+```
+
 ### 10.2 Restaurar de verdad (la base se perdió o se dañó)
 
 Esto **reemplaza** la base viva con el respaldo: lo trabajado después del respaldo se pierde (el ADR-004 acepta hasta un día).
@@ -929,7 +954,7 @@ Se **renombra** la base vieja en lugar de borrarla: si algo sale mal, está ahí
 sudo -u postgres psql -c "DROP DATABASE mesa_dragon_anterior"
 ```
 
-> **En un servidor nuevo y vacío** (se perdió todo el servidor): repite las secciones 3 a 4, **no corras `db:preparar` antes** de restaurar (dejaría las tablas creadas y la restauración se negaría), crea la base vacía y restaura la copia de afuera como arriba. Como el respaldo trae la tabla de migraciones, `db:preparar` después solo aplica lo que falte. El seed no se carga en ningún caso (#188). Hay que **recrear `backend/.env`** (el `JWT_SECRET` nuevo cierra las sesiones abiertas, y no pasa nada), volver a hacer los DNS y el certificado, y **activar otra vez los respaldos** (sección 9).
+> **En un servidor nuevo y vacío** (se perdió todo el servidor): repite las secciones 3 a 4, **no corras `db:preparar` antes** de restaurar (dejaría las tablas creadas y la restauración se negaría), crea la base vacía y restaura la copia de afuera como arriba, con la carpeta `FOTOS_DIR` creada (sección 4.5) y las fotos descifradas en `fotos/` junto al `.dump` (sección 10.1). Como el respaldo trae la tabla de migraciones, `db:preparar` después solo aplica lo que falte. El seed no se carga en ningún caso (#188). Hay que **recrear `backend/.env`** (el `JWT_SECRET` nuevo cierra las sesiones abiertas, y no pasa nada), volver a hacer los DNS y el certificado, y **activar otra vez los respaldos** (sección 9).
 
 ## 11. Actualizar después de un merge
 

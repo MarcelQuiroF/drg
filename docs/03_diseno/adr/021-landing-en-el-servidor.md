@@ -40,4 +40,4 @@ Las demás decisiones del ADR-013 (D2 a D8) siguen igual.
   - Se pierden la publicación automática al mergear y las vistas previas por PR.
   - El proxy no esconde la IP del servidor, porque `drg.` y `puntos.` van en gris.
   - El público de la landing comparte recursos con el sistema del café.
-- **Qué hay que hacer:** seguir la [guía de despliegue](../../04_implementacion/despliegue-nube.md) (§6.4, §7.2 y §7.3) y completar ahí la carpeta de fotos cuando #463 la defina.
+- **Qué hay que hacer:** seguir la [guía de despliegue](../../04_implementacion/despliegue-nube.md) (§6.4, §7.2 y §7.3); las fotos subidas dependen de #463.
