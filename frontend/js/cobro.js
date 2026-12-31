@@ -91,13 +91,44 @@ export function sugerirPago({ aCobrar, tolerancia, efectivo, qr }) {
     return efectivo === null ? { efectivo: resto, qr: qr ?? '' } : { efectivo, qr: resto };
 }
 
-/** El texto del botón: cómo se va a registrar el cobro, para verlo antes de confirmar con un toque (#327). */
+/** El texto del botón: cómo se va a registrar el cobro, para verlo antes de confirmar con un toque (#327, #436). */
 export function textoConfirmar({ puedeConfirmar, pagos }) {
-    if (!puedeConfirmar) return 'Confirmar pago';
+    if (!puedeConfirmar) return 'Cobrar';
     const partes = [...pagos]
         .sort((a, b) => a.tipo.localeCompare(b.tipo)) // EFECTIVO, QR: el orden de los campos
         .map((p) => `${textoBs(aCentavos(p.monto))} ${p.tipo === 'QR' ? 'por QR' : 'en efectivo'}`);
     return `Cobrar ${partes.join(' + ')}`;
+}
+
+/**
+ * Qué falta para poder cobrar (#436): la frase que va encima del botón apagado. null si ya se puede.
+ * `error` distingue algo mal escrito, que hay que corregir, de un dato que todavía no se puso.
+ * @param {object} p
+ * @param {'todo'|'monto'|'items'} p.modo
+ * @param {number|string} p.falta     Bs que faltan en la cuenta (de la API)
+ * @param {number|string} p.monto     lo escrito en "Un monto"
+ * @param {boolean} p.hayElegidos     en "Lo que consumió", si se eligió algo
+ * @param {number|string} p.aCobrar   Bs que corresponden a esta persona
+ * @param {object} p.pago             lo que devuelve calcularPago
+ * @returns {{ texto: string, error: boolean }|null}
+ */
+export function faltaParaCobrar({ modo, falta, monto = '', hayElegidos = false, aCobrar, pago }) {
+    const aCobrarC = aCentavos(aCobrar);
+    if (modo === 'monto' && aCentavos(monto) > aCentavos(falta)) {
+        return { texto: `Lo que falta es ${textoBs(aCentavos(falta))}: escribe ese monto o uno menor.`, error: true };
+    }
+    if (aCobrarC <= 0) {
+        if (modo === 'monto') return { texto: 'Escribe el monto de esta persona.', error: false };
+        if (hayElegidos) return { texto: 'Lo que elegiste no tiene nada por cobrar.', error: false };
+        return { texto: 'Elige lo que paga esta persona.', error: false };
+    }
+    if (pago.qrSupera) {
+        const devolver = `devuelve ${textoBs(pago.devolverQR)} aparte y registra QR ${textoBs(aCobrarC)}`;
+        return { texto: `El QR supera lo que corresponde: ${devolver}.`, error: true };
+    }
+    if (pago.puedeConfirmar) return null;
+    if (pago.pagos.length === 0) return { texto: 'Escribe cuánto te dio en efectivo o por QR.', error: false };
+    return { texto: `Todavía faltan ${textoBs(pago.faltante)}.`, error: true };
 }
 
 // { productos: Map(id → unidades), juegos: Map } → "productos=31:1&juegos=7:1" (sin las de 0 unidades)

@@ -224,80 +224,87 @@
     </div>
 </div>
 
-<!-- Cobrar (#36): cuenta por persona, por ítems o por monto. Nada se lee del texto de la pantalla:
-     total, pagado, falta, a cobrar y tolerancia vienen de GET /ordenes/:id/cuenta (P10). -->
-<div id="payment-modal" class="custom-modal-hidden">
-    <div class="modal-content modal-cobro">
-        <div class="modal-header">
-            <h3>Cobrar</h3>
-            <button type="button" id="close-payment-modal" class="close-btn boton-plano" aria-label="Cerrar">&times;</button>
-        </div>
-        <div class="modal-body">
-            <div class="cobro-resumen">
-                <div><span>Total</span><strong id="cobro-total">Bs 0.00</strong></div>
-                <div><span>Pagado</span><strong id="cobro-pagado">Bs 0.00</strong></div>
-                <div><span>Falta</span><strong id="cobro-falta">Bs 0.00</strong></div>
-            </div>
-
-            <!-- #251: los descuentos de la orden (de la cuenta o de un ítem, y los canjes) y el botón que abre el
-                 mismo diálogo que el POS. Todo sale de la cuenta de la API. -->
-            <div class="cobro-descuentos">
-                <ul id="cobro-descuentos" class="cobro-descuentos-lista" hidden></ul>
+<!-- Cobrar (#36, #436): a la izquierda, qué paga esta persona; a la derecha, cuánto es, cómo paga y su vuelto. Nada se
+     lee del texto de la pantalla: todo viene de GET /ordenes/:id/cuenta (P10). El foco empieza en la ×: un Enter
+     sostenido al abrir no cobra. -->
+<dialog id="payment-modal" class="ventana ventana-cobro" aria-labelledby="cobro-titulo">
+    <header class="ventana-cabecera">
+        <h2 id="cobro-titulo">Cobrar</h2>
+        <button type="button" id="close-payment-modal" class="ventana-cerrar boton-plano" data-cerrar autofocus aria-label="Cerrar">&times;</button>
+    </header>
+    <div class="cobro">
+        <div class="cobro-que">
+            <div class="cobro-falta">
+                <div>
+                    <p><strong id="cobro-falta">Falta Bs 0.00</strong><span id="cobro-pagado"></span></p>
+                    <ul id="cobro-descuentos" class="cobro-ayuda" hidden></ul>
+                </div>
+                <!-- #251: abre el mismo diálogo que el POS -->
                 <button type="button" id="btn-cobro-descuento" class="btn-secondary">Descuento</button>
             </div>
 
-            <div class="cobro-modos" role="tablist">
-                <button type="button" class="cobro-modo activo" data-modo="todo" role="tab">Todo lo que falta</button>
-                <button type="button" class="cobro-modo" data-modo="monto" role="tab">Por monto</button>
-                <button type="button" class="cobro-modo" data-modo="items" role="tab">Por ítems</button>
-            </div>
-
-            <div id="cobro-panel-monto" class="modal-form-group cobro-panel" hidden>
-                <label for="cobro-monto">Monto de esta persona (Bs)</label>
-                <input type="number" id="cobro-monto" placeholder="0.00" step="0.01" min="0">
-            </div>
-
-            <div id="cobro-panel-items" class="cobro-panel" hidden>
-                <p class="cobro-ayuda">Unidades que paga esta persona:</p>
-                <div id="cobro-items"></div>
-            </div>
-
-            <div class="cobro-a-cobrar">
-                <span>A cobrar a esta persona:</span>
-                <h2 id="payment-total-display">Bs 0.00</h2>
-            </div>
-
-            <div id="payment-error-msg" class="error-text-hidden"></div>
-
-            <div id="cobro-panel-pago">
-                <p class="cobro-ayuda">Toque el efectivo para escribir lo recibido: el resto pasa a QR.</p>
-
-                <div class="cobro-campos">
-                    <div class="modal-form-group">
-                        <label for="input-pago-efectivo"><i class="fa-solid fa-money-bill-1-wave"></i> Efectivo recibido (Bs)</label>
-                        <input type="number" id="input-pago-efectivo" placeholder="0.00" step="0.01" min="0">
-                    </div>
-
-                    <div class="modal-form-group">
-                        <label for="input-pago-qr"><i class="fa-solid fa-qrcode"></i> Pago QR (Bs)</label>
-                        <input type="number" id="input-pago-qr" placeholder="0.00" step="0.01" min="0">
+            <fieldset id="cobro-opciones" class="cobro-opciones">
+                <legend>¿Qué paga esta persona?</legend>
+                <div class="cobro-opcion">
+                    <label class="opcion"><input type="radio" name="que-paga" value="todo" checked>Todo lo que falta</label>
+                </div>
+                <div class="cobro-opcion">
+                    <label class="opcion"><input type="radio" name="que-paga" value="monto">Un monto</label>
+                    <div id="cobro-panel-monto" class="cobro-detalle" hidden>
+                        <span class="cobro-monto">
+                            <span aria-hidden="true">Bs</span>
+                            <input type="text" id="cobro-monto" inputmode="decimal" autocomplete="off" placeholder="0.00" aria-label="Monto de esta persona" aria-describedby="cobro-maximo">
+                        </span>
+                        <small id="cobro-maximo" class="cobro-ayuda"></small>
                     </div>
                 </div>
-
-                <div id="payment-info-box" class="cobro-info">
-                    <div><span>Efectivo a registrar:</span><strong id="cobro-efectivo-registrar">Bs 0.00</strong></div>
-                    <div><span>Vuelto:</span><strong id="payment-change-display">Bs 0.00</strong></div>
+                <div class="cobro-opcion">
+                    <label class="opcion"><input type="radio" name="que-paga" value="items">Lo que consumió</label>
+                    <div id="cobro-panel-items" class="cobro-detalle" hidden>
+                        <ul id="cobro-items" class="cobro-items"></ul>
+                        <small id="cobro-reparto" class="cobro-ayuda" hidden></small>
+                    </div>
                 </div>
-            </div>
+            </fieldset>
 
-            <div id="cobro-lista-wrap" hidden>
-                <h4 class="cobro-subtitulo">Cobros de esta orden</h4>
-                <ul id="cobro-lista" class="cobro-lista"></ul>
+            <section id="cobro-lista-wrap" class="cobro-cobros" aria-labelledby="cobro-lista-titulo" hidden>
+                <h3 id="cobro-lista-titulo">Ya cobrado</h3>
+                <ul id="cobro-lista"></ul>
+            </section>
+        </div>
+
+        <div class="cobro-como">
+            <p class="cobro-grande"><span>A cobrar</span><strong id="payment-total-display">Bs 0.00</strong></p>
+
+            <p id="cobro-nada" class="cobro-nada" hidden>
+                <strong>No falta nada por cobrar</strong>
+                <span id="cobro-nada-detalle"></span>
+            </p>
+
+            <div id="cobro-panel-pago" class="cobro-pago">
+                <label class="cobro-campo">
+                    <span><i class="fa-solid fa-money-bill-1-wave" aria-hidden="true"></i> Efectivo recibido</span>
+                    <span class="cobro-monto">
+                        <span aria-hidden="true">Bs</span>
+                        <input type="text" id="input-pago-efectivo" inputmode="decimal" autocomplete="off" placeholder="0.00">
+                    </span>
+                </label>
+                <label class="cobro-campo">
+                    <span><i class="fa-solid fa-qrcode" aria-hidden="true"></i> QR</span>
+                    <span class="cobro-monto">
+                        <span aria-hidden="true">Bs</span>
+                        <input type="text" id="input-pago-qr" inputmode="decimal" autocomplete="off" placeholder="0.00">
+                    </span>
+                </label>
+                <small class="cobro-ayuda">Toca Efectivo y escribe lo que te dio. El resto pasa a QR.</small>
+                <p class="cobro-grande cobro-vuelto"><span>Vuelto</span><output id="payment-change-display">Bs 0.00</output></p>
             </div>
         </div>
-        <div class="modal-footer">
-            <button id="btn-cancel-payment" class="btn-secondary" data-foco>Cancelar</button>
-            <button id="btn-confirm-payment" class="btn-primary btn-cobrar-confirmar">Confirmar pago</button>
+
+        <div class="cobro-pie">
+            <p id="payment-error-msg" class="cobro-mensaje" role="alert" hidden></p>
+            <p id="cobro-motivo" class="motivo-apagado" hidden></p>
+            <button type="button" id="btn-confirm-payment" class="btn-primary">Cobrar</button>
         </div>
     </div>
-</div>
+</dialog>

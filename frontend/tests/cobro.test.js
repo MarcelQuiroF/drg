@@ -6,6 +6,7 @@ import {
     aCentavos,
     calcularPago,
     cuerpoDelCobro,
+    faltaParaCobrar,
     seleccionComoQuery,
     seleccionComoCuerpo,
     sugerirPago,
@@ -151,7 +152,7 @@ test('el botón dice cómo se registra el cobro', () => {
     assert.equal(textoConfirmar(pago(61, '', '100')), 'Cobrar Bs 61.00 en efectivo');
     assert.equal(textoConfirmar(pago(61, 11, 50)), 'Cobrar Bs 50.00 en efectivo + Bs 11.00 por QR');
     assert.equal(textoConfirmar(pago(61, 61, '')), 'Cobrar Bs 61.00 por QR');
-    assert.equal(textoConfirmar(pago(61, 30, 20)), 'Confirmar pago'); // no alcanza
+    assert.equal(textoConfirmar(pago(61, 30, 20)), 'Cobrar'); // no alcanza
 });
 
 // Los campos como los usa la caja, con objetos en lugar de <input>
@@ -223,4 +224,57 @@ test('un número a medio escribir (badInput) no pasa todo a QR ni deja confirmar
     p.escribir('efectivo', '');
     assert.deepEqual(p.ve(), ['', '']);
     assert.equal(p.pago.puedeConfirmar, false);
+});
+
+// #436: la orden de la issue, de 116.00 con 10 % de descuento (falta 104.40)
+const queFalta = (datos, p) =>
+    faltaParaCobrar({ modo: 'todo', falta: 104.4, aCobrar: 104.4, ...datos, pago: p ?? pago(104.4, '', '104.40') });
+
+test('100.00 en efectivo de 104.40: el resto va por QR y el botón dice los dos', () => {
+    const p = abrirCampos({ aCobrar: 104.4, tolerancia: 0.5 });
+    p.efectivo.onclick();
+    p.escribir('efectivo', '100.00');
+    assert.deepEqual(p.ve(), ['100.00', '4.40']);
+    assert.equal(textoConfirmar(p.pago), 'Cobrar Bs 100.00 en efectivo + Bs 4.40 por QR');
+    assert.equal(queFalta({}, p.pago), null);
+});
+
+test('un monto de 50.00 con 100.00 recibidos: vuelto 50.00 y se manda EFECTIVO 50.00', () => {
+    const p = abrirCampos({ aCobrar: 50, tolerancia: 0 });
+    p.efectivo.onclick();
+    p.escribir('efectivo', '100');
+    assert.equal(p.pago.vuelto, 5000);
+    assert.equal(textoConfirmar(p.pago), 'Cobrar Bs 50.00 en efectivo');
+    assert.deepEqual(cuerpoDelCobro({ pagos: p.pago.pagos, clave: 'x' }), {
+        pagos: [{ tipo: 'EFECTIVO', monto: '50.00' }],
+        clave: 'x'
+    });
+});
+
+test('mientras no se pueda cobrar, dice qué falta', () => {
+    const nada = pago(0, '', '');
+    const texto = (datos, p) => queFalta(datos, p).texto;
+    assert.equal(texto({ modo: 'monto', monto: '', aCobrar: 0 }, nada), 'Escribe el monto de esta persona.');
+    assert.equal(texto({ modo: 'monto', monto: '-5', aCobrar: 0 }, nada), 'Escribe el monto de esta persona.');
+    assert.equal(texto({ modo: 'items', aCobrar: 0 }, nada), 'Elige lo que paga esta persona.');
+    assert.equal(
+        texto({ modo: 'items', aCobrar: 0, hayElegidos: true }, nada),
+        'Lo que elegiste no tiene nada por cobrar.'
+    );
+    assert.equal(texto({}, pago(104.4, '', '')), 'Escribe cuánto te dio en efectivo o por QR.');
+    assert.equal(queFalta({ modo: 'monto', monto: '', aCobrar: 0 }, nada).error, false);
+});
+
+test('un dato mal escrito se marca como error y dice cómo corregirlo', () => {
+    assert.deepEqual(queFalta({ modo: 'monto', monto: '200', aCobrar: 0 }, pago(0, '', '')), {
+        texto: 'Lo que falta es Bs 104.40: escribe ese monto o uno menor.',
+        error: true
+    });
+    assert.deepEqual(queFalta({}, pago(104.4, 110, '')), {
+        texto: 'El QR supera lo que corresponde: devuelve Bs 5.60 aparte y registra QR Bs 104.40.',
+        error: true
+    });
+    assert.deepEqual(queFalta({}, pago(104.4, 50, 20)), { texto: 'Todavía faltan Bs 34.40.', error: true });
+    // Lo que se perdona por redondeo (RN-07) no frena el cobro
+    assert.equal(queFalta({}, pago(104.4, '', 104)), null);
 });
