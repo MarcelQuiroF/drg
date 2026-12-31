@@ -213,12 +213,6 @@ dialog.dialogo-descuento [hidden] {
     display: none;
 }
 
-.puntos-tras-cobro button:disabled,
-.dialogo-descuento button:disabled {
-    cursor: default;
-    opacity: 0.65;
-}
-
 /* Diálogo de descuento del POS y del cobro (#251) */
 .dialogo-descuento fieldset {
     display: grid;
@@ -361,4 +355,97 @@ dialog.dialogo-descuento [hidden] {
     gap: 6px;
     font-size: 0.85rem;
     color: var(--color-text-secondary);
+}
+
+/*
+ * Ventana (#429): cabecera, cuerpo que se desplaza y pie fijo con los botones, para que el título y los
+ * botones se vean aunque el contenido no entre. Vale para un <dialog class="ventana"> y para un <div>.
+ * El :not(dialog) además le da más peso que las clases de las ventanas anteriores, como .custom-modal-visible.
+ */
+.ventana:not(dialog),
+dialog.ventana[open] {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100dvh - 32px);
+    padding: 0;
+    overflow: hidden;
+}
+
+dialog.ventana {
+    margin: auto;
+    width: min(95%, 34rem);
+    border: 0;
+    border-radius: var(--radio-ventana);
+    background-color: var(--color-panel);
+    color: var(--color-text-primary);
+    box-shadow: 0 10px 30px var(--negro-a30);
+}
+
+dialog.ventana::backdrop {
+    background-color: var(--negro-a60);
+}
+
+/* Cuando el cuerpo y el pie van dentro de un formulario, el formulario reparte el alto igual */
+.ventana > form {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.ventana-cabecera {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 9px 12px 9px 24px;
+    border-bottom: 1px solid var(--color-border);
+}
+
+.ventana-cabecera h2 {
+    font-size: 1.25rem;
+    line-height: 1.25;
+}
+
+/* La × lleva además close-btn o data-cerrar, que es lo que usa Escape (accesibilidad.js) */
+.ventana-cabecera .ventana-cerrar {
+    display: grid;
+    flex: 0 0 44px;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    font-size: 1.1rem;
+    color: var(--color-text-secondary);
+}
+
+.ventana-cuerpo {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 14px;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 18px 24px;
+}
+
+.ventana-pie {
+    padding: 14px 24px 20px;
+    border-top: 1px solid var(--color-border);
+}
+
+/* El botón neutro va a la izquierda y el principal, que es el último, ocupa el resto */
+.ventana-botones {
+    display: flex;
+    gap: 10px;
+}
+
+.ventana-botones > button {
+    flex: 0 0 auto;
+    width: auto;
+    min-height: 48px;
+    margin: 0;
+}
+
+.ventana-botones > button:last-child {
+    flex: 1 1 0;
 }

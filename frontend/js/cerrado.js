@@ -211,6 +211,9 @@ async function enviar(e) {
 
     const botones = [$('btn-dia'), $('btn-sin-confirmar'), $('btn-sin-entregar'), $('btn-con-diferencia')];
     botones.forEach((boton) => (boton.disabled = true));
+    // El que se pulsó se ve "trabajando", y así ninguno parpadea como apagado mientras se guarda
+    const pulsado = e.submitter ?? $('btn-dia');
+    pulsado.setAttribute('aria-busy', 'true');
     try {
         const res = await authFetch(ruta, { method: 'POST', body: JSON.stringify(datos) });
         const cuerpo = await res.json().catch(() => ({}));
@@ -233,6 +236,7 @@ async function enviar(e) {
         mostrarError(textoFaltas(cuerpo.faltas), 'faltas-dia');
     } finally {
         botones.forEach((boton) => (boton.disabled = false));
+        pulsado.removeAttribute('aria-busy');
     }
 }
 

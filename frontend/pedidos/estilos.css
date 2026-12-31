@@ -20,11 +20,6 @@ body[data-vista="pedidos"] {
     touch-action: manipulation;
 }
 
-[data-vista="pedidos"] button:disabled {
-    opacity: 0.65;
-    cursor: default;
-}
-
 [data-vista="pedidos"] p:empty {
     display: none;
 }
@@ -729,11 +724,6 @@ body[data-vista="pedidos"] .pedidosDialogo select {
     border-radius: var(--radio-boton);
     background: var(--color-panel);
     color: var(--color-text-primary);
-}
-
-[data-vista="pedidos"] ::placeholder {
-    color: var(--color-texto-tenue);
-    opacity: 1;
 }
 
 #meseroFiltros:not([hidden]) {

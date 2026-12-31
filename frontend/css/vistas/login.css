@@ -97,10 +97,6 @@ body.dark-mode .title strong {
     font-size: 1rem;
 }
 
-.input-group input::placeholder {
-    color: var(--color-text-secondary);
-}
-
 body.dark-mode .input-group input {
     border-color: var(--color-border);
 }

@@ -177,6 +177,8 @@ const etiquetaDescuento = (descuento) => {
 // Un toque (RF-43, #335): sin credenciales. Queda pendiente hasta que la confirma alguien que autoriza
 const registrar = async (empleado, horario, estado, botones) => {
     botones.forEach((boton) => (boton.disabled = true));
+    const pulsado = botones[estado === 'PRESENTE' ? 0 : 1];
+    pulsado.setAttribute('aria-busy', 'true');
     try {
         const res = await authFetch('/asistencias', {
             method: 'POST',
@@ -192,6 +194,8 @@ const registrar = async (empleado, horario, estado, botones) => {
     } catch {
         mostrarNotificacion('Error', 'Fallo de conexión.', true);
         botones.forEach((boton) => (boton.disabled = false));
+    } finally {
+        pulsado.removeAttribute('aria-busy');
     }
 };
 

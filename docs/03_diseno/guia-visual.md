@@ -107,11 +107,47 @@ Usan las mismas piezas que el mesero (cabecera, pestañas abajo, *Cuenta*, *Desh
 
 - **Formas:** campos `--radio-campo` (10 px), botones y tarjetas `--radio-boton` / `--radio-tarjeta` (12 px), ventanas `--radio-ventana` (16 px).
 - **Botones:** `btn-primary` (rojo, texto blanco) para la acción principal y `btn-secondary` (neutro) para cancelar o lo secundario. `btn-verde` (éxito) se mantiene. Un botón destructivo usa `--color-error`.
+- **Un solo rojo por pantalla: la acción principal.** Rojo quiere decir «esto hace algo»; lo que está elegido no es rojo.
 - **Ventanas y avisos:** fondo `--color-panel`, título arriba, sin cabeceras de color.
 - **Menú lateral:** fondo `--color-panel`; la sección activa, en rojo con texto blanco.
 - **Tarjetas:** fondo `--color-surface`, separadas del fondo por color más que por borde.
 - **Formularios:** fondo `--color-campo`; la etiqueta va arriba; el error de un campo, en `--color-error-texto`.
 - **Íconos:** solo Font Awesome 6.7 (ver `estilos-frontend.md`).
+
+### Piezas comunes (#429)
+
+Se escriben una sola vez y cada pantalla las usa en su issue del diseño del 30/12.
+
+| Pieza | Cuándo | Cómo se usa | Cómo se ve |
+|-------|--------|-------------|------------|
+| Botón apagado | La acción todavía no se puede hacer | `disabled` en el `<button>`, sin clase. Encima, `.motivo-apagado` con lo que falta | Sin relleno, borde `--color-border`, texto `--color-text-secondary` |
+| Opción elegida | Elegir una entre varias (no es una acción) | `.opcion` en un botón con `aria-pressed`, o en la etiqueta de un radio | Fondo `--color-elegido-suave`, texto `--color-elegido-texto`, borde interior de 2 px |
+| Texto de ejemplo | Mostrar la forma de lo que se escribe («Ej.: …») | `placeholder`, sin clase. No reemplaza a la etiqueta | `--color-text-secondary` |
+| Ventana | Una tarea corta sin salir de la pantalla | `.ventana` con `.ventana-cabecera` (título y `.ventana-cerrar`), `.ventana-cuerpo` y `.ventana-pie` con `.ventana-botones` | Título y botones fijos; se desplaza solo el cuerpo |
+| Campo | Cada dato de un formulario | `.campo` con la etiqueta, el campo y, si hace falta, `<small>` de ayuda | Etiqueta arriba, campo de 46 px |
+
+Un botón que está guardando no está apagado: lleva `aria-busy="true"` y se ve trabajando. Mientras haya uno así en la pantalla, los demás botones frenados no pierden el relleno, para que no parpadeen.
+
+En una ventana, el botón neutro va a la izquierda y el principal es el último y ocupa el resto:
+
+```html
+<dialog class="ventana" aria-labelledby="titulo">
+    <header class="ventana-cabecera">
+        <h2 id="titulo">Descuento · Mesa 1 (Ventana)</h2>
+        <button type="button" class="ventana-cerrar boton-plano close-btn" aria-label="Cerrar">×</button>
+    </header>
+    <div class="ventana-cuerpo">
+        <label class="campo"><span>Motivo</span><input type="text" placeholder="Ej.: cumpleaños"></label>
+    </div>
+    <footer class="ventana-pie">
+        <p class="motivo-apagado">Escribe el motivo.</p>
+        <div class="ventana-botones">
+            <button type="button" class="btn-secondary">Cancelar</button>
+            <button type="submit" class="btn-primary" disabled>Aplicar descuento</button>
+        </div>
+    </footer>
+</dialog>
+```
 
 ## Panel de administración
 
