@@ -14,11 +14,11 @@ function servidor(...respuestas) {
 }
 
 test('el aviso dice quién, a qué hora de Bolivia y cuántos son', () => {
-    assert.equal(textoReserva(reserva), 'Ana reservó esta mesa para las 20:00 (4 personas).');
+    assert.equal(textoReserva(reserva), 'Ana la reservó para las 20:00 (4 personas).');
     assert.match(textoReserva({ ...reserva, cantidad_personas: 1 }), /\(1 persona\)\.$/);
     assert.equal(
         textoReserva({ ...reserva, cantidad_personas: null, cliente: null }),
-        'Un cliente sin nombre registrado reservó esta mesa para las 20:00.'
+        'Un cliente sin nombre registrado la reservó para las 20:00.'
     );
 });
 

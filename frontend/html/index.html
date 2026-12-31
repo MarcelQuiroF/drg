@@ -339,15 +339,22 @@
 
     <!-- Aviso al abrir una orden en una mesa reservada (#49, RF-06). Lo abre js/modules/preguntarReserva.js -->
     <template id="plantilla-reserva-mesa">
-        <dialog class="dialogo-descuento" aria-labelledby="reserva-mesa-titulo" aria-describedby="reserva-mesa-datos">
-            <h2 id="reserva-mesa-titulo">Mesa reservada</h2>
+        <dialog class="ventana" aria-labelledby="reserva-mesa-titulo" aria-describedby="reserva-mesa-datos">
+            <header class="ventana-cabecera">
+                <h2 id="reserva-mesa-titulo">Mesa reservada</h2>
+                <button type="button" class="ventana-cerrar boton-plano" data-cerrar aria-label="Cerrar">&times;</button>
+            </header>
             <form method="dialog">
-                <p id="reserva-mesa-datos" class="reserva-mesa-datos"></p>
-                <p>Si es otra persona, cancela y elige otra mesa.</p>
-                <div class="descuento-acciones">
-                    <button value="cancelar" class="btn-secondary" autofocus>Cancelar</button>
-                    <button value="llego" class="btn-primary">Es el cliente de la reserva</button>
+                <div class="ventana-cuerpo">
+                    <p id="reserva-mesa-datos" class="reserva-mesa-datos"></p>
+                    <p>Si es otra persona, elige otra mesa.</p>
                 </div>
+                <footer class="ventana-pie">
+                    <div class="ventana-botones">
+                        <button value="otra" class="btn-secondary" autofocus>Elegir otra mesa</button>
+                        <button value="llego" class="btn-primary">Es el cliente de la reserva</button>
+                    </div>
+                </footer>
             </form>
         </dialog>
     </template>

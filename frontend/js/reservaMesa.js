@@ -7,12 +7,12 @@ export const MESA_RESERVADA = 'MESA_RESERVADA';
 
 /**
  * @param {{ hora: string, cantidad_personas: number|null, cliente: string|null }} reserva la del error del servidor
- * @returns {string} "Ana reservó esta mesa para las 20:00 (4 personas)."
+ * @returns {string} "Ana la reservó para las 20:00 (4 personas)."
  */
 export function textoReserva({ hora, cantidad_personas: personas, cliente }) {
     const quien = cliente || 'Un cliente sin nombre registrado';
     const cuantos = personas ? ` (${personas} ${personas === 1 ? 'persona' : 'personas'})` : '';
-    return `${quien} reservó esta mesa para las ${horaLocal(hora)}${cuantos}.`;
+    return `${quien} la reservó para las ${horaLocal(hora)}${cuantos}.`;
 }
 
 /**
