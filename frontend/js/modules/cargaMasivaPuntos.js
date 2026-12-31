@@ -51,6 +51,12 @@ export function calcularSaldos(lineas, saldos) {
     });
 }
 
+const numeros = (n) => `${n} ${n === 1 ? 'número' : 'números'}`;
+export const textoAplicar = (cantidad) => (cantidad ? `Aplicar a ${numeros(cantidad)}` : 'Aplicar');
+export const textoListo = (cantidad) => `Listo: ${numeros(cantidad)} ${cantidad === 1 ? 'cambiado' : 'cambiados'}`;
+
+const SIN_CONFIRMAR = 'No sabemos si se guardó. Reintenta: no se va a aplicar dos veces.';
+
 export const esRechazoDefinitivo = (estado) => estado >= 400 && estado < 500;
 
 // El fragmento se reemplaza al navegar. La solicitud y su cuerpo se comparten entre las vistas.
@@ -73,7 +79,7 @@ async function enviarLote(lote) {
     } catch {
         // La conexión pudo cortarse después de que el servidor guardara el lote.
     }
-    return { error: 'No se pudo confirmar el resultado. Reintenta para enviar el mismo lote.' };
+    return { error: SIN_CONFIRMAR };
 }
 
 async function consultarSaldos(lineas) {
@@ -83,7 +89,7 @@ async function consultarSaldos(lineas) {
     });
     const datos = await res.json().catch(() => null);
     if (!res.ok || !Array.isArray(datos?.saldos)) {
-        throw new Error(datos?.message || 'No se pudieron consultar los saldos.');
+        throw new Error(datos?.message || 'No se pudo consultar cuántas Dragomonedas tiene cada número.');
     }
     return calcularSaldos(lineas, datos.saldos);
 }
@@ -103,7 +109,7 @@ export function initCargaMasivaPuntos() {
 
     function actualizarBotones() {
         $('campos').disabled = $('revisar').disabled = Boolean(pendiente);
-        aplicar.textContent = pendiente ? 'Reintentar' : 'Aplicar';
+        aplicar.textContent = pendiente ? 'Reintentar' : textoAplicar(revisado?.lineas.length);
         aplicar.disabled = pendiente ? Boolean(pendiente.envio) : !revisado;
         $('descartar').hidden = !pendiente;
         $('descartar').disabled = Boolean(pendiente?.envio);
@@ -143,8 +149,9 @@ export function initCargaMasivaPuntos() {
         };
     }
 
-    function mostrarSaldos(titulo, saldos, mostrarActual, mostrarNuevo) {
+    function mostrarSaldos(titulo, saldos, mostrarActual, mostrarNuevo, nuevo = 'Va a tener') {
         $('titulo-resumen').textContent = titulo;
+        $('nuevo').textContent = nuevo;
         $('actual').hidden = !mostrarActual;
         $('nuevo').hidden = !mostrarNuevo;
         const cuerpo = $('saldos');
@@ -169,7 +176,7 @@ export function initCargaMasivaPuntos() {
             formulario.reset();
             filas.replaceChildren();
             agregarFila();
-            mostrarSaldos('Carga aplicada', respuesta.resultado, false, true);
+            mostrarSaldos(textoListo(respuesta.resultado.length), respuesta.resultado, false, true, 'Tiene');
         }
     }
 
@@ -182,7 +189,12 @@ export function initCargaMasivaPuntos() {
                 revisado = lote;
                 estado.textContent = '';
             }
-            mostrarSaldos(descartado ? 'Saldos consultados' : 'Revisión del lote', saldos, true, !descartado);
+            mostrarSaldos(
+                descartado ? 'Lo que tiene cada número' : 'Revisa antes de aplicar',
+                saldos,
+                true,
+                !descartado
+            );
             actualizarBotones();
         } catch (fallo) {
             if (solicitud !== revision || !raiz.isConnected) return;
@@ -202,7 +214,7 @@ export function initCargaMasivaPuntos() {
         invalidarRevision();
         try {
             const lote = armarLote(generarClave(), leerFormulario());
-            estado.textContent = 'Consultando saldos…';
+            estado.textContent = 'Consultando cuántas tiene cada número…';
             void revisar(lote);
         } catch (fallo) {
             error.textContent = fallo.message;
@@ -214,7 +226,7 @@ export function initCargaMasivaPuntos() {
         const lote = pendiente;
         revisado = null;
         error.textContent = '';
-        estado.textContent = 'Aplicando lote…';
+        estado.textContent = 'Aplicando…';
         lote.envio = enviarLote(lote).then((respuesta) => {
             if (!respuesta.definitivo) lote.envio = null;
             return respuesta;
@@ -227,7 +239,7 @@ export function initCargaMasivaPuntos() {
         const lote = JSON.parse(pendiente.cuerpo);
         pendiente = null;
         invalidarRevision();
-        estado.textContent = 'No se sabe si se guardó, revisa los saldos antes de repetirlo.';
+        estado.textContent = 'No sabemos si se guardó. Revisa cuántas tiene cada número antes de repetirlo.';
         void revisar(lote, true);
     });
 
@@ -238,10 +250,10 @@ export function initCargaMasivaPuntos() {
         motivo.value = borrador.motivo;
         borrador.filas.forEach(agregarFila);
         if (pendiente.envio) {
-            estado.textContent = 'Aplicando lote…';
+            estado.textContent = 'Aplicando…';
             void observarEnvio(pendiente.envio);
         } else {
-            error.textContent = 'No se pudo confirmar el resultado. Reintenta para enviar el mismo lote.';
+            error.textContent = SIN_CONFIRMAR;
         }
     } else {
         agregarFila();

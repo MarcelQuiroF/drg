@@ -125,7 +125,7 @@ function leerTelefono(valor) {
 // Líneas de una asignación: [{ telefono, puntos }], ordenadas por número y sin números repetidos
 function leerLineas(lineas) {
     if (!Array.isArray(lineas) || lineas.length === 0) {
-        throw errorConEstado(400, 'Falta la lista de números con sus puntos ("lineas").');
+        throw errorConEstado(400, 'Falta la lista de números con sus Dragomonedas ("lineas").');
     }
     const vistas = new Set();
     const limpias = lineas.map((linea) => {
@@ -141,7 +141,7 @@ function leerLineas(lineas) {
         if (puntos === null || puntos < 1) {
             throw errorConEstado(
                 400,
-                `Los puntos del número ${escribirCelular(telefono)} tienen que ser un entero mayor que 0.`
+                `Las Dragomonedas del número ${escribirCelular(telefono)} tienen que ser un entero mayor que 0.`
             );
         }
         return { telefono, puntos };
@@ -459,7 +459,7 @@ async function ajustar(datos = {}, empleadoId) {
     if (puntos === null || puntos === 0 || Math.abs(puntos) > MAX_PUNTOS_AJUSTE) {
         throw errorConEstado(
             400,
-            `Los puntos del ajuste tienen que ser un entero distinto de 0 (hasta ${MAX_PUNTOS_AJUSTE}, con signo).`
+            `Las Dragomonedas del ajuste tienen que ser un entero distinto de 0 (hasta ${MAX_PUNTOS_AJUSTE}, con signo).`
         );
     }
     const motivo = leerMotivo(datos.motivo);
@@ -904,7 +904,7 @@ function leerLineasCarga(lineas) {
     if (!Array.isArray(lineas) || lineas.length === 0 || lineas.length > MAX_LINEAS_CARGA) {
         throw errorConEstado(
             400,
-            `"lineas" tiene que ser una lista de 1 a ${MAX_LINEAS_CARGA} números con sus puntos.`
+            `"lineas" tiene que ser una lista de 1 a ${MAX_LINEAS_CARGA} números con sus Dragomonedas.`
         );
     }
     const vistas = new Set();
@@ -921,7 +921,7 @@ function leerLineasCarga(lineas) {
         if (puntos === null || puntos === 0 || Math.abs(puntos) > MAX_PUNTOS_AJUSTE) {
             throw errorConEstado(
                 400,
-                `Los puntos del número ${escribirCelular(telefono)} tienen que ser un entero distinto de 0 (hasta ${MAX_PUNTOS_AJUSTE}, con signo).`
+                `Las Dragomonedas del número ${escribirCelular(telefono)} tienen que ser un entero distinto de 0 (hasta ${MAX_PUNTOS_AJUSTE}, con signo).`
             );
         }
         return { telefono, puntos };

@@ -262,6 +262,13 @@ Los filtros miden 46 px, llevan el nombre arriba y se aplican al elegir, sin bot
 - **Agregar mesa / piso:** `.ventana` de 520 px. Sin ningún piso activo, *Agregar mesa* dice «Primero agrega un piso.» y ofrece *Agregar piso*.
 - **Importar Excel:** una tarjeta por Productos y por Juegos, cada una con tres pasos numerados. El campo de archivo no se ve pero recibe el foco del teclado; *Subir* queda apagado hasta elegir un archivo.
 
+### Dragomonedas del administrador (#450)
+
+- **Orden de la pantalla:** buscador y *Ajustar un saldo* arriba; pestañas *Clientes* y *Movimientos*; las reglas, al final de las dos, porque casi nunca cambian.
+- **Buscar y filtrar:** se aplican solos (el buscador, 300 ms después de la última tecla). Con una sola página no hay paginación.
+- **Ajustar:** `.ventana` con *¿Sumar o quitar?* (`.segmento`, sin ninguno elegido al abrir) y la cantidad siempre positiva. El botón dice lo que va a pasar (*Quitar 2 Dragomonedas*); apagado, `.motivo-apagado` dice qué falta.
+- **Cantidades:** con signo, en negrita y antes del número: **+12** · 70000111.
+
 ## Animaciones
 
 En un sistema de trabajo una animación confirma que algo pasó; no decora ni hace esperar. El Figma son pantallas fijas y no las define, así que estas son las reglas (acordadas con Marcelo el 24/12/2026). Los valores están en `variables.css`.
