@@ -74,13 +74,12 @@ export function crearCocina(ctx) {
     const comentarioHTML = ({ comentario }) => (comentario ? `<small>${escaparHTML(comentario)}</small>` : '');
 
     function tarjetaHTML({ mesa, pagada }, { esperaHTML, clase, cuerpoHTML }) {
-        const pagadaHTML = pagada ? '<p class="meseroDetalle">Pagada</p>' : '';
+        const titulo = pagada ? `${nombreMesa(mesa)} · Pagada` : nombreMesa(mesa);
         return `<article class="${escaparHTML(clase)}">
             <header>
-                <h3>${escaparHTML(nombreMesa(mesa))}</h3>
+                <h3>${escaparHTML(titulo)}</h3>
                 ${esperaHTML}
             </header>
-            ${pagadaHTML}
             ${cuerpoHTML}
         </article>`;
     }
@@ -116,15 +115,14 @@ export function crearCocina(ctx) {
     function hacerHTML(actual) {
         const tarjetas = comandasDe(actual.cocina.lineas, 'hacer').map((comanda) =>
             tarjetaHTML(comanda, {
-                clase: 'cocinaComanda',
+                clase: 'cocinaComanda cocinaPorHacer',
                 esperaHTML: etiquetaEsperaHTML(comanda.hora),
                 cuerpoHTML:
                     listaHTML(comanda.lineas, 'pendiente') +
                     botonComandaHTML(actual, comanda, 'empezar', 'Empezar', 'btn-primary')
             })
         );
-        const totalesHTML =
-            '<button type="button" class="meseroVolver cocinaTotales" data-accion="totales">Totales ›</button>';
+        const totalesHTML = '<button type="button" class="cocinaTotales" data-accion="totales">Totales</button>';
         return `${cabeceraHTML('Por hacer', `${ZONAS[actual.zona]} · lo más antiguo arriba`, totalesHTML)}
             ${comandasHTML(tarjetas, 'No hay nada por hacer. Los pedidos nuevos aparecen aquí.')}`;
     }
@@ -165,12 +163,14 @@ export function crearCocina(ctx) {
             const minutos = minutosEspera(comanda.hora);
             const texto = minutos ? `pedido hace ${textoMinutos(minutos)}` : 'recién pedido';
             return tarjetaHTML(comanda, {
-                clase: 'meseroEntrega',
+                clase: 'cocinaComanda cocinaLista',
                 esperaHTML: `<p>${escaparHTML(texto)}</p>`,
                 cuerpoHTML:
                     listaHTML(comanda.lineas, 'listo') +
-                    botonComandaHTML(actual, comanda, 'entregar', 'Entregado', 'btn-primary cocinaListo') +
-                    botonComandaHTML(actual, comanda, 'volver', 'Volver a Haciendo', 'btn-secondary')
+                    `<div class="cocinaPar">
+                        ${botonComandaHTML(actual, comanda, 'volver', 'Volver a Haciendo', 'btn-secondary')}
+                        ${botonComandaHTML(actual, comanda, 'entregar', 'Marcar entregado', 'btn-primary cocinaListo')}
+                    </div>`
             });
         });
         const pieHTML = tarjetas.length
@@ -183,25 +183,27 @@ export function crearCocina(ctx) {
     function totalesHTML(actual) {
         const filasHTML = totalesPorProducto(actual.cocina.lineas)
             .map(({ nombre, cantidad: total, mesas }) => {
+                // Una línea por mesa y nota, para que se vea de quién es cada una
                 const partesHTML = mesas
                     .map(({ mesa, comentario, cantidad }) => {
-                        const cuantasHTML = total > 1 ? ` (${escaparHTML(cantidad)})` : '';
-                        const notaHTML = comentario ? ` <em>${escaparHTML(comentario)}</em>` : '';
-                        return `<span>${escaparHTML(mesa)}${cuantasHTML}${notaHTML}</span>`;
+                        const notaHTML = comentario ? ` · <em>${escaparHTML(comentario)}</em>` : '';
+                        return `<span><b>${escaparHTML(cantidad)}</b> para ${escaparHTML(mesa)}${notaHTML}</span>`;
                     })
-                    .join(' · ');
+                    .join('');
                 return `<li>
                     <strong>${escaparHTML(total)}×</strong>
                     <div><h3>${escaparHTML(nombre)}</h3><p>${partesHTML}</p></div>
                 </li>`;
             })
             .join('');
-        const volverHTML =
-            '<button type="button" class="meseroVolver cocinaTotales" data-accion="hacer">‹ Volver</button>';
         const contenidoHTML = filasHTML
             ? `<ul class="cocinaSumas">${filasHTML}</ul>`
             : '<p class="meseroVacio">No hay nada por hacer.</p>';
-        return `${cabeceraHTML('Totales', 'Por hacer y haciendo, de todas las mesas', volverHTML)}${contenidoHTML}`;
+        const cabecera = cabeceraHTML('Totales', 'Por hacer y haciendo, de todas las mesas', '', {
+            accion: 'hacer',
+            nombre: 'Volver a Por hacer'
+        });
+        return `${cabecera}${contenidoHTML}`;
     }
 
     const PANTALLAS = {

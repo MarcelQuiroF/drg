@@ -83,7 +83,7 @@ Se usa con una mano: las tres pestañas y los botones principales quedan abajo y
 
 ### App del personal: cocina y cafetería (#406)
 
-Usan las mismas piezas que el mesero (cabecera, pestañas abajo, *Cuenta*, *Deshacer*) y siguen también el modo del celular. Cada pestaña es un estado y tiene un botón principal por comanda: *Empezar* en **Por hacer**, *Todo listo* en **Haciendo** (o tocar un producto suelto) y *Entregado* en **Listos** (#423), con *Volver a Haciendo* debajo, en gris. **Totales** se abre desde *Por hacer* y suma lo que falta hacer de cada producto entre todas las mesas; lo que tiene comentario sale aparte. En una tablet las comandas van en varias columnas.
+Usan las mismas piezas que el mesero (cabecera, pestañas abajo, *Cuenta*, *Deshacer*) y siguen también el modo del celular. Cada pestaña es un estado y tiene un botón principal por comanda: *Empezar* en **Por hacer**, *Todo listo* en **Haciendo** (o tocar un producto suelto) y *Marcar entregado* en **Listos** (#423), con *Volver a Haciendo* a su izquierda, en neutro. El plato es el texto más grande de la comanda (17,6 px) y la mesa va arriba, chica y gris. En **Por hacer**, *Empezar* mide 100 × 56 px y va al lado del plato, para que entren cinco comandas en el celular (#444; ⚠ falta probarlo en la cocina, #458). **Totales** se abre desde *Por hacer* y suma lo que falta hacer de cada producto entre todas las mesas; lo que tiene comentario sale aparte. En una tablet las comandas van en varias columnas.
 
 | Elemento | Colores |
 |----------|---------|
@@ -91,7 +91,7 @@ Usan las mismas piezas que el mesero (cabecera, pestañas abajo, *Cuenta*, *Desh
 | Espera larga (⚠ desde 5 minutos) | `--color-aviso-suave` con `--color-aviso-texto` |
 | Espera muy larga (⚠ desde 10 minutos) | `--color-error-suave` con `--color-error-texto` |
 | Producto que ya salió | `--color-exito-suave` con `--color-exito-texto` |
-| *Todo listo* y *Entregado* | `--color-exito-texto` con `--color-bg` |
+| *Todo listo* y *Marcar entregado* | `--color-exito-texto` con `--color-bg` |
 | Comentario del cliente | `--color-aviso-texto` |
 | Cantidad en *Totales* | `--color-elegido-texto` |
 

@@ -2,7 +2,9 @@
 // líneas que fallan o que otra persona ya movió. La lógica va sin DOM; el servidor de las pruebas repite las reglas de
 // POST /comandas/:id/preparar y /entregar (backend/src/services/comandaService.js).
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { crearCocina } from '../pedidos/cocina.js';
 import {
     comandasDe,
     conContadores,
@@ -410,4 +412,88 @@ test('si se cierra la sesión a mitad, no sigue marcando a nombre de quien sali�
     const servidor = servidorFalso(comanda());
     await servidor.tocar(lineasParaMover(comanda(), PASOS.listo), PASOS.listo, () => servidor.pedidas.length < 1);
     assert.deepEqual(servidor.pedidas, [1]);
+});
+
+// ---- Dibujo (#444) ----
+
+// Sin DOM: alcanza con lo que la pantalla escribe en `raiz` y con poder "tocar" un botón
+function dibujarCocina(lineas, pantalla) {
+    globalThis.document ??= { activeElement: null };
+    let alPulsar;
+    const raiz = {
+        innerHTML: '',
+        contains: () => false,
+        querySelectorAll: () => [],
+        replaceChildren() {},
+        addEventListener: (_tipo, escucha) => (alPulsar = escucha)
+    };
+    const pestanas = { querySelectorAll: () => [], addEventListener() {} };
+    const actual = { zona: 'COCINA', zonas: ['COCINA'], cargada: true };
+    const cocina = crearCocina({
+        raiz,
+        pestanas,
+        sesion: () => actual,
+        redibujar: () => cocina.dibujar(actual),
+        hayVersion: () => false
+    });
+    cocina.iniciar(actual);
+    actual.cocina.lineas = lineas;
+    cocina.dibujar(actual);
+    const tocar = (accion) => {
+        const boton = { dataset: { accion }, getAttribute: () => null };
+        alPulsar({ target: { closest: () => boton } });
+    };
+    if (pantalla) tocar(pantalla);
+    return { html: () => raiz.innerHTML.replace(/\s+/g, ' '), tocar };
+}
+
+test('en Por hacer la mesa que ya pagó lo dice en su título y el botón nombra la mesa (#444)', () => {
+    const vista = dibujarCocina([linea(1, 'Brownie', { pendiente: 1 }, { orden_pagada: true })]);
+    assert.match(vista.html(), /<article class="cocinaComanda cocinaPorHacer">/);
+    assert.match(vista.html(), /<h3>Mesa 1 · Pagada<\/h3>/);
+    assert.match(vista.html(), /aria-label="Empezar: Mesa 1"/);
+});
+
+test('en Listos "Volver a Haciendo" va antes que "Marcar entregado" (#444)', () => {
+    const html = dibujarCocina([linea(1, 'Papas', { listo: 1 })], 'listos').html();
+    const volver = html.indexOf('aria-label="Volver a Haciendo: Mesa 1"');
+    const entregar = html.indexOf('aria-label="Marcar entregado: Mesa 1"');
+    assert.ok(volver >= 0 && entregar > volver);
+});
+
+test('en Totales cada mesa y nota es una línea, y la flecha vuelve a Por hacer (#444)', () => {
+    const lineas = [
+        linea(1, '', { pendiente: 1 }, { producto: { id: 7, nombre: 'Brownie', zona: 'COCINA' } }),
+        linea(
+            2,
+            '',
+            { pendiente: 2 },
+            { producto: { id: 7, nombre: 'Brownie', zona: 'COCINA' }, comentario: '<b>Para llevar' }
+        )
+    ];
+    const vista = dibujarCocina(lineas, 'totales');
+    assert.match(
+        vista.html(),
+        /<span><b>1<\/b> para Mesa 1<\/span><span><b>2<\/b> para Mesa 1 · <em>&lt;b&gt;Para llevar<\/em><\/span>/
+    );
+    assert.match(vista.html(), /class="meseroAtras" data-accion="hacer" aria-label="Volver a Por hacer"/);
+    vista.tocar('hacer');
+    assert.match(vista.html(), /<h2>Por hacer<\/h2>/);
+});
+
+test('el plato es el texto más grande de la comanda y "Empezar" no baja de 100 × 56 px (#444)', () => {
+    const hoja = readFileSync(new URL('../pedidos/estilos.css', import.meta.url), 'utf8');
+    const regla = (selector) => {
+        const desde = hoja.indexOf(`\n${selector} {`);
+        assert.ok(desde >= 0, `falta "${selector}"`);
+        return hoja.slice(desde, hoja.indexOf('}', desde));
+    };
+    const rem = (selector) => Number(regla(selector).match(/font-size: ([\d.]+)rem/)[1]);
+    assert.equal(rem('.cocinaComanda ul'), 1.1);
+    for (const otro of ['.cocinaComanda h3', '.cocinaComanda small', '.cocinaEspera']) {
+        assert.ok(rem(otro) < rem('.cocinaComanda ul'), otro);
+    }
+    const empezar = regla('#cocina .cocinaPorHacer .btn-primary');
+    assert.match(empezar, /width: 100px;/);
+    assert.match(empezar, /min-height: 56px;/);
 });
