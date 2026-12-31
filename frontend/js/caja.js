@@ -5,7 +5,8 @@ import { guardarFoto, confirmarSubida, leerCaja } from './almacenCaja.js';
 import { actualizarMapa, subirCola } from './colaCaja.js';
 import { abrirModo } from './modules/sinInternet.js';
 import { generarClave } from './puntos.js';
-import { textoFechaHora } from './utils.js';
+import { prepararDialogo } from './modules/dialogo.js';
+import { sumarPorRevisar, textoCambios, textoDatos, textoPorRevisar } from './textosCaja.js';
 
 const marca = 'drg-caja';
 const habilitada = () => localStorage.getItem(marca) === 'si' && Boolean(getToken());
@@ -15,33 +16,45 @@ estado.hidden = true;
 const hora = document.createElement('span');
 const aviso = document.createElement('span');
 const error = document.createElement('span');
+const pendientes = document.createElement('span');
+const conexion = document.createElement('strong');
 const entrar = document.createElement('button');
 entrar.type = 'button';
 entrar.hidden = true;
-const pendientes = document.createElement('span');
-const conflictos = document.createElement('button');
-conflictos.type = 'button';
-conflictos.hidden = true;
-estado.append(hora, aviso, error, pendientes, conflictos, entrar);
+const conflictos = document.createElement('span');
+conflictos.className = 'estado-caja-revisar';
+const entendido = document.createElement('button');
+entendido.type = 'button';
+entendido.textContent = 'Entendido';
+entendido.hidden = true;
+estado.append(hora, aviso, error, conflictos, entendido, conexion, pendientes, entrar);
 document.body.append(estado);
+// La franja no va encima de la pantalla: cada una le deja su alto libre abajo (--alto-franja, variables.css), y así no
+// tapa ningún botón, tenga los avisos que tenga
+new ResizeObserver(() => {
+    document.documentElement.style.setProperty('--alto-franja', `${estado.offsetHeight}px`);
+}).observe(estado);
 
-const fecha = (foto) => 'Foto del ' + textoFechaHora(foto.hora_servidor);
+const POR_REVISAR = 'caja-conflictos'; // las órdenes en conflicto que nadie marcó con "Entendido"
+const fecha = (foto) => textoDatos(foto.hora_servidor);
 const sinAlmacen = () => {
-    error.textContent = 'No se pudo acceder a la foto local.';
+    error.textContent = 'No se pudieron leer los datos guardados en este navegador.';
 };
 
 let corte = false;
 let sinSubir = 0;
+let trabajando = false; // las pantallas del modo sin internet están abiertas
 function pintarEstado() {
-    entrar.hidden = !corte && sinSubir === 0;
-    entrar.textContent = corte ? 'Sin conexión · Trabajar sin internet' : 'Ver lo que falta subir';
-    pendientes.textContent = sinSubir ? `${sinSubir} operación(es) sin subir` : '';
-    const enConflicto = Number(localStorage.getItem('caja-conflictos')) || 0;
-    conflictos.hidden = enConflicto === 0;
-    conflictos.textContent = `${enConflicto} en conflicto: avise al administrador (Órdenes sin internet) · Entendido`;
+    conexion.textContent = corte ? 'Sin conexión' : '';
+    pendientes.textContent = textoCambios(sinSubir);
+    entrar.hidden = trabajando || (!corte && sinSubir === 0);
+    entrar.textContent = corte ? 'Trabajar sin internet' : 'Ver';
+    entrar.classList.toggle('principal', corte);
+    conflictos.textContent = textoPorRevisar(localStorage.getItem(POR_REVISAR));
+    entendido.hidden = conflictos.textContent === '';
 }
-conflictos.addEventListener('click', () => {
-    localStorage.removeItem('caja-conflictos');
+entendido.addEventListener('click', () => {
+    localStorage.removeItem(POR_REVISAR);
     pintarEstado();
 });
 
@@ -61,20 +74,41 @@ entrar.addEventListener('click', async () => {
         const { registro } = await leerCaja();
         // Sin foto o sin un día abierto no se toman órdenes: queda la consulta
         if (registro?.foto.jornada) {
-            abrirModo({ alCambiar: () => void contarPendientes().then(actualizar) });
+            trabajando = true;
+            pintarEstado();
+            abrirModo({
+                alCambiar: () => void contarPendientes().then(actualizar),
+                alCerrar() {
+                    trabajando = false;
+                    pintarEstado();
+                }
+            });
             return;
         }
         const dialogo = document.createElement('dialog');
-        dialogo.className = 'foto-caja';
-        const cerrar = document.createElement('button');
-        cerrar.textContent = 'Volver';
-        cerrar.addEventListener('click', () => dialogo.close());
-        dialogo.addEventListener('close', () => dialogo.remove());
+        dialogo.className = 'ventana foto-caja';
+        const cabecera = document.createElement('header');
+        cabecera.className = 'ventana-cabecera';
         const titulo = document.createElement('h2');
-        titulo.textContent = registro ? fecha(registro.foto) : 'Todavía no hay una foto guardada.';
-        dialogo.append(cerrar, titulo);
+        titulo.textContent = registro ? fecha(registro.foto) : 'Todavía no hay datos guardados';
+        dialogo.ariaLabel = titulo.textContent;
+        const cerrar = document.createElement('button');
+        cerrar.type = 'button';
+        cerrar.className = 'ventana-cerrar boton-plano';
+        cerrar.dataset.cerrar = '';
+        cerrar.ariaLabel = 'Cerrar';
+        cerrar.textContent = '×';
+        cabecera.append(titulo, cerrar);
+        const cuerpo = document.createElement('div');
+        cuerpo.className = 'ventana-cuerpo';
+        dialogo.append(cabecera, cuerpo);
+        prepararDialogo(dialogo).addEventListener('close', () => dialogo.remove());
+        const explica = document.createElement('p');
+        explica.textContent = registro
+            ? 'Solo para mirar: a esa hora el día no estaba abierto, y sin internet no se puede abrir.'
+            : 'Se guardan solos cuando la caja está abierta y hay internet.';
+        cuerpo.append(explica);
         if (registro) {
-            dialogo.append('Solo consulta: en la foto el día no está abierto.');
             for (const { titulo, filas } of consultaFoto(registro.foto)) {
                 const grupo = document.createElement('details');
                 const resumen = document.createElement('summary');
@@ -86,7 +120,7 @@ entrar.addEventListener('click', async () => {
                     datos.append(fila);
                 }
                 grupo.append(resumen, datos);
-                dialogo.append(grupo);
+                cuerpo.append(grupo);
             }
         }
         document.body.append(dialogo);
@@ -151,7 +185,7 @@ const actualizar = crearActualizador({
         const desfaseMs = desfase(respuesta.headers.get('Date'), inicio, Date.now());
         if (respuesta.status === 403) {
             hayServidor();
-            error.textContent = 'Tu rol no tiene permiso para consultar la foto de caja.';
+            error.textContent = 'Tu rol no puede guardar los datos para trabajar sin internet.';
             return null;
         }
         if (!respuesta.ok) throw new Error();
@@ -165,11 +199,8 @@ const actualizar = crearActualizador({
             if (subida) {
                 const mapa = actualizarMapa(subida.mapa, subida.operaciones, registro.foto);
                 await confirmarSubida({ claves: subida.claves, registro, mapa });
-                const enConflicto = subida.operaciones.filter((op) => op.estado === 'CONFLICTO').length;
-                if (enConflicto) {
-                    const antes = Number(localStorage.getItem('caja-conflictos')) || 0;
-                    localStorage.setItem('caja-conflictos', String(antes + enConflicto));
-                }
+                const porRevisar = sumarPorRevisar(localStorage.getItem(POR_REVISAR), subida.operaciones);
+                if (porRevisar) localStorage.setItem(POR_REVISAR, porRevisar);
             } else if (!(await guardarFoto(registro))) return;
             hora.textContent = fecha(registro.foto);
             if (!subida?.error) error.textContent = '';
@@ -187,7 +218,7 @@ const actualizar = crearActualizador({
 
 async function iniciar() {
     estado.hidden = false;
-    hora.textContent = 'Sin foto guardada';
+    hora.textContent = 'Todavía no hay datos guardados';
     try {
         const { registro } = await leerCaja();
         if (registro) hora.textContent = fecha(registro.foto);
@@ -214,8 +245,22 @@ async function iniciar() {
         aviso.textContent = 'No se pudo instalar la caja sin internet.';
     }
     if (localStorage.getItem('caja-persistente') !== 'si') {
-        aviso.append(' El navegador puede borrar la foto. Almacenamiento persistente no concedido.');
+        aviso.append(' El navegador puede borrar los datos guardados.');
     }
+}
+
+// Va debajo de la cabecera y no dentro del botón: es una frase larga
+function avisarAlMarcar(boton, texto) {
+    const cabecera = boton.closest('header') ?? boton;
+    let mensaje = document.getElementById('marcar-caja-aviso');
+    if (!mensaje) {
+        mensaje = document.createElement('p');
+        mensaje.id = 'marcar-caja-aviso';
+        mensaje.className = 'marcar-caja-aviso';
+        mensaje.role = 'alert';
+        cabecera.after(mensaje);
+    }
+    mensaje.textContent = texto;
 }
 
 document.addEventListener('click', async (evento) => {
@@ -226,7 +271,10 @@ document.addEventListener('click', async (evento) => {
         return;
     }
     if (!window.isSecureContext || !navigator.serviceWorker || !window.indexedDB) {
-        boton.textContent = 'Se requiere HTTPS, service worker e IndexedDB';
+        avisarAlMarcar(
+            boton,
+            'Este navegador no puede trabajar sin internet. Ábrelo con https:// y fuera del modo privado.'
+        );
         return;
     }
     boton.disabled = true;

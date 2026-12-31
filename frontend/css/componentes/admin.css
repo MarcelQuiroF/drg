@@ -237,7 +237,7 @@ body.dark-mode .header-right .search-box input {
     display: flex;
     flex-direction: column;
     flex-grow: 1;
-    min-height: calc(100vh - 80px);
+    min-height: calc(100vh - 80px - var(--alto-franja));
     width: 100%;
     background-color: var(--color-bg);
 }

@@ -5,6 +5,7 @@
 // de la foto y el total es el que el servidor va a calcular al subir la cola.
 import { TOLERANCIA_CENTAVOS, aBs, aCentavos, montoEnCentavos, textoBs } from './compartido/dinero.js';
 import { calcularTotales, nominal } from './compartido/totales.js';
+import { nombreDeZona } from './comanda.js';
 import { armarPedido } from './descuento.js';
 
 // Los mismos límites que valida POST /sin-conexion/lotes: una operación inválida rechaza el lote entero
@@ -285,7 +286,7 @@ function cantidadValida(valor) {
 function comentarioValido(valor) {
     const texto = String(valor ?? '').trim();
     if (texto.length > LARGO_COMENTARIO) {
-        throw new Error(`El comentario puede tener como máximo ${LARGO_COMENTARIO} caracteres.`);
+        throw new Error(`La nota puede tener como máximo ${LARGO_COMENTARIO} caracteres.`);
     }
     return texto === '' ? null : texto;
 }
@@ -295,7 +296,7 @@ function abrirSiHaceFalta(foto, ordenes, mesaId, nuevoId) {
     const abierta = ordenDeMesa(ordenes, mesaId);
     if (abierta) return { ref: abierta.ref, modo: abierta.modo_juegos, orden: abierta, ops: [] };
     const mesa = foto.mesas.find((m) => m.id === mesaId);
-    if (!mesa) throw new Error('La mesa no está en la foto.');
+    if (!mesa) throw new Error('La mesa no está en los datos guardados.');
     if (mesaOcupada(mesa, foto, ordenes)) throw new Error('La mesa está ocupada.');
     const ref = nuevoId();
     const { modo_cobro_juegos: modo, precio_entrada: precio } = foto.configuracion;
@@ -324,7 +325,7 @@ export function agregarProducto(foto, ordenes, { mesaId, productoId, cantidad, c
 export function prestarJuego(foto, ordenes, { mesaId, juegoId, cantidad, comentario }, nuevoId) {
     const juego = foto.juegos.find((j) => j.id === juegoId);
     if (juego?.tamano?.precio === undefined || juego.tamano.precio === null) {
-        throw new Error('El juego no tiene precio en la foto.');
+        throw new Error('El juego no tiene precio en los datos guardados.');
     }
     const datos = {
         juego_id: juegoId,
@@ -346,7 +347,7 @@ export function fijarPersonas(foto, ordenes, { mesaId, personas }, nuevoId) {
     const antes = orden?.personas ?? 0;
     if (personas === antes) return [];
     if (personas > antes && orden && descuentosDe(orden, ENTRADA).length > 0) {
-        throw new Error('La entrada tiene un descuento propio y las personas nuevas lo heredarían: quítelo primero.');
+        throw new Error('La entrada tiene un descuento propio y las personas nuevas lo heredarían: quítalo primero.');
     }
     const op = { tipo: 'ENTRADA', orden: ref, datos: { personas } };
     if (personas < antes) comprobarQueSePuedeBajar(orden, ENTRADA, personas, op);
@@ -363,10 +364,10 @@ function comprobarQueSePuedeBajar(orden, ref, nueva, op) {
     const propios = descuentosDe(orden, ref);
     const bruto = aCentavos(item.precio) * nueva;
     if (propios.length > 0 && (nueva === 0 || propios.reduce((s, d) => s + nominal(d, bruto), 0) > bruto)) {
-        throw new Error('El ítem tiene un descuento propio: quite primero el descuento.');
+        throw new Error('El ítem tiene un descuento propio: quita primero el descuento.');
     }
     if (nueva === 0 && itemsDe(orden).length === 1 && orden.descuentos.length > 0) {
-        throw new Error('Es el último ítem y la orden tiene descuentos: quite primero los descuentos.');
+        throw new Error('Es el último ítem y la orden tiene descuentos: quita primero los descuentos.');
     }
     const despues = structuredClone(orden);
     APLICAR[op.tipo](despues, op.datos);
@@ -380,7 +381,9 @@ export function quitar(ordenes, { mesaId, linea: ref, cantidad = 1 }) {
     const orden = ordenDeMesa(ordenes, mesaId);
     const linea = orden?.lineas.find((l) => mismaLinea(l.ref, ref));
     if (!linea) throw new Error('El ítem ya no está en la orden.');
-    if (cantidad > linea.quitables) throw new Error('Cocina ya empezó este ítem: no se puede quitar.');
+    if (cantidad > linea.quitables) {
+        throw new Error(`${nombreDeZona(linea.zona)} ya lo empezó: no se puede quitar.`);
+    }
     const op = { tipo: 'QUITAR', orden: orden.ref, datos: { linea: ref, cantidad } };
     comprobarQueSePuedeBajar(orden, ref, linea.cantidad - cantidad, op);
     return [op];
@@ -476,7 +479,7 @@ export function quitarDescuento(ordenes, { mesaId, descuento: ref }) {
 export function cobrar(ordenes, { mesaId, pagos, falta: vista }, nuevoId) {
     const orden = ordenConItems(ordenes, mesaId);
     const { falta, seCierraSinPago } = cuentaDe(orden);
-    if (falta !== vista) throw new Error('La cuenta cambió: revise lo que falta y vuelva a confirmar.');
+    if (falta !== vista) throw new Error('La cuenta cambió: revisa lo que falta y vuelve a confirmar.');
     if (pagos.length === 0) {
         if (!seCierraSinPago) throw new Error(`Falta cobrar ${textoBs(falta)}.`);
         return [{ tipo: 'CERRAR_SIN_PAGO', orden: orden.ref, datos: {} }];

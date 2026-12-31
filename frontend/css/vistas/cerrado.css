@@ -3,7 +3,7 @@
 body.pagina-cerrado {
     box-sizing: border-box;
     margin: 0;
-    padding: 24px;
+    padding: 24px 24px calc(24px + var(--alto-franja));
     background-color: var(--color-bg);
     color: var(--color-text-primary);
     font-family: var(--fuente-base);
@@ -17,7 +17,7 @@ body.pagina-cerrado {
     display: flex;
     width: 100%;
     max-width: 1400px;
-    height: calc(100vh - 48px);
+    height: calc(100vh - 48px - var(--alto-franja));
     max-height: 940px;
     box-sizing: border-box;
     padding: 20px;
@@ -140,7 +140,7 @@ body.pagina-cerrado {
 
 @media (max-width: 768px) {
     body.pagina-cerrado {
-        padding: 12px;
+        padding: 12px 12px calc(12px + var(--alto-franja));
     }
 
     .card {

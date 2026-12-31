@@ -27,7 +27,7 @@ export function consultaFoto({ mesas, pisos, ordenes, productos, juegos }) {
         const piso = nombresPisos.get(mesa?.piso_id);
         return ['Mesa ' + (numero ?? mesa?.numero ?? 'sin número'), mesa?.nombre, piso].filter(Boolean).join(' · ');
     };
-    const estados = { 0: 'Libre', 1: 'En uso', 3: 'Reservada' };
+    const estados = { 0: 'Libre', 1: 'Ocupada', 3: 'Reservada' };
     const catalogo = (item) => item.nombre + ' · ' + importe(item.precio);
     const grupos = ordenes.map((orden) => ({
         titulo: mesaDe(porId.get(orden.mesa_id), orden.mesa_numero) + ' · Orden #' + orden.id,
@@ -43,7 +43,7 @@ export function consultaFoto({ mesas, pisos, ordenes, productos, juegos }) {
                     comentario(linea)
             ),
             ...orden.descuentos.map((d) => textoDescuento(d, orden)),
-            'Total al momento de la foto · ' + importe(orden.total),
+            'Total a esa hora · ' + importe(orden.total),
             'Pagos registrados · ' + importe(orden.pagado)
         ]
     }));

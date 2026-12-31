@@ -125,6 +125,19 @@ test('de una línea del servidor solo se quita lo que cocina no empezó', () => 
     assert.throws(() => quitar(vista(foto, cola), { mesaId: 2, linea }), /empezó/);
 });
 
+test('lo ya empezado nombra el área del producto, no siempre cocina (#453)', () => {
+    for (const [zona, area] of [
+        ['COCINA', 'Cocina'],
+        ['CAFETERIA', 'Cafetería']
+    ]) {
+        const empezada = lineaDeFoto({ cantidad_recibido: 0, Producto: { nombre: 'Algo', zona } });
+        const foto = fotoBase({ ordenes: [ordenDeFoto({ productos: [empezada] })] });
+        assert.throws(() => quitar(vista(foto), { mesaId: 2, linea: { tipo: 'producto', id: 1 } }), {
+            message: `${area} ya lo empezó: no se puede quitar.`
+        });
+    }
+});
+
 // Una orden de la foto con 2 cafés de 12 Bs y lo que se pida
 const conOrden = (cambios) => fotoBase({ ordenes: [ordenDeFoto(cambios)] });
 const descuentoDeFoto = (datos) => ({

@@ -50,10 +50,10 @@ test('la consulta separa precios guardados y catálogo, identifica cada descuent
         'Descuento · Orden completa · Bs 3.00 · Promoción',
         'Descuento · Dados · 10%',
         'Descuento · Té · Bs 2.00',
-        'Total al momento de la foto · Bs 27',
+        'Total a esa hora · Bs 27',
         'Pagos registrados · Bs 5'
     ]);
-    assert.deepEqual(mesas.filas, ['Mesa 7 · Dragón · Terraza · En uso']);
+    assert.deepEqual(mesas.filas, ['Mesa 7 · Dragón · Terraza · Ocupada']);
     assert.deepEqual(productos.filas, ['Té · Bs 15.00']);
     assert.deepEqual(juegos.filas, ['Dados · Bs 30.00', 'Fichas · Sin precio']);
 });

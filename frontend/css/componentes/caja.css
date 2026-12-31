@@ -1,47 +1,58 @@
+/*
+ * La franja de abajo (js/caja.js) y las pantallas del modo sin internet (js/modules/sinInternet.js). La franja no va
+ * encima de nada: cada pantalla le deja su alto con --alto-franja (#453).
+ */
 .estado-caja {
     position: fixed;
-    bottom: 0;
-    right: 0;
-    max-width: 100%;
+    inset: auto 0 0;
+    z-index: 1500;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.25rem 0.75rem;
-    z-index: 1500;
-    padding: 0.4rem 0.8rem;
-    font-size: 0.8rem;
+    gap: 4px 14px;
+    padding: 5px 16px;
+    border-top: 2px solid var(--color-aviso-texto);
     background: var(--color-panel);
     color: var(--color-text-secondary);
-    border-top: 2px solid var(--color-aviso-texto);
-    border-radius: var(--radio-campo) 0 0;
+    font-size: 0.85rem;
 }
 /* El display de arriba le gana al atributo hidden, con el que caja.js la oculta (#412) */
 .estado-caja[hidden] {
     display: none;
 }
-.estado-caja span:empty {
+.estado-caja span:empty,
+.estado-caja strong:empty {
     display: none;
 }
-.estado-caja button,
-.foto-caja button {
+.estado-caja strong,
+.estado-caja-revisar {
+    font-weight: 700;
+    color: var(--color-aviso-texto);
+}
+.estado-caja button {
+    min-height: 40px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: var(--radio-boton);
+    background: var(--color-neutro);
+    color: var(--color-text-primary);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+    transition: var(--transicion-boton);
+}
+.estado-caja button:hover {
+    background: var(--color-neutro-hover);
+}
+.estado-caja button.principal {
     background: var(--color-primario);
     color: var(--blanco);
-    border: 0;
-    border-radius: var(--radio-campo);
-    padding: 0.6rem 0.8rem;
-    font-weight: 600;
-    cursor: pointer;
 }
-.foto-caja {
-    margin: auto;
-    width: min(90vw, 48rem);
-    max-height: 85vh;
-    padding: 1.5rem;
-    border: 0;
-    border-radius: var(--radio-ventana);
-    background: var(--color-panel);
-    color: var(--color-text-primary);
+.estado-caja button.principal:hover {
+    background: var(--color-primario-hover);
 }
+
+/* Lo guardado, cuando el día no estaba abierto: solo para mirar */
 .foto-caja summary {
     cursor: pointer;
     padding: 0.6rem 0;
@@ -57,187 +68,309 @@
     .estado-caja {
         display: none;
     }
+    body:has(> .estado-caja) {
+        --alto-franja: 0px;
+    }
 }
 
-/* #312: las pantallas del modo sin internet tapan la caja normal. La barra de estado queda encima. */
+/* Marcar este navegador como caja: por qué no se puede */
+.marcar-caja-aviso:not(:empty),
+.sin-internet-aviso:not(:empty) {
+    margin: 12px 20px 0;
+    padding: 10px 14px;
+    border-radius: var(--radio-campo);
+    background: var(--color-error-suave);
+    color: var(--color-error-texto);
+    font-weight: 600;
+}
+
+/*
+ * Las pantallas del modo sin internet (#312) tapan la caja normal. También se abren desde la pantalla del día, que no
+ * carga reset.css: este vale solo aquí adentro y, con :where(), cualquier clase le gana.
+ */
+:where(.sin-internet, .foto-caja) :where(*) {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: inherit;
+}
 .sin-internet {
     position: fixed;
-    inset: 0;
+    inset: 0 0 var(--alto-franja);
     z-index: 1400;
     display: flex;
     flex-direction: column;
     background: var(--color-bg);
     color: var(--color-text-primary);
-    overflow: auto;
-    padding: 0 1rem 4rem;
+}
+.sin-internet [hidden] {
+    display: none !important;
 }
 /* El encabezado en ámbar avisa que no es la caja de siempre */
-.sin-internet header {
+.sin-internet > header {
     display: flex;
-    flex-wrap: wrap;
-    gap: 0.25rem 1rem;
-    align-items: center;
-    margin: 0 -1rem;
-    padding: 0.75rem 1rem;
-    background: color-mix(in srgb, var(--color-aviso-texto) 16%, transparent);
-    color: var(--color-aviso-texto);
-}
-.sin-internet header h2 {
-    margin: 0;
-    width: 100%;
-    color: var(--color-text-primary);
-}
-.sin-internet header p {
-    flex: 1;
-    margin: 0;
-    font-size: 0.85rem;
-}
-.sin-internet main {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
-    gap: 1rem;
-    align-items: start;
-    margin-top: 1rem;
-}
-.sin-internet main > section:not([hidden]) {
-    padding: 1rem;
-    border-radius: var(--radio-ventana);
-    background: var(--color-surface);
-}
-.sin-internet h3 {
-    margin: 0 0 0.75rem;
-}
-.sin-internet button {
-    padding: 0.6rem 0.8rem;
-    border: 0;
-    border-radius: var(--radio-campo);
-    background: var(--color-panel);
-    color: var(--color-text-primary);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-    transition: var(--transicion-boton);
-}
-.sin-internet button:hover:not(:disabled) {
-    background: var(--color-neutro);
-}
-.sin-internet button:active:not(:disabled) {
-    transform: scale(var(--escala-pulsado));
-}
-.sin-internet header button {
-    background: var(--color-neutro);
-}
-.sin-internet .fila button {
-    white-space: nowrap;
-}
-.sin-internet-orden > button {
-    margin: 0.5rem 0.5rem 0 0;
-}
-.sin-internet button.ocupada {
-    background: color-mix(in srgb, var(--color-aviso-texto) 16%, transparent);
-    color: var(--color-aviso-texto);
-}
-.sin-internet button.elegida,
-.sin-internet button.principal {
-    background: var(--color-primario);
-    color: var(--blanco);
-}
-.sin-internet button.elegida:hover,
-.sin-internet button.principal:hover:not(:disabled) {
-    background: var(--color-primario-hover);
-}
-.sin-internet-aviso:not(:empty) {
-    padding: 0.6rem 0.8rem;
-    border-radius: var(--radio-campo);
-    background: color-mix(in srgb, var(--color-error-texto) 14%, transparent);
-    color: var(--color-error-texto);
-}
-.sin-internet .rejilla,
-.sin-internet-catalogo,
-.sin-internet-pestanias {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-}
-.sin-internet-catalogo {
-    max-height: 55vh;
-    overflow: auto;
-    padding: 4px;
-}
-.sin-internet-agregar label,
-.sin-internet-agregar input[type='search'] {
-    display: block;
-    margin: 0.5rem 0;
-}
-.sin-internet input,
-.sin-internet select {
-    box-sizing: border-box;
-    padding: 0.5rem 0.6rem;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radio-campo);
-    background: var(--color-campo);
-    color: var(--color-text-primary);
-    font: inherit;
-}
-.sin-internet ul {
-    list-style: none;
-    padding: 0;
-}
-.sin-internet .fila {
-    display: flex;
-    gap: 0.5rem;
     align-items: center;
     justify-content: space-between;
-    padding: 0.4rem 0;
-    border-bottom: 1px solid var(--color-border);
-    overflow-wrap: anywhere;
+    gap: 8px 20px;
+    padding: 10px 20px;
+    background: var(--color-aviso-suave);
+    font-size: 0.9rem;
 }
-.sin-internet-cuenta .fila span:first-child {
-    flex: 1;
+.sin-internet > header h2 {
+    font-size: 1.3rem;
+    line-height: 1.25;
 }
-.sin-internet-cuenta .fila span:nth-child(2) {
-    white-space: nowrap;
+.sin-internet-resumen {
+    font-weight: 700;
+    color: var(--color-aviso-texto);
 }
-.sin-internet dialog {
-    margin: auto;
-    width: min(92vw, 28rem);
-    max-height: 90vh;
-    padding: 1.2rem;
-    border: 0;
-    border-radius: var(--radio-ventana);
-    background: var(--color-panel);
-    color: var(--color-text-primary);
+.sin-internet > header button {
+    flex: 0 0 auto;
+    min-height: 44px;
+    margin: 0;
 }
-/* Sobre una ventana (panel), los botones secundarios necesitan el tono neutro para verse */
-.sin-internet dialog button:not(.principal) {
-    background: var(--color-neutro);
-}
-.sin-internet dialog label {
-    display: block;
-    margin: 0.6rem 0;
-}
-.sin-internet dialog label[hidden] {
-    display: none;
-}
-.sin-internet dialog input,
-.sin-internet dialog select {
-    display: block;
-    width: 100%;
-}
-.sin-internet dialog button {
-    margin: 0.8rem 0.5rem 0 0;
-}
+/* Lo que quedó hecho: el vuelto, grande, es lo que se le dice al cliente */
 .sin-internet-hecho:not(:empty) {
-    padding: 0.6rem 0.8rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 20px;
+    margin: 12px 20px 0;
+    padding: 10px 16px;
     border-radius: var(--radio-campo);
-    background: color-mix(in srgb, var(--color-exito-texto) 14%, transparent);
+    background: var(--color-exito-suave);
     color: var(--color-exito-texto);
     font-weight: 600;
 }
-.sin-internet-falta {
+.sin-internet-hecho strong {
+    font-size: 1.9rem;
+    font-weight: 800;
+    line-height: 1.15;
+}
+.sin-internet > main {
+    display: grid;
+    flex: 1 1 0;
+    grid-template: minmax(0, 1fr) / minmax(220px, 3fr) minmax(330px, 4fr) minmax(330px, 5fr);
+    gap: 12px;
+    min-height: 0;
+    padding: 12px 20px;
+}
+.sin-internet > main > section {
+    min-height: 0;
+    overflow-y: auto;
+    padding: 14px 16px;
+    border-radius: var(--radio-ventana);
+    background: var(--color-panel);
+}
+.sin-internet h3 {
+    margin-bottom: 10px;
+    font-size: 1.1rem;
+}
+.sin-internet ul {
+    list-style: none;
+}
+.sin-internet .rejilla,
+.sin-internet-catalogo {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 8px;
+}
+.sin-internet .rejilla + h3 {
+    margin-top: 16px;
+}
+.sin-internet .rejilla .opcion {
+    min-height: 48px;
+    padding-block: 6px;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+.sin-internet .opcion.ocupada[aria-pressed='false'] {
+    background: var(--color-aviso-suave);
+    color: var(--color-aviso-texto);
+}
+
+/* La orden: − , qué es, su nota, cuánto salió ya en una comanda, y el monto a la derecha */
+.sin-internet .fila {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 4px 0;
+    border-bottom: 1px solid var(--color-border);
+}
+.sin-internet .fila > span {
+    flex: 1;
+    align-self: center;
+    font-weight: 700;
+}
+.sin-internet .fila .btn-secondary {
+    width: 44px;
+    min-height: 44px;
+    margin: 0;
+    padding: 0;
     font-size: 1.2rem;
+}
+.linea-quitar {
+    flex: 0 0 40px;
+    min-height: 40px;
+    text-align: center;
+    font-size: 1.35rem;
+}
+.linea-textos {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    padding-block: 9px 6px;
+    font-size: 0.95rem;
+    overflow-wrap: anywhere;
+}
+.linea-nota {
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: var(--color-aviso-texto);
+}
+.linea-textos small {
+    font-size: 0.85rem;
+    color: var(--color-text-secondary);
+}
+.linea-precio {
+    padding-top: 9px;
+    white-space: nowrap;
+}
+.sin-internet-vacia {
+    padding: 24px 0;
+    text-align: center;
+    color: var(--color-text-secondary);
+}
+.sin-internet-vacia strong {
+    color: var(--color-text-primary);
+}
+.sin-internet-cuenta {
+    margin-top: 10px;
+    font-size: 0.95rem;
+}
+.sin-internet-cuenta li {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    padding: 3px 0;
+}
+.sin-internet-cuenta span:first-child {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.sin-internet-cuenta span:last-child {
+    white-space: nowrap;
+}
+.sin-internet-cuenta .descontado span {
+    color: var(--color-exito-texto);
+}
+.sin-internet-cuenta button {
+    min-height: 32px;
+    font-size: 0.88rem;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+.sin-internet-cuenta .total {
+    font-size: 1.4rem;
+    font-weight: 800;
+}
+.sin-internet-acciones {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 10px;
+}
+.sin-internet-acciones .btn-secondary {
+    min-height: 44px;
+    margin: 0;
+    padding: 6px 8px;
+    font-size: 0.9rem;
+}
+/* El único rojo de la pantalla. Queda a la vista aunque la orden sea larga */
+.sin-internet-cobrar {
+    position: sticky;
+    bottom: -14px;
+    margin: 10px -16px -14px;
+    padding: 8px 16px 14px;
+    background: var(--color-panel);
+}
+.sin-internet-cobrar .btn-primary {
+    min-height: 56px;
+    font-size: 1.15rem;
+}
+
+.sin-internet-pestanias {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.sin-internet-datos {
+    display: grid;
+    grid-template-columns: 90px minmax(0, 1fr);
+    gap: 10px;
+    margin-block: 10px;
+}
+.sin-internet-datos > :last-child {
+    grid-column: 1 / -1;
+}
+.sin-internet-producto {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    min-height: 60px;
+    padding: 8px 12px;
+    border: 0;
+    border-radius: var(--radio-tarjeta);
+    background: var(--color-surface);
+    color: var(--color-text-primary);
+    font: inherit;
+    font-weight: 700;
+    text-align: left;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+    transition: var(--transicion-boton);
+}
+.sin-internet-producto:hover {
+    background: var(--color-neutro);
+}
+.sin-internet-producto small {
+    font-weight: 600;
+    color: var(--color-text-secondary);
+}
+.sin-internet-por-imprimir {
+    padding: 10px 14px;
+    border-radius: var(--radio-campo);
+    background: var(--color-aviso-suave);
+    color: var(--color-aviso-texto);
+    font-size: 0.9rem;
     font-weight: 600;
 }
+
+/* En una tablet o un celular va todo en una columna y se desplaza la pantalla entera */
+@media screen and (max-width: 1000px) {
+    .sin-internet {
+        overflow-y: auto;
+    }
+    .sin-internet > header {
+        flex-wrap: wrap;
+    }
+    .sin-internet > main {
+        flex: none;
+        grid-template: none / minmax(0, 1fr);
+    }
+    .sin-internet > main > section {
+        overflow: visible;
+    }
+    .sin-internet-cobrar {
+        bottom: 0;
+    }
+}
+
 #papel-sin-internet {
     display: none;
 }
