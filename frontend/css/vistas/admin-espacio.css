@@ -1,18 +1,119 @@
-.espacio-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+/* Pisos y mesas (#449): dos tablas (reportes.css) y sus ventanas. */
+
+.contenido.contenido-espacio {
+    padding: 8px 20px 32px;
+    min-width: 0;
+}
+
+.espacio-filtros {
+    align-items: flex-end;
+}
+
+.espacio-filtros .filtros-descuentos {
+    margin: 0;
+}
+
+/* El estado de la carga; la región se anuncia aunque esté vacía, así que no se esconde, solo no ocupa lugar */
+.espacio-estado {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    color: var(--color-text-secondary);
+}
+
+.espacio-estado:has(p:not(:empty)) {
+    margin-bottom: 12px;
+}
+
+/* Sin esto, en una pantalla baja la columna flex aplasta la tabla y queda con su propio scroll */
+.contenido-espacio .tabla-descuentos-contenedor {
+    flex-shrink: 0;
+}
+
+.tabla-espacio th.espacio-acciones,
+.tabla-espacio td.espacio-acciones {
+    text-align: right;
+}
+
+.tabla-espacio td.espacio-acciones {
+    white-space: nowrap;
+}
+
+.espacio-desactivado {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--color-text-secondary);
+}
+
+dialog.ventana-espacio {
+    width: min(95%, 520px);
+}
+
+dialog.ventana-estado-espacio {
+    width: min(95%, 420px);
+}
+
+.ventana-espacio [hidden] {
+    display: none;
+}
+
+#mesa-campos:not([hidden]) {
+    display: flex;
+    flex-direction: column;
     gap: 14px;
 }
 
-.espacio-icon-card {
+.espacio-dos {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 12px;
+}
+
+.espacio-capacidad {
+    border: 0;
+}
+
+.espacio-capacidad legend {
+    margin-bottom: 6px;
+    font-size: 0.88rem;
+    font-weight: 600;
+}
+
+.espacio-rango {
     display: flex;
-    justify-content: center;
     align-items: center;
-    width: 88px;
-    height: 88px;
-    border-radius: var(--radio-tarjeta);
-    background-color: var(--color-panel);
-    color: var(--color-text-secondary);
-    font-size: 1.4rem;
-    font-weight: 700;
+    gap: 10px;
+}
+
+.campo .espacio-rango input[type='number'] {
+    width: 80px;
+}
+
+.espacio-error {
+    margin-block-end: 8px;
+    text-align: center;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--color-error-texto);
+}
+
+.espacio-error:empty {
+    margin: 0;
+}
+
+@media (max-width: 600px) {
+    .espacio-dos {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    /* En la ficha del celular las acciones van juntas a la derecha */
+    body.app .tabla-espacio td.espacio-acciones {
+        justify-content: flex-end;
+    }
+
+    body.app .tabla-espacio td.espacio-acciones::before {
+        content: none;
+    }
 }

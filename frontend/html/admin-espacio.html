@@ -3,177 +3,143 @@
     <div class="header-right">
         <div class="search-box">
             <i class='fa-solid fa-magnifying-glass'></i>
-            <input aria-label="Buscar piso o mesa" type="text" id="admin-search-input" placeholder="Buscar piso o mesa...">
+            <input aria-label="Buscar piso o mesa" type="search" id="admin-search-input" placeholder="Buscar piso o mesa">
         </div>
-        <button class="btn-add btn-neutro" id="btn-nuevo-piso">
-            <i class='fa-solid fa-plus'></i> Piso
+        <button type="button" class="btn-add btn-neutro" id="btn-nuevo-piso">
+            <i class='fa-solid fa-plus'></i> Agregar piso
         </button>
-        <button class="btn-add" id="btn-nueva-mesa">
-            <i class='fa-solid fa-plus'></i> Mesa
+        <button type="button" class="btn-add" id="btn-nueva-mesa">
+            <i class='fa-solid fa-plus'></i> Agregar mesa
         </button>
     </div>
 </header>
 
-<div class="contenido" id="admin-content-wrapper">
-    <section class="filter-section">
-        <div class="filter-group js-type">
-            <button type="button" class="filter-opt active boton-plano" data-type="piso">Pisos</button>
-            <button type="button" class="filter-opt boton-plano" data-type="mesa">Mesas</button>
+<div class="contenido contenido-espacio">
+    <section class="filter-section espacio-filtros">
+        <div class="filter-group js-type" role="group" aria-label="Qué se ve">
+            <button type="button" class="filter-opt active boton-plano" data-type="mesa" aria-pressed="true">Mesas</button>
+            <button type="button" class="filter-opt boton-plano" data-type="piso" aria-pressed="false">Pisos</button>
         </div>
-
-        <div class="filter-group js-stats">
-            <button type="button" class="filter-opt boton-plano" data-status="all">Todos</button>
-            <button type="button" class="filter-opt active boton-plano" data-status="active">Activos</button>
-            <button type="button" class="filter-opt boton-plano" data-status="inactive">Inactivos</button>
+        <div class="filtros-descuentos">
+            <label>Mostrar
+                <select id="espacio-estado-filtro">
+                    <option value="all">Todos</option>
+                    <option value="active" selected>Activos</option>
+                    <option value="inactive">Inactivos</option>
+                </select>
+            </label>
         </div>
     </section>
 
-    <div class="content-area">
-        <div class="espacio-grid" id="admin-espacio-container">
-            </div>
+    <div class="espacio-estado" id="espacio-estado">
+        <p id="espacio-estado-texto" role="status">Cargando pisos y mesas…</p>
+        <button type="button" class="btn-limpiar" id="espacio-reintentar" hidden>Reintentar</button>
+    </div>
+
+    <div class="tabla-descuentos-contenedor" id="mesas-contenedor" hidden>
+        <table class="tabla-descuentos tabla-fichas tabla-espacio tabla-mesas" aria-label="Mesas">
+            <thead>
+                <tr><th>Mesa</th><th>Piso</th><th>Capacidad</th><th class="espacio-acciones">Acciones</th></tr>
+            </thead>
+            <tbody id="mesas-filas"></tbody>
+        </table>
+    </div>
+
+    <div class="tabla-descuentos-contenedor" id="pisos-contenedor" hidden>
+        <table class="tabla-descuentos tabla-fichas tabla-espacio tabla-pisos" aria-label="Pisos">
+            <thead>
+                <tr><th>Piso</th><th>Nivel</th><th>Mesas</th><th class="espacio-acciones">Acciones</th></tr>
+            </thead>
+            <tbody id="pisos-filas"></tbody>
+        </table>
     </div>
 </div>
 
-<div id="modal-overlay" class="modal-overlay-hidden"></div>
-
-<div id="piso-modal" class="custom-modal-hidden modal-piso">
-    <div class="modal-content">
-        <div class="modal-header">
-            <h2 id="form-piso-title">Nuevo piso</h2>
-            <button type="button" id="close-piso-modal" class="close-btn boton-plano" aria-label="Cerrar">&times;</button>
-        </div>
-        
-        <div class="modal-body-scroll">
-            <div class="fields-section flex-1">
-                <div class="admin-form-group">
-                    <label for="piso-nombre">Nombre del piso</label>
-                    <input type="text" id="piso-nombre" placeholder="Ej: Planta Baja">
-                </div>
-                <div class="admin-form-row">
-                    <div class="admin-form-group">
-                        <label for="piso-numero">Número de piso (nivel)</label>
-                        <input type="number" id="piso-numero" placeholder="Ej: 1">
-                    </div>
-                    <div class="admin-form-group">
-                        <label for="piso-activo">Estado</label>
-                        <select id="piso-activo">
-                            <option value="true">Activo</option>
-                            <option value="false">Inactivo</option>
-                        </select>
-                    </div>
-                </div>
-                <p id="form-piso-error-msg" class="error-text-hidden texto-centrado mt-10"></p>
-            </div>
-        </div>
-
-        <div class="modal-footer">
-            <button class="btn-secondary" id="btn-cancelar-piso">Cancelar</button>
-            <button class="btn-primary" id="btn-guardar-piso">Guardar piso</button>
-        </div>
-    </div>
-</div>
-
-<div id="mesa-modal" class="custom-modal-hidden">
-    <div class="modal-content">
-        <div class="modal-header">
-            <h2 id="form-mesa-title">Nueva mesa</h2>
-            <button type="button" id="close-mesa-modal" class="close-btn boton-plano" aria-label="Cerrar">&times;</button>
-        </div>
-        
-        <div class="modal-body-scroll">
-            <div class="fields-section flex-1">
-                <div class="admin-form-group">
-                    <label for="mesa-nombre">Nombre o identificador</label>
-                    <input type="text" id="mesa-nombre" placeholder="Ej: Mesa Ventana 1">
-                </div>
-                
-                <div class="admin-form-row">
-                    <div class="admin-form-group">
-                        <label for="mesa-numero">Número de mesa</label>
-                        <input type="number" id="mesa-numero" placeholder="Ej: 5">
-                    </div>
-                    <div class="admin-form-group">
-                        <label for="mesa-piso-id">Pertenece al piso</label>
-                        <select id="mesa-piso-id">
-                            <option value="" disabled selected>Cargando pisos...</option>
-                        </select>
-                    </div>
-                </div>
-
-                <div class="admin-form-row">
-                    <div class="admin-form-group">
-                        <label for="mesa-cap-min">Capacidad mínima</label>
-                        <input type="number" id="mesa-cap-min" min="1" value="1">
-                    </div>
-                    <div class="admin-form-group">
-                        <label for="mesa-cap-max">Capacidad máxima</label>
-                        <input type="number" id="mesa-cap-max" min="1" value="4">
-                    </div>
-                </div>
-
-                <div class="admin-form-group mitad">
-                    <label for="mesa-activo">Estado en el sistema</label>
-                    <select id="mesa-activo">
-                        <option value="true">Activa</option>
-                        <option value="false">Inactiva (Oculta)</option>
-                    </select>
-                </div>
-
-                <p id="form-mesa-error-msg" class="error-text-hidden texto-centrado mt-10"></p>
+<dialog class="ventana ventana-espacio" id="piso-modal" aria-labelledby="form-piso-title">
+    <header class="ventana-cabecera">
+        <h2 id="form-piso-title">Agregar piso</h2>
+        <button type="button" class="ventana-cerrar boton-plano close-btn" aria-label="Cerrar" data-cerrar>&times;</button>
+    </header>
+    <form id="piso-form" novalidate>
+        <div class="ventana-cuerpo">
+            <label class="campo"><span>Nombre</span>
+                <input type="text" id="piso-nombre" placeholder="Ej.: Primer piso" maxlength="100" autofocus>
+            </label>
+            <div class="campo">
+                <label for="piso-numero">Nivel</label>
+                <input type="number" id="piso-numero" placeholder="1" step="1" aria-describedby="piso-numero-ayuda">
+                <small id="piso-numero-ayuda">El nivel 0 es la planta baja.</small>
             </div>
         </div>
+        <footer class="ventana-pie">
+            <p class="espacio-error" id="form-piso-error-msg" role="alert"></p>
+            <div class="ventana-botones">
+                <button type="button" class="btn-secondary" data-cerrar>Cancelar</button>
+                <button type="submit" class="btn-primary" id="btn-guardar-piso">Guardar piso</button>
+            </div>
+        </footer>
+    </form>
+</dialog>
 
-        <div class="modal-footer">
-            <button class="btn-secondary" id="btn-cancelar-mesa">Cancelar</button>
-            <button class="btn-primary" id="btn-guardar-mesa">Guardar mesa</button>
+<dialog class="ventana ventana-espacio" id="mesa-modal" aria-labelledby="form-mesa-title">
+    <header class="ventana-cabecera">
+        <h2 id="form-mesa-title">Agregar mesa</h2>
+        <button type="button" class="ventana-cerrar boton-plano close-btn" aria-label="Cerrar" data-cerrar>&times;</button>
+    </header>
+    <form id="mesa-form" novalidate>
+        <div class="ventana-cuerpo">
+            <p id="mesa-sin-piso" hidden>Primero agrega un piso.</p>
+            <div id="mesa-campos">
+                <div class="campo">
+                    <label for="mesa-nombre">Nombre</label>
+                    <input type="text" id="mesa-nombre" placeholder="Ej.: Mesa 10 (Balcón)" maxlength="100" aria-describedby="mesa-nombre-ayuda" autofocus>
+                    <small id="mesa-nombre-ayuda">Así la va a ver todo el personal, en la caja y en el celular.</small>
+                </div>
+                <div class="espacio-dos">
+                    <div class="campo">
+                        <label for="mesa-numero">Número</label>
+                        <input type="number" id="mesa-numero" placeholder="10" step="1" aria-describedby="mesa-numero-ayuda">
+                        <small id="mesa-numero-ayuda">El que ve grande el mesero.</small>
+                    </div>
+                    <label class="campo"><span>Piso</span>
+                        <select id="mesa-piso-id"></select>
+                    </label>
+                </div>
+                <fieldset class="campo espacio-capacidad">
+                    <legend>¿Para cuántas personas es?</legend>
+                    <div class="espacio-rango">
+                        <input type="number" id="mesa-cap-min" min="1" step="1" aria-label="Mínimo de personas">
+                        <span>a</span>
+                        <input type="number" id="mesa-cap-max" min="1" step="1" aria-label="Máximo de personas">
+                        <span>personas</span>
+                    </div>
+                </fieldset>
+            </div>
         </div>
-    </div>
-</div>
+        <footer class="ventana-pie">
+            <p class="espacio-error" id="form-mesa-error-msg" role="alert"></p>
+            <div class="ventana-botones">
+                <button type="button" class="btn-secondary" data-cerrar>Cancelar</button>
+                <button type="button" class="btn-primary" id="btn-mesa-agregar-piso" hidden>Agregar piso</button>
+                <button type="submit" class="btn-primary" id="btn-guardar-mesa">Guardar mesa</button>
+            </div>
+        </footer>
+    </form>
+</dialog>
 
-<div id="status-modal" class="custom-modal-hidden modal-confirmar">
-    <div class="modal-content">
-        <div class="modal-header">
-            <h2 id="status-modal-title"></h2> 
-            <button type="button" id="close-status-modal" class="close-btn boton-plano" aria-label="Cerrar">&times;</button>
-        </div>
-        <div class="modal-body">
-            <p id="status-modal-message" class="modal-confirmar-texto"></p>
-            <p id="status-modal-error" class="error-text-hidden texto-centrado mt-10"></p>
-        </div>
-        <div class="modal-footer">
-            <button class="btn-primary" id="btn-status-confirm">Confirmar</button>
-        </div>
+<dialog class="ventana ventana-estado-espacio" id="espacio-estado-modal" aria-labelledby="espacio-estado-titulo" aria-describedby="espacio-estado-mensaje">
+    <header class="ventana-cabecera">
+        <h2 id="espacio-estado-titulo"></h2>
+        <button type="button" class="ventana-cerrar boton-plano close-btn" aria-label="Cerrar" data-cerrar>&times;</button>
+    </header>
+    <div class="ventana-cuerpo">
+        <p id="espacio-estado-mensaje"></p>
     </div>
-</div>
-
-<template id="template-piso-card">
-    <div class="contenedor-producto">
-        <button type="button" class="btn-edit-float boton-plano" aria-label="Editar"><i class="fa-solid fa-pencil"></i></button>
-        <div class="espacio-icon-card" aria-hidden="true"></div>
-        <div class="status-bar"></div>
-        <div class="prod-info">
-            <div class="prod-name"></div>
-            <div class="prod-cat">Piso</div>
-            <div class="espacio-extra-text detalle-tarjeta"></div>
+    <footer class="ventana-pie">
+        <p class="espacio-error" id="status-modal-error" role="alert"></p>
+        <div class="ventana-botones">
+            <button type="button" class="btn-secondary" data-cerrar autofocus>Cancelar</button>
+            <button type="button" class="btn-primary" id="btn-status-confirm"></button>
         </div>
-        <div class="prod-footer">
-            <button class="btn-toggle-status">Toggle</button>
-        </div>
-    </div>
-</template>
-
-<template id="template-mesa-card">
-    <div class="contenedor-producto">
-        <button type="button" class="btn-edit-float boton-plano" aria-label="Editar"><i class="fa-solid fa-pencil"></i></button>
-        <div class="espacio-icon-card" aria-hidden="true"></div>
-        <div class="status-bar"></div>
-        <div class="prod-info">
-            <div class="prod-name"></div>
-            <div class="prod-cat"></div>
-            <div class="espacio-extra-text detalle-tarjeta"></div>
-        </div>
-        <div class="prod-footer">
-            <button class="btn-toggle-status">Toggle</button>
-        </div>
-    </div>
-</template>
+    </footer>
+</dialog>

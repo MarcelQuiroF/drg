@@ -224,7 +224,7 @@ Las mismas preguntas en la caja y en el celular del mesero: **¿A qué se aplica
 
 ## Panel de administración
 
-`css/componentes/admin.css` tiene las piezas comunes a todas sus vistas: la cabecera (`.main-header`, con buscador y botones `.btn-add` o `.btn-add.btn-neutro`), las pestañas (`.filter-opt`, con línea roja en la activa), las tarjetas (`.contenedor-producto`, con la franja de estado arriba) y las ventanas. El panel usa las mismas variables de tema que el resto del sistema, así que sigue el modo claro u oscuro.
+`css/componentes/admin.css` tiene las piezas comunes a todas sus vistas: la cabecera (`.main-header`, con buscador y botones `.btn-add` o `.btn-add.btn-neutro`), las pestañas (`.filter-opt`, con línea roja en la activa) y las ventanas. El panel usa las mismas variables de tema que el resto del sistema, así que sigue el modo claro u oscuro.
 
 Los botones de estado tenues (anular, agotado) usan `--color-error-suave` y `--color-aviso-suave` de fondo, con el texto en su variable `-texto`.
 
@@ -255,6 +255,12 @@ Los filtros miden 46 px, llevan el nombre arriba y se aplican al elegir, sin bot
 - **Lista:** tabla de *Producto · Área · Tamaño · Precio · Acciones*; en la pestaña *Juegos*, sin *Área*. Las acciones son las piezas `.btn-fila` y `.btn-fila-texto` (`css/componentes/reportes.css`), las mismas de *Empleados*. «Agotado» y «Desactivado» van junto al nombre.
 - **Formulario:** `.ventana` de 600 px (656 px para un juego). Lo primero es *¿Qué es?* (`.segmento`): un producto pide precio y un juego, su tamaño y sus datos.
 - **Tamaños de juego:** `.ventana` de 640 px con una fila por tamaño; la que se edita lleva el borde de «elegido» y la desactivada se ve más clara.
+
+### Pisos y mesas, e Importar Excel (#449)
+
+- **Pisos y mesas:** pestañas *Mesas* (la que se abre) y *Pisos*, con *Mostrar* a la derecha, y una tabla por pestaña (piezas de #445 y acciones `.btn-fila`). La mesa se llama por su nombre, sin repetir el número.
+- **Agregar mesa / piso:** `.ventana` de 520 px. Sin ningún piso activo, *Agregar mesa* dice «Primero agrega un piso.» y ofrece *Agregar piso*.
+- **Importar Excel:** una tarjeta por Productos y por Juegos, cada una con tres pasos numerados. El campo de archivo no se ve pero recibe el foco del teclado; *Subir* queda apagado hasta elegir un archivo.
 
 ## Animaciones
 
