@@ -56,28 +56,39 @@
         <section id="mesero" aria-label="Mesas y pedidos" hidden></section>
         <section id="cocina" aria-label="Comandas" hidden></section>
         <button type="button" class="btn-secondary" id="actualizar" hidden>Hay una versión nueva: tocar para actualizar</button>
-        <dialog id="dialogoDescuento" class="pedidosDialogo" aria-labelledby="tituloDescuento">
-            <form method="dialog" class="formulario-reserva">
-                <h2 id="tituloDescuento">Aplicar descuento</h2>
-                <div class="form-group">
-                    <label for="descuentoTipo">Tipo</label>
-                    <select id="descuentoTipo" name="tipo">
-                        <option value="monto">Monto en Bs</option>
-                        <option value="porcentaje">Porcentaje</option>
-                    </select>
+        <!-- Las mismas preguntas que en la caja, solo para toda la cuenta y sin Dragomonedas (#437). Con qué forma
+             empieza lo dice FORMA_INICIAL (js/valorDescuento.js) -->
+        <dialog id="dialogoDescuento" class="meseroHoja" aria-labelledby="tituloDescuento">
+            <header>
+                <h2 id="tituloDescuento">Descuento</h2>
+                <button type="button" class="meseroCerrar" data-cancelar aria-label="Cerrar">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+                </button>
+            </header>
+            <form class="meseroDescuento" novalidate>
+                <div class="campo" role="radiogroup" aria-labelledby="descuentoComo">
+                    <span id="descuentoComo">¿Cómo se descuenta?</span>
+                    <div class="segmento">
+                        <label class="opcion"><input type="radio" name="tipo" value="P">Porcentaje</label>
+                        <label class="opcion"><input type="radio" name="tipo" value="M">Monto en Bs</label>
+                    </div>
                 </div>
-                <div class="form-group">
-                    <label for="descuentoValor">Valor</label>
-                    <input id="descuentoValor" name="valor" inputmode="decimal" autocomplete="off" required>
-                </div>
-                <div class="form-group">
-                    <label for="descuentoMotivo">Motivo</label>
-                    <input id="descuentoMotivo" name="motivo" maxlength="255" autocomplete="off" required>
-                </div>
-                <p class="mensaje-modal" data-error role="alert"></p>
-                <div class="pedidosAcciones">
+                <label class="campo">
+                    <span data-etiqueta>Porcentaje</span>
+                    <span class="campo-unidad">
+                        <input type="text" name="valor" autocomplete="off" aria-describedby="descuentoFalta">
+                        <span data-unidad="P">%</span>
+                    </span>
+                </label>
+                <label class="campo">
+                    <span>Motivo (obligatorio)</span>
+                    <input type="text" name="motivo" maxlength="255" autocomplete="off" placeholder="Ej.: cumpleaños">
+                </label>
+                <p class="meseroError" data-error role="alert"></p>
+                <p id="descuentoFalta" class="motivo-apagado"></p>
+                <div class="ventana-botones">
                     <button type="button" class="btn-secondary" data-cancelar>Cancelar</button>
-                    <button type="submit" class="btn-primary" data-aplicar>Aplicar</button>
+                    <button type="submit" class="btn-primary" data-aplicar disabled>Aplicar descuento</button>
                 </div>
             </form>
         </dialog>

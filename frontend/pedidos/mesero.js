@@ -1,5 +1,12 @@
 import { escaparHTML, horaLocal, productoDisponible } from '../js/utils.js';
 import { MESA_RESERVADA } from '../js/reservaMesa.js';
+import {
+    FORMA_INICIAL,
+    YA_SE_GUARDO,
+    pintarRevision,
+    ponerForma,
+    revisarDescuentoSimple
+} from '../js/valorDescuento.js';
 import { TEXTOS as TEXTOS_AVISOS } from './avisos.js';
 import {
     agregarProducto,
@@ -14,6 +21,7 @@ import {
     largoNotaLibre,
     leerCarrito,
     NOTAS_RAPIDAS,
+    nuevaClave,
     ponerNotaLibre,
     prepararEnvio,
     quitarProducto,
@@ -66,6 +74,8 @@ export function crearMesero(ctx) {
     const formDescuento = dialogo.querySelector('form');
     const errorDescuento = dialogo.querySelector('[data-error]');
     const botonDescuento = formDescuento.querySelector('[data-aplicar]');
+    const botonCancelar = formDescuento.querySelector('[data-cancelar]');
+    const faltaDescuento = formDescuento.querySelector('.motivo-apagado');
 
     function nuevoEstado() {
         return {
@@ -94,7 +104,8 @@ export function crearMesero(ctx) {
             deshacer: null,
             // La línea que se está cambiando: { id, base, cantidad, confirmando, error }
             linea: null,
-            descuentoPorConfirmar: null,
+            // La ventana de descuento abierta: { ordenId, clave, porConfirmar }
+            descuento: null,
             // La reserva por la que se pregunta antes de abrir la mesa (#49)
             reservaPorConfirmar: null,
             cargada: null,
@@ -1035,64 +1046,101 @@ export function crearMesero(ctx) {
         });
     }
 
+    const leerFormulario = () => {
+        const { tipo, valor, motivo } = formDescuento.elements;
+        return { tipo: tipo.value, valor: valor.value, motivo: motivo.value };
+    };
+
+    // El botón dice lo que va a pasar; apagado, encima sale lo que falta
+    function pintarDescuento() {
+        errorDescuento.textContent = '';
+        pintarRevision(revisarDescuentoSimple(leerFormulario()), botonDescuento, faltaDescuento);
+    }
+
+    function frenarDescuento(freno) {
+        for (const campo of formDescuento.elements) campo.disabled = freno;
+    }
+
     function abrirDescuento(actual) {
         const m = actual.mesero;
-        m.descuentoPorConfirmar = null;
+        // La clave es una por apertura y se reusa en los reintentos: si la respuesta se pierde, no se descuenta dos veces
+        m.descuento = { ordenId: Number(m.orden.id), clave: nuevaClave(), porConfirmar: null };
+        dialogo.querySelector('h2').textContent = `Descuento · ${nombreMesaActual(m)}`;
+        frenarDescuento(false);
         formDescuento.reset();
-        errorDescuento.textContent = '';
-        botonDescuento.textContent = 'Aplicar';
+        formDescuento.elements.tipo.value = FORMA_INICIAL;
+        ponerForma(formDescuento, FORMA_INICIAL);
+        pintarDescuento();
         dialogo.showModal();
     }
 
-    formDescuento.addEventListener('input', () => {
-        const actual = ctx.sesion();
-        if (!actual?.mesero) return;
+    formDescuento.addEventListener('input', ({ target }) => {
+        const descuento = ctx.sesion()?.mesero?.descuento;
+        if (!descuento) return;
+        if (target.name === 'tipo') ponerForma(formDescuento, target.value);
         // Cambiar cualquier dato vuelve a pedir el aviso del servidor.
-        actual.mesero.descuentoPorConfirmar = null;
-        botonDescuento.textContent = 'Aplicar';
-        errorDescuento.textContent = '';
+        descuento.porConfirmar = null;
+        pintarDescuento();
     });
 
+    let enviandoDescuento = false;
     formDescuento.addEventListener('submit', async (evento) => {
         evento.preventDefault();
         const actual = ctx.sesion();
-        const m = actual?.mesero;
-        if (!m?.orden || botonDescuento.disabled) return;
-        const { cuerpo, error } = datosDeDescuento({
-            tipo: formDescuento.elements.tipo.value,
-            valor: formDescuento.elements.valor.value,
-            motivo: formDescuento.elements.motivo.value
-        });
-        if (error) {
-            errorDescuento.textContent = error;
+        const descuento = actual?.mesero?.descuento;
+        if (!descuento || enviandoDescuento || botonDescuento.disabled) return;
+        let datos;
+        try {
+            datos = datosDeDescuento({ ...leerFormulario(), clave: descuento.clave });
+        } catch (error) {
+            errorDescuento.textContent = error.message;
             return;
         }
-        const clave = JSON.stringify(cuerpo);
-        const datos = m.descuentoPorConfirmar === clave ? { ...cuerpo, confirmar: true } : cuerpo;
-        botonDescuento.disabled = true;
+        const huella = JSON.stringify(datos);
+        if (descuento.porConfirmar === huella) datos.confirmar = true;
+        errorDescuento.textContent = '';
+        enviandoDescuento = true;
+        frenarDescuento(true);
+        botonDescuento.setAttribute('aria-busy', 'true');
+        let yaGuardado = false;
         ctx.pausar();
         try {
-            await pedir(actual, `/ordenes/${Number(m.orden.id)}/descuento`, datos);
+            await pedir(actual, `/ordenes/${descuento.ordenId}/descuento`, datos);
             if (ctx.sesion() !== actual) return;
             dialogo.close();
             ctx.avisar('Descuento aplicado.', 5000);
         } catch (fallo) {
             if (ctx.sesion() !== actual) return;
             if (fallo.codigo === 'DESCUENTO_SUPERA_TOTAL') {
-                m.descuentoPorConfirmar = clave;
+                descuento.porConfirmar = huella;
                 botonDescuento.textContent = 'Aplicar igual';
                 errorDescuento.textContent = fallo.message;
+            } else if (fallo.codigo === 'CLAVE_USADA') {
+                yaGuardado = true;
+                errorDescuento.textContent = YA_SE_GUARDO;
             } else if (fallo.estado === 401 || fallo.codigo === 'DIA_CERRADO') {
                 dialogo.close();
                 ctx.manejarError(fallo, actual);
             } else errorDescuento.textContent = fallo.message;
         } finally {
-            botonDescuento.disabled = false;
+            botonDescuento.removeAttribute('aria-busy');
+            enviandoDescuento = false;
+            // Con un descuento ya guardado por esta ventana solo queda cerrarla
+            frenarDescuento(yaGuardado);
+            botonCancelar.disabled = false;
             if (ctx.sesion() === actual) ctx.reanudar(0);
         }
     });
 
-    dialogo.querySelector('[data-cancelar]').addEventListener('click', () => dialogo.close());
+    // Mientras el descuento viaja no se cierra: no se sabría si quedó
+    dialogo.addEventListener('cancel', (evento) => {
+        if (enviandoDescuento) evento.preventDefault();
+    });
+    for (const boton of dialogo.querySelectorAll('[data-cancelar]')) {
+        boton.addEventListener('click', () => {
+            if (!enviandoDescuento) dialogo.close();
+        });
+    }
 
     // ---- Eventos ------------------------------------------------------------------------
 

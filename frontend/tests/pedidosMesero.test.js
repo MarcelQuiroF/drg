@@ -591,24 +591,25 @@ test('con un envío en duda tampoco se cambian las notas ni se quita desde el ca
     assert.equal(quitarProducto(carrito, cafe.id), carrito);
 });
 
-test('el descuento exige valor y motivo, y arma el cuerpo que espera la API', () => {
-    assert.deepEqual(datosDeDescuento({ tipo: 'monto', valor: '11,50', motivo: ' Cumpleaños ' }).cuerpo, {
+test('el descuento del celular arma el cuerpo que espera la API, con la clave de la ventana (#437)', () => {
+    const clave = '5c0a7f3e-2b1d-4e8a-9c6f-0d3b7e1a4f22';
+    assert.deepEqual(datosDeDescuento({ tipo: 'M', valor: '11,50', motivo: ' Cumpleaños ', clave }), {
         monto: 11.5,
-        comentario: 'Cumpleaños'
+        comentario: 'Cumpleaños',
+        clave
     });
-    assert.deepEqual(datosDeDescuento({ tipo: 'porcentaje', valor: '10', motivo: 'Frecuente' }).cuerpo, {
-        porcentaje: 10,
-        comentario: 'Frecuente'
-    });
+    const porcentaje = datosDeDescuento({ tipo: 'P', valor: '10', motivo: 'Frecuente', clave });
+    assert.deepEqual(porcentaje, { porcentaje: 10, comentario: 'Frecuente', clave });
     for (const malo of [
-        { tipo: 'monto', valor: '', motivo: 'x' },
-        { tipo: 'monto', valor: '0', motivo: 'x' },
-        { tipo: 'monto', valor: 'abc', motivo: 'x' },
-        { tipo: 'porcentaje', valor: '101', motivo: 'x' },
-        { tipo: 'monto', valor: '5', motivo: '   ' },
-        { tipo: 'monto', valor: '5', motivo: 'x'.repeat(256) }
+        { tipo: 'M', valor: '', motivo: 'Prueba' },
+        { tipo: 'M', valor: '0', motivo: 'Prueba' },
+        { tipo: 'M', valor: 'abc', motivo: 'Prueba' },
+        { tipo: 'P', valor: '101', motivo: 'Prueba' },
+        { tipo: 'P', valor: '12.5', motivo: 'Prueba' },
+        { tipo: 'M', valor: '5', motivo: '   ' },
+        { tipo: 'M', valor: '5', motivo: 'x'.repeat(256) }
     ]) {
-        assert.ok(datosDeDescuento(malo).error, JSON.stringify(malo));
+        assert.throws(() => datosDeDescuento(malo), JSON.stringify(malo));
     }
 });
 

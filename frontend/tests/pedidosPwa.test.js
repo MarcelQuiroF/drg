@@ -288,7 +288,10 @@ test('el worker actualiza la cáscara desde la red, la recupera sin conexión y 
         assert.ok(recursos.has(new URL(ruta, alcance).href), ruta);
     }
     for (const url of recursos.keys()) {
-        assert.match(url, /^https:\/\/mesa\.example\/(pedidos\/|css\/|js\/(?:utils|reservaMesa)\.js$|puntos\/img\/)/);
+        assert.match(
+            url,
+            /^https:\/\/mesa\.example\/(pedidos\/|css\/|js\/(?:utils|reservaMesa|valorDescuento)\.js$|puntos\/img\/)/
+        );
         await access(new URL(new URL(url).pathname.slice(1), base));
     }
     const antes = accesos;

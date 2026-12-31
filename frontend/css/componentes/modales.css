@@ -122,8 +122,7 @@ dialog[open] {
 }
 
 /* El diálogo de puntos vive fuera de la vista del POS y usa la capa superior del navegador. */
-.puntos-tras-cobro,
-.dialogo-descuento {
+.puntos-tras-cobro {
     margin: auto;
     width: min(95%, 34rem);
     max-height: 90dvh;
@@ -135,8 +134,7 @@ dialog[open] {
     box-shadow: 0 10px 30px var(--negro-a30);
 }
 
-.puntos-tras-cobro::backdrop,
-.dialogo-descuento::backdrop {
+.puntos-tras-cobro::backdrop {
     background-color: var(--negro-a60);
 }
 
@@ -209,143 +207,28 @@ dialog[open] {
 }
 
 dialog.puntos-tras-cobro [hidden],
-dialog.dialogo-descuento [hidden] {
+dialog.ventana-descuento [hidden] {
     display: none;
 }
 
-/* Diálogo de descuento del POS y del cobro (#251) */
-.dialogo-descuento fieldset {
-    display: grid;
-    gap: 12px;
-    border: 0;
-    min-width: 0;
-    margin: 12px 0 0;
-    padding: 0;
-}
-
-.dialogo-descuento label {
-    display: grid;
-    gap: 4px;
-    font-size: 0.9em;
-}
-
-.dialogo-descuento input:not([type='radio'], [type='checkbox']),
-.dialogo-descuento select {
-    width: 100%;
-    min-width: 0;
-    padding: 8px;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radio-campo);
-    background-color: var(--color-campo);
-    color: var(--color-text-primary);
-}
-
-.descuento-alcance {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 16px;
-}
-
-.descuento-alcance label,
-.dialogo-descuento .descuento-canjear {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-}
-
-.descuento-valor,
-.descuento-canje {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 8px;
-}
-
-.descuento-saldo,
-.descuento-canje-valor {
-    grid-column: 1 / -1;
-    color: var(--color-text-secondary);
-}
-
-.descuento-acciones {
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
-    margin-top: 16px;
-}
-
-.descuento-acciones .btn-primary {
-    width: auto;
-}
-
-/* Rediseño #399: título con línea, alcance como dos botones y acciones del mismo ancho */
-.puntos-tras-cobro h2,
-.dialogo-descuento h2 {
+/* Rediseño #399: título con línea y acciones del mismo ancho */
+.puntos-tras-cobro h2 {
     margin-bottom: 14px;
     padding-bottom: 14px;
     border-bottom: 2px solid var(--color-border);
     font-size: 1.4rem;
 }
 
-.descuento-alcance {
-    flex-wrap: nowrap;
-}
-
-.dialogo-descuento .descuento-alcance label {
-    position: relative;
-    flex: 1;
-    justify-content: center;
-    padding: 12px 8px;
-    border-radius: var(--radio-campo);
-    background-color: var(--color-surface);
-    font-weight: 700;
-    cursor: pointer;
-}
-
-.descuento-alcance input {
-    position: absolute;
-    opacity: 0;
-}
-
-.dialogo-descuento .descuento-alcance label:has(input:checked) {
-    background-color: var(--color-primario);
-    color: var(--blanco);
-}
-
-.dialogo-descuento .descuento-alcance label:has(input:disabled) {
-    cursor: default;
-    opacity: 0.5;
-}
-
-.descuento-alcance label:has(input:focus-visible) {
-    outline: 3px solid var(--color-foco);
-    outline-offset: 2px;
-}
-
-.descuento-canjear input {
-    width: 18px;
-    height: 18px;
-    accent-color: var(--color-primario);
-}
-
-.dialogo-descuento .descuento-saldo,
-.dialogo-descuento .descuento-canje-valor {
-    color: var(--color-exito-texto);
-}
-
 .puntos-tras-cobro .puntos-agregar {
     width: 100%;
 }
 
-.puntos-acciones,
-.descuento-acciones {
+.puntos-acciones {
     gap: 10px;
 }
 
 .puntos-acciones button,
-.descuento-acciones button,
-.puntos-acciones .btn-primary,
-.descuento-acciones .btn-primary {
+.puntos-acciones .btn-primary {
     flex: 1;
     margin: 0;
 }
@@ -448,4 +331,42 @@ dialog.ventana::backdrop {
 
 .ventana-botones > button:last-child {
     flex: 1 1 0;
+}
+
+/* Aplicar un descuento en la caja (#437) */
+.descuento-campos {
+    display: grid;
+    gap: 14px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.descuento-canje {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 150px;
+    gap: 12px;
+}
+
+.descuento-error {
+    margin-block-end: 8px;
+    text-align: center;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--color-error-texto);
+}
+
+.motivo-apagado.por-corregir {
+    color: var(--color-error-texto);
+}
+
+@media screen and (max-width: 420px) {
+    .descuento-canje {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .ventana-descuento .ventana-botones > button {
+        padding-inline: 12px;
+    }
 }

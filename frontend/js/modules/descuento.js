@@ -1,10 +1,10 @@
-// Diálogo de descuento compartido por el POS y el modal de cobro (#251, D9 del plan de #244). Es el mismo
-// para los dos: toda la cuenta o un ítem, en % o en Bs, y si el cliente quiere, canjear Dragomonedas
-// viendo su saldo y cuántos Bs valen (#382) antes de confirmar. Aquí solo se piden los datos y se muestran
-// las respuestas: el servidor calcula el total y lo que paga cada quien (como en el cobro de #36).
+// Ventana de descuento compartida por el POS y la de cobro (#251, #437): a qué se aplica, cómo se descuenta (%, Bs o
+// Dragomonedas, viendo el saldo y cuánto valen) y por qué. Aquí solo se piden los datos y se muestran las respuestas:
+// el servidor calcula el total y lo que paga cada quien (como en el cobro de #36).
 // - La clave del pedido se genera al abrir el diálogo y se reusa en cada reintento: si la respuesta se
 //   pierde, el servidor no crea otro descuento ni cobra las monedas dos veces (H2 de #244, D6).
-// - El diálogo es un <dialog> nativo (capa superior del navegador): se ve sobre el modal de cobro.
+// - Es un <dialog> nativo (capa superior del navegador): se ve sobre la ventana de cobro y al cerrarse le devuelve
+//   el foco.
 import { authFetch } from '../api.js';
 import { leerCelular } from '../../puntos/telefono.js';
 import { generarClave } from '../puntos.js';
@@ -14,60 +14,84 @@ import {
     huellaDelPedido,
     lineasParaDescuento,
     mensajeDeError,
+    revisarDescuento,
     seConfirma,
     textoSaldo,
     textoValorCanje
 } from '../descuento.js';
+import { FORMA_INICIAL, YA_SE_GUARDO, pintarRevision, ponerForma } from '../valorDescuento.js';
+import { prepararDialogo } from './dialogo.js';
 
 /**
  * @param {object} p
  * @param {number} p.ordenId
+ * @param {string} [p.mesa]  su nombre, para el título
  * @param {(resultado: object) => void} [p.alAplicar]  el descuento o el canje quedó guardado (la pantalla
  *        recarga la orden o la cuenta)
  */
-export async function abrirDialogoDescuento({ ordenId, alAplicar }) {
+export async function abrirDialogoDescuento({ ordenId, mesa = '', alAplicar }) {
     const dialogo = document.getElementById('plantilla-descuento').content.firstElementChild.cloneNode(true);
     const formulario = dialogo.querySelector('form');
     const campos = formulario.querySelector('fieldset');
     const el = formulario.elements;
-    const filaItem = formulario.querySelector('.descuento-linea');
-    const bloqueCanje = formulario.querySelector('.descuento-canje');
-    const bloqueValor = formulario.querySelector('.descuento-valor');
-    const valorCanje = formulario.querySelector('.descuento-canje-valor');
-    const estadoSaldo = formulario.querySelector('.descuento-saldo');
+    const opcion = (valor) => formulario.querySelector(`[type="radio"][value="${valor}"]`);
+    const filaLinea = formulario.querySelector('[data-linea]');
+    const bloqueValor = formulario.querySelector('[data-valor]');
+    const bloqueCanje = formulario.querySelector('[data-canje]');
+    const estadoSaldo = formulario.querySelector('[data-saldo]');
+    const valorCanje = formulario.querySelector('[data-vale]');
     const error = formulario.querySelector('[role="alert"]');
+    const motivoApagado = formulario.querySelector('.motivo-apagado');
     const aplicar = formulario.querySelector('[type="submit"]');
-    const cerrar = formulario.querySelector('.descuento-cerrar');
+    const cancelar = formulario.querySelector('[data-cerrar]');
 
     const clave = generarClave(); // una por apertura: los reintentos la reusan
     let porConfirmar = null; // huella del pedido que el servidor avisó que supera el total (#39)
     let lineas = [];
     let consultaSaldo = null;
     let valorBs = null; // cuánto vale una Dragomoneda: llega con la cuenta
+    let enviando = false;
+
+    dialogo.querySelector('h2').textContent = mesa ? `Descuento · ${mesa}` : 'Descuento';
+    prepararDialogo(dialogo, { puedeCerrar: () => !enviando });
+    dialogo.addEventListener('close', () => {
+        consultaSaldo?.abort();
+        dialogo.remove();
+    });
 
     const mostrarError = (mensaje) => {
         error.textContent = mensaje;
         error.hidden = !mensaje;
     };
-    // Cambiar cualquier dato vuelve a pedir el aviso del total (#39) y borra el mensaje anterior
-    const reiniciarAviso = () => {
+    const esCanje = () => el.tipo.value === 'D';
+    const lineaElegida = () => (el.alcance.value === 'item' ? lineas[Number(el.linea.value || -1)] : null);
+
+    /** Lo escrito, para armarPedido y para el texto del botón */
+    const leerFormulario = () => {
+        const item = lineaElegida();
+        return {
+            ordenId,
+            tipo: el.tipo.value,
+            valor: el.valor.value,
+            motivo: el.motivo.value,
+            item: item && { tipo: item.tipo, id: item.id },
+            faltaItem: item === undefined,
+            canje: esCanje() ? { telefono: el.telefono.value, puntos: el.puntos.value } : null,
+            clave
+        };
+    };
+
+    // Cambiar cualquier dato vuelve a pedir el aviso del total (#39), borra el mensaje anterior y pone en el botón lo
+    // que va a pasar, o lo apaga y dice qué falta
+    const actualizar = () => {
         porConfirmar = null;
-        aplicar.textContent = 'Aplicar';
         mostrarError('');
+        valorCanje.textContent = valorBs === null ? '' : textoValorCanje(valorBs, el.puntos.value);
+        pintarRevision(revisarDescuento(leerFormulario()), aplicar, motivoApagado);
     };
 
-    // --- Alcance: toda la cuenta, o una de las líneas que todavía no se pagó ---
-    const alcance = () => formulario.elements.alcance.value;
-    const alcanceCambiado = () => {
-        filaItem.hidden = alcance() !== 'item';
-        reiniciarAviso();
-    };
-    for (const radio of formulario.querySelectorAll('[name="alcance"]'))
-        radio.addEventListener('change', alcanceCambiado);
-
-    // --- Canjear Dragomonedas: el saldo se ve antes de confirmar ---
+    // --- Dragomonedas: el saldo se ve antes de confirmar ---
     const consultarSaldo = async (telefono) => {
-        consultaSaldo?.abort();
         const consulta = new AbortController();
         consultaSaldo = consulta;
         estadoSaldo.textContent = 'Consultando saldo…';
@@ -87,43 +111,29 @@ export async function abrirDialogoDescuento({ ordenId, alAplicar }) {
                 estadoSaldo.textContent = 'Error de conexión al consultar el saldo.';
         }
     };
-    // El % o los Bs no se escriben en un canje: el servidor descuenta monedas × valor
-    const mostrarValorCanje = () => {
-        valorCanje.textContent = valorBs === null ? '' : textoValorCanje(valorBs, el.puntos.value);
-    };
-    el.puntos.addEventListener('input', mostrarValorCanje);
-    el.canjear.addEventListener('change', () => {
-        bloqueCanje.hidden = !el.canjear.checked;
-        bloqueValor.hidden = el.canjear.checked;
-        if (el.canjear.checked) {
-            // El motivo llega escrito y se puede completar; no se pisa uno que el cajero ya escribió
-            if (el.motivo.value.trim() === '') el.motivo.value = MOTIVO_CANJE;
-            el.telefono.focus();
-        } else {
-            consultaSaldo?.abort();
-            estadoSaldo.textContent = '';
-        }
-        reiniciarAviso();
-    });
-    el.telefono.addEventListener('input', () => {
+    const telefonoCambiado = () => {
         consultaSaldo?.abort();
         estadoSaldo.textContent = '';
         const telefono = leerCelular(el.telefono.value);
         if (telefono !== null) void consultarSaldo(telefono);
-    });
-    for (const nombre of ['tipo', 'valor', 'motivo', 'linea', 'puntos', 'telefono']) {
-        el[nombre].addEventListener('input', reiniciarAviso);
-    }
+    };
 
-    // --- Cerrar ---
-    const cerrarDialogo = () => dialogo.close();
-    cerrar.addEventListener('click', cerrarDialogo);
-    dialogo.addEventListener('cancel', (evento) => {
-        if (aplicar.disabled) evento.preventDefault(); // mientras el pedido viaja no se cierra
-    });
-    dialogo.addEventListener('close', () => {
-        consultaSaldo?.abort();
-        dialogo.remove();
+    // --- ¿Cómo se descuenta? ---
+    const formaCambiada = () => {
+        const canje = esCanje();
+        bloqueValor.hidden = canje;
+        bloqueCanje.hidden = !canje;
+        // El motivo del canje llega escrito, sin pisar uno de la persona; y no se queda en un descuento que no es canje
+        if (canje && el.motivo.value.trim() === '') el.motivo.value = MOTIVO_CANJE;
+        else if (!canje && el.motivo.value === MOTIVO_CANJE) el.motivo.value = '';
+        if (!canje) ponerForma(formulario, el.tipo.value);
+    };
+
+    formulario.addEventListener('input', ({ target }) => {
+        if (target.name === 'alcance') filaLinea.hidden = target.value !== 'item';
+        else if (target.name === 'tipo') formaCambiada();
+        else if (target.name === 'telefono') telefonoCambiado();
+        actualizar();
     });
 
     // --- Aplicar ---
@@ -133,27 +143,17 @@ export async function abrirDialogoDescuento({ ordenId, alAplicar }) {
 
         let pedido;
         try {
-            const item = alcance() === 'item' ? lineas[Number(el.linea.value)] : null;
-            if (alcance() === 'item' && !item) throw new Error('Elija el ítem al que se aplica el descuento.');
-            const base = {
-                ordenId,
-                tipo: el.tipo.value,
-                valor: el.valor.value,
-                motivo: el.motivo.value,
-                item: item && { tipo: item.tipo, id: item.id },
-                canje: el.canjear.checked ? { telefono: el.telefono.value, puntos: el.puntos.value } : null,
-                clave
-            };
-            pedido = armarPedido(base);
+            const datos = leerFormulario();
+            pedido = armarPedido(datos);
             // El segundo clic ("Aplicar igual") confirma el mismo pedido que el servidor avisó que supera el total
-            if (porConfirmar === huellaDelPedido(pedido)) pedido = armarPedido({ ...base, confirmar: true });
+            if (porConfirmar === huellaDelPedido(pedido)) pedido = armarPedido({ ...datos, confirmar: true });
         } catch (fallo) {
             mostrarError(fallo.message);
             return;
         }
 
         mostrarError('');
-        campos.disabled = aplicar.disabled = cerrar.disabled = true;
+        enviando = campos.disabled = aplicar.disabled = cancelar.disabled = true;
         let reabrir = true;
         aplicar.setAttribute('aria-busy', 'true');
         try {
@@ -172,10 +172,8 @@ export async function abrirDialogoDescuento({ ordenId, alAplicar }) {
             } else if (datos.codigo === 'CLAVE_USADA') {
                 // Un intento anterior sí se guardó (la respuesta se perdió) y este es otro pedido: no se repite
                 reabrir = false;
-                mostrarError(
-                    'Un intento anterior ya guardó un descuento con esta ventana. Ciérrela y revise la orden.'
-                );
-                cerrar.textContent = 'Cerrar';
+                mostrarError(YA_SE_GUARDO);
+                cancelar.textContent = 'Cerrar';
                 alAplicar?.(datos);
             } else {
                 mostrarError(mensajeDeError(datos));
@@ -185,10 +183,13 @@ export async function abrirDialogoDescuento({ ordenId, alAplicar }) {
         } finally {
             aplicar.removeAttribute('aria-busy');
             campos.disabled = aplicar.disabled = !reabrir;
-            cerrar.disabled = false;
+            enviando = cancelar.disabled = false;
         }
     });
 
+    el.tipo.value = FORMA_INICIAL;
+    formaCambiada();
+    actualizar();
     document.body.append(dialogo);
     try {
         dialogo.showModal();
@@ -196,8 +197,10 @@ export async function abrirDialogoDescuento({ ordenId, alAplicar }) {
         dialogo.remove();
         throw fallo;
     }
+    el.valor.focus();
 
-    // Las líneas a las que se les puede poner un descuento propio salen de la cuenta de la API
+    // Las líneas a las que se les puede poner un descuento propio, y si se puede canjear, salen de la cuenta de la API.
+    // Hasta que llega, esas dos opciones están apagadas
     try {
         const res = await authFetch(`/ordenes/${ordenId}/cuenta`);
         const cuenta = await res.json().catch(() => ({}));
@@ -207,18 +210,14 @@ export async function abrirDialogoDescuento({ ordenId, alAplicar }) {
             return;
         }
         // #382: una orden con entrada por persona no canjea; el servidor también lo rechaza
-        el.canjear.disabled = !cuenta.dragomonedas.permitidas;
-        el.canjear.closest('label').hidden = el.canjear.disabled;
+        opcion('D').disabled = !cuenta.dragomonedas.permitidas;
+        opcion('D').closest('label').hidden = !cuenta.dragomonedas.permitidas;
         valorBs = cuenta.dragomonedas.valor_bs;
-        mostrarValorCanje();
         lineas = lineasParaDescuento(cuenta);
         lineas.forEach((linea, i) => el.linea.add(new Option(linea.texto, String(i))));
-        if (lineas.length === 0) {
-            // Sin líneas por pagar no hay a qué ponerle un descuento propio
-            formulario.querySelector('[name="alcance"][value="item"]').disabled = true;
-        }
+        // Sin líneas por pagar no hay a qué ponerle un descuento propio
+        opcion('item').disabled = lineas.length === 0;
     } catch {
         if (dialogo.open) mostrarError('Error de conexión con el servidor.');
     }
-    el.valor.focus();
 }

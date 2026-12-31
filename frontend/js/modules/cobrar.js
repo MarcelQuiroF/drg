@@ -120,6 +120,7 @@ function prepararEventos() {
         if (!estado || estado.enviando) return;
         abrirDialogoDescuento({
             ordenId: estado.ordenId,
+            mesa: estado.acciones.mesa,
             alAplicar: async () => {
                 if (!estado) return;
                 estado.acciones.alCambiar?.();

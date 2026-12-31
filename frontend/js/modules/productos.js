@@ -824,6 +824,7 @@ const inicializarEventosProductos = () => {
             if (!ORDEN_ACTUAL_ID) return mostrarNotificacion('Aviso', 'Debes seleccionar una mesa con orden activa.');
             abrirDialogoDescuento({
                 ordenId: ORDEN_ACTUAL_ID,
+                mesa: document.querySelector('.titulo-mesa').textContent,
                 alAplicar: () => verificarOrdenActiva(sessionStorage.getItem('mesaSeleccionada'))
             });
         };
