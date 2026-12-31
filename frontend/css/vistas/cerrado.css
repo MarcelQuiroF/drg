@@ -1,4 +1,5 @@
-/* Abrir, cerrar y reabrir el día (rediseño, #400): logo a la izquierda y formulario a la derecha. */
+/* Abrir, cerrar y reabrir el día (rediseño, #400): logo a la izquierda y formulario a la derecha.
+   La pantalla de cierre sigue el diseño del 30/12/2026 (#441). */
 body.pagina-cerrado {
     box-sizing: border-box;
     margin: 0;
@@ -38,58 +39,57 @@ body.pagina-cerrado {
     height: auto;
 }
 
-/* Con el formulario de reapertura desplegado, el contenido puede pasar el alto fijo de la tarjeta */
+/* Con el resumen, los avisos o la reapertura a la vista, el contenido pasa el alto fijo de la tarjeta: se desplaza
+   solo esta columna. */
 .card-content {
     flex: 1;
+    display: flex;
+    flex-direction: column;
     max-height: 100%;
     overflow-y: auto;
     box-sizing: border-box;
     padding: 20px;
-    text-align: center;
 }
 
-.title-container {
-    margin-bottom: 12px;
-}
-
-.title-small {
-    display: block;
-    font-size: 2rem;
-    font-weight: 600;
-    line-height: 1;
-}
-
-.title-large {
-    display: block;
-    font-size: 3.5rem;
-    font-weight: 900;
-    color: var(--color-primario);
-    line-height: 1.1;
-    text-transform: uppercase;
-}
-
-.card-text {
-    max-width: 380px;
-    margin: 0 auto 20px;
-    font-size: 0.9rem;
-    color: var(--color-text-secondary);
-    line-height: 1.5;
-}
-
-.buttons-container {
+/* Centrado con margin auto y no con justify-content: si no entra, así se puede llegar hasta arriba */
+.dia {
     display: flex;
-    justify-content: center;
-    gap: 12px;
+    flex-direction: column;
+    gap: 18px;
+    width: 100%;
+    max-width: 460px;
+    margin: auto;
+}
+
+/* Con :where() pesa cero: los márgenes propios de cada pieza le ganan */
+:where(.dia) :where(h1, h2, p, ul) {
+    margin: 0;
+}
+
+.dia h1 {
+    font-size: 2.2rem;
+    line-height: 1.15;
+}
+
+.dia h2 {
+    font-size: 1.3rem;
+}
+
+.dia-estado {
+    margin-block-start: -8px;
+    font-size: 0.95rem;
+    color: var(--color-text-secondary);
 }
 
 .btn {
-    padding: 12px 28px;
+    min-height: 52px;
+    padding: 0 28px;
     border: 0;
     border-radius: var(--radio-boton);
     background-color: var(--color-neutro);
     color: var(--color-text-primary);
     font: inherit;
-    font-size: 0.9rem;
+    font-size: 0.95rem;
     font-weight: 700;
     cursor: pointer;
     transition: var(--transicion-boton);
@@ -103,16 +103,39 @@ body.pagina-cerrado {
     transform: scale(var(--escala-pulsado));
 }
 
-/* La acción principal de la pantalla. "Cerrar sin confirmar", "sin entregar" y "reabrir" quedan neutros */
-#btn-dia,
-#btn-con-diferencia {
+/* La acción de la pantalla: hay un solo botón rojo a la vista. "Volver" y "Reabrir el día" quedan neutros */
+.btn-principal {
     background-color: var(--color-primario);
     color: var(--blanco);
+    font-size: 1.05rem;
 }
 
-#btn-dia:hover,
-#btn-con-diferencia:hover {
+.btn-principal:hover {
     background-color: var(--color-primario-hover);
+}
+
+.botones-dia {
+    display: flex;
+    gap: 10px;
+}
+
+.botones-dia [type='submit'] {
+    flex: 1;
+}
+
+.cerrar-sesion {
+    align-self: flex-start;
+    min-height: 44px;
+    padding: 0 6px;
+    border: 0;
+    background: none;
+    color: var(--color-text-secondary);
+    font: inherit;
+    font-size: 0.92rem;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
 }
 
 @media (max-width: 768px) {
@@ -136,8 +159,8 @@ body.pagina-cerrado {
         padding: 12px 0;
     }
 
-    .title-large {
-        font-size: 2.6rem;
+    .btn {
+        padding: 0 16px;
     }
 }
 
@@ -147,13 +170,61 @@ body.pagina-cerrado {
     display: none !important;
 }
 
+.form-dia {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+/* .campo es de componentes/formularios.css; aquí los campos son un poco más altos. [type] iguala el peso de
+   aquella regla, y gana esta por ir después */
+.form-dia .campo label {
+    font-size: 0.95rem;
+}
+
+.form-dia .campo input[type] {
+    box-sizing: border-box;
+    min-height: 48px;
+    padding-inline: 14px;
+    background-color: var(--color-panel);
+    font-size: 1rem;
+}
+
+.form-dia .campo small {
+    line-height: 1.35;
+    text-wrap: pretty;
+}
+
+.campo-monto {
+    position: relative;
+}
+
+.campo-monto span {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-start: 14px;
+    transform: translateY(-50%);
+    font-weight: 600;
+    color: var(--color-text-secondary);
+}
+
+.form-dia .campo-monto input[type] {
+    padding-inline-start: 46px;
+    font-size: 1.3rem;
+    font-weight: 600;
+}
+
+/* CI y contraseña de quien firma */
+.firma {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}
+
 .resumen {
-    max-width: 380px;
-    margin: 0 auto 20px;
     padding: 6px 16px;
     border-radius: var(--radio-tarjeta);
     background-color: var(--color-panel);
-    text-align: left;
     font-size: 0.9rem;
 }
 
@@ -171,120 +242,53 @@ body.pagina-cerrado {
     font-weight: 700;
 }
 
-/* Avisos que no impiden cerrar, en ámbar */
-.aviso-ordenes,
-#faltas-dia {
-    max-width: 380px;
-    margin: 0 auto 20px;
+/* Lo que avisa y no impide cerrar, en ámbar; lo que hay que corregir, en rojo */
+.aviso-dia,
+.error-dia {
     padding: 12px 16px;
-    border-radius: var(--radio-tarjeta);
-    background-color: color-mix(in srgb, var(--color-aviso-texto) 14%, transparent);
+    border-radius: var(--radio-campo);
+    background-color: var(--color-aviso-suave);
     color: var(--color-aviso-texto);
-    text-align: left;
-    font-size: 0.85rem;
+    font-size: 0.95rem;
+    font-weight: 500;
+    line-height: 1.45;
 }
 
-.aviso-ordenes p {
-    margin: 0 0 8px;
-}
-
-.aviso-ordenes ul {
-    margin: 0;
-    padding-left: 18px;
-}
-
-/* Las órdenes abiertas sí impiden cerrar */
-#ordenes-abiertas {
-    background-color: color-mix(in srgb, var(--color-error-texto) 14%, transparent);
+.error-dia {
+    background-color: var(--color-error-suave);
     color: var(--color-error-texto);
 }
 
-.form-dia {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    max-width: 380px;
-    margin: 0 auto 20px;
-}
-
-.form-dia input,
-.no-cuadra input {
-    box-sizing: border-box;
-    width: 100%;
-    padding: 12px 14px;
-    border: 1px solid transparent;
-    border-radius: var(--radio-campo);
-    background-color: var(--color-panel);
-    color: var(--color-text-primary);
-    font: inherit;
-    font-size: 1rem;
-}
-
-body.dark-mode .form-dia input {
-    border-color: var(--color-border);
-}
-
-.form-dia .card-text {
-    margin-bottom: 4px;
-}
-
-.form-dia label {
-    text-align: left;
-    font-size: 0.8rem;
-    color: var(--color-text-secondary);
+/* Si la lista es larga se desplaza sola y no empuja el botón fuera de la vista */
+.aviso-dia ul,
+.error-dia ul {
+    max-height: 130px;
+    margin-block: 6px;
+    padding-inline-start: 18px;
+    overflow-y: auto;
 }
 
 /* Lo contado no coincide con lo que debería haber (#65) */
 .no-cuadra {
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    text-align: left;
-}
-
-.no-cuadra p,
-.error-dia {
-    margin: 0;
-    padding: 12px 16px;
-    border-radius: var(--radio-tarjeta);
-    background-color: color-mix(in srgb, var(--color-error-texto) 14%, transparent);
-    color: var(--color-error-texto);
-    font-size: 0.85rem;
-    font-weight: 600;
-}
-
-/* Comida sin entregar (#346): si la lista es larga se desplaza sola y no empuja el botón fuera de la vista */
-#sin-entregar {
-    margin: 0;
-}
-
-#sin-entregar ul {
-    max-height: 165px;
-    overflow-y: auto;
+    gap: 14px;
 }
 
 /* Reapertura del día (#35) */
 .reaperturas {
-    max-width: 380px;
-    margin: 0 auto 20px;
-    padding-left: 18px;
-    text-align: left;
+    padding-inline-start: 18px;
     color: var(--color-aviso-texto);
-    font-size: 0.85rem;
-}
-
-.reabrir {
-    max-width: 380px;
-    margin: 0 auto 20px;
     font-size: 0.9rem;
 }
 
 .reabrir summary {
     cursor: pointer;
-    margin-bottom: 10px;
+    padding-block: 6px;
+    font-size: 0.95rem;
     color: var(--color-info-texto);
 }
 
 .reabrir .form-dia {
-    margin-bottom: 0;
+    margin-block-start: 8px;
 }

@@ -1,7 +1,7 @@
 // Arqueo de la caja en la pantalla del día (#65, RF-23): qué se manda al cerrar y qué se muestra después.
 // Sin DOM, para probarlo con node --test. Las cuentas las hace el servidor; aquí solo se muestran.
 
-const bs = (n) => `Bs ${Number(n || 0).toFixed(2)}`;
+import { horaLocal, textoDinero as bs } from './utils.js';
 
 // 'Faltan Bs 5.00', 'Sobran Bs 5.00' o 'Sin diferencia'
 export function textoDiferencia(diferencia) {
@@ -18,7 +18,7 @@ export function filasDelCierre({ resumen, monto_inicial: montoInicial }) {
         [`Descuentos (${resumen.descuentos?.cantidad ?? 0})`, bs(resumen.descuentos?.monto)]
     ];
     // #36: lo que se aceptó por la tolerancia de 0.50 Bs (RN-07); los resúmenes anteriores no lo tienen
-    if (resumen.redondeo > 0) filas.push(['Redondeo (tolerancia RN-07)', bs(resumen.redondeo)]);
+    if (resumen.redondeo > 0) filas.push(['Redondeo', bs(resumen.redondeo)]);
 
     const { caja } = resumen;
     if (caja) filas.push(['Monto inicial', caja.esperado === null ? 'No se anotó' : bs(montoInicial)]);
@@ -37,7 +37,20 @@ export function filasDelCierre({ resumen, monto_inicial: montoInicial }) {
 export function textoConteoAnterior(reaperturas = []) {
     const contado = reaperturas.at(-1)?.resumen_anterior?.caja?.contado;
     if (contado === null || contado === undefined) return '';
-    return `En el cierre anterior se contaron ${bs(contado)}. Cuente todo el dinero del día, también el que ya se guardó aparte.`;
+    return `En el cierre anterior se contaron ${bs(contado)}. Cuenta todo el dinero del día, también el que ya se guardó aparte.`;
+}
+
+// Una fila del aviso de llegadas sin confirmar (#331): 'Ana Pérez · 17:05' o 'Ana Pérez · Tiene permiso'
+export function textoSinConfirmar({ empleado, estado, fecha_hora_llegada: llegada }) {
+    return `${empleado.nombre} · ${estado === 'PERMISO' ? 'Tiene permiso' : horaLocal(llegada)}`;
+}
+
+// El título y la salida del aviso de comida sin entregar (#346), que cuenta unidades y no líneas
+export function textosSinEntregar(comida) {
+    const unidades = comida.reduce((suma, { cantidad }) => suma + cantidad, 0);
+    return unidades === 1
+        ? ['Quedó 1 producto sin entregar', 'Márcalo en la app del personal o cierra así.']
+        : [`Quedaron ${unidades} productos sin entregar`, 'Márcalos en la app del personal o cierra así.'];
 }
 
 // Una fila del aviso de comida sin entregar (#346): '2 × Nachos · Mesa 1 (Ventana) · orden 51'
