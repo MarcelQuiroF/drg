@@ -1,9 +1,9 @@
 # Guía de despliegue en la nube (accesible desde internet)
 
-> Versión 0.2 · 15/12/2026 · Issue #182 (S-3 del [ADR-010](../03_diseno/adr/010-despliegue-internet.md)) · Issue #214: la landing pasa a Cloudflare Pages ([ADR-013](../03_diseno/adr/013-landing-en-el-repo.md))
+> Versión 0.3 · 31/12/2026 · Issue #182 (S-3 del [ADR-010](../03_diseno/adr/010-despliegue-internet.md)) · Issue #214: la landing pasa a Cloudflare Pages ([ADR-013](../03_diseno/adr/013-landing-en-el-repo.md)) · Issue #500: la landing vuelve a este servidor, con el proxy de Cloudflare delante ([ADR-021](../03_diseno/adr/021-landing-en-el-servidor.md))
 > **Estado:** borrador. Los comandos de Ubuntu y Oracle Cloud (secciones 3, 4 y 8) salen de una instancia de prueba que sí se montó y se probó en vivo. La **configuración de Nginx** se probó contra una aplicación de mentira (límites, redirecciones, 404, la IP real) y los **scripts** pasaron `shellcheck`, pero **nada se ejecutó todavía en un servidor real con certificado y base de datos**: la sección 15 lista lo que falta probar. Hasta entonces, léela como una receta por verificar, no como una receta garantizada.
 
-Esta guía deja DRG funcionando en **un servidor en la nube con HTTPS**, junto con la PWA de Dragomonedas (la landing va aparte, en Cloudflare Pages), y explica **por qué** se hace cada cosa. No reemplaza a la [guía de instalación](instalacion.md): esa deja el sistema corriendo en una PC de desarrollo; esta lo prepara para que lo vea internet.
+Esta guía deja DRG funcionando en **un servidor en la nube con HTTPS**, junto con la PWA de Dragomonedas y la landing, y explica **por qué** se hace cada cosa. No reemplaza a la [guía de instalación](instalacion.md): esa deja el sistema corriendo en una PC de desarrollo; esta lo prepara para que lo vea internet.
 
 > Todo lo que parezca un dato real (dominio, IP, contraseñas, llaves) es un **marcador de lugar**. **Nunca** se escribe un dato real en este repositorio: el repo es público.
 
@@ -16,7 +16,7 @@ Esta guía deja DRG funcionando en **un servidor en la nube con HTTPS**, junto c
 4. [Instalar lo que necesita DRG](#4-instalar-lo-que-necesita-drg)
 5. [Primer arranque, con el servidor todavía cerrado](#5-primer-arranque-con-el-servidor-todavía-cerrado)
 6. [Nginx: HTTPS, límites y la IP real](#6-nginx-https-límites-y-la-ip-real)
-7. [Servir el sistema y la PWA de puntos, y publicar la landing](#7-servir-el-sistema-y-la-pwa-de-puntos-y-publicar-la-landing)
+7. [Servir el sistema, la PWA de puntos y la landing](#7-servir-el-sistema-la-pwa-de-puntos-y-la-landing)
 8. [Firewall en dos capas](#8-firewall-en-dos-capas)
 9. [Respaldos de PostgreSQL](#9-respaldos-de-postgresql)
 10. [Restaurar un respaldo](#10-restaurar-un-respaldo)
@@ -48,20 +48,25 @@ Lo técnico sí está decidido en el ADR-010: servidor en la nube, HTTPS, Nginx 
 ```
                  Internet
                     │
-        ┌───────────┴────────────┐
-        │  NSG del proveedor     │  capa 1: solo 22, 80 y 443
-        │  iptables de Ubuntu    │  capa 2: lo mismo, dentro del servidor
-        └───────────┬────────────┘
+       personal y puntos          público de la landing
+                    │                      │
+                    │              Proxy de Cloudflare (nube naranja:
+                    │              guarda copias de fotos, CSS y JS)
+                    │                      │
+        ┌───────────┴──────────────────────┴───┐
+        │  NSG del proveedor                   │  capa 1: solo 22, 80 y 443
+        │  iptables de Ubuntu                  │  capa 2: lo mismo, dentro del servidor
+        └───────────┬──────────────────────────┘
                     │
               Nginx (:80 → redirige a :443)
                     │ HTTPS (:443)
    ┌────────────────┼──────────────────────────┐
    │                │                          │
 drg.<dominio>   puntos.<dominio>       <dominio> (landing)
- sistema          solo /puntos/          NO pasa por este servidor:
- (personal)       y 1 ruta de la API     la sirve Cloudflare Pages
-   │                │
-   └───────┬────────┘
+ sistema          solo /puntos/          archivos compilados
+ (personal)       y 1 ruta de la API     y 1 ruta de la API
+   │                │                          │
+   └───────┬────────┴──────────────────────────┘
            ▼
    Node/Express con pm2 (127.0.0.1:3000)
            │
@@ -73,7 +78,8 @@ drg.<dominio>   puntos.<dominio>       <dominio> (landing)
 | **Nginx delante, Node en `127.0.0.1:3000`** | Solo Nginx recibe tráfico de internet. Nginx termina el HTTPS, pone los límites de ritmo y tamaño y es quien manda `Strict-Transport-Security`. |
 | **Un solo servidor y un solo proceso de DRG para el sistema y la PWA** | Es lo que se decidió el 09/12: la PWA lee la misma base, así que no hay copia ni sincronización que mantener. |
 | **Subdominios distintos para el personal y para el público** | El subdominio público (`puntos.`) solo deja pasar `/puntos/` y la ruta de saldo; el login y el panel no se alcanzan desde ahí. Así, aunque alguien comparta o escanee el enlace público, la superficie expuesta es mínima. |
-| **Nube gris (solo DNS) en Cloudflare** | El certificado lo pone Let's Encrypt en nuestro Nginx, y Nginx ve la IP real del visitante. Con la nube naranja habría que configurar las IP de Cloudflare como confiables y repetir el cuidado de la sección 6.3. |
+| **Nube gris (solo DNS) para `drg.` y `puntos.`** | El certificado lo pone Let's Encrypt en nuestro Nginx, y Nginx ve la IP real del visitante sin configurar nada. |
+| **Nube naranja solo para la landing** ([ADR-021](../03_diseno/adr/021-landing-en-el-servidor.md)) | Cloudflare guarda copias de las fotos y los archivos, así que el público casi no carga el servidor. A cambio, Nginx necesita saber leer la IP real en ese sitio (§6.3). |
 | **`iptables` y no `ufw`** | La imagen de Ubuntu de Oracle ya trae reglas de `iptables`; mezclar `ufw` encima crea dos conjuntos de reglas que se pisan. |
 | **PostgreSQL 16, Node 26** | Son las versiones del CI y del repo (`.nvmrc`, `engines`). |
 | **pm2 como usuario normal, no root** | Reinicia la app si se cae o si se reinicia el servidor, y un fallo no corre con permisos de root. |
@@ -87,22 +93,24 @@ Nombres que usa esta guía (reemplázalos al copiar):
 |----------|-------------------|-----------------------------------|
 | Sistema del personal (POS, admin) | `drg.midominio.example` | `drg.orelqu.com` |
 | PWA de Dragomonedas (clientes) | `puntos.midominio.example` | `puntos.orelqu.com` |
-| Landing (en Cloudflare Pages, no en este servidor) | `midominio.example` | `mesadragon.orelqu.com` mientras el dominio sea el de Marcelo |
+| Landing (página pública) | `midominio.example` | `mesadragon.orelqu.com` mientras el dominio sea el de Marcelo |
 
 - Usa **subdominios de un solo nivel** (`algo.orelqu.com`). Un subdominio de dos niveles (`a.b.orelqu.com`) no lo cubre el certificado gratis de Cloudflare; con la nube gris y Let's Encrypt no importa, pero evita complicaciones.
 - ⚠ Si el dominio definitivo es el del negocio, los nombres cambian y nada más: toda la guía usa los tres nombres de arriba.
 
-**Registros DNS** (en Cloudflare: **DNS → Records → Add record**). Los dos del servidor son de tipo `A`, con la **IP pública reservada** del servidor (sección 3) y la **nube gris** (*DNS only*). El de la landing **no apunta al servidor**: lo crea Cloudflare Pages al asociar el dominio personalizado (sección 7.3), con la nube naranja:
+**Registros DNS** (en Cloudflare: **DNS → Records → Add record**). Los tres son de tipo `A`, con la **IP pública reservada** del servidor (sección 3):
 
 | Tipo | Nombre | Valor | Proxy |
 |------|--------|-------|-------|
-| A | `drg` | IP del servidor | gris |
-| A | `puntos` | IP del servidor | gris |
-| CNAME | `@` o `mesadragon` (el nombre de la landing) | `<proyecto>.pages.dev` (lo crea Pages solo, §7.3) | naranja |
+| A | `drg` | IP del servidor | gris (*DNS only*) |
+| A | `puntos` | IP del servidor | gris (*DNS only*) |
+| A | `@` o `mesadragon` (el nombre de la landing) | IP del servidor | **gris al principio**; naranja (*Proxied*) después de emitir el certificado (§6.4) |
 
-Comprueba con `nslookup drg.<dominio>` que ya responde con la IP (puede tardar unos minutos). Let's Encrypt necesita esto **antes** de emitir el certificado (sección 6.2).
+El proxy de la landing **no esconde el servidor**: `drg.` y `puntos.` apuntan a la misma IP en gris. Sirve para guardar copias y ahorrar tráfico, no como protección del servidor.
 
-**Cuidado con los registros colgados:** si algún día borras el servidor o liberas la IP, borra **antes o junto con eso** los dos registros `A` (`drg` y `puntos`). Un nombre que apunta a una IP que el proveedor le da después a otra persona es un riesgo real.
+Comprueba con `nslookup drg.<dominio>` que ya responde con la IP (puede tardar unos minutos). Let's Encrypt necesita esto **antes** de emitir el certificado (sección 6.2). Con la nube naranja, `nslookup` muestra direcciones de Cloudflare y no la del servidor: es lo esperado.
+
+**Cuidado con los registros colgados:** si algún día borras el servidor o liberas la IP, borra **antes o junto con eso** los tres registros `A` (`drg`, `puntos` y el de la landing). Un nombre que apunta a una IP que el proveedor le da después a otra persona es un riesgo real.
 
 **La cuenta de Cloudflare es parte de la seguridad:** quien entre a ella controla adónde apuntan todos los subdominios. Activa la verificación en dos pasos.
 
@@ -237,6 +245,7 @@ PORT=3000
 DATABASE_URL=postgres://drg:${CLAVE_DB}@127.0.0.1:5432/mesa_dragon
 JWT_SECRET=$(openssl rand -hex 32)
 JWT_EXPIRATION=8h
+FOTOS_DIR=/var/lib/drg/fotos
 EOF
 chmod 600 .env
 unset CLAVE_DB
@@ -248,14 +257,23 @@ unset CLAVE_DB
 | `JWT_SECRET` | 64 caracteres al azar, **generados en el servidor** | Firma las sesiones. Es obligatoria y de 32 caracteres o más: si no, el servidor no arranca (#191). Quien la conozca puede fabricar tokens: nunca pasa por el repo ni por un chat. |
 | `JWT_EXPIRATION` | `8h` (un turno) | Es el valor por defecto; aquí queda a la vista. ⚠ Cuánto dura la sesión: pendiente de definir con el dueño (RF-74). |
 | `CORS_ORIGINS` | **vacía** (no se escribe) | Ver abajo. |
-| `LANDING_ORIGINS` | el origen de la landing (se llena al publicar #219) | Solo la ruta del catálogo lo acepta. Ver abajo. |
+| `LANDING_ORIGINS` | **vacía** (no se escribe) | La landing lee el catálogo desde su propio dominio, así que no hay un origen que aceptar. Ver abajo. |
 | `REGISTRO_ACCESOS_DIR` | **vacía** (no se escribe) | Carpeta del registro de accesos (sección 13). Sin ella, `backend/logs/`, que está en `.gitignore`. |
 | `AVISOS_CLAVE_PUBLICA`, `AVISOS_CLAVE_PRIVADA`, `AVISOS_CONTACTO` | nada todavía: se agregan en la sección 7.5 | Avisos de "Listo" en el celular del mesero (#386). Van las tres juntas; sin ellas no hay avisos y lo demás funciona igual. |
 | `PORT` | `3000` | Nginx le hace proxy a este puerto, que **no se abre** en ningún firewall. |
+| `FOTOS_DIR` | `/var/lib/drg/fotos` (ruta completa) | Fotos subidas desde el panel (#463). Sin ella irían a `backend/fotos`, donde Nginx no puede entrar para mostrarlas en la landing. Ver abajo. |
 
 **`CORS_ORIGINS`.** Con este despliegue **no hace falta**: el sistema y la PWA llaman a la API desde su propio origen (Nginx le pasa cada subdominio a la misma app), y CORS solo interviene cuando *otro* origen llama a la API. Sin la variable, solo se aceptan `localhost` y `127.0.0.1`, que en el servidor no sirven a nadie de afuera: es lo más seguro. Si algún día otro sitio tiene que llamar a la API desde el navegador (la landing con datos de la API, o una app web aparte), se agrega **solo ese origen**, completo y sin ruta: `CORS_ORIGINS=https://puntos.midominio.example`. Un valor mal escrito (con ruta, con `*`) detiene el arranque con un mensaje claro, a propósito.
 
-**`LANDING_ORIGINS`.** La landing se publica en Cloudflare Pages, o sea en **otro origen** que la API, y lee los juegos y el menú de `GET /api/v1/publico/catalogo` (#218). Para eso el navegador exige que la API acepte ese origen. Se hace con una variable **aparte** de `CORS_ORIGINS` a propósito: `LANDING_ORIGINS` solo vale para esa ruta, así que el sitio de la landing (que es público y lo puede alterar cualquiera que logre cambiar su código) **no** podría llamar al login ni al resto de la API desde un navegador. Se escribe el origen completo y sin ruta, y puede ser más de uno si hace falta la dirección `pages.dev` de las vistas previas: `LANDING_ORIGINS=https://midominio.example`. Mientras no se publique la landing (#219) queda **vacía**.
+**`LANDING_ORIGINS`.** Tampoco hace falta: Nginx pasa `GET /api/v1/publico/catalogo` del dominio de la landing a la misma app (§7.2), así que para el navegador la página y la API están en el **mismo origen** y no hay CORS. La variable sigue existiendo para el caso de publicar la landing en otro servidor (por ejemplo, si se vuelve atrás a Cloudflare Pages): ahí se escribe el origen completo y sin ruta, y solo vale para esa ruta.
+
+**La carpeta de fotos** se crea una vez, a nombre del usuario de la app y legible por Nginx (`755`):
+
+```bash
+sudo install -d -o "$USER" -g "$USER" -m 755 /var/lib/drg /var/lib/drg/fotos
+```
+
+En un servidor ya armado, además se agrega `FOTOS_DIR` al `.env` **antes** de actualizar.
 
 `backend/.env` está en `.gitignore`. **No se copia al repo ni se pega en una conversación.**
 
@@ -363,14 +381,14 @@ NGX
 Let's Encrypt comprueba que controlas el nombre pidiendo un archivo por HTTP en el puerto 80 (*HTTP-01*). Por eso, **solo para este paso**, se abre el 80 en el NSG y en `iptables` (sección 8), con un Nginx que **no** sirve la app: solo responde a Let's Encrypt y redirige lo demás.
 
 1. Abre el **puerto 80** (sección 8, pasos 1 y 2). Todavía no el 443.
-2. Crea la carpeta de las pruebas de Let's Encrypt y el sitio provisional (cambia los tres nombres por los tuyos, sección 2):
+2. Crea la carpeta de las pruebas de Let's Encrypt y el sitio provisional (cambia los tres nombres por los tuyos, sección 2; el de la landing todavía en **nube gris**):
 
    ```bash
    sudo mkdir -p /var/www/certbot
    sudo tee /etc/nginx/sites-available/drg >/dev/null <<'NGX'
    server {
        listen 80 default_server;
-       server_name drg.midominio.example puntos.midominio.example;
+       server_name drg.midominio.example puntos.midominio.example midominio.example;
        location /.well-known/acme-challenge/ { root /var/www/certbot; }
        location / { return 404; }
    }
@@ -384,7 +402,7 @@ Let's Encrypt comprueba que controlas el nombre pidiendo un archivo por HTTP en 
 
    ```bash
    sudo certbot certonly --webroot -w /var/www/certbot \
-     -d drg.midominio.example -d puntos.midominio.example \
+     -d drg.midominio.example -d puntos.midominio.example -d midominio.example \
      --deploy-hook "systemctl reload nginx" \
      -m CORREO_QUE_REVISAS --agree-tos --no-eff-email
    ```
@@ -398,6 +416,8 @@ Let's Encrypt comprueba que controlas el nombre pidiendo un archivo por HTTP en 
    sudo certbot renew --dry-run
    ```
 
+Si ya existe un certificado solo con `drg.` y `puntos.`, se agrega el tercer nombre repitiendo el comando con `--expand`.
+
 *Porqué `certonly --webroot` y no `certbot --nginx`:* el complemento de Nginx **reescribe** tus archivos de configuración. Con `certonly` solo obtiene el certificado y la configuración final (6.3 y sección 7) queda en el repo y en tu control, reproducible.
 
 ### 6.3 El sitio final
@@ -408,32 +428,61 @@ Cuando el certificado exista, la sección 7 da el contenido final de `/etc/nginx
 - **HSTS** (`Strict-Transport-Security`), que se pone **en Nginx y no en la app**, a propósito: lo decidió el PR #180 porque Nginx es quien termina el HTTPS, y si lo mandaran los dos habría dos cabeceras iguales.
 - Los límites de la sección 6.1.
 
-Lo demás (CSP, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`) **ya lo manda la app** con `helmet` (#179). Nginx **no las repite** en los sitios que son la app. La landing ya no pasa por Nginx (§7.3): sus cabeceras las manda Cloudflare Pages desde `landing/public/_headers`.
+Lo demás (CSP, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`) **ya lo manda la app** con `helmet` (#179). Nginx **no las repite** en los sitios que son la app. La landing no la sirve la app, así que sus cabeceras las pone Nginx (§7.2).
 
 **HSTS, con cuidado.** Esta cabecera le dice al navegador «no entres a este sitio nunca por HTTP» durante el tiempo que indiques, y **no se puede deshacer desde el servidor** hasta que ese tiempo pase.
 
 - Empieza con `max-age=300` (5 minutos). Cuando todo funcione, súbelo a `max-age=31536000` (un año).
 - **No pongas `includeSubDomains` ni `preload`** mientras el dominio sea `orelqu.com`: ese dominio también sirve otros proyectos y sus subdominios quedarían forzados a HTTPS. Si el dominio es del negocio y solo se usa para esto, se reconsidera.
 
-## 7. Servir el sistema y la PWA de puntos, y publicar la landing
+### 6.4 La IP real detrás del proxy de Cloudflare
+
+Con la nube naranja, a Nginx le llegan las peticiones de la landing **desde una IP de Cloudflare**, no desde el visitante. Sin corregirlo, los límites por IP (Nginx y la app) contarían a miles de personas como unas pocas. Cloudflare manda la IP del visitante en la cabecera `CF-Connecting-IP`, y Nginx la usa **solo si la petición viene de un rango de Cloudflare** ([documentación oficial](https://developers.cloudflare.com/support/troubleshooting/restoring-visitor-ips/restoring-original-visitor-ips/)):
+
+```bash
+sudo mkdir -p /etc/nginx/snippets
+{
+  for f in ips-v4 ips-v6; do
+    { curl -fsS "https://www.cloudflare.com/$f"; echo; } | tr -d '\r' | sed -n 's/^\([0-9a-fA-F.:/]\+\)$/set_real_ip_from \1;/p'
+  done
+  echo 'real_ip_header CF-Connecting-IP;'
+} | sudo tee /etc/nginx/snippets/drg-cloudflare-ip.conf
+grep -c set_real_ip_from /etc/nginx/snippets/drg-cloudflare-ip.conf   # 22 el 31/12/2026; si sale 0, no sigas
+```
+
+- El fragmento se incluye **solo en el `server` de la landing** (§7.2). `drg.` y `puntos.` van en gris y no deben creerle esa cabecera a nadie.
+- Nginx cambia `$remote_addr` antes de limitar y antes de pasar `X-Forwarded-For` a la app, así que `drg-proxy.conf` y `trust proxy` (§6.1) siguen igual.
+- Quien llegue directo a la IP del servidor no viene de un rango de Cloudflare: su `CF-Connecting-IP` se ignora.
+- Cloudflare cambia esos rangos muy de vez en cuando: se revisan cada mes (sección 13).
+
+**Certificado y modo de cifrado.** Una vez emitido el certificado (§6.2) y puesto el sitio final (§7.2):
+
+1. Cambia el registro de la landing a **nube naranja**.
+2. **SSL/TLS → Overview → Full (strict)**: Cloudflare se conecta a nuestro Nginx por HTTPS y exige un certificado válido. Con *Flexible* la conexión al servidor iría sin cifrar y con un bucle de redirecciones. Este modo afecta a **todos los nombres en naranja del dominio**: si el dominio tiene otros proyectos (como `orelqu.com`), revísalos antes o usa una regla de configuración solo para la landing.
+3. **No actives *Always Use HTTPS*** en Cloudflare: Nginx ya redirige, y así las pruebas de Let's Encrypt por el puerto 80 llegan sin cambios.
+4. Comprueba la renovación **con el proxy ya puesto**: `sudo certbot renew --dry-run`. Renueva por el mismo método (HTTP-01): la petición pasa por Cloudflare y llega a `/.well-known/acme-challenge/`, que la landing atiende en el 80 y en el 443.
+
+## 7. Servir el sistema, la PWA de puntos y la landing
 
 ### 7.1 Las tres piezas
 
-> **Cambió el 15/12/2026 (ADR-013, #213):** la landing se publica en **Cloudflare Pages**, no en este servidor. La versión anterior de esta guía la servía con Nginx desde `/var/www/landing`; eso quedó descartado. Nginx atiende solo `drg.` y `puntos.`.
+> **Cambió el 31/12/2026 (ADR-021, #500):** la landing vuelve a publicarse en este servidor, con el proxy de Cloudflare delante. Entre el 15/12 y el 31/12 la guía la publicaba en Cloudflare Pages (ADR-013).
 
 | Subdominio | Qué sirve | Quién entra |
 |------------|-----------|-------------|
 | `drg.midominio.example` | Todo DRG: login, POS, admin, la API completa | El personal |
 | `puntos.midominio.example` | **Solo** `/puntos/` (la PWA, que sirve Express desde `frontend/puntos/`) y `POST /api/v1/publico/puntos` | Los clientes |
-| `midominio.example` | La landing, publicada en Cloudflare Pages (no pasa por este servidor, §7.3) | El público |
+| `midominio.example` | La landing compilada (la sirve Nginx) y `GET /api/v1/publico/catalogo` | El público |
 
-*Porqué `puntos.` no deja pasar el resto:* la PWA solo necesita sus archivos y **una** ruta anónima. Todo lo demás (login, panel, importación de Excel) no tiene por qué existir para un cliente, y lo que no está expuesto no se ataca. Nginx devuelve 404 a cualquier otra ruta de ese subdominio.
+*Porqué `puntos.` y la landing no dejan pasar el resto:* cada una necesita sus archivos y **una** ruta anónima. Todo lo demás (login, panel, importación de Excel) no tiene por qué existir para un cliente, y lo que no está expuesto no se ataca.
 
-*Porqué no hay CORS aquí:* la PWA llama a `/api/v1/publico/puntos` **en su propio subdominio** (mismo origen), así que el navegador no hace una consulta entre orígenes. Por eso `CORS_ORIGINS` sigue vacía. La CSP de la app ya trae `connect-src 'self'`, que es lo que se necesita.
+*Porqué subdominios separados aunque compartan servidor:* el navegador aísla cada origen, así que un error en la página pública (que carga scripts de terceros, como Google Tag Manager) no alcanza la sesión del personal.
+
+*Porqué no hay CORS:* las dos páginas públicas llaman a la API **en su propio dominio**. Por eso `CORS_ORIGINS` y `LANDING_ORIGINS` quedan vacías.
 
 ### 7.2 El archivo de Nginx
 
-Reemplaza el sitio provisional. Los dos nombres de ejemplo se cambian con un solo comando al final:
+Reemplaza el sitio provisional. Los tres nombres de ejemplo se cambian con un solo comando al final:
 
 ```bash
 sudo tee /etc/nginx/sites-available/drg >/dev/null <<'NGX'
@@ -452,7 +501,7 @@ server {
 # ───── HTTP: solo Let's Encrypt, y todo lo demás a HTTPS ─────
 server {
     listen 80;
-    server_name drg.midominio.example puntos.midominio.example;
+    server_name drg.midominio.example puntos.midominio.example midominio.example;
     location /.well-known/acme-challenge/ { root /var/www/certbot; }
     location / { return 301 https://$host$request_uri; }
 }
@@ -480,21 +529,18 @@ server {
         include snippets/drg-proxy.conf;
     }
 
-    # Importación de Excel: el único lugar donde se aceptan archivos grandes
-    location /api/v1/importacion/ {
-        client_max_body_size 10m;
+    # Subida de fotos (#463): la app acepta hasta 2 MB por foto; el margen es por el formato multipart
+    location = /api/v1/fotos {
+        client_max_body_size 3m;
         limit_req zone=drg_api burst=60 nodelay;
         proxy_pass http://127.0.0.1:3000;
         include snippets/drg-proxy.conf;
     }
 
-    # Catálogo público de la landing (#218): anónima, solo lectura. Tiene su propio límite (el de la
-    # zona pública, no el del POS) y solo deja pasar GET. Nginx no cachea ni agrega cabeceras: el
-    # Cache-Control, el ETag y el CORS los pone la app (LANDING_ORIGINS), y un add_header aquí duplicaría
-    # el Strict-Transport-Security del servidor.
-    location = /api/v1/publico/catalogo {
-        limit_req zone=drg_publico burst=20 nodelay;
-        limit_except GET HEAD { deny all; }
+    # Importación de Excel: acepta archivos más grandes
+    location /api/v1/importacion/ {
+        client_max_body_size 10m;
+        limit_req zone=drg_api burst=60 nodelay;
         proxy_pass http://127.0.0.1:3000;
         include snippets/drg-proxy.conf;
     }
@@ -548,16 +594,72 @@ server {
     # Todo lo demás no existe para el público
     location / { return 404; }
 }
+
+# ───── Landing (público, detrás del proxy de Cloudflare) ─────
+server {
+    listen 443 ssl;
+    server_name midominio.example;
+
+    # IP real del visitante, solo en este sitio (§6.4)
+    include snippets/drg-cloudflare-ip.conf;
+
+    ssl_certificate     /etc/letsencrypt/live/drg.midominio.example/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/drg.midominio.example/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_cache shared:SSL:10m;
+    ssl_session_timeout 1d;
+
+    # ⚠ Falta la Content-Security-Policy: se define mirando la landing en el navegador
+    add_header Strict-Transport-Security "max-age=300" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+
+    client_max_body_size 1k;
+
+    # La landing compilada (§7.3)
+    root /var/www/mesadragon/publico;
+    index index.html;
+
+    location / { try_files $uri $uri/ =404; }
+
+    # "expires" es el tiempo que Cloudflare y el navegador guardan cada archivo. Se usa en lugar de
+    # add_header, que en un location borraría las cabeceras de arriba. Valores técnicos de prueba.
+    location = /index.html { expires -1; }      # siempre se vuelve a pedir
+    location /assets/      { expires 1y; }      # el nombre cambia con el contenido
+    location /juegos/      { expires 1d; }
+    location /images/      { expires 1d; }
+
+    # Fotos subidas desde el panel (#463, FOTOS_DIR). Cada foto tiene un nombre único y no cambia.
+    location /fotos/ { alias /var/lib/drg/fotos/; expires 1y; }
+
+    # La única ruta de la API en este dominio: el catálogo público (#218), solo lectura. El
+    # Cache-Control y el ETag los pone la app. El add_header evita que aquí se repitan las cabeceras de
+    # arriba, que la app ya manda.
+    location = /api/v1/publico/catalogo {
+        limit_req zone=drg_publico burst=20 nodelay;
+        limit_except GET HEAD { deny all; }
+        add_header Strict-Transport-Security "max-age=300" always;
+        proxy_pass http://127.0.0.1:3000;
+        include snippets/drg-proxy.conf;
+    }
+
+    location /api/ { return 404; }
+
+    # Renovación del certificado cuando la petición llega por HTTPS
+    location /.well-known/acme-challenge/ { root /var/www/certbot; }
+}
 NGX
 ```
 
 Después reemplaza los dos nombres de ejemplo por los tuyos (con el ejemplo de la sección 2):
 
 ```bash
-SISTEMA=drg.orelqu.com; PUNTOS=puntos.orelqu.com
+SISTEMA=drg.orelqu.com; PUNTOS=puntos.orelqu.com; LANDING=mesadragon.orelqu.com
 sudo sed -i \
   -e "s/drg\.midominio\.example/$SISTEMA/g" \
   -e "s/puntos\.midominio\.example/$PUNTOS/g" \
+  -e "s/midominio\.example/$LANDING/g" \
   /etc/nginx/sites-available/drg
 grep -n 'server_name\|letsencrypt/live' /etc/nginx/sites-available/drg     # revisa el resultado
 ```
@@ -570,28 +672,41 @@ Antes de recargar, **prueba la sintaxis** y luego recarga:
 sudo nginx -t && sudo systemctl reload nginx
 ```
 
-### 7.3 Publicar la landing (Cloudflare Pages)
+### 7.3 Publicar la landing
 
-La landing vive en la carpeta `landing/` de este repo (proyecto React aparte, [ADR-013](../03_diseno/adr/013-landing-en-el-repo.md)) y la publica **Cloudflare Pages**, conectado al repo de GitHub. Es lo que ya dice la guía de la cuenta de Cloudflare del negocio. *Porqué Pages y no Nginx:* la landing es un sitio estático con muchas imágenes; Pages lo reparte desde su red (más rápido para el público), saca esa carga del servidor y no hace falta subir archivos a mano ni dejar un `/var/www/landing` que mantener.
+La landing vive en la carpeta `landing/` de este repo (proyecto React aparte, [ADR-013](../03_diseno/adr/013-landing-en-el-repo.md)). Hay que **compilarla** y copiar el resultado a la carpeta que sirve Nginx. No se sirve desde `~/drg` porque Ubuntu no deja que Nginx (usuario `www-data`) entre en la carpeta personal, y así además una compilación que falla no rompe la página publicada.
 
-Configuración del proyecto en Pages (⚠ aún no probada: se completa cuando la landing esté en `main`, #215):
+```bash
+sudo install -d -o "$USER" -g "$USER" -m 755 /var/www/mesadragon     # una sola vez
+mkdir -p ~/scripts
+cat > ~/scripts/publicar-landing.sh <<'EOF'
+#!/usr/bin/env bash
+# Compila la landing del clon actual y la deja publicada. La versión anterior queda en "anterior".
+set -euo pipefail
+DESTINO=/var/www/mesadragon
 
-| Campo | Valor |
-|-------|-------|
-| Repositorio y rama de producción | `MarcelQuiroF/drg`, rama `main` |
-| *Root directory* (directorio raíz) | `landing` |
-| *Build command* | `npm run build` |
-| *Build output directory* | `dist` (relativo al directorio raíz, o sea `landing/dist`) |
-| *Build watch paths* | `landing/**` (así un cambio del backend no vuelve a construir la landing) |
-| Versión de Node | 26, con la variable `NODE_VERSION` (o el archivo `.nvmrc`) |
-| Variable `VITE_API_URL` | La dirección pública de la API que sirve el catálogo (#219), por ejemplo `https://drg.midominio.example`. Es pública: va dentro del código que descarga el navegador, así que **nunca** se guarda ahí un dato secreto |
-| Cabeceras de seguridad | Archivo `landing/public/_headers` (Pages lo lee solo): `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` y la CSP. ⚠ La CSP se define mirando la landing en el navegador antes de ponerla |
+cd ~/drg/landing
+npm ci
+VITE_API_URL= npm run build          # vacía: la página pide /api/... a su propio dominio
 
-- **Dominio:** en el proyecto de Pages, *Custom domains → Set up a domain*. Pages crea el registro `CNAME` solo (sección 2). Cada merge a `main` que toque `landing/**` publica una versión nueva; cada PR genera una vista previa.
-- **Datos del catálogo:** la landing lee los juegos y el menú de la API (`GET /api/v1/publico/catalogo`, #218), no de archivos Excel. Como la landing y la API quedan en orígenes distintos, la API tiene que aceptar el origen de la landing: `LANDING_ORIGINS=https://midominio.example` en el `.env` (sección 4.5; **no** `CORS_ORIGINS`, que sigue vacía). Esa variable va vacía hasta que se publique #219.
-- **Nginx:** el bloque de `drg.` (sección 7.2) ya trae el `location = /api/v1/publico/catalogo`, con el límite de la zona pública (`drg_publico`) y solo `GET`. Si el servidor se armó con una versión anterior de esta guía, hay que agregarlo y recargar Nginx (`sudo nginx -t && sudo systemctl reload nginx`).
-- **Probar que el CORS quedó bien:** `curl -i -H 'Origin: https://midominio.example' https://drg.midominio.example/api/v1/publico/catalogo` tiene que traer `access-control-allow-origin: https://midominio.example`. Con otro `Origin` no debe traerlo.
-- ⚠ pendiente de definir con el dueño: de quién es la cuenta de Cloudflare que aloja Pages y el dominio (como el proveedor del servidor, sección 0).
+rm -rf "$DESTINO/nueva"
+cp -r dist "$DESTINO/nueva"
+chmod -R a+rX "$DESTINO/nueva"
+rm -rf "$DESTINO/anterior"
+[ ! -d "$DESTINO/publico" ] || mv "$DESTINO/publico" "$DESTINO/anterior"
+mv "$DESTINO/nueva" "$DESTINO/publico"
+echo "Landing publicada"
+EOF
+chmod 700 ~/scripts/publicar-landing.sh
+~/scripts/publicar-landing.sh
+```
+
+- **`VITE_API_URL`** queda **vacía**: se fija al compilar y vacía significa «el mismo dominio». No crees un `landing/.env` en el servidor.
+- **Datos del catálogo:** la landing lee los juegos y el menú de la API (`GET /api/v1/publico/catalogo`, #218). Un cambio en el panel se ve en unos 5 minutos, sin volver a compilar.
+- **Fotos:** las del catálogo inicial van dentro de la compilación (`/juegos/`). Las que se suben desde el panel (#463) quedan en `FOTOS_DIR` (sección 4.5): Nginx las lee de ahí en `/fotos/`, sin volver a compilar.
+- **Copias en Cloudflare:** si un cambio de foto no se ve, **Caching → Configuration → Purge Everything**.
+- **Probar:** `curl -I https://midominio.example` responde 200 con la cabecera `server: cloudflare`; `https://midominio.example/api/v1/publico/catalogo` trae el catálogo; `https://midominio.example/api/v1/empleados` da 404.
+- ⚠ pendiente de definir con el dueño: de quién es la cuenta de Cloudflare del dominio (como el proveedor del servidor, sección 0).
 
 ### 7.4 La PWA
 
@@ -671,6 +786,7 @@ Implementa el [ADR-004](../03_diseno/adr/004-respaldos.md) y RF-54 (#75) para el
 | **Cuándo** | Cada madrugada a las 04:15 (cron), al cerrar el día, a mano desde *Configuración → Respaldos* y antes de cada actualización (sección 11) |
 | **Qué guarda** | Toda la base, en un archivo `drg-AAAAMMDD-HHMMSS.dump` (hora de Bolivia), y al lado un `.json` con las filas que tenía cada tabla |
 | **Dónde** | En el servidor, en `RESPALDOS_DIR`, y cifrado fuera de él (9.3 y 9.4) |
+| **Fotos subidas** | Cada respaldo copia las fotos nuevas a `RESPALDOS_DIR/fotos/` y nunca borra ahí. Con `RESPALDO_SUBIR`, cada foto nueva sale cifrada como `foto-<uuid>.<ext>.gpg`, con el mismo script (#463) |
 | **Cuántos quedan en el servidor** | Todos los de los últimos 14 días y el primero de cada uno de los últimos 12 meses (⚠ valores de prueba, `backend/src/config/respaldos.js`) |
 | **Cómo se vigila** | El administrador ve la fecha del último en *Configuración*, y un aviso en la pantalla de inicio si tiene más de un día o si algo falló |
 
@@ -728,7 +844,7 @@ Después de cada respaldo, la app llama al programa de `RESPALDO_SUBIR` con la r
 **Opción A · Cloudflare R2**
 
 1. En el panel de Cloudflare → **R2** → crea un *bucket* privado `drg-respaldos`.
-2. En el *bucket* → **Settings**: en **Bucket lock rules**, una regla que retenga todo **30 días** (⚠ valor de prueba); en **Object lifecycle rules**, borrar lo que tenga más de **365 días** (⚠ valor de prueba). Con dos respaldos por día de 5 MB son unos 4 GB al año.
+2. En el *bucket* → **Settings**: en **Bucket lock rules**, una regla que retenga todo **30 días** (⚠ valor de prueba); en **Object lifecycle rules**, borrar lo que tenga más de **365 días** y cuyo nombre empiece con **`drg-`** (el prefijo es obligatorio: sin él se borrarían las copias de las fotos, `foto-…`, que se suben una sola vez) (⚠ valor de prueba). Con dos respaldos por día de 5 MB son unos 4 GB al año.
 3. **R2 → Manage API Tokens** → token con permiso **Object Read & Write**, solo para ese *bucket*. Muestra dos claves una sola vez.
 4. En el servidor (reemplaza lo que está en mayúsculas):
 
@@ -808,6 +924,13 @@ Sola, sin su `.json`, no se puede comparar: el comando lo avisa y muestra cuánt
 
 *Detalle:* `pg_restore` restaura en la misma versión de PostgreSQL o en una más nueva, no en una más vieja.
 
+**Las fotos.** `respaldo:restaurar` las devuelve desde la carpeta `fotos/` que esté **junto al `.dump`**. En el servidor ya está (`/var/backups/drg/fotos/`). Si solo queda la copia de afuera, baja las `foto-*.gpg` junto con el respaldo, descífralas en tu PC (en *Git Bash*) y súbelas a una carpeta `fotos/` al lado del `.dump`:
+
+```bash
+mkdir -p fotos
+for f in foto-*.gpg; do gpg --decrypt "$f" > "fotos/${f%.gpg}"; done
+```
+
 ### 10.2 Restaurar de verdad (la base se perdió o se dañó)
 
 Esto **reemplaza** la base viva con el respaldo: lo trabajado después del respaldo se pierde (el ADR-004 acepta hasta un día).
@@ -831,7 +954,7 @@ Se **renombra** la base vieja en lugar de borrarla: si algo sale mal, está ahí
 sudo -u postgres psql -c "DROP DATABASE mesa_dragon_anterior"
 ```
 
-> **En un servidor nuevo y vacío** (se perdió todo el servidor): repite las secciones 3 a 4, **no corras `db:preparar` antes** de restaurar (dejaría las tablas creadas y la restauración se negaría), crea la base vacía y restaura la copia de afuera como arriba. Como el respaldo trae la tabla de migraciones, `db:preparar` después solo aplica lo que falte. El seed no se carga en ningún caso (#188). Hay que **recrear `backend/.env`** (el `JWT_SECRET` nuevo cierra las sesiones abiertas, y no pasa nada), volver a hacer los DNS y el certificado, y **activar otra vez los respaldos** (sección 9).
+> **En un servidor nuevo y vacío** (se perdió todo el servidor): repite las secciones 3 a 4, **no corras `db:preparar` antes** de restaurar (dejaría las tablas creadas y la restauración se negaría), crea la base vacía y restaura la copia de afuera como arriba, con la carpeta `FOTOS_DIR` creada (sección 4.5) y las fotos descifradas en `fotos/` junto al `.dump` (sección 10.1). Como el respaldo trae la tabla de migraciones, `db:preparar` después solo aplica lo que falte. El seed no se carga en ningún caso (#188). Hay que **recrear `backend/.env`** (el `JWT_SECRET` nuevo cierra las sesiones abiertas, y no pasa nada), volver a hacer los DNS y el certificado, y **activar otra vez los respaldos** (sección 9).
 
 ## 11. Actualizar después de un merge
 
@@ -840,7 +963,7 @@ Equivale en el servidor a lo que `CONTRIBUTING.md` pide en cada máquina: `git p
 ```bash
 cat > ~/scripts/actualizar-drg.sh <<'EOF'
 #!/usr/bin/env bash
-# Trae lo último de main, respalda, aplica migraciones nuevas y reinicia la app.
+# Trae lo último de main, respalda, aplica migraciones nuevas, reinicia la app y publica la landing.
 set -euo pipefail
 
 echo "==> Respaldo antes de actualizar"
@@ -862,6 +985,7 @@ npm run db:preparar                   # solo aplica migraciones pendientes; nunc
 pm2 reload drg
 sleep 2
 curl -fsS -o /dev/null -w "Respuesta local: %{http_code}\n" http://127.0.0.1:3000/
+~/scripts/publicar-landing.sh         # sección 7.3
 git -C ~/drg log -1 --format="Versión instalada: %h %s"
 EOF
 chmod 700 ~/scripts/actualizar-drg.sh
@@ -876,7 +1000,7 @@ ssh -i $env:USERPROFILE\.ssh\drg-nube ubuntu@IP_SERVIDOR "~/scripts/actualizar-d
 Cosas a saber:
 
 - **Quién puede mergear** es solo Marcelo; **quién actualiza el servidor** también. Un merge no cambia el servidor solo: pasa cuando se corre este script.
-- El **frontend y la PWA** son archivos que sirve la app: no hay paso de compilación. La **landing** no se actualiza con este script: Cloudflare Pages la publica solo cuando se mergea un cambio en `landing/` (sección 7.3).
+- El **frontend y la PWA** son archivos que sirve la app: no hay paso de compilación. La **landing** sí se compila: este script llama a `publicar-landing.sh` (sección 7.3, hay que haberlo creado). Si esa compilación falla, el sistema ya quedó actualizado y la página sigue con la versión anterior.
 - Si `db:preparar` falla, la app **sigue corriendo con la versión anterior** (`pm2 reload` viene después), pero la base pudo quedar a medias de una migración. Para volver atrás, lo seguro es **restaurar el respaldo de este mismo script** (sección 10.2) y volver al commit anterior (`git checkout <ANTES>`). No improvises con `db:migrate:undo`: solo se usa si la migración lo permite y se probó su `down`.
 - Cuando un PR traiga una variable de entorno nueva (como `CORS_ORIGINS` en #179), el PR lo dice y se agrega al `.env` **antes** de actualizar: una variable inválida detiene el arranque a propósito.
 
@@ -911,6 +1035,7 @@ npm audit                     # todo, con las herramientas de pruebas
 ### 12.3 Red y servidor
 
 - [ ] HTTPS funcionando en los tres nombres, `sudo certbot renew --dry-run` sin errores, y HSTS subido de `max-age=300` a `31536000` (sección 6.3).
+- [ ] La landing carga por Cloudflare (nube naranja, *Full (strict)*) y su catálogo aparece; `sudo grep catalogo /var/log/nginx/access.log` muestra la IP del visitante y no una de Cloudflare.
 - [ ] Desde afuera: el 80 redirige a HTTPS; el 443 responde; **el 3000 y el 5432 no**; entrar por la **IP pelada** no muestra nada (sección 7.2).
 - [ ] `https://puntos.<dominio>/` **no** muestra el login, y `https://puntos.<dominio>/api/v1/empleados` da 404.
 - [ ] Prueba del límite: 12 inicios de sesión fallidos seguidos desde tu PC terminan en `429` (de Nginx o de la app), y desde otra red sigues pudiendo entrar con la contraseña correcta.
@@ -940,7 +1065,7 @@ df -h /                                    # el disco no debe pasar del 80 %
 [ -f /var/run/reboot-required ] && echo "Hay que reiniciar el servidor (parches del kernel)"
 ```
 
-**Cada mes:** `npm audit --omit=dev` (sección 12.2), una restauración de prueba (sección 10.1) y revisar la facturación del proveedor (que siga en 0 si se usa solo el cupo gratuito).
+**Cada mes:** `npm audit --omit=dev` (sección 12.2), volver a generar el fragmento de IP de Cloudflare (§6.4) y recargar Nginx, una restauración de prueba (sección 10.1) y revisar la facturación del proveedor (que siga en 0 si se usa solo el cupo gratuito).
 
 **Registros de la aplicación (#70).** Pino escribe JSON en la salida estándar, incluidos los errores. Para seguir los errores y fallos de arranque (niveles 50 y 60), usa `pm2 logs drg --out --raw --lines 100 | grep --line-buffered -E '"level":(50|60),'`. El filtro `--err` de pm2 solo muestra la salida de error del proceso.
 
@@ -990,6 +1115,6 @@ Esta guía **no se ejecutó de punta a punta**. Lo ya probado y lo pendiente:
 | Certificado de Let's Encrypt y su renovación | ⬜ Pendiente |
 | Subir la copia a Cloudflare R2, a Oracle o a Drive (9.4) | ⬜ Pendiente, depende de P-14. El script se probó con `rclone` 1.60 hacia una carpeta |
 | PWA bajo `puntos.` (7.4) | ⬜ Pendiente: la PWA (I-9) todavía no está en `main` |
-| Landing en Cloudflare Pages (7.3) | ⬜ Pendiente: la landing aún no está en `main` (#215) y el proyecto de Pages no se creó |
+| Landing en este servidor: compilación, Nginx, proxy de Cloudflare, IP real y renovación (6.4, 7.2 y 7.3) | ⬜ Pendiente. Solo se comprobó que `landing/` compila con `VITE_API_URL` vacía (con Node 22). El bloque de Nginx de la landing no se probó con `nginx -t` |
 
 Al probarla de verdad, cada corrección va a esta guía en un PR aparte (con su issue).

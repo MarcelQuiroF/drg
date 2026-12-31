@@ -130,6 +130,8 @@ Código: `backend/src/middlewares/consultaPublica.js`. Los límites viven en mem
 
 Código: `backend/src/middlewares/catalogoPublico.js`. **`LANDING_ORIGINS` es una variable aparte de `CORS_ORIGINS`** a propósito: si la landing se agregara a `CORS_ORIGINS`, el sitio de la landing podría llamar también al login y al resto de la API desde un navegador. Con una variable propia, ese origen solo puede leer esta ruta.
 
+En el servidor queda **vacía** ([ADR-021](adr/021-landing-en-el-servidor.md)): Nginx sirve la landing y esta ruta en el mismo dominio, detrás del proxy de Cloudflare, y toma la IP real del visitante de `CF-Connecting-IP` solo cuando la petición viene de un rango de Cloudflare ([guía de despliegue](../04_implementacion/despliegue-nube.md), §6.4).
+
 ## 4. CORS y cabeceras de seguridad (#179, S-2)
 
 - **CORS:** solo los orígenes de `CORS_ORIGINS`; por defecto, `localhost` y `127.0.0.1` en el `PORT`. La web propia no lo necesita (se sirve desde la misma API). Un valor inválido detiene el arranque. La ruta del catálogo público tiene su propio CORS con `LANDING_ORIGINS` (sección 3.1). Código: `config/cors.js`.
