@@ -27,39 +27,6 @@
     color: var(--color-text-secondary);
 }
 
-.btn-fila,
-.btn-fila-texto {
-    min-height: 40px;
-    padding: 0 14px;
-    border: 0;
-    border-radius: var(--radio-campo);
-    background: var(--color-neutro);
-    color: var(--color-text-primary);
-    font: inherit;
-    font-weight: 700;
-    cursor: pointer;
-    transition: var(--transicion-boton);
-}
-
-.btn-fila:hover {
-    background: var(--color-neutro-hover);
-}
-
-/* La segunda acción es solo texto; en rojo si quita algo */
-.btn-fila-texto {
-    min-width: 108px;
-    margin-inline-start: 8px;
-    background: transparent;
-}
-
-.btn-fila-texto:hover {
-    background: var(--color-panel);
-}
-
-.btn-fila-texto.peligro {
-    color: var(--color-error-texto);
-}
-
 dialog.ventana-empleado {
     width: min(95%, 640px);
 }

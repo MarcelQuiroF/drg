@@ -3,238 +3,222 @@
     <div class="header-right">
         <div class="search-box">
             <i class='fa-solid fa-magnifying-glass'></i>
-            <input aria-label="Buscar producto" type="text" id="admin-search-input" placeholder="Buscar producto...">
+            <input aria-label="Buscar producto o juego" type="search" id="admin-search-input" placeholder="Buscar producto o juego">
         </div>
         <!-- Tamaños de juego con su precio y su color (#37, RF-57) -->
-        <button class="btn-add btn-neutro" id="btn-tamanos">
-            <i class='fa-solid fa-tag'></i> Tamaños
-        </button>
-        <button class="btn-add" id="btn-nuevo-producto">
+        <button type="button" class="btn-add btn-neutro" id="btn-tamanos">Tamaños de juego</button>
+        <button type="button" class="btn-add" id="btn-nuevo-producto">
             <i class='fa-solid fa-plus'></i> Agregar producto
         </button>
     </div>
 </header>
 
-<div class="contenido" id="admin-content-wrapper">
-    <section class="filter-section">
+<div class="contenido contenido-productos">
+    <section class="filter-section productos-filtros">
         <div class="filter-group js-cats">
-            <button type="button" class="filter-opt active boton-plano" data-filter="all">Todos</button>
-            <button type="button" class="filter-opt boton-plano" data-filter="COCINA">Cocina</button>
-            <button type="button" class="filter-opt boton-plano" data-filter="CAFETERIA">Cafetería</button> 
-            <button type="button" class="filter-opt boton-plano" data-filter="JUEGO">Juegos</button>
+            <button type="button" class="filter-opt active boton-plano" data-filter="all" aria-pressed="true">Todos</button>
+            <button type="button" class="filter-opt boton-plano" data-filter="COCINA" aria-pressed="false">Cocina</button>
+            <button type="button" class="filter-opt boton-plano" data-filter="CAFETERIA" aria-pressed="false">Cafetería</button>
+            <button type="button" class="filter-opt boton-plano" data-filter="JUEGO" aria-pressed="false">Juegos</button>
         </div>
-
-        <div class="filter-group js-stats">
-            <button type="button" class="filter-opt boton-plano" data-status="all">Todos</button>
-            <button type="button" class="filter-opt active boton-plano" data-status="active">Activos</button>
-            <button type="button" class="filter-opt boton-plano" data-status="inactive">Inactivos</button>
+        <div class="filtros-descuentos">
+            <label>Mostrar
+                <select id="productos-estado-filtro">
+                    <option value="all">Todos</option>
+                    <option value="active" selected>Activos</option>
+                    <option value="inactive">Inactivos</option>
+                </select>
+            </label>
         </div>
     </section>
 
-    <div class="content-area">
-        <div class="product-grid" id="admin-products-container">
-        </div>
+    <div class="productos-estado" id="productos-estado">
+        <p id="productos-estado-texto" role="status">Cargando productos…</p>
+        <button type="button" class="btn-limpiar" id="productos-reintentar" hidden>Reintentar</button>
+    </div>
+
+    <div class="tabla-descuentos-contenedor" id="productos-contenedor" hidden>
+        <table class="tabla-descuentos tabla-fichas tabla-productos" aria-label="Productos y juegos">
+            <thead>
+                <tr>
+                    <th id="columna-nombre">Producto</th>
+                    <th id="columna-area">Área</th>
+                    <th>Tamaño</th>
+                    <th class="monto">Precio</th>
+                    <th class="productos-acciones">Acciones</th>
+                </tr>
+            </thead>
+            <tbody id="productos-filas"></tbody>
+        </table>
     </div>
 </div>
 
-<div id="modal-overlay" class="modal-overlay-hidden"></div>
+<dialog class="ventana ventana-producto" id="product-modal" aria-labelledby="form-title">
+    <header class="ventana-cabecera">
+        <h2 id="form-title">Agregar producto</h2>
+        <button type="button" class="ventana-cerrar boton-plano close-btn" aria-label="Cerrar" data-cerrar>&times;</button>
+    </header>
+    <form id="product-form" novalidate>
+        <div class="ventana-cuerpo">
+            <fieldset class="producto-que-es">
+                <legend>¿Qué es?</legend>
+                <div class="segmento">
+                    <label class="opcion"><input type="radio" name="que-es" value="COCINA" checked> Producto de cocina</label>
+                    <label class="opcion"><input type="radio" name="que-es" value="CAFETERIA"> Producto de cafetería</label>
+                    <label class="opcion"><input type="radio" name="que-es" value="JUEGO"> Juego</label>
+                </div>
+            </fieldset>
 
-<div id="product-modal" class="custom-modal-hidden">
-    <div class="modal-content">
-        <div class="modal-header">
-            <h2 id="form-title">Nuevo producto</h2>
-            <button type="button" id="close-modal" class="close-btn boton-plano" aria-label="Cerrar">&times;</button>
-        </div>
-        
-        <div class="modal-body-scroll">
-            <div class="form-content-flex">
-                <!-- Columna Izquierda: Imagen y Tags -->
-                <div class="image-upload-section">
-                    <div class="preview-container">
-                        <img id="preview-img" src="../assets/productos/default-burger.png" alt="preview">
-                    </div>
-                    <input aria-label="Foto" type="file" id="file-input" accept="image/*" style="display: none;">
-                    <button class="btn-upload" id="btn-upload-img">
-                        <i class='fa-solid fa-upload'></i> Subir imagen
-                    </button>
+            <div class="producto-rejilla">
+                <label class="campo producto-nombre"><span>Nombre</span>
+                    <input type="text" id="prod-nombre" autofocus>
+                </label>
+
+                <div class="campo solo-producto">
+                    <label for="prod-precio">Precio</label>
+                    <span class="campo-unidad">
+                        <span data-unidad="M" aria-hidden="true">Bs</span>
+                        <input type="number" id="prod-precio" name="precio" placeholder="0.00" step="0.01" min="0" aria-label="Precio en bolivianos">
+                    </span>
                 </div>
 
-                <!-- Columna Derecha: Campos de texto -->
-                <div class="fields-section">
-                    <div class="admin-form-group">
-                        <label for="prod-nombre">Nombre del producto</label>
-                        <input type="text" id="prod-nombre" placeholder="Ej: Pizza Napolitana">
-                    </div>
+                <!-- Un juego no tiene precio propio: sale de su tamaño (#37) -->
+                <label class="campo solo-juego"><span>Tamaño (de ahí sale el precio)</span>
+                    <select id="prod-tamano"></select>
+                </label>
 
-                    <div class="admin-form-group">
+                <!-- Datos del juego (#220, RF-37). La duración es el tiempo de partida, con su mínimo opcional -->
+                <div class="producto-datos-juego solo-juego">
+                    <fieldset class="campo">
+                        <legend>Jugadores</legend>
+                        <span class="producto-rango">
+                            <input type="number" id="prod-jug-min" min="1" aria-label="Jugadores, mínimo">
+                            <span aria-hidden="true">a</span>
+                            <input type="number" id="prod-jug-max" min="1" aria-label="Jugadores, máximo">
+                        </span>
+                    </fieldset>
+                    <fieldset class="campo">
+                        <legend>Duración (min)</legend>
+                        <span class="producto-rango">
+                            <input type="number" id="prod-tiempo-min" min="1" step="1" placeholder="20" aria-label="Duración mínima en minutos">
+                            <span aria-hidden="true">a</span>
+                            <input type="number" id="prod-tiempo" min="1" step="1" aria-label="Duración en minutos">
+                        </span>
+                    </fieldset>
+                    <label class="campo"><span>Edad mínima</span>
+                        <input type="number" id="prod-edad-minima" min="0" max="99" step="1" placeholder="8">
+                    </label>
+                    <label class="campo"><span>Dificultad</span>
+                        <select id="prod-dificultad"></select>
+                    </label>
+                </div>
+
+                <div class="campo producto-categorias">
+                    <label for="category-search-input">Categorías</label>
+                    <!-- Etiquetas de las categorías elegidas -->
+                    <div id="category-tags" class="tags-container"></div>
+                    <input type="text" id="category-search-input" placeholder="Buscar categoría" autocomplete="off">
+                    <div id="category-results" class="categorias-resultados" hidden></div>
+                </div>
+
+                <label class="campo solo-juego"><span>Enlace a las reglas (opcional)</span>
+                    <input type="url" id="prod-enlace" placeholder="https://…">
+                </label>
+
+                <div class="producto-ficha">
+                    <div class="campo">
                         <label for="prod-descripcion">Descripción (opcional)</label>
-                        <textarea id="prod-descripcion" rows="3" maxlength="1000" placeholder="Ej: Ingredientes de una pizza, o de qué trata el juego"></textarea>
+                        <textarea id="prod-descripcion" rows="2" maxlength="1000" aria-describedby="prod-descripcion-ayuda"></textarea>
+                        <small id="prod-descripcion-ayuda">Se ve en la página pública.</small>
                     </div>
-
-                    <div class="admin-form-group" id="grupo-precio">
-                        <label for="prod-precio">Precio (Bs)</label>
-                        <input type="number" id="prod-precio" placeholder="0.00" step="0.01">
+                    <!-- Sin botón "Subir foto" mientras #463 siga abierta: hoy la subida falla siempre -->
+                    <div class="producto-foto">
+                        <img id="preview-img" alt="Foto actual" hidden>
+                        <span id="sin-foto">Sin foto</span>
                     </div>
-
-                    <!-- Un juego no tiene precio propio: sale de su tamaño (#37) -->
-                    <div class="admin-form-group" id="grupo-tamano" style="display: none;">
-                        <label for="prod-tamano">Tamaño (de ahí sale el precio)</label>
-                        <select id="prod-tamano"></select>
-                    </div>
-
-                    <div class="admin-form-row">
-                        <div class="admin-form-group">
-                            <label for="prod-zona">Zona / Tipo</label>
-                            <select id="prod-zona">
-                                <option value="COCINA">Cocina</option>
-                                <option value="CAFETERIA">Cafetería</option>
-                                <option value="JUEGO">Juego</option>
-                            </select>
-                        </div>
-                        <div class="admin-form-group">
-                            <label for="prod-activado">Estado</label>
-                            <select id="prod-activado">
-                                <option value="true">Activo</option>
-                                <option value="false">Inactivo</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <!-- Campos exclusivos para Juegos -->
-                    <div id="game-only-fields" style="display: none;" class="admin-form-row">
-                        <div class="admin-form-group">
-                            <label for="prod-jug-min">Jugadores mín.</label>
-                            <input type="number" id="prod-jug-min" min="1" value="1">
-                        </div>
-                        <div class="admin-form-group">
-                            <label for="prod-jug-max">Jugadores máx.</label>
-                            <input type="number" id="prod-jug-max" min="1" value="4">
-                        </div>
-                        <div class="admin-form-group">
-                            <label for="prod-tiempo">Tiempo de partida (min)</label>
-                            <input type="number" id="prod-tiempo" min="1" step="1" value="30" required>
-                        </div>
-                    </div>
-
-                    <div id="grupo-enlace" class="admin-form-group" style="display: none;">
-                        <label for="prod-enlace">Enlace a las reglas (opcional)</label>
-                        <input type="url" id="prod-enlace" placeholder="https://…" disabled>
-                    </div>
-
-                    <!-- Campos de la landing, solo para Juegos (#220, RF-37). Todos opcionales -->
-                    <div id="game-only-fields-extra" style="display: none;" class="admin-form-row">
-                        <div class="admin-form-group">
-                            <label for="prod-dificultad">Dificultad</label>
-                            <select id="prod-dificultad"></select>
-                        </div>
-                        <div class="admin-form-group">
-                            <label for="prod-edad-minima">Edad mínima</label>
-                            <input type="number" id="prod-edad-minima" min="0" max="99" step="1" placeholder="Ej: 8">
-                        </div>
-                        <div class="admin-form-group">
-                            <label for="prod-tiempo-min">Tiempo mínimo (min)</label>
-                            <input type="number" id="prod-tiempo-min" min="1" step="1" placeholder="Ej: 20">
-                        </div>
-                    </div>
-
-                    <div class="admin-form-group">
-                        <label for="category-search-input">Categorías</label>
-                        <!-- Etiquetas de las categorías elegidas -->
-                        <div id="category-tags" class="tags-container"></div>
-                        <div class="category-search-container">
-                            <input type="text" id="category-search-input" placeholder="Buscar categoría...">
-                            <div id="category-results" class="search-results-dropdown hidden"></div>
-                        </div>
-                    </div>
-
-                    <p id="form-error-msg" class="error-text-hidden texto-centrado mt-10"></p>
                 </div>
             </div>
         </div>
+        <footer class="ventana-pie">
+            <p class="producto-error" id="form-error-msg" role="alert"></p>
+            <div class="ventana-botones">
+                <button type="button" class="btn-secondary" data-cerrar>Cancelar</button>
+                <button type="submit" class="btn-primary" id="btn-guardar">Guardar producto</button>
+            </div>
+        </footer>
+    </form>
+</dialog>
 
-        <div class="modal-footer">
-            <button class="btn-secondary" id="btn-cancelar">Cancelar</button>
-            <button class="btn-primary" id="btn-guardar">Guardar cambios</button>
+<dialog class="ventana ventana-categoria" id="categoria-modal" aria-labelledby="categoria-titulo">
+    <header class="ventana-cabecera">
+        <h2 id="categoria-titulo">Cambiar el nombre de la categoría</h2>
+        <button type="button" class="ventana-cerrar boton-plano close-btn" aria-label="Cerrar" data-cerrar>&times;</button>
+    </header>
+    <form id="categoria-form" novalidate>
+        <div class="ventana-cuerpo">
+            <p id="categoria-ayuda"></p>
+            <label class="campo"><span>Nombre</span>
+                <input type="text" id="categoria-nombre" autofocus>
+            </label>
         </div>
+        <footer class="ventana-pie">
+            <p class="producto-error" id="categoria-error" role="alert"></p>
+            <div class="ventana-botones">
+                <button type="button" class="btn-secondary" data-cerrar>Cancelar</button>
+                <button type="submit" class="btn-primary" id="btn-categoria-guardar">Guardar nombre</button>
+            </div>
+        </footer>
+    </form>
+</dialog>
+
+<dialog class="ventana ventana-estado-producto" id="producto-estado-modal" aria-labelledby="producto-estado-titulo" aria-describedby="producto-estado-mensaje">
+    <header class="ventana-cabecera">
+        <h2 id="producto-estado-titulo"></h2>
+        <button type="button" class="ventana-cerrar boton-plano close-btn" aria-label="Cerrar" data-cerrar>&times;</button>
+    </header>
+    <div class="ventana-cuerpo">
+        <p id="producto-estado-mensaje"></p>
     </div>
-</div>
-
-<div id="status-modal" class="custom-modal-hidden modal-confirmar">
-    <div class="modal-content">
-        <div class="modal-header">
-            <h2 id="status-modal-title"></h2> 
-            <button type="button" id="close-status-modal" class="close-btn boton-plano" aria-label="Cerrar">&times;</button>
+    <footer class="ventana-pie">
+        <p class="producto-error" id="producto-estado-error" role="alert"></p>
+        <div class="ventana-botones">
+            <button type="button" class="btn-secondary" data-cerrar autofocus>Cancelar</button>
+            <button type="button" class="btn-primary" id="btn-status-confirm"></button>
         </div>
-        <div class="modal-body">
-            <p id="status-modal-message" class="modal-confirmar-texto"></p>
-        </div>
-        <div class="modal-footer">
-            <button class="btn-primary" id="btn-status-confirm">Confirmar</button>
-        </div>
-    </div>
-</div>
+    </footer>
+</dialog>
 
-
-<!-- Panel de tamaños de juego (#37, D3): crear, editar y desactivar -->
-<div id="tamanos-modal" class="custom-modal-hidden">
-    <div class="modal-content">
-        <div class="modal-header">
-            <h2>Tamaños de juego</h2>
-            <button type="button" id="close-tamanos-modal" class="close-btn boton-plano" aria-label="Cerrar">&times;</button>
-        </div>
-        <p class="tamanos-ayuda">El precio del préstamo de un juego sale de su tamaño. Cambiar un precio afecta solo a los juegos que se presten desde ahora: lo ya prestado conserva su precio.</p>
-
-        <div id="tamanos-lista" class="tamanos-lista"></div>
-
-        <div class="tamanos-form">
-            <h3 id="tamano-form-titulo">Nuevo tamaño</h3>
-            <div class="admin-form-row">
-                <div class="admin-form-group">
-                    <label for="tamano-nombre">Nombre</label>
-                    <input type="text" id="tamano-nombre" maxlength="50" placeholder="Ej: Mediano">
-                </div>
-                <div class="admin-form-group">
-                    <label for="tamano-precio">Precio (Bs)</label>
-                    <input type="number" id="tamano-precio" min="0" step="0.01" placeholder="0.00">
-                </div>
-                <div class="admin-form-group">
-                    <label for="tamano-color">Color de la etiqueta</label>
-                    <input type="color" id="tamano-color" value="#9e9e9e">
+<!-- Tamaños de juego (#37, D3): crear, editar y desactivar -->
+<dialog class="ventana ventana-tamanos" id="tamanos-modal" aria-labelledby="tamanos-titulo">
+    <header class="ventana-cabecera">
+        <h2 id="tamanos-titulo">Tamaños de juego</h2>
+        <button type="button" class="ventana-cerrar boton-plano close-btn" aria-label="Cerrar" data-cerrar>&times;</button>
+    </header>
+    <form id="tamano-form" novalidate>
+        <div class="ventana-cuerpo">
+            <p class="tamanos-ayuda">El precio de un juego sale de su tamaño. Si cambias un precio, vale para los préstamos nuevos.</p>
+            <ul id="tamanos-lista" class="tamanos-lista"></ul>
+            <div class="tamanos-datos">
+                <h3 id="tamano-form-titulo">Agregar otro tamaño</h3>
+                <div class="tamanos-campos">
+                    <label class="campo"><span>Nombre</span>
+                        <input type="text" id="tamano-nombre" maxlength="50" placeholder="Ej.: Mediano">
+                    </label>
+                    <label class="campo"><span>Precio (Bs)</span>
+                        <input type="number" id="tamano-precio" min="0" step="0.01" placeholder="0.00">
+                    </label>
+                    <label class="campo"><span>Color</span>
+                        <input type="color" id="tamano-color" value="#9e9e9e">
+                    </label>
                 </div>
             </div>
-            <p id="tamano-error-msg" class="error-text-hidden"></p>
-            <div class="modal-footer">
-                <button class="btn-secondary" id="btn-tamano-cancelar">Cancelar edición</button>
-                <button class="btn-primary" id="btn-tamano-guardar">Guardar tamaño</button>
+        </div>
+        <footer class="ventana-pie">
+            <p class="producto-error" id="tamano-error-msg" role="alert"></p>
+            <div class="ventana-botones">
+                <button type="button" class="btn-secondary" id="btn-tamano-cancelar" hidden>Cancelar edición</button>
+                <button type="submit" class="btn-primary" id="btn-tamano-guardar">Agregar</button>
             </div>
-        </div>
-    </div>
-</div>
-
-<template id="template-tamano-fila">
-    <div class="tamano-fila">
-        <span class="etiqueta-tamano"></span>
-        <span class="tamano-precio"></span>
-        <span class="tamano-estado"></span>
-        <button class="btn-secondary btn-tamano-editar">Editar</button>
-        <button class="btn-secondary btn-tamano-activo"></button>
-    </div>
-</template>
-
-<template id="template-admin-card">
-    <div class="contenedor-producto">
-        <button type="button" class="btn-edit-float boton-plano" aria-label="Editar"><i class="fa-solid fa-pencil"></i></button>
-        <img src="" alt="Producto" class="prod-img">
-        <div class="status-bar"></div>
-        <div class="prod-info">
-            <div class="prod-name"></div>
-            <div class="prod-cat"></div>
-            <span class="val-price"></span>
-            <span class="etiqueta-tamano" style="display: none;"></span>
-        </div>
-        <div class="prod-footer">
-            <button type="button" class="btn-secondary btn-disponibilidad" hidden></button>
-            <button type="button" class="btn-toggle-status btn-anular">Anular</button>
-        </div>
-    </div>
-</template>
+        </footer>
+    </form>
+</dialog>
