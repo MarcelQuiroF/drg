@@ -1,11 +1,12 @@
 // Revisión del modo sin internet (#298, ADR-016 decisiones 11, 15 y 16). Lista, agrupado por orden, lo
 // que la caja subió y no se pudo aplicar (conflictos) o se aplicó con avisos, y lo marca como resuelto
 // con una nota. Resolver no aplica nada: lo que haga falta se corrige antes en la caja de siempre.
+
 //
 // Reintentar (#302, decisión 16) sí aplica: vuelve a intentar todo lo que la caja registró en esa orden,
 // después de arreglar la causa. Si la mesa estaba ocupada, se puede elegir otra mesa u otra orden abierta.
 import { authFetch } from '../api.js';
-import { escaparHTML, textoFecha, textoFechaHora } from '../utils.js';
+import { escaparHTML, horaLocal, textoFecha } from '../utils.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -14,18 +15,20 @@ export const bsDeCentavos = (centavos) => `Bs ${(Number(centavos || 0) / 100).to
 
 const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
 
-// Sin dato se muestra una raya
-const fechaHora = (instante) => (instante ? textoFechaHora(instante) : '—');
+// En la tabla, el día y la hora sin el año ('30/12 18:20'): el año ya sale en la cabecera de la orden
+const diaYHora = (instante) => (instante ? `${textoFecha(instante).slice(0, 5)} ${horaLocal(instante)}` : '—');
+// Dentro de una frase: 'el 23/12/2026 a las 14:30'
+const cuando = (instante) => (instante ? `el ${textoFecha(instante)} a las ${horaLocal(instante)}` : '');
 
-// Qué explicación ve el administrador para los conflictos y avisos más comunes. Un código que no esté
-// aquí se muestra tal cual, con el mensaje del servidor.
+// Qué explicación ve el administrador para los conflictos y avisos más comunes. Manda el mensaje del
+// servidor, que puede traer un monto o una cantidad; esto es el respaldo. Los códigos no se muestran.
 export const EXPLICACIONES = Object.freeze({
     DIA_CERRADO: 'El día se cerró en el servidor durante el corte.',
     DIA_DISTINTO: 'El día de la caja ya no es el día abierto en el servidor.',
     MESA_OCUPADA: 'La mesa se ocupó en el servidor durante el corte.',
     ORDEN_EN_CONFLICTO: 'No se aplicó porque otra operación de esta orden está en conflicto.',
     PAGO_SUPERA: 'La caja cobró más de lo que faltaba en el servidor.',
-    ITEM_EN_PREPARACION: 'Se quitó algo que cocina ya había empezado.',
+    ITEM_EN_PREPARACION: 'Se quitó algo que ya se estaba preparando.',
     ORDEN_NO_EXISTE: 'La orden no existe en el servidor.',
     ORDEN_BORRADA: 'La orden se borró o se liberó en el servidor.',
     ORDEN_COBRADA: 'La orden ya estaba cobrada en el servidor.',
@@ -127,7 +130,7 @@ export function tituloDeOrden(grupo) {
 // El cuerpo de POST /sin-conexion/revision/resolver. La nota es obligatoria (400 si falta).
 export function armarResolucion(grupo, nota) {
     const texto = String(nota ?? '').trim();
-    if (!texto) throw new Error('Escriba en la nota qué se hizo.');
+    if (!texto) throw new Error('Escribe en la nota qué se hizo.');
     return { operaciones: idsPendientes(grupo), nota: texto };
 }
 
@@ -161,45 +164,95 @@ export function opcionesDeDestino(grupo, destinos) {
 export function armarReintento(grupo, valor = null) {
     if (valor === null) return { orden: grupo.orden };
     const [, tipo, id] = /^(orden|mesa):(\d+)$/.exec(valor) ?? [];
-    if (!tipo) throw new Error('Elija en qué mesa u orden aplicarlo.');
+    if (!tipo) throw new Error('Elige en qué mesa u orden aplicarlo.');
     return { orden: grupo.orden, destino: { [`${tipo}_id`]: Number(id) } };
 }
 
-// Qué se le dice al administrador después de reintentar
-export function mensajeDeReintento({ estado, orden_id, operaciones, avisos, motivo, mensaje }) {
-    if (estado === 'CONFLICTO') return `No se aplicó nada, sigue en conflicto (${motivo}): ${mensaje}`;
-    const donde = orden_id ? ` en la orden #${orden_id}` : '';
-    const revisar = avisos
-        ? ` Queda por revisar: ${plural(avisos, 'operación con avisos', 'operaciones con avisos')}.`
-        : '';
-    return `Se aplicó lo de la caja${donde} (${plural(operaciones, 'operación', 'operaciones')}).${revisar}`;
+const EXPLICACION_DE_UN_AVISO = 'Hay algo para revisar en esta operación.';
+
+/**
+ * Por qué no se pudo guardar, en una frase. El mensaje de ORDEN_EN_CONFLICTO nombra una posición y un
+ * código ("la operación 1 ... (MESA_OCUPADA)"), así que ese se reemplaza por la explicación.
+ */
+export function porQue(motivo, mensaje) {
+    const explicacion = EXPLICACIONES[motivo];
+    if (motivo === 'ORDEN_EN_CONFLICTO') return explicacion;
+    return mensaje || explicacion || 'No se pudo guardar.';
 }
 
-// Quién reintentó la orden, cuándo y qué eligió (el último reintento), o '' si nadie
+/** La columna «Qué pasó»: una o más frases, sin códigos */
+export function quePaso(op) {
+    const frases = [];
+    if (op.estado === 'CONFLICTO') {
+        frases.push(porQue(op.motivo, op.mensaje));
+    } else if (op.estado === 'DESCARTADA') {
+        const frase = porQue(op.motivo, op.mensaje);
+        frases.push(frase.startsWith('No se ') ? frase : `No se aplicó. ${frase}`);
+    } else if (op.reintentada_en && op.motivo) {
+        // Aplicada al reintentar (#302): conserva el motivo del conflicto que tuvo
+        // «Por otra operación de la orden» no agrega nada: el porqué está en la otra fila
+        const antes = op.motivo === 'ORDEN_EN_CONFLICTO' ? null : EXPLICACIONES[op.motivo];
+        frases.push(antes ? `Se guardó al reintentar. Antes: ${antes}` : 'Se guardó al reintentar.');
+    }
+    for (const aviso of op.avisos ?? []) frases.push(EXPLICACIONES[aviso.codigo] ?? EXPLICACION_DE_UN_AVISO);
+    return frases.length ? frases : ['Se guardó.'];
+}
+
+// La frase del servidor va detrás de dos puntos: pierde la mayúscula, salvo una sigla
+const enMinuscula = (frase) =>
+    /^\p{Lu}\p{Ll}|^\p{Lu} /u.test(frase) ? frase[0].toLowerCase() + frase.slice(1) : frase;
+
+// Qué se le dice al administrador después de reintentar
+export function mensajeDeReintento({ estado, orden_id, avisos, motivo, mensaje }) {
+    if (estado === 'CONFLICTO') {
+        const frase = enMinuscula(porQue(motivo, mensaje));
+        return `No se guardó nada: ${frase} Arregla eso y vuelve a intentar.`;
+    }
+    const listo = orden_id ? `Listo: quedó en la orden #${orden_id}.` : 'Listo: se guardó lo de la caja.';
+    return avisos ? `${listo} Todavía hay algo por revisar.` : listo;
+}
+
+// Quién reintentó la orden, qué eligió y cuándo (el último reintento), o '' si nadie
 export function textoDeReintento(op) {
     if (!op.reintentada_en) return '';
     const { destino } = op;
     let donde = '';
-    if (destino) {
-        donde = destino.orden_id
-            ? ` en la orden #${destino.orden_id} (${mesaDe(destino.mesa)})`
-            : ` en otra mesa (${mesaDe(destino.mesa)})`;
-    }
-    const que = op.estado === 'CONFLICTO' ? 'Se intentó aplicar' : 'Se aplicó al reintentar';
-    return `${que}${donde}: ${op.reintentada_por?.nombre ?? '—'}, ${fechaHora(op.reintentada_en)}`;
+    if (destino?.orden_id) donde = ` en la orden #${destino.orden_id} (${mesaDe(destino.mesa)})`;
+    else if (destino) donde = destino.mesa ? ` en la ${destino.mesa.nombre}` : ' en otra mesa';
+    const quien = op.reintentada_por?.nombre ?? 'Alguien';
+    const que = op.estado === 'CONFLICTO' ? 'lo intentó' : 'la aplicó al reintentar';
+    return `${quien} ${que}${donde} ${cuando(op.reintentada_en)}`;
 }
 
-const explicar = (codigo) => EXPLICACIONES[codigo] ?? '';
-
-function estadoComoHTML(op) {
-    if (op.estado === 'CONFLICTO') {
-        const detalle = op.mensaje || explicar(op.motivo);
-        return `<span class="motivo-sin-conexion">${escaparHTML(op.motivo)}</span><br>${escaparHTML(detalle)}`;
+// Quién cerró la revisión de una orden, cuándo y con qué nota. La nota va como se escribió.
+export function textosDeResolucion(operaciones) {
+    const porMomento = new Map();
+    for (const op of operaciones.filter((o) => o.resuelta_en)) {
+        const previa = porMomento.get(op.resuelta_en);
+        // Si alguna se descartó, la orden se resolvió; si solo tenían avisos, se revisó
+        if (!previa || op.estado === 'DESCARTADA') porMomento.set(op.resuelta_en, op);
     }
-    if (op.estado === 'DESCARTADA') return `Descartada (${escaparHTML(op.motivo ?? 'sin motivo')})`;
-    // Aplicada al reintentar (#302): conserva el motivo del conflicto que tuvo
-    if (op.reintentada_en && op.motivo) return `Aplicada (estuvo en conflicto: ${escaparHTML(op.motivo)})`;
-    return 'Aplicada';
+    return [...porMomento.values()].map((op) => {
+        const quien = op.resuelta_por?.nombre ?? 'Alguien';
+        const que = op.estado === 'DESCARTADA' ? 'la resolvió' : 'la revisó';
+        return `${quien} ${que} ${cuando(op.resuelta_en)}: ${op.nota_resolucion}`;
+    });
+}
+
+/**
+ * La línea de arriba: cuántas órdenes hay por revisar y cuántas frenan el cierre del día.
+ * @returns {{ cuantas: string, resto: string }|null}  null si no hay nada pendiente que contar
+ */
+export function textoDelResumen({ estado, ordenes, hay_mas: hayMas }) {
+    if (estado === 'resueltas' || ordenes.length === 0) return null;
+    const total = ordenes.length;
+    const bloquean = ordenes.filter((g) => g.bloquea_cierre).length;
+    const cuantas = `${plural(total, 'orden', 'órdenes')} por revisar`;
+    let resto = '';
+    if (bloquean && total === 1) resto = ' · no deja cerrar el día';
+    else if (bloquean) resto = ` · ${bloquean} ${bloquean === 1 ? 'no deja' : 'no dejan'} cerrar el día`;
+    if (hayMas) resto += '. Se ven las primeras. Las demás aparecen al resolver estas.';
+    return { cuantas, resto };
 }
 
 // Reintentar la orden donde decía la caja y, si su mesa estaba ocupada, en otra mesa u orden (#302)
@@ -214,98 +267,105 @@ function reintentoHTML(grupo, destinos, indice) {
         })
         .join('');
     const destinoHTML = grupo.puede_elegir_destino
-        ? `<label>Aplicar en
+        ? `<label class="campo"><span>O aplicarla en otra mesa u orden</span>
                <select name="destino">
-                   <option value="">Elija una mesa u orden</option>
+                   <option value="">Elige una mesa u orden</option>
                    ${gruposHTML}
                </select>
            </label>
-           <button type="submit" class="btn-add" value="destino">Aplicar en otra mesa u orden</button>
-           <p class="ayuda-sin-conexion">En otra orden, lo de la caja se agrega en líneas nuevas: revise antes
-               que no se haya pedido dos veces.</p>`
+           <button type="submit" class="btn-add btn-neutro" value="destino" disabled>Aplicar ahí</button>
+           <p class="ayuda-sin-conexion">En otra orden se agrega en líneas nuevas: revisa antes que no se haya
+               pedido dos veces.</p>`
         : '';
     return `<form class="form-reintentar" data-grupo="${Number(indice)}">
+        <h3>Volver a intentar</h3>
+        <p class="ayuda-sin-conexion">Aplica todo lo que la caja registró en esta orden. Primero arregla la causa:
+            por ejemplo, reabre el día.</p>
         <button type="submit" class="btn-add" value="reintentar">Reintentar</button>
         ${destinoHTML}
     </form>`;
 }
 
-function avisosComoHTML(op) {
-    const avisos = op.avisos ?? [];
-    if (avisos.length === 0) return '—';
-    return avisos
-        .map(
-            (a) =>
-                `<span class="aviso-sin-conexion">${escaparHTML(a.codigo)}</span>` +
-                (explicar(a.codigo) ? `: ${escaparHTML(explicar(a.codigo))}` : '')
-        )
-        .join('<br>');
+// Resolver sin aplicar (con conflictos) o marcar como revisada (solo avisos): siempre con una nota
+function resolucionFormHTML(grupo, indice) {
+    if (idsPendientes(grupo).length === 0) return '';
+    const textos = grupo.conflictos
+        ? {
+              titulo: 'Resolver sin aplicar',
+              ayuda: 'No carga nada en el sistema. Primero corrige en la caja lo que haga falta (cobrar, quitar, descontar).',
+              campo: 'Qué se hizo',
+              ejemplo: 'Ej.: se cobró en la orden 120 desde la caja',
+              falta: 'Escribe qué se hizo para poder resolverla.',
+              boton: 'Resolver sin aplicar',
+              clase: 'btn-add btn-neutro'
+          }
+        : {
+              titulo: 'Ya se guardó. Revisa lo que cambió.',
+              ayuda: '',
+              campo: 'Qué se revisó',
+              ejemplo: 'Ej.: se confirmó con la mesa que no se pidió dos veces',
+              falta: 'Escribe qué se revisó para poder marcarla.',
+              boton: 'Marcar como revisada',
+              clase: 'btn-add'
+          };
+    const ayudaHTML = textos.ayuda ? `<p class="ayuda-sin-conexion">${escaparHTML(textos.ayuda)}</p>` : '';
+    const claseHTML = escaparHTML(textos.clase);
+    return `<form class="form-resolver" data-grupo="${Number(indice)}">
+        <h3>${escaparHTML(textos.titulo)}</h3>
+        ${ayudaHTML}
+        <label class="campo"><span>${escaparHTML(textos.campo)}</span>
+            <textarea name="nota" maxlength="255" placeholder="${escaparHTML(textos.ejemplo)}"></textarea>
+        </label>
+        <p class="motivo-apagado">${escaparHTML(textos.falta)}</p>
+        <button type="submit" class="${claseHTML}" disabled>${escaparHTML(textos.boton)}</button>
+    </form>`;
 }
 
-function grupoHTML(grupo, { nombres, destinos }, indice) {
+export function grupoHTML(grupo, { nombres, destinos }, indice) {
     const filasHTML = grupo.operaciones
         .map((op) => {
-            const estadoHTML = estadoComoHTML(op);
-            const avisosHTML = avisosComoHTML(op);
+            const quePasoHTML = quePaso(op)
+                .map((frase) => escaparHTML(frase))
+                .join('<br>');
             return `<tr>
-                <td>${escaparHTML(fechaHora(op.ocurrio_en))}</td>
-                <td>${escaparHTML(describirOperacion(op, nombres))}</td>
-                <td>${estadoHTML}</td>
-                <td>${avisosHTML}</td>
-                <td>${escaparHTML(op.lote.sesion?.nombre ?? '—')}</td>
+                <td data-label="Hora">${escaparHTML(diaYHora(op.ocurrio_en))}</td>
+                <td data-label="Qué registró la caja">${escaparHTML(describirOperacion(op, nombres))}</td>
+                <td data-label="Qué pasó">${quePasoHTML}</td>
+                <td data-label="Quién">${escaparHTML(op.lote.sesion?.nombre ?? '—')}</td>
             </tr>`;
         })
         .join('');
-    const etiquetaHTML = grupo.bloquea_cierre
-        ? '<span class="etiqueta-sin-conexion bloquea">No deja cerrar el día</span>'
-        : grupo.conflictos > 0
-          ? '<span class="etiqueta-sin-conexion">Conflicto</span>'
-          : '';
-    const dia = grupo.operaciones[0]?.lote.jornada?.fecha;
-    const pendientes = idsPendientes(grupo);
+    const etiquetaHTML = grupo.bloquea_cierre ? '<span class="etiqueta-sin-conexion">No deja cerrar el día</span>' : '';
+    const primera = grupo.operaciones[0]?.lote;
+    const dia = primera?.jornada?.fecha;
     // Las operaciones de una orden se reintentan juntas: una línea por reintento
-    const reintentosHTML = [...new Set(grupo.operaciones.map(textoDeReintento).filter(Boolean))]
+    const historiaHTML = [
+        ...new Set(grupo.operaciones.map(textoDeReintento).filter(Boolean)),
+        ...textosDeResolucion(grupo.operaciones)
+    ]
         .map((texto) => `<p class="resolucion-sin-conexion">${escaparHTML(texto)}</p>`)
         .join('');
     const reintentarHTML = reintentoHTML(grupo, destinos, indice);
-    const resueltas = grupo.operaciones.filter((o) => o.resuelta_en);
-    const resolucionHTML = resueltas.length
-        ? resueltas
-              .filter((o, i, lista) => lista.findIndex((x) => x.resuelta_en === o.resuelta_en) === i)
-              .map(
-                  (o) =>
-                      `<p class="resolucion-sin-conexion">Resuelta por ${escaparHTML(o.resuelta_por?.nombre ?? '—')} ` +
-                      `el ${escaparHTML(fechaHora(o.resuelta_en))}: "${escaparHTML(o.nota_resolucion)}"</p>`
-              )
-              .join('')
-        : '';
-    const accion = grupo.conflictos ? 'Resolver sin aplicar' : 'Marcar como revisada';
-    const formHTML = pendientes.length
-        ? `<form class="form-resolver" data-grupo="${Number(indice)}">
-               <textarea name="nota" aria-label="Qué se hizo" maxlength="255" required
-                   placeholder="Qué se hizo (por ejemplo: se cobró en la orden 120 desde la caja)"></textarea>
-               <button type="submit" class="btn-add">${escaparHTML(accion)} (${Number(pendientes.length)})</button>
-           </form>`
-        : '';
-    return `<article class="orden-sin-conexion${grupo.bloquea_cierre ? ' bloquea' : ''}">
+    const resolverHTML = resolucionFormHTML(grupo, indice);
+    return `<article class="orden-sin-conexion">
         <h2>${escaparHTML(tituloDeOrden(grupo))} ${etiquetaHTML}</h2>
-        <p class="ayuda-sin-conexion">Día ${escaparHTML(dia ? textoFecha(dia) : '—')} · subido desde ${escaparHTML(
-            grupo.operaciones[0]?.lote.dispositivo ?? 'la caja'
+        <p class="ayuda-sin-conexion">${escaparHTML(dia ? textoFecha(dia) : '—')} · subida desde ${escaparHTML(
+            !primera?.dispositivo || primera.dispositivo === 'caja' ? 'la caja' : primera.dispositivo
         )}</p>
-        <div class="tabla-sin-conexion-contenedor">
-            <table class="tabla-sin-conexion">
-                <thead><tr><th>Hora</th><th>Qué registró la caja</th><th>Estado</th><th>Avisos</th><th>Sesión</th></tr></thead>
-                <tbody>${filasHTML}</tbody>
-            </table>
-        </div>
-        ${reintentosHTML}
-        ${resolucionHTML}
-        ${reintentarHTML}
-        ${formHTML}
+        <table class="tabla-sin-conexion tabla-fichas">
+            <thead><tr><th>Hora</th><th>Qué registró la caja</th><th>Qué pasó</th><th>Quién</th></tr></thead>
+            <tbody>${filasHTML}</tbody>
+        </table>
+        ${historiaHTML}
+        <div class="salidas-sin-conexion">${reintentarHTML}${resolverHTML}</div>
     </article>`;
 }
 
 let ultimo = null;
+// Lo que está a medio escribir o elegido, por orden: la lista se vuelve a pedir y no se puede perder
+const borradores = new Map();
+// Si se pide la lista otra vez antes de que llegue la respuesta, la vieja no se pinta
+let pedido = 0;
 
 function mostrarHecho(mensaje) {
     $('sin-conexion-hecho').textContent = mensaje;
@@ -313,31 +373,92 @@ function mostrarHecho(mensaje) {
 }
 
 function mostrarError(mensaje) {
-    $('sin-conexion-error').textContent = mensaje;
-    $('sin-conexion-error').hidden = !mensaje;
+    const error = $('sin-conexion-error');
+    error.textContent = mensaje;
+    error.hidden = !mensaje;
+    if (mensaje) error.scrollIntoView({ block: 'nearest' });
+}
+
+// Los botones que esperan un dato están apagados hasta tenerlo
+function actualizarBotones(form) {
+    if (form.matches('.form-resolver')) {
+        const vacia = !form.elements.nota.value.trim();
+        form.querySelector('button').disabled = vacia;
+        form.querySelector('.motivo-apagado').hidden = !vacia;
+        return;
+    }
+    for (const boton of form.querySelectorAll('button')) {
+        boton.disabled = boton.value === 'destino' && !form.elements.destino.value;
+    }
+}
+
+const ordenDelForm = (form) => ultimo?.ordenes[Number(form.dataset.grupo)];
+
+function anotar(e) {
+    const form = e.target.closest('form');
+    const orden = form && ordenDelForm(form)?.orden;
+    if (!orden) return;
+    borradores.set(orden, { ...borradores.get(orden), [e.target.name]: e.target.value });
+    actualizarBotones(form);
+}
+
+function reponerBorradores() {
+    for (const form of $('sin-conexion-lista').querySelectorAll('form')) {
+        const borrador = borradores.get(ordenDelForm(form)?.orden);
+        for (const nombre of ['nota', 'destino']) {
+            const campo = form.elements[nombre];
+            if (!campo || !borrador?.[nombre]) continue;
+            campo.value = borrador[nombre];
+            // La mesa u orden elegida puede no estar más entre las opciones
+            if (nombre === 'destino' && campo.value !== borrador[nombre]) campo.value = '';
+        }
+        actualizarBotones(form);
+    }
+}
+
+function pintarVacio(estado) {
+    $('sin-conexion-lista').innerHTML =
+        estado === 'resueltas'
+            ? '<p class="vacio-sin-conexion">Todavía no se resolvió ninguna orden.</p>'
+            : `<div class="vacio-sin-conexion">
+                   <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+                   <h2>No hay nada por revisar</h2>
+                   <p>Aquí aparece lo que la caja registró sin internet y no se pudo guardar solo.</p>
+               </div>`;
 }
 
 function pintar(datos) {
     ultimo = datos;
-    const { conflictos, avisos } = datos.pendientes;
-    const bloquean = datos.ordenes.filter((g) => g.bloquea_cierre).length;
-    $('sin-conexion-resumen').textContent =
-        `Pendiente: ${plural(conflictos, 'conflicto', 'conflictos')} y ${plural(avisos, 'aviso', 'avisos')} sin revisar.` +
-        (bloquean ? ` ${plural(bloquean, 'orden no deja', 'órdenes no dejan')} cerrar el día.` : '') +
-        (datos.hay_mas ? ' La lista muestra solo las primeras.' : '');
+    const resumen = textoDelResumen(datos);
+    const linea = $('sin-conexion-resumen');
+    linea.hidden = !resumen;
+    linea.replaceChildren();
+    if (resumen) {
+        const cuantas = document.createElement('strong');
+        cuantas.textContent = resumen.cuantas;
+        linea.append(cuantas, resumen.resto);
+    }
     if (datos.ordenes.length === 0) {
-        $('sin-conexion-lista').textContent =
-            datos.estado === 'resueltas' ? 'Todavía no se resolvió nada.' : 'No hay nada pendiente de revisar.';
+        pintarVacio(datos.estado);
         return;
     }
     $('sin-conexion-lista').innerHTML = datos.ordenes.map((g, i) => grupoHTML(g, datos, i)).join('');
+    reponerBorradores();
 }
 
 async function cargar() {
-    mostrarError('');
+    const turno = ++pedido;
     const estado = $('sin-conexion-estado').value;
-    const res = await authFetch(`/sin-conexion/revision?estado=${encodeURIComponent(estado)}`);
-    const cuerpo = await res.json().catch(() => ({}));
+    let res;
+    let cuerpo;
+    try {
+        res = await authFetch(`/sin-conexion/revision?estado=${encodeURIComponent(estado)}`);
+        cuerpo = await res.json().catch(() => ({}));
+    } catch {
+        if (turno === pedido) mostrarError('No se pudo cargar la revisión. Comprueba la conexión.');
+        return;
+    }
+    if (turno !== pedido) return;
     if (!res.ok) {
         mostrarError(cuerpo.message || 'No se pudo cargar la revisión.');
         return;
@@ -345,8 +466,13 @@ async function cargar() {
     pintar(cuerpo);
 }
 
-async function reintentar(form, conDestino) {
-    const grupo = ultimo?.ordenes[Number(form.dataset.grupo)];
+async function enviarAlServidor(form, ruta, cuerpo) {
+    const res = await authFetch(ruta, { method: 'POST', body: JSON.stringify(cuerpo) });
+    return { res, respuesta: await res.json().catch(() => ({})) };
+}
+
+async function reintentar(form, boton, conDestino) {
+    const grupo = ordenDelForm(form);
     if (!grupo) return;
     let cuerpo;
     try {
@@ -355,36 +481,26 @@ async function reintentar(form, conDestino) {
         mostrarError(error.message);
         return;
     }
-    const botones = form.querySelectorAll('button');
-    for (const boton of botones) boton.disabled = true;
+    boton.setAttribute('aria-busy', 'true');
+    for (const b of form.querySelectorAll('button')) b.disabled = true;
     try {
-        const res = await authFetch('/sin-conexion/revision/reintentar', {
-            method: 'POST',
-            body: JSON.stringify(cuerpo)
-        });
-        const respuesta = await res.json().catch(() => ({}));
-        // Cargar primero: la lista nueva borra los mensajes de antes
+        const { res, respuesta } = await enviarAlServidor(form, '/sin-conexion/revision/reintentar', cuerpo);
+        if (res.ok && respuesta.estado !== 'CONFLICTO') borradores.delete(grupo.orden);
+        // Cargar primero y decir después qué pasó, con la lista ya al día
         if (res.ok || res.status === 409) await cargar();
         if (!res.ok) mostrarError(respuesta.message || 'No se pudo reintentar.');
         else if (respuesta.estado === 'CONFLICTO') mostrarError(mensajeDeReintento(respuesta));
         else mostrarHecho(mensajeDeReintento(respuesta));
+    } catch {
+        mostrarError('No se pudo reintentar. Comprueba la conexión.');
     } finally {
-        for (const boton of botones) boton.disabled = false;
+        boton.removeAttribute('aria-busy');
+        actualizarBotones(form);
     }
 }
 
-function enviar(e) {
-    const form = e.target;
-    if (!form.matches('.form-resolver, .form-reintentar')) return;
-    e.preventDefault();
-    mostrarError('');
-    mostrarHecho('');
-    if (form.matches('.form-reintentar')) reintentar(form, e.submitter?.value === 'destino');
-    else resolver(form);
-}
-
-async function resolver(form) {
-    const grupo = ultimo?.ordenes[Number(form.dataset.grupo)];
+async function resolver(form, boton) {
+    const grupo = ordenDelForm(form);
     if (!grupo) return;
     let cuerpo;
     try {
@@ -393,33 +509,54 @@ async function resolver(form) {
         mostrarError(error.message);
         return;
     }
-    const boton = form.querySelector('button');
+    boton.setAttribute('aria-busy', 'true');
     boton.disabled = true;
     try {
-        const res = await authFetch('/sin-conexion/revision/resolver', {
-            method: 'POST',
-            body: JSON.stringify(cuerpo)
-        });
-        const respuesta = await res.json().catch(() => ({}));
-        if (!res.ok) {
-            mostrarError(respuesta.message || 'No se pudo resolver.');
-            if (res.status === 409) await cargar();
-            return;
-        }
-        await cargar();
+        const { res, respuesta } = await enviarAlServidor(form, '/sin-conexion/revision/resolver', cuerpo);
+        if (res.ok) borradores.delete(grupo.orden);
+        if (res.ok || res.status === 409) await cargar();
+        if (!res.ok) mostrarError(respuesta.message || 'No se pudo resolver.');
+    } catch {
+        mostrarError('No se pudo resolver. Comprueba la conexión.');
     } finally {
-        boton.disabled = false;
+        boton.removeAttribute('aria-busy');
+        actualizarBotones(form);
     }
 }
 
+function enviar(e) {
+    const form = e.target;
+    if (!form.matches('.form-resolver, .form-reintentar')) return;
+    e.preventDefault();
+    const boton = e.submitter ?? form.querySelector('button');
+    mostrarError('');
+    mostrarHecho('');
+    if (form.matches('.form-reintentar')) reintentar(form, boton, boton.value === 'destino');
+    else resolver(form, boton);
+}
+
 function recargar() {
+    mostrarError('');
     mostrarHecho('');
     return cargar();
 }
 
+// Al volver a la ventana se pide la lista otra vez, salvo mientras se escribe o se elige en ella
+function alVolver() {
+    const lista = $('sin-conexion-lista');
+    if (!lista || document.visibilityState !== 'visible') return;
+    if (lista.contains(document.activeElement) && document.activeElement.matches('textarea, select')) return;
+    cargar();
+}
+
 export function initAdminSinConexion() {
+    borradores.clear();
     $('sin-conexion-estado').addEventListener('change', recargar);
-    $('sin-conexion-recargar').addEventListener('click', recargar);
     $('sin-conexion-lista').addEventListener('submit', enviar);
+    $('sin-conexion-lista').addEventListener('input', anotar);
+    $('sin-conexion-lista').addEventListener('change', anotar);
+    // La misma función no se agrega dos veces aunque se entre de nuevo a la pantalla
+    window.addEventListener('focus', alVolver);
+    document.addEventListener('visibilitychange', alVolver);
     cargar();
 }
