@@ -1177,13 +1177,13 @@ Desde #36 hay **un solo flujo de cobro** (RF-18, RF-20, RN-07, RN-14). Reemplaza
 * **Selección (opcional):** `?productos=31:1,32:2&juegos=7:1` (línea de la orden `:` unidades) agrega `seleccion.a_cobrar`: lo que paga esa selección. Solo lee; el POS lo pide cada vez que cambia la selección, así el único que calcula dinero es el servidor (P10).
 * **Respuesta Exitosa (200 OK):** `estado` es `ABIERTA` (sin cobros), `PARCIAL` o `COBRADA`. `productos` y `juegos` son las líneas de la orden (`id` de `contenedor_producto` / `contenedor_juego`) con sus unidades `pagadas` y `pendientes`; `cobros`, los cobros activos. Cada línea de `juegos` trae `tipo`: `PRESTAMO` (un juego, con su nombre) o `ENTRADA` (la entrada por persona, con nombre `"Entrada"` y una unidad por persona, #231). Cada persona paga su entrada como cualquier ítem: con 4 entradas de 10.00 y un 10 % de descuento, una entrada cobra 9.00.
 * **Descuentos (#248):** `descuentos` sigue siendo `subtotal − total` (todo lo descontado). `lista_descuentos` trae cada descuento vigente: `tipo` (`MONTO` o `PORCENTAJE`), `valor`, `motivo`, `item` (`null` si es de toda la cuenta, o `{ "tipo": "producto" | "juego", "id" }` con la línea), `descontado` (los Bs que de verdad descontó) y `canje` (#251: `null`, o `{ "telefono", "puntos" }` si el descuento es un canje de Dragomonedas, para que el POS muestre el número y las monedas). Una línea con descuento propio trae además `descuento` (Bs); las demás no traen el campo. Con 2 cafés de 10, un juego de 15 con 5 Bs propios y 10 % general: total 27.00, y en la cuenta por ítems el juego y cada café pagan 9.00.
-* **Dragomonedas (#382):** `dragomonedas.valor_bs` es lo que vale cada una al canjearla, para mostrarlo antes de confirmar. `permitidas` es `false` en una orden con entrada por persona (⚠ P-45): la pantalla no ofrece ni canjear ni dar. También viene en la `cuenta` de un cobro.
+* **Dragomonedas (#382):** `dragomonedas.valor_bs` es lo que vale cada una al canjearla, para mostrarlo antes de confirmar. `permitidas` es `false` en una orden con entrada por persona (⚠ P-45): la pantalla no ofrece ni canjear ni dar. `max_por_numero` es cuántas puede recibir como máximo un número en un cobro (RN-19, ⚠ valor de prueba, P-24; #438): la ventana de *Dar Dragomonedas* lo muestra, y quien lo comprueba es `POST /puntos/asignaciones`. También viene en la `cuenta` de un cobro.
 ```json
 {
   "orden_id": 12, "mesa_id": 3, "estado": "PARCIAL",
   "subtotal": 61.00, "descuentos": 6.10, "total": 54.90, "pagado": 38.70, "falta": 16.20, "tolerancia": 0.50,
   "cobrada_en": null,
-  "dragomonedas": { "permitidas": true, "valor_bs": 20.00 },
+  "dragomonedas": { "permitidas": true, "valor_bs": 20.00, "max_por_numero": 5 },
   "productos": [{ "id": 31, "nombre": "Cappuccino", "precio_unitario": 18.00, "cantidad": 2, "pagadas": 1, "pendientes": 1 }],
   "juegos": [{ "id": 7, "nombre": "Catan", "precio_unitario": 25.00, "cantidad": 1, "pagadas": 1, "pendientes": 0 }],
   "cobros": [

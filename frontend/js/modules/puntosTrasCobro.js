@@ -1,6 +1,8 @@
 import { authFetch } from '../api.js';
 import { leerCelular } from '../../puntos/telefono.js';
-import { armarAsignacion, generarClave } from '../puntos.js';
+import { textoBs } from '../cobro.js';
+import { armarAsignacion, generarClave, textoNombreQuitar, textoSaldo } from '../puntos.js';
+import { prepararDialogo } from './dialogo.js';
 
 async function consultarSaldo(telefono, estadoSaldo, dialogo, signal) {
     try {
@@ -16,21 +18,29 @@ async function consultarSaldo(telefono, estadoSaldo, dialogo, signal) {
             estadoSaldo.textContent = datos.message || 'No se pudo consultar el saldo.';
             return;
         }
-        estadoSaldo.textContent = saldo.nuevo ? 'Número nuevo' : `Saldo actual: ${saldo.puntos} Dragomonedas`;
+        estadoSaldo.textContent = textoSaldo(saldo);
     } catch {
         if (!signal.aborted && dialogo.open) estadoSaldo.textContent = 'Error de conexión al consultar el saldo.';
     }
+}
+
+// «Quitar» sale solo con dos números o más (#438)
+function mostrarQuitar(contenedor) {
+    for (const fila of contenedor.children) fila.querySelector('button').hidden = contenedor.children.length < 2;
 }
 
 function agregarFila(contenedor, dialogo) {
     const fila = document.getElementById('plantilla-puntos-fila').content.firstElementChild.cloneNode(true);
     const celular = fila.querySelector('[name="telefono"]');
     const estadoSaldo = fila.querySelector('small');
+    const quitar = fila.querySelector('button');
     let consulta;
+    quitar.setAttribute('aria-label', textoNombreQuitar(''));
 
     celular.addEventListener('input', () => {
         consulta?.abort();
         estadoSaldo.textContent = '';
+        quitar.setAttribute('aria-label', textoNombreQuitar(celular.value));
         const telefono = leerCelular(celular.value);
         if (telefono === null) return;
         consulta = new AbortController();
@@ -38,21 +48,26 @@ function agregarFila(contenedor, dialogo) {
         void consultarSaldo(telefono, estadoSaldo, dialogo, consulta.signal);
     });
 
-    fila.querySelector('button').addEventListener('click', () => {
+    quitar.addEventListener('click', () => {
         consulta?.abort();
         fila.remove();
+        mostrarQuitar(contenedor);
         dialogo.querySelector('.puntos-agregar').focus();
     });
     contenedor.append(fila);
+    mostrarQuitar(contenedor);
     return celular;
 }
 
-export function abrirPuntosTrasCobro(cobroId, mensajeCobro, hayVuelto) {
+/** `vuelto` va en centavos; `mesaLibre` es falso tras un cobro parcial; `maxPorNumero` sale de la configuración. */
+export function abrirPuntosTrasCobro(cobroId, { vuelto, mesaLibre, maxPorNumero }) {
     const clave = generarClave();
     const dialogo = document.getElementById('plantilla-puntos-tras-cobro').content.firstElementChild.cloneNode(true);
-    const avisoCobro = dialogo.querySelector('.puntos-aviso-cobro');
-    avisoCobro.textContent = mensajeCobro;
-    avisoCobro.classList.toggle('puntos-aviso-con-vuelto', hayVuelto);
+    dialogo.querySelector('[data-mesa-libre]').hidden = !mesaLibre;
+    const franjaVuelto = dialogo.querySelector('[data-vuelto]');
+    franjaVuelto.hidden = !(vuelto > 0);
+    franjaVuelto.querySelector('strong').textContent = textoBs(vuelto);
+    dialogo.querySelector('.puntos-maximo').textContent = `Máximo ${maxPorNumero} por número.`;
 
     const formulario = dialogo.querySelector('form');
     const campos = formulario.querySelector('fieldset');
@@ -65,13 +80,13 @@ export function abrirPuntosTrasCobro(cobroId, mensajeCobro, hayVuelto) {
     const mostrarError = (mensaje) => {
         error.textContent = mensaje;
         error.hidden = !mensaje;
+        // En un celular el cuerpo se desplaza: que el motivo quede a la vista
+        if (mensaje) error.scrollIntoView({ block: 'nearest' });
     };
 
     formulario.querySelector('.puntos-agregar').addEventListener('click', () => agregarFila(filas, dialogo).focus());
-    cerrar.addEventListener('click', () => dialogo.close());
-    dialogo.addEventListener('cancel', (evento) => {
-        if (cerrar.disabled) evento.preventDefault();
-    });
+    // La ×, «Omitir» y Escape cierran; tocar fuera no, y nada cierra mientras las monedas viajan
+    prepararDialogo(dialogo, { cerrarFuera: false, puedeCerrar: () => !cerrar.disabled });
     dialogo.addEventListener('close', () => dialogo.remove());
 
     formulario.addEventListener('submit', async (evento) => {

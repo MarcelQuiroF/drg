@@ -318,14 +318,17 @@ async function leerTopes(transaction) {
 }
 
 /**
- * Las reglas de las Dragomonedas para una orden (#382): cuánto vale cada una (centavos) y si la orden las da y las
- * acepta. ⚠ Con entrada por persona, no, salvo que el administrador prenda el interruptor (P-45).
- * @returns {Promise<{ valor: number, permitidas: boolean }>}
+ * Las reglas de las Dragomonedas para una orden (#382): cuánto vale cada una (centavos), si la orden las da y las
+ * acepta, y cuántas recibe como máximo un número (#438). ⚠ Con entrada por persona, no, salvo que el
+ * administrador prenda el interruptor (P-45).
+ * @returns {Promise<{ valor: number, permitidas: boolean, maxPorNumero: number }>}
  */
 async function reglasDeOrden(orden, transaction) {
-    const valores = await configuracionService.leer([CLAVE_VALOR, CLAVE_MODO_ENTRADA], { transaction });
+    const claves = [CLAVE_VALOR, CLAVE_MODO_ENTRADA, CLAVES_TOPES.porNumero];
+    const valores = await configuracionService.leer(claves, { transaction });
     return {
         valor: valores[CLAVE_VALOR],
+        maxPorNumero: valores[CLAVES_TOPES.porNumero],
         permitidas: orden.modo_juegos !== 'ENTRADA' || valores[CLAVE_MODO_ENTRADA] === 1
     };
 }

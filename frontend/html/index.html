@@ -258,32 +258,45 @@
         </div>
 </div>
 
+    <!-- Dar Dragomonedas al cobrar (#438). Lo abre js/modules/puntosTrasCobro.js con el cobro ya registrado -->
     <template id="plantilla-puntos-tras-cobro">
-        <dialog class="puntos-tras-cobro" aria-labelledby="puntos-tras-cobro-titulo" aria-describedby="puntos-aviso-cobro">
-            <h2 id="puntos-tras-cobro-titulo">Asignar Dragomonedas</h2>
-            <p id="puntos-aviso-cobro" class="puntos-aviso-cobro"></p>
+        <dialog class="ventana puntos-tras-cobro" aria-labelledby="puntos-tras-cobro-titulo" aria-describedby="puntos-aviso-cobro">
+            <header class="ventana-cabecera">
+                <h2 id="puntos-tras-cobro-titulo">Dar Dragomonedas</h2>
+                <button type="button" class="ventana-cerrar boton-plano" data-cerrar aria-label="Cerrar">&times;</button>
+            </header>
             <form novalidate>
-                <fieldset aria-label="Números y puntos">
-                    <div class="puntos-filas"></div>
-                    <button type="button" class="btn-secondary puntos-agregar">+ Otro número</button>
-                </fieldset>
-                <p class="error-text-visible" role="alert" hidden></p>
-                <div class="puntos-resumen" hidden>
-                    <h3>Dragomonedas asignadas</h3>
-                    <ul></ul>
+                <div class="ventana-cuerpo">
+                    <div id="puntos-aviso-cobro" class="puntos-aviso-cobro">
+                        <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+                        <p><strong>Cobro registrado</strong> <span data-mesa-libre>La mesa quedó libre.</span></p>
+                        <p class="puntos-vuelto" data-vuelto><span>Vuelto</span> <strong></strong></p>
+                    </div>
+                    <fieldset aria-label="Números y Dragomonedas">
+                        <div class="puntos-filas"></div>
+                        <small class="puntos-maximo"></small>
+                        <button type="button" class="boton-plano puntos-agregar"><i class="fa-solid fa-plus" aria-hidden="true"></i> Otro número</button>
+                    </fieldset>
+                    <p class="error-text-visible" role="alert" hidden></p>
+                    <div class="puntos-resumen" hidden>
+                        <h3>Dragomonedas guardadas</h3>
+                        <ul></ul>
+                    </div>
                 </div>
-                <div class="puntos-acciones">
-                    <button type="button" class="btn-secondary puntos-cerrar">Omitir</button>
-                    <button type="submit" class="btn-primary">Guardar</button>
-                </div>
+                <footer class="ventana-pie">
+                    <div class="ventana-botones">
+                        <button type="button" class="btn-secondary puntos-cerrar" data-cerrar>Omitir</button>
+                        <button type="submit" class="btn-primary">Guardar Dragomonedas</button>
+                    </div>
+                </footer>
             </form>
         </dialog>
     </template>
     <template id="plantilla-puntos-fila">
         <div class="puntos-fila">
-            <label>Celular <input type="tel" name="telefono" placeholder="71234567 o +54 9 11…"></label>
-            <label>Puntos <input type="number" name="puntos" min="1" step="1" inputmode="numeric"></label>
-            <button type="button" class="btn-secondary">Quitar</button>
+            <label class="campo"><span>Celular del cliente</span> <input type="tel" name="telefono" placeholder="71234567 o +54 9 11…"></label>
+            <label class="campo"><span>Dragomonedas</span> <input type="number" name="puntos" min="1" step="1" inputmode="numeric" placeholder="0"></label>
+            <button type="button" class="boton-plano puntos-quitar">Quitar</button>
             <small role="status"></small>
         </div>
     </template>
