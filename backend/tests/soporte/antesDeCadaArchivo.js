@@ -6,6 +6,10 @@ const fs = require('fs');
 const { sequelize } = require('../../src/models');
 const { reiniciarDatos } = require('./baseDePruebas');
 const { reiniciarLimites } = require('../../src/utils/limiteDeCredenciales');
+const { vigilarConsultas, comprobarConsultas } = require('./consultasEnParalelo');
+
+// Una transacción es una sola conexión: sus consultas van de a una (#498)
+vigilarConsultas();
 
 // La app escribe mensajes con console.log (en cada login) y console.error (cada controlador
 // imprime el error antes de pasarlo a errorHandler). En las pruebas solo ensucian la salida:
@@ -22,6 +26,8 @@ beforeAll(async () => {
 // Cada prueba empieza sin intentos fallidos previos (#174); si no, las pruebas que fallan la firma a
 // propósito agotarían el límite de la IP de pruebas y se bloquearían entre sí
 beforeEach(reiniciarLimites);
+
+afterEach(comprobarConsultas);
 
 afterAll(async () => {
     await sequelize.close();

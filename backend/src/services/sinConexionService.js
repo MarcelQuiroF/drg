@@ -1,7 +1,20 @@
 'use strict';
 
 const { Transaction } = require('sequelize');
-const { sequelize, Producto, Juego, TamanoJuego, Piso, Mesa, Jornada, Orden } = require('../models');
+const {
+    sequelize,
+    Producto,
+    Juego,
+    TamanoJuego,
+    Piso,
+    Mesa,
+    Jornada,
+    Orden,
+    ContenedorProducto,
+    ContenedorJuego,
+    Cobro,
+    CobroItem
+} = require('../models');
 const { valoresDelCobro } = require('./configuracionService');
 const { errorConEstado, descuentosDeOrdenes, descuentoDeTotal, lineasDeTotal } = require('../utils/orderUtils');
 const { calcularTotales } = require('../utils/totales');
@@ -19,59 +32,71 @@ async function salud() {
 }
 
 async function ordenesAbiertas(transaction) {
-    // separate carga cada colección para todas las órdenes sin multiplicar líneas por pagos.
+    // Cada colección se lee aparte para no multiplicar líneas por pagos, y una detrás de otra. No se usa
+    // `separate: true`: Sequelize lanza esas consultas en paralelo por la conexión de la transacción (#498).
     const filas = await Orden.findAll({
         transaction,
         where: { finalizado: false },
         attributes: ['id', 'mesa_id', 'modo_juegos', 'precio_entrada', 'createdAt'],
-        include: [
-            { association: 'Mesa', attributes: ['numero'], paranoid: false },
-            {
-                association: 'ContenedorProductos',
-                separate: true,
-                attributes: [
-                    'id',
-                    'producto_id',
-                    'cantidad',
-                    'precio_unitario',
-                    'comentario',
-                    'cantidad_recibido',
-                    'cantidad_preparando',
-                    'cantidad_terminado',
-                    'cantidad_enviado'
-                ],
-                include: [{ association: 'Producto', attributes: ['nombre', 'zona'], paranoid: false }]
-            },
-            {
-                association: 'ContenedorJuegos',
-                separate: true,
-                attributes: [
-                    'id',
-                    'juego_id',
-                    'tipo',
-                    'cantidad',
-                    'precio_unitario',
-                    'comentario',
-                    'hora_inicio',
-                    'hora_fin'
-                ],
-                include: [{ association: 'Juego', attributes: ['nombre'], paranoid: false }]
-            },
-            {
-                association: 'Cobros',
-                separate: true,
-                attributes: ['id'],
-                include: [
-                    { association: 'pagos', attributes: ['cantidad'] },
-                    {
-                        association: 'items',
-                        separate: true,
-                        attributes: ['id', 'cobro_id', 'contenedor_producto_id', 'contenedor_juego_id', 'cantidad']
-                    }
-                ]
-            }
-        ]
+        include: [{ association: 'Mesa', attributes: ['numero'], paranoid: false }]
     });
+    if (filas.length === 0) return [];
+    const deLasOrdenes = { where: { orden_id: filas.map((o) => o.id) }, transaction };
+    const lineasDeProductos = await ContenedorProducto.findAll({
+        ...deLasOrdenes,
+        attributes: [
+            'id',
+            'orden_id',
+            'producto_id',
+            'cantidad',
+            'precio_unitario',
+            'comentario',
+            'cantidad_recibido',
+            'cantidad_preparando',
+            'cantidad_terminado',
+            'cantidad_enviado'
+        ],
+        include: [{ association: 'Producto', attributes: ['nombre', 'zona'], paranoid: false }]
+    });
+    const lineasDeJuegos = await ContenedorJuego.findAll({
+        ...deLasOrdenes,
+        attributes: [
+            'id',
+            'orden_id',
+            'juego_id',
+            'tipo',
+            'cantidad',
+            'precio_unitario',
+            'comentario',
+            'hora_inicio',
+            'hora_fin'
+        ],
+        include: [{ association: 'Juego', attributes: ['nombre'], paranoid: false }]
+    });
+    const cobros = await Cobro.findAll({
+        ...deLasOrdenes,
+        attributes: ['id', 'orden_id'],
+        include: [{ association: 'pagos', attributes: ['cantidad'] }]
+    });
+    const itemsCobrados = await CobroItem.findAll({
+        where: { cobro_id: cobros.map((c) => c.id) },
+        attributes: ['id', 'cobro_id', 'contenedor_producto_id', 'contenedor_juego_id', 'cantidad'],
+        transaction
+    });
+    // Por orden (o por cobro); la columna que agrupa no va en la foto, como no iba antes
+    const agrupar = (lista, columna) => {
+        const grupos = new Map();
+        for (const fila of lista) {
+            const { [columna]: clave, ...datos } = fila.get({ plain: true });
+            if (!grupos.has(clave)) grupos.set(clave, []);
+            grupos.get(clave).push(datos);
+        }
+        return grupos;
+    };
+    const productosPorOrden = agrupar(lineasDeProductos, 'orden_id');
+    const juegosPorOrden = agrupar(lineasDeJuegos, 'orden_id');
+    const cobrosPorOrden = agrupar(cobros, 'orden_id');
+    const itemsPorCobro = agrupar(itemsCobrados, 'cobro_id');
     const porOrden = Map.groupBy(
         await descuentosDeOrdenes(
             filas.map((o) => o.id),
@@ -80,7 +105,7 @@ async function ordenesAbiertas(transaction) {
         (d) => d.orden_id
     );
     const impresas = await impresasPorLinea(
-        filas.flatMap((o) => o.ContenedorProductos.map((linea) => linea.id)),
+        lineasDeProductos.map((linea) => linea.id),
         transaction
     );
     // #316: la caja no ofrece sin internet lo que el servidor rechazaría al subir: quitar un canje de
@@ -92,23 +117,28 @@ async function ordenesAbiertas(transaction) {
         )
     );
     return filas.map((fila) => {
-        const { Mesa, ContenedorProductos, ContenedorJuegos, Cobros, ...orden } = fila.get({ plain: true });
-        const items = Cobros.flatMap((c) => c.items);
+        const { Mesa, ...orden } = fila.get({ plain: true });
+        const lineasProducto = productosPorOrden.get(orden.id) ?? [];
+        const lineasJuego = juegosPorOrden.get(orden.id) ?? [];
+        const cobrosDeLaOrden = cobrosPorOrden.get(orden.id) ?? [];
+        const items = cobrosDeLaOrden.flatMap((c) => itemsPorCobro.get(c.id) ?? []);
         const pagadas = (columna, id) =>
             items.filter((i) => i[columna] === id).reduce((suma, i) => suma + i.cantidad, 0);
         const descuentos = (porOrden.get(orden.id) ?? []).map((d) => ({ ...d, es_canje: canjes.has(d.id) }));
         const { total } = calcularTotales({
-            lineas: lineasDeTotal(ContenedorProductos, ContenedorJuegos),
+            lineas: lineasDeTotal(lineasProducto, lineasJuego),
             descuentos: descuentos.map(descuentoDeTotal)
         });
-        const pagado = Cobros.flatMap((c) => c.pagos).reduce((suma, pago) => suma + aCentavos(pago.cantidad), 0);
+        const pagado = cobrosDeLaOrden
+            .flatMap((c) => c.pagos)
+            .reduce((suma, pago) => suma + aCentavos(pago.cantidad), 0);
         // #293 (RF-15): lo impreso sale del historial de impresiones. Enviado no equivale a impreso.
-        const productos = ContenedorProductos.map((linea) => ({
+        const productos = lineasProducto.map((linea) => ({
             ...linea,
             cantidad_impresa: impresas.get(linea.id) ?? 0,
             cantidad_pagada: pagadas('contenedor_producto_id', linea.id)
         }));
-        const juegos = ContenedorJuegos.map((linea) => ({
+        const juegos = lineasJuego.map((linea) => ({
             ...linea,
             cantidad_pagada: pagadas('contenedor_juego_id', linea.id)
         }));

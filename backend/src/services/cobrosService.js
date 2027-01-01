@@ -48,13 +48,15 @@ async function resumenDeCobros(fechaInicio, fechaFin, { transaction } = {}) {
     const ids = cobradas.map((c) => c.orden_id);
     const deLasCobradas = { where: { orden_id: { [Op.in]: ids } }, transaction };
 
-    const [pagos, productos, juegos, descuentos, ordenes] = await Promise.all([
-        ContenedorTransaccion.findAll({ attributes: ['cantidad', 'tipo'], ...deLasCobradas }),
-        ContenedorProducto.findAll({ attributes: ['cantidad', 'precio_unitario'], ...deLasCobradas }),
-        ContenedorJuego.findAll({ attributes: ['cantidad', 'precio_unitario'], ...deLasCobradas }),
-        OrdenDescuento.count(deLasCobradas),
-        Orden.findAll({ attributes: ['total'], where: { id: { [Op.in]: ids } }, transaction })
-    ]);
+    // Una detrás de otra: el cierre las hace dentro de su transacción, que es una sola conexión (#498)
+    const pagos = await ContenedorTransaccion.findAll({ attributes: ['cantidad', 'tipo'], ...deLasCobradas });
+    const productos = await ContenedorProducto.findAll({
+        attributes: ['cantidad', 'precio_unitario'],
+        ...deLasCobradas
+    });
+    const juegos = await ContenedorJuego.findAll({ attributes: ['cantidad', 'precio_unitario'], ...deLasCobradas });
+    const descuentos = await OrdenDescuento.count(deLasCobradas);
+    const ordenes = await Orden.findAll({ attributes: ['total'], where: { id: { [Op.in]: ids } }, transaction });
 
     let ingresos = 0;
     let efectivo = 0;

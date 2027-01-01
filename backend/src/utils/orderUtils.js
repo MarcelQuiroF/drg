@@ -72,12 +72,12 @@ const descuentosDeOrden = (ordenId, transaction) => descuentosDeOrdenes([ordenId
 
 // Lee las líneas y los descuentos vigentes de la orden y los pasa por el cálculo único (utils/totales.js,
 // #248). Devuelve el resultado de calcularTotales (en centavos) más las filas leídas.
+// Las consultas van una detrás de otra y no en Promise.all: una transacción es una sola conexión, que
+// atiende de a una. En paralelo solo se encolaban, y pg 9 deja de permitirlo (#498).
 async function leerTotales(ordenId, transaction) {
-    const [productos, juegos, descuentos] = await Promise.all([
-        ContenedorProducto.findAll({ where: { orden_id: ordenId }, transaction }),
-        ContenedorJuego.findAll({ where: { orden_id: ordenId }, transaction }),
-        descuentosDeOrden(ordenId, transaction)
-    ]);
+    const productos = await ContenedorProducto.findAll({ where: { orden_id: ordenId }, transaction });
+    const juegos = await ContenedorJuego.findAll({ where: { orden_id: ordenId }, transaction });
+    const descuentos = await descuentosDeOrden(ordenId, transaction);
     const calculo = calcularTotales({
         lineas: lineasDeTotal(productos, juegos),
         descuentos: descuentos.map(descuentoDeTotal)
