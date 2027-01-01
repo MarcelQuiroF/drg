@@ -170,7 +170,7 @@ test('quitar con un descuento propio: solo si el descuento sigue entrando en el 
     assert.throws(() => quitar(vista(con({ porcentaje: 50 })), { mesaId: 2, linea, cantidad: 2 }), /descuento propio/);
     // Con un descuento general no se quita el último ítem
     const general = conOrden({ descuentos: [descuentoDeFoto({ porcentaje: 10 })] });
-    assert.throws(() => quitar(vista(general), { mesaId: 2, linea, cantidad: 2 }), /último ítem/);
+    assert.throws(() => quitar(vista(general), { mesaId: 2, linea, cantidad: 2 }), /último producto o juego/);
 });
 
 test('las personas de la entrada siguen las reglas de los descuentos y los pagos', () => {
@@ -223,7 +223,10 @@ test('un descuento que el servidor rechazaría no entra a la cola', () => {
     assert.throws(() => pedir(conOrden(), { motivo: ' ' }), /motivo/);
     assert.throws(() => pedir(conOrden(), { tipo: 'P', valor: 101 }), /1 a 100/);
     assert.throws(() => pedir(conOrden(), { valor: 1e9, confirmar: true }), /grande/);
-    assert.throws(() => pedir(conOrden(), { valor: '24.01', item: linea }), /supera lo que le queda al ítem/);
+    assert.throws(
+        () => pedir(conOrden(), { valor: '24.01', item: linea }),
+        /supera lo que le queda a ese producto o juego/
+    );
     const pagadaPorItems = conOrden({ pagado: 12, productos: [lineaDeFoto({ cantidad_pagada: 1 })] });
     assert.throws(() => pedir(pagadaPorItems, { item: linea }), /cobraron 1 unidad/);
     assert.throws(() => pedir(conOrden({ productos: [], total: 0 })), /no tiene productos/);

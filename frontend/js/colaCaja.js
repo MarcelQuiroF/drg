@@ -262,7 +262,7 @@ export function cuentaDe(orden) {
             ...d,
             descontado: descontado[i],
             alcance: d.item
-                ? (items.find((l) => claveDeRef(l.ref) === claveDeRef(d.item))?.nombre ?? 'un ítem')
+                ? (items.find((l) => claveDeRef(l.ref) === claveDeRef(d.item))?.nombre ?? 'un producto o juego')
                 : 'toda la cuenta'
         })),
         // Dentro de la tolerancia (RN-07) se cierra sin registrar un pago
@@ -360,14 +360,14 @@ const descuentosDe = (orden, ref) => orden.descuentos.filter((d) => d.item && cl
 // que el servidor rechaza, al subir quedaría en conflicto la orden entera, con sus cobros.
 function comprobarQueSePuedeBajar(orden, ref, nueva, op) {
     const item = itemsDe(orden).find((l) => claveDeRef(l.ref) === claveDeRef(ref));
-    if (nueva < item.pagadas) throw new Error(`Ya se cobraron ${item.pagadas} unidad(es) de este ítem.`);
+    if (nueva < item.pagadas) throw new Error(`Ya se cobraron ${item.pagadas} unidad(es) de este producto o juego.`);
     const propios = descuentosDe(orden, ref);
     const bruto = aCentavos(item.precio) * nueva;
     if (propios.length > 0 && (nueva === 0 || propios.reduce((s, d) => s + nominal(d, bruto), 0) > bruto)) {
-        throw new Error('El ítem tiene un descuento propio: quita primero el descuento.');
+        throw new Error('Este producto o juego tiene un descuento propio: quita primero el descuento.');
     }
     if (nueva === 0 && itemsDe(orden).length === 1 && orden.descuentos.length > 0) {
-        throw new Error('Es el último ítem y la orden tiene descuentos: quita primero los descuentos.');
+        throw new Error('Es el último producto o juego y la orden tiene descuentos: quita primero los descuentos.');
     }
     const despues = structuredClone(orden);
     APLICAR[op.tipo](despues, op.datos);
@@ -380,7 +380,7 @@ function comprobarQueSePuedeBajar(orden, ref, nueva, op) {
 export function quitar(ordenes, { mesaId, linea: ref, cantidad = 1 }) {
     const orden = ordenDeMesa(ordenes, mesaId);
     const linea = orden?.lineas.find((l) => mismaLinea(l.ref, ref));
-    if (!linea) throw new Error('El ítem ya no está en la orden.');
+    if (!linea) throw new Error('Ese producto o juego ya no está en la orden.');
     if (cantidad > linea.quitables) {
         throw new Error(`${nombreDeZona(linea.zona)} ya lo empezó: no se puede quitar.`);
     }
@@ -434,12 +434,14 @@ export function descontar(ordenes, { mesaId, tipo, valor, motivo, item = null, c
     const antes = totalesDe(orden);
     if (item) {
         const linea = itemsDe(orden).find((l) => claveDeRef(l.ref) === claveDeRef(item));
-        if (!linea) throw new Error('El ítem ya no está en la orden.');
-        if (linea.pagadas > 0) throw new Error(`Ya se cobraron ${linea.pagadas} unidad(es) de este ítem.`);
+        if (!linea) throw new Error('Ese producto o juego ya no está en la orden.');
+        if (linea.pagadas > 0) throw new Error(`Ya se cobraron ${linea.pagadas} unidad(es) de este producto o juego.`);
         const { bruto, neto } = antes.lineas[claveDeRef(item)];
         const pide = nominal(nuevo, bruto);
         if (pide > neto) {
-            throw new Error(`El descuento (${textoBs(pide)}) supera lo que le queda al ítem (${textoBs(neto)}).`);
+            throw new Error(
+                `El descuento (${textoBs(pide)}) supera lo que le queda a ese producto o juego (${textoBs(neto)}).`
+            );
         }
     }
     const { totalSinTope } = totalesDe(orden, [...orden.descuentos, nuevo]);
@@ -468,7 +470,8 @@ export function quitarDescuento(ordenes, { mesaId, descuento: ref }) {
     if (!descuento) throw new Error('El descuento ya no está en la orden.');
     if (descuento.esCanje) throw new Error('Es un canje de Dragomonedas: se quita con internet.');
     const item = descuento.item && itemsDe(orden).find((l) => claveDeRef(l.ref) === claveDeRef(descuento.item));
-    if (item?.pagadas > 0) throw new Error(`Ya se cobraron ${item.pagadas} unidad(es) del ítem de este descuento.`);
+    if (item?.pagadas > 0)
+        throw new Error(`Ya se cobraron ${item.pagadas} unidad(es) del producto o juego de este descuento.`);
     return [{ tipo: 'QUITAR_DESCUENTO', orden: orden.ref, datos: { descuento: ref } }];
 }
 
