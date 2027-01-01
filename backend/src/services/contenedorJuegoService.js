@@ -57,6 +57,7 @@ async function buscarPrestamoRepetido(clave, huella, transaction) {
     return { linea: await conNombreDelJuego(linea.id, transaction), repetido: true };
 }
 
+// También presta el primer juego de una orden que se abre en la misma transacción (#549), sin clave propia
 async function prestarJuego(datos, { clave, huella, revisar }, t) {
     await bloquearDiaAbierto(t);
     // La orden se bloquea aunque esté cobrada: un reintento de un préstamo que ya se guardó responde
@@ -91,8 +92,11 @@ async function prestarJuego(datos, { clave, huella, revisar }, t) {
     });
     if (!juego) throw errorConEstado(404, 'El juego no existe.');
     if (!juego.tamano) {
-        // Los juegos del catálogo inicial entran sin tamaño (P-36, #217): hasta que lo tengan, no se prestan gratis
-        const error = new Error(`El juego "${juego.nombre}" no tiene tamaño: asígnale uno en el catálogo.`);
+        // Los juegos del catálogo inicial entran sin tamaño (P-36, #217): hasta que lo tengan, no se prestan gratis.
+        // La caja muestra este mensaje (#549), y quien atiende no puede asignar tamaños: dice quién sí
+        const error = new Error(
+            `"${juego.nombre}" todavía no tiene tamaño, así que no tiene precio y no se puede agregar. El administrador se lo asigna en Productos → Juegos.`
+        );
         error.status = 409;
         error.datos = { codigo: 'JUEGO_SIN_TAMANO' };
         throw error;
@@ -232,6 +236,7 @@ async function eliminarJuego(id) {
 
 module.exports = {
     agregarJuego,
+    prestarJuego,
     listarPorOrden,
     actualizarJuego,
     terminarJuego,

@@ -788,7 +788,7 @@ export function abrirModo({ alCambiar, alCerrar }) {
                 });
                 boton.append(
                     crear('span', { texto: item.nombre }),
-                    crear('small', { texto: precio == null ? 'Sin precio' : bs(precio) })
+                    crear('small', { texto: precio == null ? 'Sin tamaño' : bs(precio) })
                 );
                 return boton;
             })

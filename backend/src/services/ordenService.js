@@ -14,6 +14,10 @@ const { etiquetarMesas } = require('./etiquetaMesaService');
 const configuracionService = require('./configuracionService');
 const { leerVentanas } = require('./vencimientoReservasService');
 const puntosService = require('./puntosService');
+const { agregarItemEnTransaccion } = require('./contenedorProductoService');
+const { prestarJuego } = require('./contenedorJuegoService');
+const { cargarPersonasEnOrden, MAXIMO_PERSONAS } = require('./entradaService');
+const { leerComentario } = require('../utils/comentario');
 const { permisosDe } = require('../config/permisos');
 
 const {
@@ -54,17 +58,27 @@ const { Op } = require('sequelize');
 // primer pedido.
 // `reservaId` es la reserva que el personal confirmó (#49): "es el cliente de la reserva". No entra en la huella
 // de la clave: la clave identifica la apertura de esa mesa, y el aviso de la reserva no llegó a abrir nada.
-async function crearOrden(mesaId, empleadoId, { clave: claveRecibida, reservaId: reservaRecibida } = {}) {
+// `primerItem` (#549) es lo primero que se pide: se guarda en la misma transacción que la orden. Si se rechaza
+// (juego sin tamaño, producto agotado…), la mesa sigue libre y la reserva, pendiente. Sí entra en la huella: así
+// un reintento con otro producto no responde "ya estaba" sin haberlo agregado.
+async function crearOrden(
+    mesaId,
+    empleadoId,
+    { clave: claveRecibida, reservaId: reservaRecibida, primerItem: itemRecibido } = {}
+) {
     const reservaId = leerReservaConfirmada(reservaRecibida);
+    const primerItem = leerPrimerItem(itemRecibido);
     const clave = leerClaveIdempotencia(claveRecibida, 'de la orden');
-    const huella = clave ? huellaIdempotencia({ mesa: Number(mesaId) }) : null;
+    const huella = clave
+        ? huellaIdempotencia({ mesa: Number(mesaId), ...(primerItem ? { primer_item: primerItem } : {}) })
+        : null;
     const revisar = (t) => buscarOrdenRepetida(clave, huella, t);
 
     return conIdempotencia({
         clave,
         restriccion: 'orden_clave_unica',
         revisar,
-        trabajo: (t) => abrirOrden(mesaId, { empleadoId, reservaId, clave, huella, revisar }, t)
+        trabajo: (t) => abrirOrden(mesaId, { empleadoId, reservaId, primerItem, clave, huella, revisar }, t)
     });
 }
 
@@ -75,18 +89,52 @@ function leerReservaConfirmada(valor) {
     return id;
 }
 
-// Si la clave ya abrió una orden: en la misma mesa es un reintento (devuelve esa orden, aunque después
-// se haya cobrado o borrado); en otra mesa, 409.
+const MAXIMO_ENTERO = 2_147_483_647;
+const esEnteroEntre = (valor, minimo, maximo) => Number.isInteger(valor) && valor >= minimo && valor <= maximo;
+
+// Lo primero que se pide, con la misma forma que su ruta pero sin la orden: { producto_id, cantidad, comentario },
+// { juego_id, cantidad, comentario } o { personas }. Uno solo de los tres (400).
+function leerPrimerItem(item) {
+    if (item === undefined || item === null) return null;
+    const campos = ['producto_id', 'juego_id', 'personas'].filter((campo) => item[campo] !== undefined);
+    if (campos.length !== 1) {
+        throw errorConEstado(400, 'El primer ítem (primer_item) lleva producto_id, juego_id o personas: uno solo.');
+    }
+    const [campo] = campos;
+    if (campo === 'personas') {
+        if (!esEnteroEntre(item.personas, 1, MAXIMO_PERSONAS)) {
+            throw errorConEstado(400, `Las personas con entrada van de 1 a ${MAXIMO_PERSONAS} al abrir la orden.`);
+        }
+        return { personas: item.personas };
+    }
+    if (!esEnteroEntre(item[campo], 1, MAXIMO_ENTERO)) {
+        throw errorConEstado(400, `El ${campo} del primer ítem no es válido.`);
+    }
+    if (!esEnteroEntre(item.cantidad, 1, MAXIMO_ENTERO)) {
+        throw errorConEstado(400, 'La cantidad del primer ítem tiene que ser un número entero mayor que 0.');
+    }
+    return { [campo]: item[campo], cantidad: item.cantidad, comentario: leerComentario(item.comentario) };
+}
+
+// Guarda el primer ítem con las mismas funciones que su ruta: las mismas reglas, precios y mensajes
+async function guardarPrimerItem(orden, primerItem, t) {
+    if (primerItem.personas !== undefined) return cargarPersonasEnOrden(orden, primerItem.personas, t);
+    const datos = { ...primerItem, orden_id: orden.id };
+    return datos.juego_id === undefined ? agregarItemEnTransaccion(datos, t) : prestarJuego(datos, {}, t);
+}
+
+// Si la clave ya abrió una orden: en la misma mesa y con el mismo primer ítem es un reintento (devuelve esa
+// orden, aunque después se haya cobrado o borrado); si no, 409.
 async function buscarOrdenRepetida(clave, huella, transaction) {
     const orden = await Orden.findOne({ where: { clave }, paranoid: false, transaction });
     if (!orden) return null;
     if (orden.huella !== huella) {
-        throw errorClaveUsada('Esa clave ya se usó para abrir otra mesa: vuelve a elegir la mesa.');
+        throw errorClaveUsada('Esa clave ya se usó para abrir una mesa con otro pedido: vuelve a elegir la mesa.');
     }
     return { orden, repetido: true };
 }
 
-async function abrirOrden(mesaId, { empleadoId, reservaId, clave, huella, revisar }, t) {
+async function abrirOrden(mesaId, { empleadoId, reservaId, primerItem, clave, huella, revisar }, t) {
     await bloquearDiaAbierto(t);
     const mesa = await Mesa.findByPk(mesaId, { transaction: t, lock: t.LOCK.UPDATE });
     if (!mesa) throw errorConEstado(404, 'La mesa no existe.');
@@ -140,6 +188,12 @@ async function abrirOrden(mesaId, { empleadoId, reservaId, clave, huella, revisa
     );
 
     await mesa.update({ estado: 1 }, { transaction: t });
+
+    // #549: si el primer ítem se rechaza, el error deshace todo lo anterior
+    if (primerItem) {
+        await guardarPrimerItem(nuevaOrden, primerItem, t);
+        await nuevaOrden.reload({ transaction: t }); // el total ya incluye el ítem
+    }
 
     return { orden: nuevaOrden, repetido: false };
 }

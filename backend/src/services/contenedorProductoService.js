@@ -25,75 +25,78 @@ async function comprobarDisponibilidad(id, t) {
 // Todas las operaciones empiezan bloqueando la orden (bloquearOrden, #124): sin eso, pedidos
 // simultáneos del mismo producto perdían unidades y el total quedaba por debajo de lo pedido.
 async function agregarItem(datos) {
-    return await sequelize.transaction(async (t) => {
-        await bloquearDiaAbierto(t);
-        await bloquearOrden(datos.orden_id, t);
+    return await sequelize.transaction((t) => agregarItemEnTransaccion(datos, t));
+}
 
-        const producto = await comprobarDisponibilidad(datos.producto_id, t);
-        const comentario = leerComentario(datos.comentario);
+// Lo mismo, dentro de la transacción de quien llama: abrir una orden con su primer producto (#549)
+async function agregarItemEnTransaccion(datos, t) {
+    await bloquearDiaAbierto(t);
+    await bloquearOrden(datos.orden_id, t);
 
-        // Con la orden bloqueada, esta búsqueda ve la línea que haya creado un pedido anterior:
-        // ya no se crean dos líneas del mismo producto por pedidos simultáneos (#124).
-        // Se suma a la línea que ya tiene el producto con el mismo precio. Si el precio cambió
-        // desde que se pidió, las unidades nuevas van en otra línea con el precio nuevo (#22).
-        // Desde #202, además, solo a una línea de la web (no de un pedido de la PWA, que guarda su hora)
-        // y con el mismo comentario: antes "Hamburguesa normal" se sumaba a "Hamburguesa sin cebolla"
-        // y el comentario quedaba para todas. Sin comentario es null o '' (las líneas viejas de la web).
-        // Desde #248 (D3), nunca a una línea con un descuento propio: el 50 % de un café no alcanza a los
-        // cafés que se piden después. El producto igual va en una línea nueva, sin descuento.
-        const itemExistente = await ContenedorProducto.findOne({
-            where: {
+    const producto = await comprobarDisponibilidad(datos.producto_id, t);
+    const comentario = leerComentario(datos.comentario);
+
+    // Con la orden bloqueada, esta búsqueda ve la línea que haya creado un pedido anterior:
+    // ya no se crean dos líneas del mismo producto por pedidos simultáneos (#124).
+    // Se suma a la línea que ya tiene el producto con el mismo precio. Si el precio cambió
+    // desde que se pidió, las unidades nuevas van en otra línea con el precio nuevo (#22).
+    // Desde #202, además, solo a una línea de la web (no de un pedido de la PWA, que guarda su hora)
+    // y con el mismo comentario: antes "Hamburguesa normal" se sumaba a "Hamburguesa sin cebolla"
+    // y el comentario quedaba para todas. Sin comentario es null o '' (las líneas viejas de la web).
+    // Desde #248 (D3), nunca a una línea con un descuento propio: el 50 % de un café no alcanza a los
+    // cafés que se piden después. El producto igual va en una línea nueva, sin descuento.
+    const itemExistente = await ContenedorProducto.findOne({
+        where: {
+            orden_id: datos.orden_id,
+            producto_id: datos.producto_id,
+            precio_unitario: producto.precio,
+            pedido_id: null,
+            comentario: comentario === null ? { [Op.or]: [null, ''] } : comentario,
+            [Op.and]: sequelize.literal(
+                'NOT EXISTS (SELECT 1 FROM descuento d WHERE d.contenedor_producto_id = "ContenedorProducto".id AND d."deletedAt" IS NULL)'
+            )
+        },
+        order: [['id', 'ASC']],
+        transaction: t
+    });
+
+    let itemFinal;
+
+    if (itemExistente) {
+        const nuevaCantidad = itemExistente.cantidad + parseInt(datos.cantidad);
+        const nuevoRecibido = itemExistente.cantidad_recibido + parseInt(datos.cantidad);
+
+        await itemExistente.update(
+            {
+                cantidad: nuevaCantidad,
+                cantidad_recibido: nuevoRecibido
+            },
+            { transaction: t }
+        );
+
+        itemFinal = itemExistente;
+    } else {
+        itemFinal = await ContenedorProducto.create(
+            {
                 orden_id: datos.orden_id,
                 producto_id: datos.producto_id,
                 precio_unitario: producto.precio,
-                pedido_id: null,
-                comentario: comentario === null ? { [Op.or]: [null, ''] } : comentario,
-                [Op.and]: sequelize.literal(
-                    'NOT EXISTS (SELECT 1 FROM descuento d WHERE d.contenedor_producto_id = "ContenedorProducto".id AND d."deletedAt" IS NULL)'
-                )
+                cantidad: datos.cantidad,
+                comentario,
+                cantidad_recibido: datos.cantidad,
+                cantidad_preparando: 0,
+                cantidad_terminado: 0,
+                cantidad_enviado: 0
             },
-            order: [['id', 'ASC']],
-            transaction: t
-        });
+            { transaction: t }
+        );
+    }
 
-        let itemFinal;
+    await actualizarTotalOrden(datos.orden_id, t);
 
-        if (itemExistente) {
-            const nuevaCantidad = itemExistente.cantidad + parseInt(datos.cantidad);
-            const nuevoRecibido = itemExistente.cantidad_recibido + parseInt(datos.cantidad);
-
-            await itemExistente.update(
-                {
-                    cantidad: nuevaCantidad,
-                    cantidad_recibido: nuevoRecibido
-                },
-                { transaction: t }
-            );
-
-            itemFinal = itemExistente;
-        } else {
-            itemFinal = await ContenedorProducto.create(
-                {
-                    orden_id: datos.orden_id,
-                    producto_id: datos.producto_id,
-                    precio_unitario: producto.precio,
-                    cantidad: datos.cantidad,
-                    comentario,
-                    cantidad_recibido: datos.cantidad,
-                    cantidad_preparando: 0,
-                    cantidad_terminado: 0,
-                    cantidad_enviado: 0
-                },
-                { transaction: t }
-            );
-        }
-
-        await actualizarTotalOrden(datos.orden_id, t);
-
-        return await ContenedorProducto.findByPk(itemFinal.id, {
-            include: [{ model: Producto, attributes: ['id', 'nombre', 'precio'], paranoid: false }],
-            transaction: t
-        });
+    return await ContenedorProducto.findByPk(itemFinal.id, {
+        include: [{ model: Producto, attributes: ['id', 'nombre', 'precio'], paranoid: false }],
+        transaction: t
     });
 }
 
@@ -204,6 +207,7 @@ async function eliminarItem(id) {
 
 module.exports = {
     agregarItem,
+    agregarItemEnTransaccion,
     listarPorOrden,
     actualizarItem,
     eliminarItem

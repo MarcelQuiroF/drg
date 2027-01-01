@@ -324,8 +324,12 @@ export function agregarProducto(foto, ordenes, { mesaId, productoId, cantidad, c
 
 export function prestarJuego(foto, ordenes, { mesaId, juegoId, cantidad, comentario }, nuevoId) {
     const juego = foto.juegos.find((j) => j.id === juegoId);
-    if (juego?.tamano?.precio === undefined || juego.tamano.precio === null) {
-        throw new Error('El juego no tiene precio en los datos guardados.');
+    if (!juego) throw new Error('El juego no está en los datos guardados.');
+    if (juego.tamano?.precio == null) {
+        // Los datos guardados no cambian hasta que vuelva internet: aunque le asignen un tamaño, aquí no se ve (#549)
+        throw new Error(
+            `"${juego.nombre}" no tenía tamaño cuando se cortó internet, así que no tiene precio y no se puede agregar.`
+        );
     }
     const datos = {
         juego_id: juegoId,

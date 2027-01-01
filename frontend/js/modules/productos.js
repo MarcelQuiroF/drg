@@ -288,8 +288,14 @@ const guardarEntrada = async (personas) => {
     }
     try {
         if (!ORDEN_ACTUAL_ID) {
-            const ordenId = await abrirOrdenUnaVez(sessionStorage.getItem('mesaSeleccionada'));
-            if (!ordenId) return false;
+            const mesaId = sessionStorage.getItem('mesaSeleccionada');
+            const apertura = await abrirOrdenUnaVez(mesaId, { personas });
+            if (apertura === CON_ITEM) {
+                await verificarOrdenActiva(mesaId);
+                pintarCatalogo();
+                return true;
+            }
+            if (apertura !== YA_ABIERTA) return false;
         }
         const res = await authFetch(`/ordenes/${ORDEN_ACTUAL_ID}/entrada`, {
             method: 'PUT',
@@ -381,9 +387,6 @@ const pintarCatalogo = () => {
     });
 };
 
-// Abre la orden de la mesa una sola vez aunque haya varios clics seguidos. Devuelve el id
-// de la orden, o null si el servidor la rechazó (mesa ocupada, desactivada…) o si la mesa está reservada y el
-// personal canceló (#49). El aviso no abrió nada, así que el segundo pedido lleva la misma clave.
 const volverAMesas = () => {
     cargarHTML('../html/mesas.html', initMesas);
     activarMenu('menu-mesas');
@@ -396,68 +399,84 @@ const preguntarPorLaReserva = (reserva) =>
         alElegirOtra: volverAMesas
     });
 
-const abrirOrdenUnaVez = (mesaId) => {
-    if (!APERTURA_EN_CURSO) {
-        APERTURA_EN_CURSO = (async () => {
-            CLAVE_APERTURA ??= generarClave();
-            const respuesta = await abrirConfirmandoReserva(async (reservaId) => {
-                const res = await authFetch('/ordenes', {
-                    method: 'POST',
-                    body: JSON.stringify({
-                        mesa_id: mesaId,
-                        clave: CLAVE_APERTURA,
-                        ...(reservaId ? { reserva_id: reservaId } : {})
-                    })
-                });
-                return { ok: res.ok, datos: await res.json().catch(() => ({})) };
-            }, preguntarPorLaReserva);
-            if (!respuesta) return null;
-            const { ok, datos: dataOrden } = respuesta;
-            if (!ok) {
-                if (dataOrden.codigo === 'CLAVE_USADA') CLAVE_APERTURA = null;
-                mostrarNotificacion('Error', dataOrden.message || 'No se pudo abrir la mesa.');
-                return null;
-            }
-            ORDEN_ACTUAL_ID = dataOrden.orden.id;
-            CLAVE_APERTURA = null; // abierta: la próxima apertura (otra orden) lleva otra clave
-            return ORDEN_ACTUAL_ID;
-        })().finally(() => {
-            APERTURA_EN_CURSO = null;
+// Cómo terminó de abrirse la mesa (#549)
+const CON_ITEM = 'CON_ITEM'; // se abrió y el primer ítem ya quedó guardado
+const YA_ABIERTA = 'YA_ABIERTA'; // la orden existe, pero este ítem todavía hay que agregarlo
+const RECHAZADA = 'RECHAZADA'; // el servidor dijo que no y no guardó nada; el motivo ya está en pantalla
+const CANCELADA = 'CANCELADA'; // la mesa está reservada y el personal eligió otra (#49)
+
+// El menú se cargó con otra forma de cobrar los juegos: hay que pedirlo de nuevo
+const CAMBIO_EL_MODO = ['ORDEN_EN_MODO_ENTRADA', 'ORDEN_POR_TAMANO'];
+
+// POST /ordenes con lo primero que se pide (#549): el servidor guarda los dos o ninguno. Antes iban en dos
+// peticiones y, si el producto se rechazaba, la mesa quedaba abierta con una orden vacía.
+const abrirOrden = async (mesaId, primerItem) => {
+    CLAVE_APERTURA ??= generarClave();
+    const respuesta = await abrirConfirmandoReserva(async (reservaId) => {
+        const res = await authFetch('/ordenes', {
+            method: 'POST',
+            body: JSON.stringify({
+                mesa_id: mesaId,
+                clave: CLAVE_APERTURA,
+                primer_item: primerItem,
+                ...(reservaId ? { reserva_id: reservaId } : {})
+            })
         });
+        return { ok: res.ok, datos: await res.json().catch(() => ({})) };
+    }, preguntarPorLaReserva);
+    if (!respuesta) return CANCELADA;
+
+    const { ok, datos } = respuesta;
+    if (ok) {
+        ORDEN_ACTUAL_ID = datos.orden.id;
+        CLAVE_APERTURA = null; // abierta: la próxima apertura (otra orden) lleva otra clave
+        return CON_ITEM;
     }
+    if (datos.codigo === 'CLAVE_USADA') {
+        // Un toque anterior sí abrió la mesa con otro producto, pero su respuesta se perdió: se sigue en esa orden
+        CLAVE_APERTURA = null;
+        await verificarOrdenActiva(mesaId);
+        if (ORDEN_ACTUAL_ID) return YA_ABIERTA;
+    }
+    mostrarNotificacion('Aviso', mensajeDeError(datos, 'No se pudo abrir la mesa.'));
+    if (CAMBIO_EL_MODO.includes(datos.codigo)) cargarProductos(PESTANA_ACTUAL);
+    return RECHAZADA;
+};
+
+// Abre la orden una sola vez aunque haya varios toques seguidos (#45): los demás esperan al primero. Si al primero
+// le rechazaron su ítem, la mesa sigue libre y el siguiente la abre con el suyo.
+const abrirOrdenUnaVez = async (mesaId, primerItem) => {
+    while (APERTURA_EN_CURSO) {
+        if ((await APERTURA_EN_CURSO) === CANCELADA) return CANCELADA;
+    }
+    if (ORDEN_ACTUAL_ID) return YA_ABIERTA;
+    APERTURA_EN_CURSO = abrirOrden(mesaId, primerItem).finally(() => {
+        APERTURA_EN_CURSO = null;
+    });
     return APERTURA_EN_CURSO;
 };
 
 const agregarItemAOrden = async (item, esJuego) => {
+    const mesaId = sessionStorage.getItem('mesaSeleccionada');
+    const pedido = { [esJuego ? 'juego_id' : 'producto_id']: item.id, cantidad: 1, comentario: '' };
     try {
         if (!ORDEN_ACTUAL_ID) {
-            const mesaId = sessionStorage.getItem('mesaSeleccionada');
-            const ordenId = await abrirOrdenUnaVez(mesaId);
-            if (!ordenId) return;
+            const apertura = await abrirOrdenUnaVez(mesaId, pedido);
+            if (apertura === CON_ITEM) verificarOrdenActiva(mesaId);
+            if (apertura !== YA_ABIERTA) return;
         }
 
-        const endpoint = esJuego ? '/ordenes-juegos' : '/ordenes-productos';
-        const body = {
-            orden_id: ORDEN_ACTUAL_ID,
-            cantidad: 1,
-            comentario: ''
-        };
-
-        if (esJuego) body.juego_id = item.id;
-        else body.producto_id = item.id;
-
-        const resItem = await authFetch(endpoint, {
+        const res = await authFetch(esJuego ? '/ordenes-juegos' : '/ordenes-productos', {
             method: 'POST',
-            body: JSON.stringify(body)
+            body: JSON.stringify({ orden_id: ORDEN_ACTUAL_ID, ...pedido })
         });
-
-        if (resItem.ok) {
-            verificarOrdenActiva(sessionStorage.getItem('mesaSeleccionada'));
-        } else {
-            mostrarNotificacion('Error', 'No se pudo agregar el producto.');
-            // La orden pudo quedar recién abierta aunque el producto no entró: la pantalla tiene que mostrarla
-            verificarOrdenActiva(sessionStorage.getItem('mesaSeleccionada'));
+        if (!res.ok) {
+            // El servidor dice por qué: sin tamaño, agotado, orden ya cobrada, día cerrado… (#549)
+            const datos = await res.json().catch(() => ({}));
+            mostrarNotificacion('Aviso', mensajeDeError(datos, 'No se pudo agregar el producto.'));
         }
+        // También si falló: la orden pudo cambiar desde otro equipo
+        verificarOrdenActiva(mesaId);
     } catch (error) {
         console.error('Error agregando item:', error);
     }

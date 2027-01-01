@@ -71,6 +71,14 @@ function hacer(foto, cola, accion, datos, mapa) {
     return vista(foto, cola, mapa);
 }
 
+test('un juego sin tamaño no abre la mesa y dice por qué (#549)', () => {
+    const foto = fotoBase({ juegos: [{ id: 6, nombre: 'Azul', tamano: null }] });
+    assert.throws(
+        () => prestarJuego(foto, [], { mesaId: 1, juegoId: 6, cantidad: 1 }, nuevoId),
+        /"Azul" no tenía tamaño/
+    );
+});
+
 test('en una mesa libre abre la orden con el modo de la foto y guarda el precio de la foto', () => {
     const foto = fotoBase();
     const cola = [];

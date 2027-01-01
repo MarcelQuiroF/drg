@@ -1126,7 +1126,8 @@ Control operativo de consumos en mesa, procesamiento de cuentas y aplicación de
 {
   "mesa_id": 3,
   "clave": "9a4e2c7b-1d3f-4b6a-8c5e-2f7d0a9b3c41",
-  "reserva_id": 12
+  "reserva_id": 12,
+  "primer_item": { "juego_id": 1, "cantidad": 1, "comentario": "" }
 }
 
 ```
@@ -1134,6 +1135,12 @@ Control operativo de consumos en mesa, procesamiento de cuentas y aplicación de
 * `clave` (opcional, #282): un UUID para que un reintento no falle ni abra otra orden. Ver [Claves de idempotencia](#claves-de-idempotencia-282) al final de este módulo.
 * La mesa tiene que estar libre o reservada. Las notas se cargan después con `PUT /ordenes/:id`.
 * `reserva_id` (opcional, #49): la reserva que el personal **confirmó**. Es un **cambio que rompe la API**: antes, abrir la orden marcaba sola la llegada.
+* `primer_item` (opcional, #549): lo primero que se pide. La orden y el ítem se guardan **en la misma transacción**: si el ítem se rechaza, no se abre la orden, la mesa sigue libre y la reserva confirmada sigue `PENDIENTE`. Lleva **uno solo** de estos tres, con la misma forma, las mismas reglas y los mismos errores que su ruta:
+  * `{ "producto_id", "cantidad", "comentario" }`, como `POST /ordenes-productos`.
+  * `{ "juego_id", "cantidad", "comentario" }`, como `POST /ordenes-juegos`.
+  * `{ "personas" }` (de 1 a 999), como `PUT /ordenes/:id/entrada`.
+
+  Lo usa la caja, que abre la mesa al tocar el primer producto. La app del mesero no lo manda: ahí abrir la mesa es un paso aparte, y la orden nace vacía.
 * **Mesa reservada (RF-06, RN-12, #49):** si la mesa tiene una reserva `PENDIENTE` que ya la aparta (desde `ventana_llegada` antes de la hora hasta que vence por `minutos_tolerancia`), la orden no se abre sin confirmar. Responde **409** con los datos para preguntar y no cambia nada:
   ```json
   {
@@ -1168,11 +1175,12 @@ Control operativo de consumos en mesa, procesamiento de cuentas y aplicación de
     "repetido": false
   }
   ```
-* **Reintento (200 OK, #282):** con una clave que ya abrió una orden **en la misma mesa**, responde esa orden con `"message": "La orden ya estaba abierta."` y `"repetido": true`, aunque después se haya cobrado o borrado.
+* **Reintento (200 OK, #282):** con una clave que ya abrió una orden **en la misma mesa y con el mismo `primer_item`**, responde esa orden con `"message": "La orden ya estaba abierta."` y `"repetido": true`, aunque después se haya cobrado o borrado.
 
 * **Errores:**
-  * `400`: falta `mesa_id`, la `clave` no es un UUID o `reserva_id` no es un entero mayor que cero.
-  * `409 CLAVE_USADA`: la `clave` ya abrió una orden en **otra** mesa (#282).
+  * `400`: falta `mesa_id`, la `clave` no es un UUID, `reserva_id` no es un entero mayor que cero o `primer_item` no es válido.
+  * `409 CLAVE_USADA`: la `clave` ya abrió una orden en **otra** mesa (#282) o con **otro** `primer_item` (#549). En el segundo caso la orden existe y ese ítem no se agregó: la caja lo agrega con su ruta.
+  * Los de `primer_item` (#549): por ejemplo, `409 JUEGO_SIN_TAMANO`, `409` si el producto está agotado o `404` si no existe. No se abre nada.
   * `409 MESA_RESERVADA`: una reserva aparta la mesa y falta confirmarla (ver arriba, #49).
   * `409 RESERVA_CAMBIO`: la reserva confirmada ya no está pendiente en esa mesa (la cancelaron, venció, cambió o ya figura como llegada). No se abre nada; se puede volver a abrir la mesa sin `reserva_id` (#49).
   * `404`: la mesa no existe.
@@ -1581,7 +1589,7 @@ Desde #282 ([ADR-016](adr/016-modo-sin-internet.md), decisión 14), **abrir una 
 
 * La `clave` es un UUID que genera el cliente al empezar la acción y que **reusa en cada reintento** de esa misma acción. El servidor la guarda en minúsculas, con su **huella** (SHA-256 de lo pedido), en la fila que crea (`orden.clave`, `contenedor_juego.clave`, `cobro.clave`). La base no deja dos filas con la misma clave (`<tabla>_clave_unica`).
 * **Misma clave y lo mismo:** es un reintento. Responde `200` con `"repetido": true` y lo que se guardó la primera vez. No crea nada, aunque después se haya cobrado la orden, quitado el préstamo, anulado el cobro o cerrado el día.
-* **Misma clave con otra cosa:** responde `409` `CLAVE_USADA` y no crea nada. "Lo mismo" es: la mesa (orden); la orden, el juego, la cantidad y el comentario (préstamo); la orden, los pagos (en cualquier orden), las unidades por ítem y quién cobra (cobro).
+* **Misma clave con otra cosa:** responde `409` `CLAVE_USADA` y no crea nada. "Lo mismo" es: la mesa y el `primer_item`, si lo hay (orden); la orden, el juego, la cantidad y el comentario (préstamo); la orden, los pagos (en cualquier orden), las unidades por ítem y quién cobra (cobro).
 * **Sin clave:** todo funciona como antes.
 * **Pedidos simultáneos con la misma clave:** el servidor busca la clave antes de bloquear nada y otra vez después de bloquear la mesa o la orden; si el primero estaba en curso, el segundo lo espera y responde `repetido`. Si aun así los dos llegan a insertar, la restricción única hace fallar al segundo, que también responde `repetido`.
 * La caja (POS) manda la clave al abrir la orden de una mesa y al cobrar; genera otra después de cada cobro registrado. Prestar un juego desde el POS todavía no la manda (cada toque es un préstamo nuevo): la usará la subida de lo hecho sin internet. Los productos no necesitan clave aquí: el pedido por lote (`POST /ordenes/:id/pedidos`) ya es idempotente.
@@ -2207,7 +2215,7 @@ Control detallado de los tiempos de juego prestados en las mesas y vinculados a 
 * **Reintento (200 OK, #282):** con una clave que ya prestó un juego (misma orden, mismo juego, misma cantidad y mismo comentario), responde esa misma línea con `"repetido": true`, aunque después se haya quitado o la orden se haya cobrado. La misma clave con otra cosa responde `409 CLAVE_USADA`; una clave que no es UUID, `400`.
 
 * El servidor guarda en `precio_unitario` el precio **del tamaño del juego** en ese momento (#22, #37). Si después cambia el precio del tamaño, este préstamo sigue cobrando el guardado. Prestar el mismo juego otra vez crea **otra línea**, con el precio de ese momento (D4).
-* Errores: `404` si no existe la orden o el juego, `409` si ya está cobrada (#124, ver *Pedidos simultáneos* en el módulo 7), `409` `ORDEN_EN_MODO_ENTRADA` si la orden cobra la entrada por persona (#231: en ese modo los juegos no se prestan sueltos; la orden pasa primero a cobro por juego con `PUT /ordenes/:id/modo-juegos`) y `409` `JUEGO_SIN_TAMANO` si el juego no tiene tamaño (no debería pasar después de la migración de #37; así no se presta gratis por error).
+* Errores: `404` si no existe la orden o el juego, `409` si ya está cobrada (#124, ver *Pedidos simultáneos* en el módulo 7), `409` `ORDEN_EN_MODO_ENTRADA` si la orden cobra la entrada por persona (#231: en ese modo los juegos no se prestan sueltos; la orden pasa primero a cobro por juego con `PUT /ordenes/:id/modo-juegos`) y `409` `JUEGO_SIN_TAMANO` si el juego no tiene tamaño: pasa con los del catálogo inicial hasta que el administrador se lo asigna (P-36, #217). La caja muestra el `message` tal cual (#549).
 
 ### Cambiar la Cantidad o el Comentario de un Juego en la Orden
 * **Ruta:** `PUT /api/v1/ordenes-juegos/:id` (#42)
