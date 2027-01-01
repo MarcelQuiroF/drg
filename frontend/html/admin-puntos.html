@@ -16,7 +16,7 @@
     </nav>
     <p role="status" id="puntos-aviso" hidden></p>
     <section id="puntos-clientes" aria-label="Clientes">
-        <div class="tabla-descuentos-contenedor">
+        <div class="tabla-descuentos-contenedor lista-clientes">
             <table class="tabla-descuentos" aria-label="Clientes con Dragomonedas">
                 <thead><tr><th>Cliente</th><th>Celular</th><th class="monto">Dragomonedas</th><th>Último movimiento</th><th aria-label="Acción"></th></tr></thead>
                 <tbody id="puntos-filas-clientes"></tbody>
@@ -54,6 +54,8 @@
                     <option value="REVERSION">Reversión</option>
                 </select>
             </label>
+            <button type="submit" class="btn-add">Filtrar</button>
+            <button type="button" class="btn-limpiar" id="puntos-limpiar">Ver todo</button>
         </form>
         <div class="tabla-descuentos-contenedor">
             <table class="tabla-descuentos" aria-label="Movimientos de Dragomonedas">

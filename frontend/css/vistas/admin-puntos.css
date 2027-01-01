@@ -116,6 +116,41 @@
     transform: translateX(16px);
 }
 
+/* Clientes: se ven 6 y el resto se recorre dentro de la tarjeta, con el encabezado fijo (#522).
+   El alto de las filas es fijo para que 6 entren justo y no aparezca desplazamiento. */
+[data-vista="admin-puntos"] .lista-clientes {
+    --alto-encabezado: 44px;
+    --alto-fila: 63px;
+    max-height: calc(var(--alto-encabezado) + 6 * var(--alto-fila) + 8px);
+    overflow-y: auto;
+    padding-top: 0;
+}
+
+[data-vista="admin-puntos"] .lista-clientes th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    height: var(--alto-encabezado);
+    padding-block: 0 11px;
+    background: var(--color-surface);
+    /* Con border-collapse el borde no acompaña al encabezado fijo: la línea va como sombra */
+    border-bottom: none;
+    box-shadow: inset 0 -1px var(--color-border);
+    white-space: nowrap;
+}
+
+[data-vista="admin-puntos"] .lista-clientes td {
+    height: var(--alto-fila);
+    white-space: nowrap;
+}
+
+/* Un nombre muy largo se corta con «…» en vez de ocupar dos líneas */
+[data-vista="admin-puntos"] .lista-clientes td:first-child {
+    max-width: 280px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
 [data-vista="admin-puntos"] #puntos-historial {
     margin-top: 20px;
 }

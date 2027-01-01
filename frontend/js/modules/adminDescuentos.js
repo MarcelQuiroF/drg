@@ -86,7 +86,7 @@ function pintar({ descuentos, totales }) {
     $('tabla-descuentos-cuerpo').innerHTML = filasHTML;
 }
 
-let pedido = 0; // con filtros que se aplican solos, una respuesta vieja puede llegar después: no se pinta
+let pedido = 0; // si se filtra otra vez antes de la respuesta, la vieja no se pinta
 
 async function cargarDescuentos() {
     const filtros = new URLSearchParams();
@@ -122,8 +122,14 @@ async function cargarDescuentos() {
 
 export async function initAdminDescuentos() {
     const filtros = $('filtros-descuentos');
-    filtros.addEventListener('submit', (e) => e.preventDefault());
-    filtros.addEventListener('change', cargarDescuentos);
+    filtros.addEventListener('submit', (e) => {
+        e.preventDefault();
+        cargarDescuentos();
+    });
+    $('descuentos-limpiar').addEventListener('click', () => {
+        filtros.reset();
+        cargarDescuentos();
+    });
     $('tabla-descuentos-cuerpo').addEventListener('click', (e) => {
         const fila = e.target.closest('.descuento-fila');
         if (fila) alternarDetalle(fila);

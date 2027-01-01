@@ -41,6 +41,11 @@
     accent-color: var(--color-primario);
 }
 
+/* «Filtrar» y «Ver todo» a la altura de los campos */
+.filtros-descuentos button {
+    min-height: 46px;
+}
+
 /* Una casilla lleva su nombre al lado, a la altura de los campos */
 .filtros-descuentos label.opcion-filtro {
     flex-direction: row;

@@ -273,7 +273,7 @@ En *Cierres de caja* y *Órdenes del día*, una frase bajo el título explica qu
 | Diferencia de caja | `.etiqueta-diferencia` con `.cuadra`, `.faltan` o `.sobran` | Verde, roja o naranja, y siempre con el texto. Si no se anotó o no se puede calcular, texto sin etiqueta |
 | Cifra | `.cifras` con una `.cifra` por dato | Qué es, el número grande y, debajo, lo que lo explica |
 
-Los filtros miden 46 px, llevan el nombre arriba y se aplican al elegir, sin botón. Si se pide algo nuevo antes de que llegue la respuesta, la vieja no se pinta.
+Los filtros miden 46 px y llevan el nombre arriba. En *Descuentos* se aplican al tocar *Filtrar* (rojo) y *Ver todo* (neutro) los limpia (#522); en *Ventas por empleado* y *Órdenes del día* se aplican al elegir, sin botón. Si se pide algo nuevo antes de que llegue la respuesta, la vieja no se pinta.
 
 ### Empleados (#447)
 
@@ -300,9 +300,12 @@ Los filtros miden 46 px, llevan el nombre arriba y se aplican al elegir, sin bot
 ### Dragomonedas del administrador (#450)
 
 - **Orden de la pantalla:** buscador y *Ajustar un saldo* arriba; pestañas *Clientes* y *Movimientos*; las reglas, al final de las dos, porque casi nunca cambian.
-- **Buscar y filtrar:** se aplican solos (el buscador, 300 ms después de la última tecla). Con una sola página no hay paginación.
+- **Buscar y filtrar:** el buscador se aplica solo, 300 ms después de la última tecla. En *Movimientos*, los filtros se aplican al tocar *Filtrar* y *Ver todo* los limpia (#522). Con una sola página no hay paginación.
+- **Lista de clientes (#522):** se ven 6 y el resto se recorre dentro de la tarjeta, con el encabezado fijo. Las filas miden 63 px y un nombre muy largo se corta con «…» (entero al pasar el puntero). Así las reglas quedan a la vista sin recorrer toda la lista.
 - **Ajustar:** `.ventana` con *¿Sumar o quitar?* (`.segmento`, sin ninguno elegido al abrir) y la cantidad siempre positiva. El botón dice lo que va a pasar (*Quitar 2 Dragomonedas*); apagado, `.motivo-apagado` dice qué falta.
 - **Cantidades:** con signo, en negrita y antes del número: **+12** · 70000111.
+
+![Clientes, Movimientos y Descuentos antes y después de #522, en claro y en oscuro](img/guia-visual/filtros-y-clientes.png)
 
 ### Órdenes sin internet (#452)
 
