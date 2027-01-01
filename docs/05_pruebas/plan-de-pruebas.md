@@ -102,6 +102,15 @@ test.failing('T6 · finalizar con QR 30 + EFECTIVO 31 registra los dos pagos (#2
 - `JWT_SECRET` y `JWT_EXPIRATION` propios de las pruebas: no hace falta tocar el `.env`.
 - **Solo datos ficticios:** el seed de desarrollo (tres usuarios `…@mesadragon.test`) y lo que crea cada prueba. Nunca datos reales del local.
 
+### 4.7 Una transacción, una consulta a la vez
+
+Después de cada prueba se comprueba que ninguna conexión haya recibido una consulta mientras atendía otra (`tests/soporte/consultasEnParalelo.js`, #498). Si pasó, la prueba falla y muestra la consulta y la función que la lanzó.
+
+- **Por qué:** una transacción es **una sola conexión**, y PostgreSQL la atiende de a una consulta. Un `Promise.all` dentro de una transacción no gana tiempo: las consultas se encolan. Con `pg` 9 deja de estar permitido.
+- **Por qué no alcanza con el aviso de `pg` 8:** sale una sola vez por proceso y recién con la tercera consulta a la vez. Dos a la vez no avisan.
+- **Qué se usa en su lugar:** un `await` detrás de otro. Tampoco `separate: true` en un `include`, ni `setX()` de una asociación de muchos a muchos: Sequelize los hace en paralelo por dentro.
+- **Fuera de una transacción** un `Promise.all` está bien: cada consulta toma su propia conexión del pool.
+
 ## 5. Organización de los archivos
 
 ```
@@ -113,6 +122,7 @@ backend/
     │   ├── baseDePruebas.js     ← guardia, recrear esquema, reiniciar datos
     │   ├── globalSetup.js       ← una vez por corrida
     │   ├── antesDeCadaArchivo.js← antes de cada archivo: base recién sembrada
+    │   ├── consultasEnParalelo.js ← falla si una transacción lanza dos consultas a la vez
     │   └── api.js               ← comoRol('MESERO'), anonimo, iniciarSesion
     ├── infraestructura/         ← la guardia y la base de pruebas
     ├── auth/                    ← login, token, matriz de permisos

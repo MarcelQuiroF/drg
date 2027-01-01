@@ -1,5 +1,5 @@
 const { validarEnlace } = require('../utils/enlaceReglas');
-const { Juego, Categoria, TamanoJuego, sequelize } = require('../models');
+const { Juego, Categoria, JuegoCategoria, TamanoJuego, sequelize } = require('../models');
 const { obtenerTamanoAsignable } = require('./tamanoJuegoService');
 const { verificarCategorias } = require('./categoriaService');
 
@@ -9,14 +9,30 @@ const conTamano = { model: TamanoJuego, as: 'tamano', attributes: ['id', 'nombre
 // Las categorías van con su tipo (#216): el panel y la landing las separan en géneros y menú
 const conCategorias = { model: Categoria, attributes: ['id', 'nombre', 'tipo'], through: { attributes: [] } };
 
-// Reemplaza las categorías del juego por las recibidas. La asociación se llama `Categoria`
-// (Sequelize no pluraliza el nombre del modelo), así que el método es `setCategoria`, no
-// `setCategorias` (#24). `setCategoria` borra las relaciones que sobran y crea las nuevas;
-// como juego_categoria ya no tiene borrado lógico (#78), volver a asignar una categoría no choca.
+// Reemplaza las categorías del juego por las recibidas (#24): borra las relaciones que sobran y después
+// crea las que faltan. No se usa `juego.setCategoria()`: Sequelize borra y crea en paralelo por la
+// conexión de la transacción, y pg 9 deja de permitirlo (#498).
+// Como juego_categoria ya no tiene borrado lógico (#78), volver a asignar una categoría no choca.
 // Solo categorías de tipo JUEGO (#216): una de productos responde 400.
 async function guardarCategorias(juego, idsCategorias, transaction) {
     const ids = await verificarCategorias(idsCategorias, 'JUEGO', transaction);
-    await juego.setCategoria(ids, { transaction });
+    const actuales = await JuegoCategoria.findAll({
+        attributes: ['categoria_id'],
+        where: { juego_id: juego.id },
+        transaction
+    });
+    const idsActuales = actuales.map((relacion) => relacion.categoria_id);
+    const sobran = idsActuales.filter((id) => !ids.includes(id));
+    const faltan = ids.filter((id) => !idsActuales.includes(id));
+    if (sobran.length > 0) {
+        await JuegoCategoria.destroy({ where: { juego_id: juego.id, categoria_id: sobran }, transaction });
+    }
+    if (faltan.length > 0) {
+        await JuegoCategoria.bulkCreate(
+            faltan.map((categoriaId) => ({ juego_id: juego.id, categoria_id: categoriaId })),
+            { transaction }
+        );
+    }
 }
 
 // Juego y categorías se guardan juntos: si algo falla no queda un juego a medias (#24).

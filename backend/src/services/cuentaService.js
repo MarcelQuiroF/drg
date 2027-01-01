@@ -55,43 +55,42 @@ function errorConCodigo(status, mensaje, codigo, datos = {}) {
 
 // Lee todo lo que hace falta para cobrar: líneas de la orden con sus unidades pagadas y los cobros
 // activos con sus pagos. Todo en centavos. Con transacción: se llama con la orden ya bloqueada.
+// Las consultas van una detrás de otra: la transacción es una sola conexión (#498).
 async function leerCuenta(orden, transaction) {
-    const [productos, juegos, descuentos, cobros] = await Promise.all([
-        ContenedorProducto.findAll({
-            where: { orden_id: orden.id },
-            include: [{ model: Producto, attributes: ['nombre'], paranoid: false }],
-            order: [['id', 'ASC']],
-            transaction
-        }),
-        ContenedorJuego.findAll({
-            where: { orden_id: orden.id },
-            include: [{ model: Juego, attributes: ['nombre'], paranoid: false }],
-            order: [['id', 'ASC']],
-            transaction
-        }),
-        descuentosDeOrden(orden.id, transaction),
-        // Cobro es paranoid: los anulados no vienen. Sus pagos anulados tampoco (deletedAt).
-        Cobro.findAll({
-            where: { orden_id: orden.id },
-            include: [
-                { model: ContenedorTransaccion, as: 'pagos', attributes: ['id', 'tipo', 'cantidad'] },
-                {
-                    model: CobroItem,
-                    as: 'items',
-                    attributes: ['contenedor_producto_id', 'contenedor_juego_id', 'cantidad']
-                },
-                { model: Empleado, as: 'registrador', attributes: ['id', 'nombre'], paranoid: false }
-            ],
-            // Los pagos de cada cobro, en el orden en que se registraron. Sin este orden, PostgreSQL los
-            // devuelve como le convenga al plan de la consulta (cambió al agregar la clave única, #282)
-            order: [
-                ['fecha', 'ASC'],
-                ['id', 'ASC'],
-                [{ model: ContenedorTransaccion, as: 'pagos' }, 'id', 'ASC']
-            ],
-            transaction
-        })
-    ]);
+    const productos = await ContenedorProducto.findAll({
+        where: { orden_id: orden.id },
+        include: [{ model: Producto, attributes: ['nombre'], paranoid: false }],
+        order: [['id', 'ASC']],
+        transaction
+    });
+    const juegos = await ContenedorJuego.findAll({
+        where: { orden_id: orden.id },
+        include: [{ model: Juego, attributes: ['nombre'], paranoid: false }],
+        order: [['id', 'ASC']],
+        transaction
+    });
+    const descuentos = await descuentosDeOrden(orden.id, transaction);
+    // Cobro es paranoid: los anulados no vienen. Sus pagos anulados tampoco (deletedAt).
+    const cobros = await Cobro.findAll({
+        where: { orden_id: orden.id },
+        include: [
+            { model: ContenedorTransaccion, as: 'pagos', attributes: ['id', 'tipo', 'cantidad'] },
+            {
+                model: CobroItem,
+                as: 'items',
+                attributes: ['contenedor_producto_id', 'contenedor_juego_id', 'cantidad']
+            },
+            { model: Empleado, as: 'registrador', attributes: ['id', 'nombre'], paranoid: false }
+        ],
+        // Los pagos de cada cobro, en el orden en que se registraron. Sin este orden, PostgreSQL los
+        // devuelve como le convenga al plan de la consulta (cambió al agregar la clave única, #282)
+        order: [
+            ['fecha', 'ASC'],
+            ['id', 'ASC'],
+            [{ model: ContenedorTransaccion, as: 'pagos' }, 'id', 'ASC']
+        ],
+        transaction
+    });
 
     const pagadasProducto = {};
     const pagadasJuego = {};

@@ -333,6 +333,25 @@ describe('Juegos', () => {
         expect(nombresDe(ninguna.body)).toEqual([]);
     });
 
+    // Una sola edición que quita una y pone otra: Sequelize lo hacía en paralelo en la transacción (#498)
+    test('F2b · cambiar una categoría por otra conserva la que sigue (#498)', async () => {
+        const [a, b, c] = [
+            await categoria('Dados', 'JUEGO'),
+            await categoria('Roles', 'JUEGO'),
+            await categoria('Solitarios', 'JUEGO')
+        ];
+        const juego = (
+            await admin.post('/juegos').send(juegoValido({ nombre: 'Roll Player', categorias: [a.id, b.id] }))
+        ).body;
+        const deB = { where: { juego_id: juego.id, categoria_id: b.id } };
+        const antes = await JuegoCategoria.findOne(deB);
+
+        const res = await admin.put(`/juegos/${juego.id}`).send({ categorias: [b.id, c.id] });
+        expect(res.status).toBe(200);
+        expect(nombresDe(res.body)).toEqual(['Roles', 'Solitarios']);
+        expect((await JuegoCategoria.findOne(deB)).createdAt).toEqual(antes.createdAt); // no se borra y se crea
+    });
+
     test('F2c · crear con una categoría que no existe responde 400 y no crea el juego (#24)', async () => {
         const res = await admin.post('/juegos').send(juegoValido({ nombre: 'Juego huérfano', categorias: [999999] }));
         expect(res.status).toBe(400);
