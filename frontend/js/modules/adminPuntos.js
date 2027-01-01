@@ -280,6 +280,8 @@ export async function initAdminPuntos() {
                     ['clave', '', 'monto clave', '', 'monto'],
                     busqueda ? 'Nadie coincide con la búsqueda.' : 'Todavía no hay clientes con Dragomonedas.'
                 );
+                // El nombre puede salir cortado: entero al pasar el puntero
+                clientes.forEach((cliente, i) => (filas.rows[i].cells[0].title = cliente.nombre || 'Sin nombre'));
             },
             cargarClientes
         );
@@ -488,9 +490,9 @@ export async function initAdminPuntos() {
             cargarClientes();
         }, ESPERA_BUSQUEDA_MS);
     });
-    $('filtros').addEventListener('submit', (evento) => evento.preventDefault());
-    // Los filtros se aplican al elegir. Con una sola fecha se ve ese día (como en Descuentos)
-    $('filtros').addEventListener('change', (evento) => {
+    // Con una sola fecha se ve ese día (como en Descuentos)
+    $('filtros').addEventListener('submit', (evento) => {
+        evento.preventDefault();
         filtros = new URLSearchParams(new FormData(evento.currentTarget));
         const desde = filtros.get('desde');
         const hasta = filtros.get('hasta');
@@ -498,6 +500,11 @@ export async function initAdminPuntos() {
             filtros.set('desde', desde || hasta);
             filtros.set('hasta', hasta || desde);
         }
+        cargarControl();
+    });
+    $('limpiar').addEventListener('click', () => {
+        $('filtros').reset();
+        filtros = new URLSearchParams();
         cargarControl();
     });
     await cargarClientes();
