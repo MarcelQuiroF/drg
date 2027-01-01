@@ -886,7 +886,7 @@ const inicializarEventosProductos = () => {
                 // 409: unidades pagadas o ya empezadas, o un descuento que quedaría solo (#44)
                 const data = await res.json().catch(() => ({}));
                 if (!avisarSiEmpezado(item, data))
-                    mostrarNotificacion('Aviso', data.message || 'No se pudo quitar el ítem.');
+                    mostrarNotificacion('Aviso', data.message || 'No se pudo quitar el producto o juego.');
             } catch (error) {
                 console.error('Error al eliminar:', error);
                 dialogo.close();

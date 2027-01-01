@@ -236,5 +236,5 @@ test('el nombre de la línea de un descuento, para decir a qué se aplica', () =
     const cuenta = { productos: [{ id: 7, nombre: 'Cappuccino' }], juegos: [{ id: 7, nombre: 'Catan' }] };
     assert.equal(nombreDeLinea(cuenta, { tipo: 'producto', id: 7 }), 'Cappuccino');
     assert.equal(nombreDeLinea(cuenta, { tipo: 'juego', id: 7 }), 'Catan');
-    assert.equal(nombreDeLinea(cuenta, { tipo: 'juego', id: 8 }), 'un ítem');
+    assert.equal(nombreDeLinea(cuenta, { tipo: 'juego', id: 8 }), 'un producto o juego');
 });

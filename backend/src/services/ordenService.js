@@ -297,7 +297,10 @@ function leerItem(item) {
     const tipo = item?.tipo;
     const id = Number(item?.id);
     if (!Object.hasOwn(TIPOS_DE_ITEM, tipo) || !Number.isSafeInteger(id) || id <= 0) {
-        throw errorConEstado(400, 'El ítem del descuento se indica con { tipo: "producto" o "juego", id }.');
+        throw errorConEstado(
+            400,
+            'El producto o juego del descuento se indica con { tipo: "producto" o "juego", id }.'
+        );
     }
     return { tipo, id };
 }
@@ -449,7 +452,7 @@ async function crearDescuento(
         if (pagadas > 0) {
             throw errorConCodigo(
                 409,
-                `Ya se cobraron ${pagadas} unidad(es) de este ítem: anula ese cobro antes de ponerle un descuento propio.`,
+                `Ya se cobraron ${pagadas} unidad(es) de este producto o juego: anula ese cobro antes de ponerle un descuento propio.`,
                 'ITEM_PAGADO',
                 { pagadas }
             );
@@ -461,7 +464,7 @@ async function crearDescuento(
         if (enBs > deLaLinea.neto) {
             throw errorConCodigo(
                 409,
-                `El descuento (${textoBs(enBs)}) supera lo que le queda al ítem (${textoBs(deLaLinea.neto)}).`,
+                `El descuento (${textoBs(enBs)}) supera lo que le queda a ese producto o juego (${textoBs(deLaLinea.neto)}).`,
                 'DESCUENTO_SUPERA_ITEM',
                 { descuento_bs: aBs(enBs), queda_item: aBs(deLaLinea.neto) }
             );
@@ -665,7 +668,7 @@ async function quitarDescuentoDeOrden(orden, id, empleado, t) {
         if (pagadas > 0) {
             throw errorConCodigo(
                 409,
-                `Ya se cobraron ${pagadas} unidad(es) del ítem de este descuento: anula ese cobro antes de quitarlo.`,
+                `Ya se cobraron ${pagadas} unidad(es) del producto o juego de este descuento: anula ese cobro antes de quitarlo.`,
                 'ITEM_PAGADO',
                 { pagadas }
             );

@@ -154,7 +154,7 @@ async function comprobarUnidadesPagadas(linea, nuevaCantidad, transaction) {
     if (nuevaCantidad < pagadas) {
         const error = errorConEstado(
             409,
-            `Ya se cobraron ${pagadas} unidad(es) de este ítem: anula ese cobro antes de quitarlas.`
+            `Ya se cobraron ${pagadas} unidad(es) de este producto o juego: anula ese cobro antes de quitarlas.`
         );
         error.datos = { codigo: 'ITEM_PAGADO', pagadas };
         throw error;
@@ -185,8 +185,8 @@ async function comprobarDescuentosDeLinea(linea, nuevaCantidad, transaction) {
     const error = errorConEstado(
         409,
         nuevaCantidad === 0
-            ? 'El ítem tiene un descuento propio: quita primero el descuento.'
-            : `El descuento propio del ítem (${textoBs(pedido)}) quedaría mayor que el ítem (${textoBs(bruto)}): quita primero el descuento.`
+            ? 'Este producto o juego tiene un descuento propio: quita primero el descuento.'
+            : `El descuento propio de este producto o juego (${textoBs(pedido)}) quedaría mayor que su importe (${textoBs(bruto)}): quita primero el descuento.`
     );
     error.datos = { codigo: 'ITEM_CON_DESCUENTO', descuentos: propios.map((d) => d.id) };
     throw error;
@@ -254,7 +254,7 @@ async function comprobarQueSePuedeQuitar(linea, transaction, { ignorarEmpezadas 
     if (otras === 0 && (await OrdenDescuento.count({ where: { orden_id: linea.orden_id }, transaction })) > 0) {
         const error = errorConEstado(
             409,
-            'Es el último ítem y la orden tiene descuentos: quita primero los descuentos para no dejar la orden solo con ellos.'
+            'Es el último producto o juego y la orden tiene descuentos: quita primero los descuentos para no dejar la orden solo con ellos.'
         );
         error.datos = { codigo: 'ORDEN_CON_DESCUENTOS' };
         throw error;
