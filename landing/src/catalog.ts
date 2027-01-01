@@ -73,11 +73,11 @@ function range(min: number | null, max: number | null, unit = ""): string {
   return `${low === high ? low : `${low} - ${high}`}${unit}`;
 }
 
-// "50.00" -> "50 Bs." (el formato que ya usaba la página); con centavos conserva los dos decimales.
+// Como textoDinero en la app: "50.00" -> "Bs 50.00", siempre con dos decimales.
 function formatPrice(value: string): string {
   const amount = Number(value);
   if (!Number.isFinite(amount)) return value;
-  return `${Number.isInteger(amount) ? amount : amount.toFixed(2)} Bs.`;
+  return `Bs ${amount.toFixed(2)}`;
 }
 
 function safeRulesUrl(value: unknown): string | null {

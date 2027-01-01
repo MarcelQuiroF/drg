@@ -9,7 +9,8 @@
     "prebuild": "node scripts/optimize-game-images.mjs && node scripts/optimize-hero-images.mjs",
     "build": "vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/catalog.test.mjs"
   },
   "dependencies": {
     "react": "^19.0.0",

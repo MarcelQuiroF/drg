@@ -221,7 +221,7 @@ function App() {
         <SectionTitle eyebrow="Nuestros juegos">Son sin límites de tiempo</SectionTitle>
         <p className="sectionIntro">
   Accede a toda nuestra ludoteca:<br />
-  • Pase libre: 10 Bs / persona (juega todo lo que quieras)<br />
+  • Pase libre: Bs 10.00 por persona (juega todo lo que quieras)<br />
   <strong>Paga por QR o efectivo en el local</strong>
 </p>
         
