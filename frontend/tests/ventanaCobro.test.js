@@ -5,7 +5,6 @@ import { test } from 'node:test';
 import {
     datosDelCobro,
     textoDescuentoDeLinea,
-    textoFalta,
     textoNadaPorCobrar,
     textoPrecio,
     textoReparto,
@@ -28,14 +27,6 @@ const deUnProducto = {
     descontado: 5,
     canje: null
 };
-
-test('dice lo que falta y, si alguien pagó, cuánto', () => {
-    assert.deepEqual(textoFalta({ falta: 104.4, pagado: 0 }), { falta: 'Falta Bs 104.40', pagado: '' });
-    assert.deepEqual(textoFalta({ falta: 54.4, pagado: 50 }), {
-        falta: 'Falta Bs 54.40',
-        pagado: ' · ya pagaron Bs 50.00'
-    });
-});
 
 test('cada descuento dice cuánto resta, a qué y por qué', () => {
     const cuenta = {
@@ -96,10 +87,38 @@ test('al cerrar sin cobrar dice cuánto se perdona (RN-07)', () => {
     );
 });
 
-test('al abrir, el foco empieza en la ×: un Enter no cobra', () => {
+const ventana = () => {
     const html = readFileSync(new URL('../html/productos.html', import.meta.url), 'utf8');
-    const ventana = html.slice(html.indexOf('<dialog id="payment-modal"'));
-    const conFoco = [...ventana.slice(0, ventana.indexOf('</dialog>')).matchAll(/<[^>]*\bautofocus\b[^>]*>/g)];
+    const desde = html.slice(html.indexOf('<dialog id="payment-modal"'));
+    return desde.slice(0, desde.indexOf('</dialog>'));
+};
+
+test('al abrir, el foco empieza en la ×: un Enter no cobra', () => {
+    const conFoco = [...ventana().matchAll(/<[^>]*\bautofocus\b[^>]*>/g)];
     assert.equal(conFoco.length, 1);
     assert.match(conFoco[0][0], /id="close-payment-modal"/);
+});
+
+test('el orden que pidió Marcelo (#519): Descuento bajo las opciones; lo que falta y lo pagado bajo «A cobrar»', () => {
+    const html = ventana();
+    const orden = [
+        'id="cobro-opciones"',
+        'id="btn-cobro-descuento"',
+        'class="cobro-como"',
+        'id="payment-total-display"',
+        'id="cobro-falta"',
+        'id="cobro-pagado"',
+        'id="input-pago-efectivo"',
+        'id="cobro-efectivo-registrar"',
+        'id="payment-change-display"',
+        'id="btn-cancel-payment"',
+        'id="btn-confirm-payment"'
+    ];
+    const lugares = orden.map((trozo) => html.indexOf(trozo));
+    assert.ok(!lugares.includes(-1), `falta ${orden[lugares.indexOf(-1)]}`);
+    assert.deepEqual(
+        lugares,
+        [...lugares].sort((a, b) => a - b)
+    );
+    assert.match(html, /<button type="button" id="btn-cancel-payment"[^>]* data-cerrar>/);
 });

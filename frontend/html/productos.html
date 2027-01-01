@@ -225,7 +225,7 @@
     </div>
 </div>
 
-<!-- Cobrar (#36, #436): a la izquierda, qué paga esta persona; a la derecha, cuánto es, cómo paga y su vuelto. Nada se
+<!-- Cobrar (#36, #436, #519): a la izquierda, qué paga esta persona; a la derecha, cuánto es, cómo paga y su vuelto. Nada se
      lee del texto de la pantalla: todo viene de GET /ordenes/:id/cuenta (P10). El foco empieza en la ×: un Enter
      sostenido al abrir no cobra. -->
 <dialog id="payment-modal" class="ventana ventana-cobro" aria-labelledby="cobro-titulo">
@@ -235,15 +235,6 @@
     </header>
     <div class="cobro">
         <div class="cobro-que">
-            <div class="cobro-falta">
-                <div>
-                    <p><strong id="cobro-falta">Falta Bs 0.00</strong><span id="cobro-pagado"></span></p>
-                    <ul id="cobro-descuentos" class="cobro-ayuda" hidden></ul>
-                </div>
-                <!-- #251: abre el mismo diálogo que el POS -->
-                <button type="button" id="btn-cobro-descuento" class="btn-secondary">Descuento</button>
-            </div>
-
             <fieldset id="cobro-opciones" class="cobro-opciones">
                 <legend>¿Qué paga esta persona?</legend>
                 <div class="cobro-opcion">
@@ -268,6 +259,12 @@
                 </div>
             </fieldset>
 
+            <div class="cobro-descuento">
+                <!-- #251: abre el mismo diálogo que el POS -->
+                <button type="button" id="btn-cobro-descuento" class="btn-secondary">Descuento</button>
+                <ul id="cobro-descuentos" class="cobro-ayuda" hidden></ul>
+            </div>
+
             <section id="cobro-lista-wrap" class="cobro-cobros" aria-labelledby="cobro-lista-titulo" hidden>
                 <h3 id="cobro-lista-titulo">Ya cobrado</h3>
                 <ul id="cobro-lista"></ul>
@@ -275,7 +272,13 @@
         </div>
 
         <div class="cobro-como">
-            <p class="cobro-grande"><span>A cobrar</span><strong id="payment-total-display">Bs 0.00</strong></p>
+            <div>
+                <p class="cobro-grande"><span>A cobrar</span><strong id="payment-total-display">Bs 0.00</strong></p>
+                <p class="cobro-cuenta">
+                    <span>Falta <strong id="cobro-falta" class="cobro-falta">Bs 0.00</strong></span>
+                    <span>Pagado <strong id="cobro-pagado" class="cobro-pagado">Bs 0.00</strong></span>
+                </p>
+            </div>
 
             <p id="cobro-nada" class="cobro-nada" hidden>
                 <strong>No falta nada por cobrar</strong>
@@ -298,14 +301,20 @@
                     </span>
                 </label>
                 <small class="cobro-ayuda">Toca Efectivo y escribe lo que te dio. El resto pasa a QR.</small>
-                <p class="cobro-grande cobro-vuelto"><span>Vuelto</span><output id="payment-change-display">Bs 0.00</output></p>
+                <div class="cobro-vuelto">
+                    <p class="cobro-registrar"><span>Efectivo a registrar</span><strong id="cobro-efectivo-registrar">Bs 0.00</strong></p>
+                    <p class="cobro-grande"><span>Vuelto</span><output id="payment-change-display">Bs 0.00</output></p>
+                </div>
             </div>
         </div>
 
         <div class="cobro-pie">
             <p id="payment-error-msg" class="cobro-mensaje" role="alert" hidden></p>
             <p id="cobro-motivo" class="motivo-apagado" hidden></p>
-            <button type="button" id="btn-confirm-payment" class="btn-primary">Cobrar</button>
+            <div class="ventana-botones">
+                <button type="button" id="btn-cancel-payment" class="btn-secondary" data-cerrar>Cancelar</button>
+                <button type="button" id="btn-confirm-payment" class="btn-primary">Cobrar</button>
+            </div>
         </div>
     </div>
 </dialog>

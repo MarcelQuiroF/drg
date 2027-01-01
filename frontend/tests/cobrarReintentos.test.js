@@ -93,6 +93,20 @@ test('al abrir, el cobro que se manda es todo lo que falta en efectivo, con su c
     assert.equal(globalThis.document.getElementById('payment-modal').open, false);
 });
 
+test('muestra cuánto falta, cuánto se pagó y el efectivo que se registra, sin el vuelto (#519)', async () => {
+    servidor(respuesta(cuenta({ pagado: 50, falta: 54.4 })));
+    await abrirModalCobro(7);
+    const texto = (id) => globalThis.document.getElementById(id).textContent;
+    assert.equal(texto('cobro-falta'), 'Bs 54.40');
+    assert.equal(texto('cobro-pagado'), 'Bs 50.00');
+    assert.equal(texto('cobro-efectivo-registrar'), 'Bs 54.40');
+    const efectivo = globalThis.document.getElementById('input-pago-efectivo');
+    efectivo.value = '100';
+    efectivo.oninput();
+    assert.equal(texto('cobro-efectivo-registrar'), 'Bs 54.40');
+    assert.equal(texto('payment-change-display'), 'Bs 45.60');
+});
+
 test('si la respuesta no llega o llega cortada, el reintento manda el mismo cobro con la misma clave', async () => {
     const cortada = new Response('{"message":"Cobro regis', { status: 201 });
     servidor(respuesta(cuenta()), sinRed(), cortada, parcial(), respuesta(cuenta()));
