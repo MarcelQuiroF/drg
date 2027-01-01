@@ -1,3 +1,4 @@
+import { textoMesa } from '../js/utils.js';
 export const ZONAS = { COCINA: 'Cocina', CAFETERIA: 'Cafetería' };
 export const ESTADOS = {
     pendiente: 'Pendiente',
@@ -13,7 +14,7 @@ export function pantallas(permisos, rol) {
     return Object.hasOwn(ZONAS, rol) ? [rol] : Object.keys(ZONAS);
 }
 
-export const nombreMesa = (mesa) => mesa?.nombre || (mesa?.numero != null ? `Mesa ${mesa.numero}` : 'Sin mesa');
+export const nombreMesa = (mesa) => textoMesa(mesa);
 
 export function agruparComandas(comandas) {
     const tarjetas = new Map();

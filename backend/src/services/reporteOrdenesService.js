@@ -8,6 +8,7 @@ const { fechaLocal, inicioDelDia, finDelDia } = require('../utils/fechas');
 const { aCentavos, aBs } = require('../utils/dinero');
 const { filtrosDelPedido } = require('./descuentoService');
 const { errorConEstado } = require('../utils/orderUtils');
+const { etiquetarMesas } = require('./etiquetaMesaService');
 
 const mesa = () => ({ model: Mesa, attributes: ['id', 'nombre', 'numero'], paranoid: false });
 const pagos = () => ({ model: ContenedorTransaccion, as: 'pagos', attributes: ['id', 'tipo', 'cantidad'] });
@@ -61,6 +62,7 @@ async function ordenesDelDia({ fecha } = {}) {
             [Cobro, { model: ContenedorTransaccion, as: 'pagos' }, 'id', 'ASC']
         ]
     });
+    await etiquetarMesas(ordenes.map((orden) => orden.Mesa));
     return {
         fecha: dia,
         ordenes: ordenes.map((orden) => ({
@@ -131,6 +133,7 @@ async function operacionesPorEmpleado({ empleado_id: id, desde, hasta }) {
             [{ model: ContenedorTransaccion, as: 'pagos' }, 'id', 'ASC']
         ]
     });
+    await etiquetarMesas([...abiertas.map((o) => o.Mesa), ...registrados.map((c) => c.Orden.Mesa)]);
     let efectivo = 0;
     let qr = 0;
     const cobros = registrados.map((c) => {

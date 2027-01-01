@@ -76,7 +76,7 @@ test('describe lo que registró la caja con los nombres del catálogo', () => {
 const grupo = {
     orden: 'c9',
     orden_id: null,
-    mesa: { id: 3, nombre: 'Mesa 3' },
+    mesa: { id: 3, nombre: 'Mesa 3', numero: 3 },
     operaciones: [
         { id: 1, estado: 'CONFLICTO', avisos: [], resuelta_en: null },
         { id: 2, estado: 'APLICADA', avisos: [{ codigo: 'HORA_CORREGIDA' }], resuelta_en: null },
@@ -103,10 +103,10 @@ test('el título dice qué orden y qué mesa', () => {
 test('#302: primero la orden abierta de esa mesa, después las mesas libres y las otras órdenes', () => {
     const destinos = {
         ordenes: [
-            { id: 118, total: 15, mesa: { id: 1, nombre: 'Mesa 1' } },
-            { id: 120, total: 20.5, mesa: { id: 3, nombre: 'Mesa 3' } }
+            { id: 118, total: 15, mesa: { id: 1, nombre: 'Mesa 1', numero: 1 } },
+            { id: 120, total: 20.5, mesa: { id: 3, nombre: 'Mesa 3', numero: 3 } }
         ],
-        mesas: [{ id: 8, nombre: 'Mesa 8', piso: 'Planta baja' }]
+        mesas: [{ id: 8, nombre: 'Mesa 8', numero: 8, piso: 'Planta baja' }]
     };
     assert.deepEqual(
         opcionesDeDestino(grupo, destinos).map((g) => g.opciones),
@@ -145,13 +145,17 @@ test('#302: queda a la vista quién reintentó, qué eligió y cuándo', () => {
         estado: 'APLICADA',
         reintentada_en: '2026-12-23T18:30:00Z',
         reintentada_por: { id: 1, nombre: 'Ana' },
-        destino: { orden_id: 120, mesa: { id: 3, nombre: 'Mesa 3' } }
+        destino: { orden_id: 120, mesa: { id: 3, nombre: 'Mesa 3', numero: 3 } }
     };
     assert.equal(
         textoDeReintento(op),
         'Ana la aplicó al reintentar en la orden #120 (Mesa 3) el 23/12/2026 a las 14:30'
     );
-    const enMesa = { ...op, estado: 'CONFLICTO', destino: { orden_id: null, mesa: { id: 8, nombre: 'Mesa 8' } } };
+    const enMesa = {
+        ...op,
+        estado: 'CONFLICTO',
+        destino: { orden_id: null, mesa: { id: 8, nombre: 'Mesa 8', numero: 8 } }
+    };
     assert.equal(textoDeReintento(enMesa), 'Ana lo intentó en la Mesa 8 el 23/12/2026 a las 14:30');
     assert.match(textoDeReintento({ ...op, destino: null }), /^Ana la aplicó al reintentar el /);
     assert.equal(textoDeReintento({ ...op, reintentada_en: null }), '');

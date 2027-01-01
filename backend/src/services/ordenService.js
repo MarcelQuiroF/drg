@@ -10,6 +10,7 @@ const {
     Reserva,
     Cliente
 } = require('../models');
+const { etiquetarMesas } = require('./etiquetaMesaService');
 const configuracionService = require('./configuracionService');
 const { leerVentanas } = require('./vencimientoReservasService');
 const puntosService = require('./puntosService');
@@ -156,7 +157,7 @@ async function listarOrdenes(filtros = {}) {
         whereClause.mesa_id = filtros.mesa_id;
     }
 
-    return await Orden.findAll({
+    const ordenes = await Orden.findAll({
         where: whereClause,
         include: [
             {
@@ -166,13 +167,15 @@ async function listarOrdenes(filtros = {}) {
         ],
         order: [['createdAt', 'DESC']]
     });
+    await etiquetarMesas(ordenes.map((orden) => orden.Mesa));
+    return ordenes;
 }
 
 // Lo que se muestra de la reserva de una orden: cuándo era, para cuántos y de qué cliente
 const RESERVA_DE_ORDEN = ['id', 'hora', 'estado', 'cantidad_personas', 'cliente_id'];
 
 async function obtenerOrdenPorId(id) {
-    return await Orden.findByPk(id, {
+    const orden = await Orden.findByPk(id, {
         include: [
             { model: Mesa },
             // #250: de qué reserva vino (null si no vino de una o si la orden es de antes del cambio).
@@ -180,6 +183,8 @@ async function obtenerOrdenPorId(id) {
             { model: Reserva, attributes: RESERVA_DE_ORDEN, paranoid: false }
         ]
     });
+    await etiquetarMesas([orden?.Mesa]);
+    return orden;
 }
 
 // Borrar una orden (#44) es quitar todos sus ítems de una vez, con las mismas reglas que quitar

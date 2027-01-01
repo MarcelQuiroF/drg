@@ -16,6 +16,7 @@ const {
     OperacionPuntos,
     MovimientoPuntos
 } = require('../models');
+const { etiquetarMesas } = require('./etiquetaMesaService');
 const { Op } = require('sequelize');
 const { inicioDelDia, finDelDia, ZONA_HORARIA } = require('../utils/fechas');
 const { errorConEstado, descuentosDeOrdenes, descuentoDeTotal, lineasDeTotal } = require('../utils/orderUtils');
@@ -167,9 +168,17 @@ async function listar(filtros = {}) {
     });
 
     const real = await descontadoPorDescuento([...new Set(descuentos.map((d) => d.Ordens[0].id))]);
+    await etiquetarMesas(descuentos.map((d) => d.Ordens[0].Mesa));
     const lista = descuentos.map((d) => {
         const orden = d.Ordens[0];
-        const mesa = orden.Mesa ? { id: orden.Mesa.id, nombre: orden.Mesa.nombre, numero: orden.Mesa.numero } : null;
+        const mesa = orden.Mesa
+            ? {
+                  id: orden.Mesa.id,
+                  nombre: orden.Mesa.nombre,
+                  numero: orden.Mesa.numero,
+                  etiqueta: orden.Mesa.get('etiqueta')
+              }
+            : null;
         const reserva = orden.Reserva;
         const movimiento = d.canje?.movimientos[0];
         const esMonto = parseFloat(d.monto) > 0;

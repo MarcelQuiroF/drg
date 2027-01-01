@@ -26,6 +26,10 @@ No hay un envoltorio único: la forma depende del tipo de ruta, y cada ruta docu
 
 **Por qué no se unifica antes de la entrega** (decisión de Marcelo, 24/12/2026, #68): la caja, la PWA del personal, la consulta de saldo, la landing y la subida sin internet ya leen estas formas. Cambiarlas rompe la API y obliga a cambiar y volver a probar todas las pantallas, incluidas las de cobro, sin que el local gane nada. RNF-08 pide errores y códigos consistentes y la API documentada.
 
+### Cómo se nombra una mesa (`etiqueta`)
+
+Toda respuesta que trae una mesa para mostrarla (`GET /mesas`, `GET /ordenes` y `/ordenes/:id`, `/comandas`, `/reservas`, los descuentos, los reportes de órdenes, el aviso y el rechazo del cierre del día, la revisión y la foto del modo sin internet) agrega a la mesa `etiqueta`: «Mesa 1», por su número. Si otra mesa activa tiene el mismo número, incluye el piso: «Mesa 1 · Primer Piso» (#521). Las pantallas muestran `etiqueta`, no `nombre`; los avisos de las reservas y el aviso de «Listo» dicen lo mismo. La arma el servidor (`services/etiquetaMesaService.js`) porque para saber si un número se repite hay que mirar todas las mesas.
+
 ### Error
 
 Los errores de la API tienen la forma `{ success: false, status, message, ...datos }`. `status` coincide con el código HTTP y `message` explica el motivo. Los datos adicionales, como `codigo` o `permiso`, van en el mismo nivel. En desarrollo también puede aparecer `stack`.
@@ -76,7 +80,7 @@ Requiere `sin_conexion.usar` (ADMIN, CAJERO y MESERO en la web). **401** sin ses
 **200** devuelve un objeto leído en una sola transacción de solo lectura, con aislamiento `REPEATABLE READ` y sin bloquear filas.
 
 - `empleado` contiene solo `id` y `nombre` de la sesión. `hora_servidor` es una fecha y hora ISO 8601.
-- `productos` incluye precio, zona y disponibilidad. `juegos` incluye el precio de su tamaño y `tamano_id`. Las listas `productos`, `juegos`, `tamanos`, `pisos` y `mesas` contienen registros activos.
+- `productos` incluye precio, zona y disponibilidad. `juegos` incluye el precio de su tamaño y `tamano_id`. Las listas `productos`, `juegos`, `tamanos`, `pisos` y `mesas` contienen registros activos. Cada mesa trae su `etiqueta` (ver *Cómo se nombra una mesa*).
 - `configuracion` contiene `modo_cobro_juegos` y `precio_entrada`. `jornada` contiene `id`, `fecha` y `abierta_en`, o vale `null` si el día está cerrado.
 - `ordenes` contiene solo las abiertas, con `mesa_id`, `mesa_numero`, modo y precio de entrada, `productos`, `juegos`, `descuentos`, `total` y `pagado` (números en Bs). Las líneas conservan `cantidad`, `comentario` y `precio_unitario` (texto decimal en Bs). El total usa ese precio y los descuentos vigentes. El pago acumulado excluye cobros anulados. Se omiten clientes, reservas, credenciales, CI y teléfonos.
 - Cada línea de producto indica `cantidad_recibido`, `cantidad_preparando`, `cantidad_terminado` y `cantidad_enviado`. Esta última cuenta entregas. `cantidad_impresa` es lo impreso según el historial de impresiones (#293): impresas menos desmarcadas, 0 si nunca se imprimió.

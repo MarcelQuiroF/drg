@@ -83,7 +83,7 @@ test('con tres avisos seguidos, aceptar uno no olvida los anteriores (#346)', ()
 });
 
 test('la comida sin entregar dice cuántas unidades, qué plato y de qué mesa (#346)', () => {
-    const fila = { cantidad: 2, producto: { nombre: 'Nachos' }, mesa: { nombre: 'Mesa 1' }, orden_id: 51 };
+    const fila = { cantidad: 2, producto: { nombre: 'Nachos' }, mesa: { numero: 1, nombre: 'Ventana' }, orden_id: 51 };
     assert.equal(textoSinEntregar(fila), '2 × Nachos · Mesa 1 · orden 51');
     assert.equal(textoSinEntregar({ ...fila, mesa: null }), '2 × Nachos · Sin mesa · orden 51');
 });

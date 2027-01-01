@@ -2,7 +2,7 @@
 // Muestra lo que responde GET /reportes/ordenes: no suma ni recalcula. Las órdenes anteriores a #46 no
 // guardaron quién las abrió y dicen "sin registro".
 import { authFetch } from '../api.js';
-import { fechaLocalISO } from '../utils.js';
+import { fechaLocalISO, textoMesa } from '../utils.js';
 import { horaDelDia } from './adminCierres.js';
 
 export const ESTADOS = { ABIERTA: 'Abierta', PARCIAL: 'Pago parcial', COBRADA: 'Cobrada' };
@@ -36,7 +36,7 @@ export function celdasDeLaOrden(orden, fecha) {
     const abrio = (orden.abierta_por ?? SIN_REGISTRO).nombre;
     return [
         [{ texto: `#${orden.id}` }],
-        [{ texto: orden.mesa?.nombre ?? 'Sin mesa' }],
+        [{ texto: textoMesa(orden.mesa) }],
         [{ texto: abrio, detalle: horaDelDia(orden.abierta_en, fecha) }],
         [{ texto: ESTADOS[orden.estado] ?? orden.estado }],
         [{ texto: bs(orden.total) }],

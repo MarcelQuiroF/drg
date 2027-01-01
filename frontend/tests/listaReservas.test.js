@@ -42,8 +42,8 @@ test('un cliente sin nombre se ve con su número una sola vez y uno sin número 
     assert.equal(textoDeClienteElegido({ nombre: 'Andrés Demo', telefono: '70000444' }), 'Andrés Demo (70000444)');
 });
 
-test('cada fila dice cuándo, la mesa por su nombre, dónde cambia el día y si el grupo no entra', () => {
-    const mesa = { nombre: 'Mesa 4 (Terraza)', cantidadMaxima: 4 };
+test('cada fila dice cuándo, la mesa por su número, dónde cambia el día y si el grupo no entra', () => {
+    const mesa = { numero: 4, nombre: 'Mesa 4 (Terraza)', cantidadMaxima: 4 };
     const filas = filasDeReservas(
         [
             { ...reserva, Mesa: mesa, cantidad_personas: 7 },
@@ -56,8 +56,8 @@ test('cada fila dice cuándo, la mesa por su nombre, dónde cambia el día y si 
     assert.deepEqual(
         filas.map((f) => [f.cuando, f.diaNuevo, f.mesa, f.capacidad]),
         [
-            ['Hoy 17:32', false, 'Mesa 4 (Terraza)', 'La mesa es para 4'],
-            ['Hoy 20:07', false, 'Mesa 4 (Terraza)', ''],
+            ['Hoy 17:32', false, 'Mesa 4', 'La mesa es para 4'],
+            ['Hoy 20:07', false, 'Mesa 4', ''],
             ['Mañana 17:47', true, 'Sin mesa', '']
         ]
     );
@@ -119,9 +119,9 @@ test('un tiempo inválido se nombra con la pregunta que se ve, no con la clave',
 });
 
 test('antes de cancelar se dice de quién, cuándo y en qué mesa', () => {
-    const datos = { ...reserva, Cliente: { nombre: 'Andrés Demo' }, Mesa: { nombre: 'Mesa 2 (Barra)' } };
+    const datos = { ...reserva, Cliente: { nombre: 'Andrés Demo' }, Mesa: { numero: 2, nombre: 'Mesa 2 (Barra)' } };
     assert.deepEqual(textoCancelar(datos, hoy('12:00')), {
         titulo: 'Cancelar la reserva de Andrés Demo',
-        texto: 'Hoy 17:32 · Mesa 2 (Barra). La mesa queda libre para otra persona.'
+        texto: 'Hoy 17:32 · Mesa 2. La mesa queda libre para otra persona.'
     });
 });

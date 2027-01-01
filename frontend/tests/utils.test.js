@@ -2,7 +2,16 @@
 // sin dependencias: `npm run test:frontend` desde la raíz (también corre en el CI).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { escaparHTML, urlSegura, productoDisponible, textoCantidad, textoDinero, nombreRol } from '../js/utils.js';
+import {
+    escaparHTML,
+    urlSegura,
+    productoDisponible,
+    textoCantidad,
+    textoDinero,
+    nombreRol,
+    textoMesa,
+    numeroDeMesa
+} from '../js/utils.js';
 
 test('solo se ofrecen productos activos que no estén agotados', () => {
     for (const activado of [true, false]) {
@@ -78,4 +87,14 @@ test('el rol se muestra con su nombre; uno desconocido sale como viene', () => {
     assert.equal(nombreRol('ADMIN'), 'Administrador');
     assert.equal(nombreRol('OTRO'), 'OTRO');
     assert.equal(nombreRol(undefined), '');
+});
+
+test('la mesa se escribe por su número, con el piso solo si el servidor lo agrega (#521)', () => {
+    assert.equal(textoMesa({ id: 9, numero: 1, nombre: 'Ventana', etiqueta: 'Mesa 1' }), 'Mesa 1');
+    assert.equal(textoMesa({ numero: 1, etiqueta: 'Mesa 1 · Primer Piso' }), 'Mesa 1 · Primer Piso');
+    assert.equal(numeroDeMesa({ numero: 1, etiqueta: 'Mesa 1 · Primer Piso' }), 'Mesa 1');
+    // Datos guardados antes de #521: sin etiqueta queda el número, nunca el nombre ni el id
+    assert.equal(textoMesa({ id: 9, numero: 3, nombre: 'Ventana' }), 'Mesa 3');
+    assert.equal(textoMesa(null), 'Sin mesa');
+    assert.equal(textoMesa({ id: 9 }, 'mesa sin dato'), 'mesa sin dato');
 });

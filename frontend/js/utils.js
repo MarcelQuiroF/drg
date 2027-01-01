@@ -217,3 +217,12 @@ export const trabajando = async (boton, tarea) => {
         boton?.removeAttribute('aria-busy');
     }
 };
+
+/**
+ * Cómo se escribe una mesa (#521): por su número, nunca por su nombre ni su id. La `etiqueta` la manda el servidor y
+ * agrega el piso cuando el número se repite; sin ella (datos guardados de antes) queda "Mesa 1".
+ */
+export const textoMesa = (mesa, sinMesa = 'Sin mesa') => mesa?.etiqueta ?? numeroDeMesa(mesa, sinMesa);
+
+/** "Mesa 1", para las listas que ya dicen el piso al lado */
+export const numeroDeMesa = (mesa, sinMesa = 'Sin mesa') => (mesa?.numero != null ? `Mesa ${mesa.numero}` : sinMesa);

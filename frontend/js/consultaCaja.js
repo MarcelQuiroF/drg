@@ -1,3 +1,4 @@
+import { textoMesa } from './utils.js';
 // La foto ya trae los importes registrados. Aquí solo se preparan textos para la consulta.
 const importe = (valor) => (valor == null ? 'Sin precio' : 'Bs ' + valor);
 const comentario = (fila) => (fila.comentario ? ' · ' + fila.comentario : '');
@@ -20,13 +21,10 @@ function textoDescuento(descuento, orden) {
     return 'Descuento · ' + destino + ' · ' + valor + comentario(descuento);
 }
 
-export function consultaFoto({ mesas, pisos, ordenes, productos, juegos }) {
+export function consultaFoto({ mesas, ordenes, productos, juegos }) {
     const porId = new Map(mesas.map((mesa) => [mesa.id, mesa]));
-    const nombresPisos = new Map(pisos.map((piso) => [piso.id, piso.nombre]));
-    const mesaDe = (mesa, numero) => {
-        const piso = nombresPisos.get(mesa?.piso_id);
-        return ['Mesa ' + (numero ?? mesa?.numero ?? 'sin número'), mesa?.nombre, piso].filter(Boolean).join(' · ');
-    };
+    // La mesa puede no estar en la foto (desactivada): queda el número que trae la orden
+    const mesaDe = (mesa, numero) => textoMesa(mesa ?? { numero }, 'Mesa sin número');
     const estados = { 0: 'Libre', 1: 'Ocupada', 3: 'Reservada' };
     const catalogo = (item) => item.nombre + ' · ' + importe(item.precio);
     const grupos = ordenes.map((orden) => ({

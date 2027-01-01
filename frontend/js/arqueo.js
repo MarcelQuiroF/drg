@@ -1,7 +1,7 @@
 // Arqueo de la caja en la pantalla del día (#65, RF-23): qué se manda al cerrar y qué se muestra después.
 // Sin DOM, para probarlo con node --test. Las cuentas las hace el servidor; aquí solo se muestran.
 
-import { horaLocal, textoDinero as bs } from './utils.js';
+import { horaLocal, textoDinero as bs, textoMesa } from './utils.js';
 
 // 'Faltan Bs 5.00', 'Sobran Bs 5.00' o 'Sin diferencia'
 export function textoDiferencia(diferencia) {
@@ -55,7 +55,7 @@ export function textosSinEntregar(comida) {
 
 // Una fila del aviso de comida sin entregar (#346): '2 × Nachos · Mesa 1 (Ventana) · orden 51'
 export function textoSinEntregar({ cantidad, producto, mesa, orden_id }) {
-    return `${cantidad} × ${producto.nombre} · ${mesa?.nombre ?? 'Sin mesa'} · orden ${orden_id}`;
+    return `${cantidad} × ${producto.nombre} · ${textoMesa(mesa)} · orden ${orden_id}`;
 }
 
 /**

@@ -1,6 +1,7 @@
 // Lo que dicen las ventanas de la orden (#434): quitar algo, no poder quitarlo y a qué mesa se puede mover.
 // Sin DOM, para probarlo con node --test.
-import { nombreMesa, textoCapacidad, textoProximaReserva } from './mesasDelSalon.js';
+import { textoCapacidad, textoProximaReserva } from './mesasDelSalon.js';
+import { numeroDeMesa, textoMesa } from './utils.js';
 
 export const ITEM_EN_PREPARACION = 'ITEM_EN_PREPARACION';
 
@@ -59,10 +60,12 @@ export function destinosParaMover(mesas, mesaActualId, separacion, ahora) {
             const reserva = mesa.Reservas?.[0];
             const cercana = Boolean(reserva) && new Date(reserva.hora).getTime() <= limite;
             const texto = reserva ? textoProximaReserva(reserva, ahora) : '';
-            const piso = mesa.piso_id !== actual?.piso_id ? mesa.Piso?.nombre : '';
+            // Con el número repetido el piso ya va en el nombre de la mesa: no se escribe dos veces
+            const pisoEnElNombre = textoMesa(mesa) !== numeroDeMesa(mesa);
+            const piso = !pisoEnElNombre && mesa.piso_id !== actual?.piso_id ? mesa.Piso?.nombre : '';
             return {
                 id: mesa.id,
-                nombre: nombreMesa(mesa),
+                nombre: textoMesa(mesa),
                 capacidad: [piso, textoCapacidad(mesa)].filter(Boolean).join(' · '),
                 proxima: cercana ? '' : texto,
                 bloqueo: cercana ? `${texto}: no se puede mover aquí` : ''

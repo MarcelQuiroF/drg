@@ -251,7 +251,7 @@ test('agrupa las mesas por piso con su estado y lo que cocina tiene listo', () =
 });
 
 test('el aviso de "Listo" compara con la consulta anterior', () => {
-    const mesa = { id: 4, nombre: 'Mesa 4' };
+    const mesa = { id: 4, nombre: 'Mesa 4', numero: 4 };
     const linea = (id, listo) => ({ id, mesa, producto: { nombre: 'Hamburguesa' }, listo });
     // La primera consulta no avisa: no hay con qué comparar.
     assert.deepEqual(avisosListos(undefined, [linea(1, 2)]), []);
@@ -300,7 +300,7 @@ test('las líneas de la orden usan los nombres de estado de la API', () => {
 const comanda = (id, ordenId, minutos, cambios = {}) => ({
     id,
     orden_id: ordenId,
-    mesa: { id: ordenId * 10, nombre: `Mesa ${ordenId}` },
+    mesa: { id: ordenId * 10, numero: ordenId, nombre: `Mesa ${ordenId}` },
     producto: { nombre: `Producto ${id}` },
     cantidad: 2,
     pendiente: 0,
@@ -346,7 +346,7 @@ test('"Por entregar" junta lo listo de cada orden y pone lo más viejo arriba', 
 });
 
 test('dos órdenes de la misma mesa van en tarjetas aparte, y el piso solo sale si hay más de uno', () => {
-    const mesa = { id: 4, nombre: 'Mesa 4' };
+    const mesa = { id: 4, nombre: 'Mesa 4', numero: 4 };
     const comandas = [comanda(1, 1, 0, { mesa, orden_pagada: true }), comanda(2, 2, 9, { mesa })];
     const mesas = [{ id: 4, piso_id: 2 }];
     const pisos = [

@@ -1,5 +1,6 @@
 const AppError = require('../utils/AppError');
 const { Reserva, Cliente, Mesa, Piso, sequelize } = require('../models');
+const { etiquetasDeMesas, etiquetarMesas } = require('./etiquetaMesaService');
 const { leerVentanas, ajustarMesa } = require('./vencimientoReservasService');
 const { Op } = require('sequelize');
 const httpCodes = require('../utils/httpCodes');
@@ -48,7 +49,8 @@ async function bloquearReserva(id, mesaDestinoId, t) {
 // y no se le puede abrir la orden cuando llegue el cliente).
 async function revisarQueSePuedaReservar(mesa, t) {
     if (!mesa.activo) {
-        throw conflicto(`La mesa ${mesa.nombre} está desactivada: elige otra mesa.`, 'MESA_DESACTIVADA');
+        const etiquetaDe = await etiquetasDeMesas({ transaction: t });
+        throw conflicto(`La ${etiquetaDe(mesa.id)} está desactivada: elige otra mesa.`, 'MESA_DESACTIVADA');
     }
     const piso = await Piso.findByPk(mesa.piso_id, { transaction: t, lock: t.LOCK.SHARE });
     if (!piso || !piso.activo) {
@@ -101,15 +103,16 @@ async function crearReserva(datos) {
 
         const reserva = await Reserva.create(datos, { transaction: t });
         await ajustarMesa(mesa, t); // si es para dentro de poco, la mesa ya queda apartada
-        return { reserva, aviso: avisoDeCapacidad(reserva.cantidad_personas, mesa) };
+        return { reserva, aviso: await avisoDeCapacidad(reserva.cantidad_personas, mesa, t) };
     });
 }
 
 // RF-25 (#40): superar la capacidad de la mesa no se bloquea (se pueden juntar sillas; decisión de
 // Marcelo, ⚠ confirmar con el dueño). Se devuelve un aviso para que la pantalla lo muestre.
-function avisoDeCapacidad(personas, mesa) {
+async function avisoDeCapacidad(personas, mesa, transaction) {
     if (personas == null || !mesa || personas <= mesa.cantidadMaxima) return null;
-    return `La reserva es para ${personas} personas y la mesa ${mesa.nombre} tiene capacidad para ${mesa.cantidadMaxima}.`;
+    const etiquetaDe = await etiquetasDeMesas({ transaction });
+    return `La reserva es para ${personas} personas y la ${etiquetaDe(mesa.id)} tiene capacidad para ${mesa.cantidadMaxima}.`;
 }
 
 async function listarReservas(filtros = {}) {
@@ -127,15 +130,17 @@ async function listarReservas(filtros = {}) {
         whereClause.hora = { [Op.gte]: (await leerVentanas()).vence };
     }
 
-    return await Reserva.findAll({
+    const reservas = await Reserva.findAll({
         where: whereClause,
         include: [
             { model: Cliente, attributes: ['nombre', 'telefono'] },
             // cantidadMaxima: la lista marca las reservas con más personas que la capacidad (#40)
-            { model: Mesa, attributes: ['nombre', 'numero', 'cantidadMaxima'] }
+            { model: Mesa, attributes: ['id', 'nombre', 'numero', 'cantidadMaxima'] }
         ],
         order: [['hora', 'ASC']]
     });
+    await etiquetarMesas(reservas.map((r) => r.Mesa));
+    return reservas;
 }
 
 async function actualizarReserva(id, datos) {
@@ -171,14 +176,16 @@ async function actualizarReserva(id, datos) {
         if (cambiaMesa) await ajustarMesa(mesas[mesaId], t);
 
         const mesa = await Mesa.findByPk(actualizada.mesa_id, { transaction: t });
-        return { reserva: actualizada, aviso: avisoDeCapacidad(actualizada.cantidad_personas, mesa) };
+        return { reserva: actualizada, aviso: await avisoDeCapacidad(actualizada.cantidad_personas, mesa, t) };
     });
 }
 
 async function obtenerReservaPorId(id) {
-    return await Reserva.findByPk(id, {
+    const reserva = await Reserva.findByPk(id, {
         include: [Cliente, Mesa]
     });
+    await etiquetarMesas([reserva?.Mesa]);
+    return reserva;
 }
 
 async function eliminarReserva(id) {
