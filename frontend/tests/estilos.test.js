@@ -70,6 +70,18 @@ test('la barra de estado de la caja no se ve mientras está oculta (#412)', () =
     assert.match(caja.texto, /\.estado-caja\[hidden\]\s*\{\s*display:\s*none;/);
 });
 
+test('en computadora la comanda larga se desplaza debajo de la cabecera (#534)', () => {
+    const { texto } = hojas.find((h) => h.nombre === 'vistas/impresion.css');
+    // .cuerpo corta lo que no entra: la comanda tiene que ocupar el resto del alto y desplazarse ella.
+    // "screen": el papel no puede cambiar.
+    const regla =
+        /@media screen and \(min-width: 901px\)\s*\{\s*body\[data-vista='imprimir-comanda'\] \.comanda\s*\{([^}]*)\}/;
+    const cuerpo = texto.match(regla)?.[1] ?? '';
+    for (const declaracion of [/flex:\s*1;/, /min-height:\s*0;/, /overflow-y:\s*auto;/]) {
+        assert.match(cuerpo, declaracion);
+    }
+});
+
 // Los valores de las declaraciones (lo que va después de "propiedad:"), sin las URL de los url(...)
 function valoresDe(texto) {
     const valores = [];
