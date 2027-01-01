@@ -1,5 +1,51 @@
 /* Productos y juegos (#448): tabla (reportes.css), formulario según qué es y ventana de tamaños. */
 
+#seleccion-juegos:not([hidden]) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+#juegos-resumen {
+    margin-inline-end: auto;
+}
+
+#seleccion-juegos label {
+    display: inline-flex;
+    align-items: center;
+    cursor: pointer;
+}
+
+.contenido-productos input[type='checkbox'] {
+    width: 22px;
+    height: 22px;
+    flex-shrink: 0;
+    margin: 0 8px 0 0;
+    vertical-align: middle;
+    cursor: pointer;
+}
+
+.tabla-productos td.clave:has(input[type='checkbox']) {
+    flex-wrap: wrap;
+    overflow-wrap: anywhere;
+}
+
+#asignar-lista {
+    max-height: 30vh;
+    overflow-y: auto;
+    padding-inline-start: 24px;
+    overflow-wrap: anywhere;
+}
+
+#asignar-confirmar {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    min-width: 0;
+    height: auto;
+}
+
 .productos-filtros {
     align-items: flex-end;
 }
@@ -81,6 +127,7 @@ dialog.ventana-estado-producto {
     width: min(95%, 420px);
 }
 
+dialog.ventana-asignar,
 dialog.ventana-tamanos {
     width: min(95%, 640px);
 }
@@ -314,6 +361,15 @@ dialog.ventana-tamanos {
 
     .producto-datos-juego {
         grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+
+    /* La casilla va al principio de la ficha, no en medio de la fila del nombre */
+    body.app .tabla-productos td.clave input[type='checkbox'] {
+        order: -1;
+    }
+
+    body.app .tabla-productos td.clave:has(input[type='checkbox'])::before {
+        margin-inline-end: auto;
     }
 
     /* En la ficha del celular las acciones van juntas a la derecha y, si no entran, bajan */

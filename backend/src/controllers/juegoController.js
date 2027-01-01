@@ -68,6 +68,15 @@ async function actualizar(req, res, next) {
     }
 }
 
+async function asignarTamano(req, res, next) {
+    try {
+        const actualizados = await juegoService.asignarTamano(req.body?.ids, req.body?.tamano_id);
+        res.status(httpCodes.OK.code).json({ actualizados });
+    } catch (error) {
+        next(error);
+    }
+}
+
 async function eliminar(req, res, next) {
     try {
         const exito = await juegoService.eliminarJuego(req.params.id);
@@ -80,6 +89,7 @@ async function eliminar(req, res, next) {
 }
 
 module.exports = {
+    asignarTamano,
     crear,
     listar,
     actualizar,

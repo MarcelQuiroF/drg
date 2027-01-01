@@ -269,6 +269,7 @@ Los filtros miden 46 px, llevan el nombre arriba y se aplican al elegir, sin bot
 
 ### Productos y juegos (#448)
 
+- **Selección de juegos (#515):** la barra permite marcar los visibles y avisa cuántos seleccionados oculta el filtro. La ventana de confirmación muestra la lista completa, el tamaño y el precio para préstamos nuevos.
 - **Lista:** tabla de *Producto · Área · Tamaño · Precio · Acciones*; en la pestaña *Juegos*, sin *Área*. Las acciones son las piezas `.btn-fila` y `.btn-fila-texto` (`css/componentes/reportes.css`), las mismas de *Empleados*. «Agotado» y «Desactivado» van junto al nombre.
 - **Formulario:** `.ventana` de 600 px (656 px para un juego). Lo primero es *¿Qué es?* (`.segmento`): un producto pide precio y un juego, su tamaño y sus datos.
 - **Tamaños de juego:** `.ventana` de 640 px con una fila por tamaño; la que se edita lleva el borde de «elegido» y la desactivada se ve más clara.
