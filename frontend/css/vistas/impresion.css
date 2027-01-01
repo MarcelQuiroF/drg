@@ -14,9 +14,14 @@
     color: var(--color-text-primary);
 }
 
-/* Un carril libre a la derecha para el botón de modo oscuro: esta vista no se desplaza (#524) */
+/* En computadora la cabecera queda fija y se desplaza la comanda: .cuerpo corta lo que no entra (#534).
+   min-height: 0 la deja medir menos que su contenido. Solo en pantalla: el papel no cambia. En celular se
+   desplaza la página entera (pagina.css). A la derecha, un carril libre para el botón de modo oscuro (#524). */
 @media screen and (min-width: 901px) {
     body[data-vista='imprimir-comanda'] .comanda {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
         padding-right: 48px;
     }
 }
