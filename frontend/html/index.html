@@ -144,17 +144,20 @@
                         <button type="button" id="btn-crear-cliente-reserva" class="btn-secondary">Cliente nuevo</button>
                     </div>
                 </div>
+                <div class="reserva-donde">
+                    <label class="campo"><span>Piso</span> <select id="piso-select"></select></label>
+                    <div class="campo">
+                        <label for="mesa-select-form">Mesa</label>
+                        <select id="mesa-select-form" aria-describedby="mesa-ayuda"></select>
+                    </div>
+                </div>
+                <small id="mesa-ayuda">Cada mesa dice para cuántas personas es.</small>
                 <div class="reserva-cuando">
                     <label class="campo"><span>Fecha</span> <input type="date" id="fecha-reserva"></label>
                     <label class="campo"><span>Hora</span> <input type="time" id="hora-reserva"></label>
                     <label class="campo"><span>Personas (opcional)</span> <input type="text" id="personas-reserva" inputmode="numeric" placeholder="4"></label>
                 </div>
-                <div class="campo">
-                    <label for="mesa-select-form">Mesa</label>
-                    <select id="mesa-select-form" aria-describedby="mesa-ayuda"></select>
-                    <small id="mesa-ayuda">Cada mesa dice para cuántas personas es.</small>
-                    <small id="aviso-capacidad" class="aviso-capacidad" role="status" hidden></small>
-                </div>
+                <small id="aviso-capacidad" class="aviso-capacidad" role="status" hidden></small>
                 <p id="reserva-error-msg" class="error-text-visible" role="alert" hidden></p>
             </div>
             <footer class="ventana-pie">

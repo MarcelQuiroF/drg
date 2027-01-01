@@ -73,7 +73,9 @@ La lista dice primero **cuándo**: «Hoy 17:32», «Mañana 17:47» o la fecha, 
 | Se espera hasta las 18:02 | Pasó la hora y todavía no venció (`minutos_tolerancia`) | `--color-aviso-suave` con `--color-aviso-texto` |
 | La mesa es para 4 | El grupo es más grande que la mesa; se puede guardar igual | `--color-aviso-suave` con `--color-aviso-texto` |
 
-Si no se pueden leer los tiempos, la lista sale sin los dos avisos de la hora. Los textos se arman en `js/listaReservas.js`. En *Nueva reserva* la mesa va al final y dice para cuántas personas es, con el piso solo si no es la planta baja. Las cuatro ventanas son `<dialog class="ventana">` y los errores del servidor se leen dentro.
+Si no se pueden leer los tiempos, la lista sale sin los dos avisos de la hora. Los textos se arman en `js/listaReservas.js`. En *Nueva reserva* el orden es Cliente, Piso, Mesa, Fecha, Hora y Personas (#518). *Piso* filtra las mesas y empieza en «Todos»; cada mesa dice para cuántas personas es, con el piso solo si se ven todos y no es la planta baja. En *Tiempos de reserva*, un valor inválido se nombra con la pregunta de la pantalla.
+
+![La ventana de reserva con el filtro de piso y el error de Tiempos, antes y después, en claro y oscuro](img/guia-visual/reservas.png) Las cuatro ventanas son `<dialog class="ventana">` y los errores del servidor se leen dentro.
 
 ### App del personal: pantallas del mesero (#405)
 

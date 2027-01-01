@@ -79,23 +79,50 @@ export function filasDeReservas(reservas, tiempos, ahora) {
     });
 }
 
+// Las activas de pisos activos (RN-09), más la que la reserva que se edita ya tiene, aunque esté desactivada
+const mesasReservables = (mesas, porId, elegidaId) =>
+    mesas.filter((m) => m.id === elegidaId || (m.activo !== false && porId.get(m.piso_id)?.activo !== false));
+
 /**
- * Las mesas que se ofrecen al reservar: las activas de pisos activos (RN-09), más la que la reserva que se edita ya
- * tiene, aunque esté desactivada. El piso se nombra solo si no es la planta baja (el piso de número más bajo).
+ * Los pisos del filtro «Piso»: solo los que tienen alguna mesa para ofrecer, de abajo hacia arriba.
  * @returns {{ id: number, texto: string }[]}
  */
-export function opcionesDeMesa(mesas, pisos, elegidaId = null) {
+export function opcionesDePiso(mesas, pisos, elegidaId = null) {
+    const porId = new Map(pisos.map((piso) => [piso.id, piso]));
+    const conMesas = new Set(mesasReservables(mesas, porId, elegidaId).map((m) => m.piso_id));
+    return pisos
+        .filter((piso) => conMesas.has(piso.id))
+        .sort((a, b) => a.numero - b.numero)
+        .map(({ id, nombre }) => ({ id, texto: nombre }));
+}
+
+/**
+ * Las mesas que se ofrecen al reservar, todas o las del piso elegido. El piso se nombra solo si se ven todos y no
+ * es la planta baja (el piso de número más bajo).
+ * @returns {{ id: number, texto: string }[]}
+ */
+export function opcionesDeMesa(mesas, pisos, elegidaId = null, pisoId = null) {
     const porId = new Map(pisos.map((piso) => [piso.id, piso]));
     const plantaBaja = Math.min(...pisos.map((piso) => piso.numero));
-    return mesas
-        .filter((m) => m.id === elegidaId || (m.activo !== false && porId.get(m.piso_id)?.activo !== false))
+    return mesasReservables(mesas, porId, elegidaId)
+        .filter((m) => !pisoId || m.piso_id === pisoId)
         .sort((a, b) => a.numero - b.numero)
         .map((mesa) => {
             const piso = porId.get(mesa.piso_id);
-            const nombrePiso = piso && piso.numero !== plantaBaja ? piso.nombre : '';
+            const nombrePiso = !pisoId && piso && piso.numero !== plantaBaja ? piso.nombre : '';
             return { id: mesa.id, texto: [mesa.nombre, nombrePiso, textoCapacidad(mesa)].filter(Boolean).join(' · ') };
         });
 }
+
+/**
+ * El servidor nombra el tiempo inválido por su clave ("minutos_tolerancia"): en pantalla se lee la pregunta.
+ * @param {Record<string, string>} preguntas  la pregunta visible de cada clave
+ */
+export const errorDeTiempos = (mensaje, preguntas) =>
+    Object.entries(preguntas).reduce(
+        (texto, [clave, pregunta]) => texto.replaceAll(`"${clave}"`, `«${pregunta}»`),
+        mensaje
+    );
 
 /** La pregunta antes de cancelar (RF-28) */
 export function textoCancelar(reserva, ahora) {

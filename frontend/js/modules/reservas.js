@@ -12,9 +12,11 @@ import { coincideCliente } from '../cliente.js';
 import {
     avisoDeCapacidad,
     datosDeCliente,
+    errorDeTiempos,
     filasDeReservas,
     leerTiempos,
     opcionesDeMesa,
+    opcionesDePiso,
     textoCancelar,
     textoDeClienteElegido
 } from '../listaReservas.js';
@@ -24,6 +26,9 @@ const SIN_CONEXION = 'No se pudo guardar. Revisa la conexión y vuelve a intenta
 
 let ID_RESERVA_EDICION = null;
 let TODAS_LAS_MESAS = [];
+let TODOS_LOS_PISOS = [];
+// La mesa que ya tiene la reserva que se edita: se ofrece aunque esté desactivada
+let MESA_DE_LA_RESERVA = null;
 let TODOS_LOS_CLIENTES = [];
 // Lo último que respondió el servidor, para preguntar antes de cancelar sin volver a pedirlo
 let reservasEnPantalla = [];
@@ -44,7 +49,7 @@ const mostrarError = (id, mensaje = '') => {
  * Envía lo de una ventana. El 403 se lee en la propia ventana: el aviso general quedaría tapado por ella.
  * @returns {Promise<object|null>} la respuesta del servidor, o null si ya se mostró el error
  */
-async function enviar(boton, idError, url, opciones) {
+async function enviar(boton, idError, url, { traducir = (mensaje) => mensaje, ...opciones }) {
     if (boton.hasAttribute('aria-busy')) return null;
     mostrarError(idError);
     try {
@@ -52,7 +57,7 @@ async function enviar(boton, idError, url, opciones) {
             const res = await authFetch(url, { avisarSinPermiso: false, ...opciones });
             const datos = await res.json().catch(() => ({}));
             if (res.ok) return datos;
-            mostrarError(idError, datos.message || 'No se pudo guardar.');
+            mostrarError(idError, datos.message ? traducir(datos.message) : 'No se pudo guardar.');
             return null;
         });
     } catch (error) {
@@ -114,6 +119,18 @@ function revisarCapacidad() {
     aviso.hidden = !texto;
 }
 
+// «Piso» filtra las mesas que ofrece «Mesa». La elegida se conserva si sigue en la lista
+function pintarMesas(elegida = Number($('mesa-select-form').value)) {
+    const pisoId = Number($('piso-select').value) || null;
+    const opciones = opcionesDeMesa(TODAS_LAS_MESAS, TODOS_LOS_PISOS, MESA_DE_LA_RESERVA, pisoId);
+    $('mesa-select-form').replaceChildren(
+        new Option('Elige una mesa', ''),
+        ...opciones.map(({ id, texto }) => new Option(texto, id))
+    );
+    $('mesa-select-form').value = opciones.some((o) => o.id === elegida) ? elegida : '';
+    revisarCapacidad();
+}
+
 async function leerJSON(url) {
     const res = await authFetch(url);
     if (!res.ok) throw new Error(`GET ${url}: ${res.status}`);
@@ -133,8 +150,11 @@ const abrirModalReserva = async (idReserva = null) => {
     $('personas-reserva').value = '';
     $('fecha-reserva').value = fechaLocalISO();
     $('hora-reserva').value = '19:00';
-    $('mesa-select-form').replaceChildren(new Option('Elige una mesa', ''));
-    revisarCapacidad();
+    TODAS_LAS_MESAS = [];
+    TODOS_LOS_PISOS = [];
+    MESA_DE_LA_RESERVA = null;
+    $('piso-select').replaceChildren(new Option('Todos', ''));
+    pintarMesas();
 
     const dialogo = $('reserva-modal');
     // Si la lista se volvió a pintar mientras estaba abierta, el foco vuelve al botón nuevo de la misma reserva
@@ -152,16 +172,19 @@ const abrirModalReserva = async (idReserva = null) => {
         if (ID_RESERVA_EDICION !== idReserva) return;
         TODOS_LOS_CLIENTES = clientes;
         TODAS_LAS_MESAS = mesas;
+        TODOS_LOS_PISOS = pisos;
+        MESA_DE_LA_RESERVA = reserva?.mesa_id ?? null;
 
-        for (const { id, texto } of opcionesDeMesa(mesas, pisos, reserva?.mesa_id)) {
-            $('mesa-select-form').add(new Option(texto, id));
+        for (const { id, texto } of opcionesDePiso(mesas, pisos, MESA_DE_LA_RESERVA)) {
+            $('piso-select').add(new Option(texto, id));
         }
+        $('piso-select').value = mesas.find((m) => m.id === MESA_DE_LA_RESERVA)?.piso_id ?? '';
+        pintarMesas(MESA_DE_LA_RESERVA);
         if (reserva) {
             if (reserva.Cliente) {
                 $('cliente-search').value = textoDeClienteElegido(reserva.Cliente);
                 $('cliente-select-id').value = reserva.cliente_id;
             }
-            $('mesa-select-form').value = reserva.mesa_id;
             $('fecha-reserva').value = fechaLocalISO(reserva.hora);
             $('hora-reserva').value = horaLocal(reserva.hora);
             $('personas-reserva').value = reserva.cantidad_personas ?? '';
@@ -299,6 +322,7 @@ const prepararVentanas = () => {
     $('btn-crear-cliente-reserva').onclick = abrirModalCliente;
     // #40: el aviso de capacidad se actualiza al cambiar la mesa o la cantidad de personas
     $('mesa-select-form').onchange = revisarCapacidad;
+    $('piso-select').onchange = () => pintarMesas();
     $('personas-reserva').oninput = () => {
         mostrarError('reserva-error-msg');
         revisarCapacidad();
@@ -410,7 +434,14 @@ async function manejarGuardarSettings() {
     }));
     const guardado = await enviar($('btn-save-settings'), 'tiempos-error', '/configuracion', {
         method: 'PUT',
-        body: JSON.stringify({ configuraciones })
+        body: JSON.stringify({ configuraciones }),
+        traducir: (mensaje) => {
+            const preguntas = camposDeTiempo().map((campo) => [
+                campo.dataset.clave,
+                campo.labels[0].textContent.trim()
+            ]);
+            return errorDeTiempos(mensaje, Object.fromEntries(preguntas));
+        }
     });
     if (!guardado) return;
 
