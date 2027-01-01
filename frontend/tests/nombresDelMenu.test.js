@@ -29,13 +29,11 @@ const titulo = (pantalla) =>
     leer(`html/${pantalla}`).match(/<h1 class="[^"]*titulo-pagina[^"]*"[^>]*>([^<]+)<\/h1>/)?.[1];
 
 // Sin título propio todavía. La issue que se lo pone quita la opción de esta lista.
-const SIN_TITULO = {
-    'Modo oscuro': 'no abre una pantalla'
-};
+const SIN_TITULO = {};
 
 for (const [pagina, cuantas] of [
-    ['index.html', 6],
-    ['indexAdmin.html', 14]
+    ['index.html', 5],
+    ['indexAdmin.html', 13]
 ]) {
     test(`en ${pagina}, cada opción del menú se llama como el título de su pantalla`, () => {
         const lista = opciones(pagina);
@@ -54,9 +52,13 @@ test('el menú de administración va en cuatro grupos, en este orden', () => {
     assert.deepEqual(grupos, ['Dinero', 'Personal', 'Local y menú', 'Clientes y sistema']);
 });
 
-test('«Modo oscuro» es una opción con su nombre en los dos menús', () => {
+test('el modo oscuro es un botón flotante, fuera del menú (#524)', () => {
     for (const pagina of ['index.html', 'indexAdmin.html']) {
-        const opcion = opciones(pagina).find((o) => o.id === 'dark-mode-btn');
-        assert.equal(opcion?.nombre, 'Modo oscuro', pagina);
+        const html = leer(`html/${pagina}`);
+        const boton = html.match(/<button[^>]*id="dark-mode-btn"[^>]*>/)?.[0] ?? '';
+        assert.match(boton, /class="dark-mode-btn /, pagina);
+        assert.match(boton, /aria-label="Cambiar entre modo claro y oscuro"/, pagina);
+        assert.ok(html.indexOf(boton) < html.indexOf('id="sidebar"'), pagina);
+        assert.ok(!opciones(pagina).some((o) => o.id === 'dark-mode-btn'), pagina);
     }
 });

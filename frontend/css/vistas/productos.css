@@ -886,4 +886,9 @@ label.mover-fila:has(input:disabled) .mover-mesa {
         bottom: auto;
         right: 34px;
     }
+
+    /* Un nombre de mesa largo pasa a la línea siguiente en vez de meterse debajo del botón */
+    body[data-vista='productos'] .titulo-mesa {
+        padding-right: 56px;
+    }
 }

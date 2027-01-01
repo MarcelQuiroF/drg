@@ -36,6 +36,11 @@
     <script src="../js/tema.js"></script>
 </head>
 <body class="app">
+    <button type="button" class="dark-mode-btn boton-plano" id="dark-mode-btn" aria-label="Cambiar entre modo claro y oscuro">
+        <i class="fa-solid fa-moon" aria-hidden="true"></i>
+        <i class="fa-solid fa-sun" aria-hidden="true"></i>
+    </button>
+
     <button type="button" class="abrir-menu" id="abrir-menu" aria-label="Abrir el menú" aria-controls="sidebar" aria-expanded="false">
         <i class="fa-solid fa-bars"></i>
     </button>
@@ -140,15 +145,6 @@
         </div>
 
         <div class="footer">
-            <ul class="menu">
-                <li class="menu-item menu-item-static">
-                    <button type="button" class="menu-link menu-tema boton-plano" id="dark-mode-btn">
-                        <i class="fa-solid fa-moon"></i>
-                        <span>Modo oscuro</span>
-                    </button>
-                </li>
-            </ul>
-
             <div class="user">
                 <div class="user-data">
                     <span class="name" id="user-name">Cargando...</span>

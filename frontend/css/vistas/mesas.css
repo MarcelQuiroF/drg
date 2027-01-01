@@ -13,6 +13,13 @@
     padding: 0 0 24px;
 }
 
+/* Al final de la lista, la última mesa sube por encima del botón de modo oscuro (#524) */
+@media screen and (min-width: 901px) {
+    [data-vista='mesas'] .contenido {
+        padding-bottom: 92px;
+    }
+}
+
 .mesas-controles {
     flex: 0 1 716px;
     display: flex;

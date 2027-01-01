@@ -101,6 +101,8 @@ body.app {
         min-height: 44px;
         margin: 0;
         padding-left: 52px;
+        /* Tampoco llega debajo del botón de modo oscuro (#524): si no entra, pasa a dos líneas */
+        padding-right: 52px;
         font-size: 1.4rem;
     }
 
