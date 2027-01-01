@@ -4,9 +4,9 @@ export const assetUrl = (path: string) => `${import.meta.env.BASE_URL}${path.rep
 
 const normalizeGameImage = (image: string) => {
   const normalized = image.trim().replace(/\\/g, "/");
-  if (/^(?:https?:|data:|blob:)/i.test(normalized)) return normalized;
+  if (normalized.startsWith("/fotos/") || /^(?:https?:|data:|blob:)/i.test(normalized)) return normalized;
 
-  let path = normalized.replace(/^\/+/, "").replace(/^public\//i, "");
+  const path = normalized.replace(/^\/+/, "").replace(/^public\//i, "");
   if (/^juegos\//i.test(path)) return path;
   return path.includes("/") ? path : `juegos/${path}`;
 };
@@ -15,12 +15,12 @@ const isRemoteGameImage = (image: string) => /^(?:https?:|data:|blob:)/i.test(im
 
 export const gameImageUrl = (image: string) => {
   const normalized = normalizeGameImage(image);
-  return isRemoteGameImage(normalized) ? normalized : assetUrl(normalized);
+  return normalized.startsWith("/fotos/") || isRemoteGameImage(normalized) ? normalized : assetUrl(normalized);
 };
 
 export const gameImageSrcSet = (image: string) => {
   const normalized = normalizeGameImage(image);
-  if (!normalized || isRemoteGameImage(normalized)) return undefined;
+  if (!/^juegos\/[^/]+$/i.test(normalized)) return undefined;
 
   const fileName = normalized.split("/").pop() ?? "";
   const imageName = encodeURIComponent(fileName.replace(/\.[^.]+$/, ""));

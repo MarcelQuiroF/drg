@@ -7,6 +7,7 @@
 // respaldo y para recuperarse de verdad: los pasos de cada caso están en despliegue-nube.md §10.
 
 const fs = require('fs');
+const almacenFotos = require('../src/services/almacenFotos');
 const path = require('path');
 const { Client } = require('pg');
 
@@ -69,7 +70,7 @@ async function restaurar(archivo, base, urlDelServidor = process.env.DATABASE_UR
 
         const filas = await contarFilas(cliente);
         const datos = archivo.replace(/\.dump$/, '.json');
-        if (!fs.existsSync(datos)) return { filas, comparado: false };
+        if (!fs.existsSync(datos)) return { filas, comparado: false, fotos: await almacenFotos.restaurar(archivo) };
         const esperadas = JSON.parse(fs.readFileSync(datos, 'utf8')).filas;
         const distintas = [...new Set([...Object.keys(esperadas), ...Object.keys(filas)])].filter(
             (tabla) => esperadas[tabla] !== filas[tabla]
@@ -78,7 +79,7 @@ async function restaurar(archivo, base, urlDelServidor = process.env.DATABASE_UR
             const detalle = distintas.map((t) => `${t}: ${esperadas[t] ?? 'no está'} → ${filas[t] ?? 'no está'}`);
             throw new Error(`La restauración no coincide con el respaldo. ${detalle.join('; ')}`);
         }
-        return { filas, comparado: true };
+        return { filas, comparado: true, fotos: await almacenFotos.restaurar(archivo) };
     } finally {
         await cliente.end();
     }
@@ -86,7 +87,8 @@ async function restaurar(archivo, base, urlDelServidor = process.env.DATABASE_UR
 
 async function main() {
     const [archivo, base] = process.argv.slice(2);
-    const { filas, comparado } = await restaurar(archivo, base);
+    const { filas, comparado, fotos } = await restaurar(archivo, base);
+    console.log('Fotos restauradas:', fotos);
     for (const [tabla, cantidad] of Object.entries(filas)) if (cantidad > 0) console.log(`  ${tabla}: ${cantidad}`);
     const total = Object.values(filas).reduce((suma, cantidad) => suma + cantidad, 0);
     console.log(`Restaurado en "${base}": ${Object.keys(filas).length} tablas y ${total} filas.`);

@@ -1,6 +1,7 @@
 'use strict';
 
 const path = require('path');
+const { carpetaFotos } = require('../services/almacenFotos');
 const { leerOrigenesPermitidos, leerOrigenesLanding } = require('./cors');
 const { leerConfiguracion: leerRespaldos } = require('./respaldos');
 const { leerClaves: leerClavesDeAvisos } = require('./avisos');
@@ -57,6 +58,7 @@ function validarEntorno() {
     leerOrigenesLanding();
     // Y con los respaldos (#75): fallarían recién de madrugada
     leerRespaldos();
+    carpetaFotos();
     // Y con las claves de los avisos (#386): con una mal copiada ningún aviso llegaría, sin ningún error a la vista
     leerClavesDeAvisos();
 

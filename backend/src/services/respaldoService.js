@@ -7,6 +7,7 @@
 const logger = require('../config/logger');
 const { detalleError, errorDeRespaldo } = require('../utils/detalleError');
 const fs = require('fs');
+const almacenFotos = require('./almacenFotos');
 const path = require('path');
 const { Client } = require('pg');
 const config = require('../config/config');
@@ -113,9 +114,9 @@ const versionMayor = async (cliente) =>
     Math.floor(Number((await cliente.query('SHOW server_version_num')).rows[0].server_version_num) / 10000);
 
 // La copia que sale del servidor. Que falle no invalida el respaldo local: se anota y se avisa en el panel.
-async function copiarFuera(archivo, { subir, llave }) {
+async function copiarFuera(archivo, { subir, llave }, destino = archivo) {
     if (!subir) return { estado: 'SIN_CONFIGURAR' };
-    const cifrado = `${archivo}.gpg`;
+    const cifrado = destino + '.gpg';
     try {
         // Con una llave PÚBLICA: el servidor puede cifrar pero no abrir las copias
         await programas.correr(
@@ -132,6 +133,25 @@ async function copiarFuera(archivo, { subir, llave }) {
     } finally {
         fs.rmSync(cifrado, { force: true });
     }
+}
+
+async function copiarFotosFuera(fotos, configuracion, copia) {
+    const { carpeta, subir } = configuracion;
+    if (!subir) return copia;
+    const registro = path.join(carpeta, 'fotos-subidas.json');
+    const subidas = new Set(leerJson(registro) || []);
+    for (const archivo of fotos) {
+        const nombre = path.basename(archivo);
+        if (subidas.has(nombre)) continue;
+        const resultado = await copiarFuera(archivo, configuracion, path.join(carpeta, 'foto-' + nombre));
+        if (resultado.estado === 'SUBIDA') {
+            subidas.add(nombre);
+            escribirJson(registro, [...subidas]);
+        } else {
+            copia = resultado;
+        }
+    }
+    return copia;
 }
 
 async function respaldar(cliente, { carpeta, subir, llave }, origen) {
@@ -165,7 +185,17 @@ async function respaldar(cliente, { carpeta, subir, llave }, origen) {
 
         const datos = { fecha: fecha.toISOString(), origen, tamano: fs.statSync(archivo).size, filas };
         escribirJson(datosDe(carpeta, nombre), { ...datos, copia_externa: { estado: 'PENDIENTE' } });
-        const copia = await copiarFuera(archivo, { subir, llave });
+        let copia = await copiarFuera(archivo, { subir, llave });
+        try {
+            const fotos = await almacenFotos.respaldar(carpeta);
+            copia = await copiarFotosFuera(fotos, { carpeta, subir, llave }, copia);
+        } catch (error) {
+            escribirJson(datosDe(carpeta, nombre), {
+                ...datos,
+                copia_externa: subir ? { estado: 'FALLO', error: error.message } : copia
+            });
+            throw error;
+        }
         escribirJson(datosDe(carpeta, nombre), { ...datos, copia_externa: copia });
     } finally {
         fs.rmSync(parcial, { force: true });

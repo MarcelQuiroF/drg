@@ -10,6 +10,8 @@ const authRoute = require('./routes/authRoute');
 const empleadoRoute = require('./routes/empleadoRoute');
 const categoriaRoute = require('./routes/categoriaRoute');
 const productoRoute = require('./routes/productoRoute');
+const fotoRoute = require('./routes/fotoRoute');
+const { carpetaFotos } = require('./services/almacenFotos');
 const juegoRoute = require('./routes/juegoRoute');
 const tamanoJuegoRoute = require('./routes/tamanoJuegoRoute');
 const pisoRoute = require('./routes/pisoRoute');
@@ -51,6 +53,10 @@ app.use(`${API_PREFIX}/salud`, saludRoute);
 // La consulta pública (#170) va antes del express.json() global porque lee su propio cuerpo, de
 // 128 bytes como máximo.
 app.use(`${API_PREFIX}/publico`, publicoRoute);
+
+// Autenticar antes de procesar cualquier cuerpo, incluso si llega con un tipo equivocado.
+app.use(`${API_PREFIX}/fotos`, fotoRoute);
+app.use('/fotos', express.static(carpetaFotos(), { maxAge: '1y', immutable: true }));
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));

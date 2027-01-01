@@ -104,7 +104,8 @@ test('al editar sin elegir foto se omite imagen, aunque producto y juego compart
 });
 
 test('al crear sin foto se envía null y una foto elegida se envía tanto al crear como al editar', () => {
-    const imagen = 'data:image/png;base64,AAAA';
+    const imagen = '/fotos/ejemplo.webp';
+    assert.deepEqual(campoImagen('data:image/png;base64,AAAA', true), {});
     assert.deepEqual(campoImagen('/assets/productos/default-burger.png', false), { imagen: null });
     assert.deepEqual(campoImagen(imagen, false), { imagen });
     assert.deepEqual(campoImagen(imagen, true), { imagen });
@@ -176,6 +177,8 @@ test('editar no manda `activado` ni la foto: lo desactivado sigue desactivado (#
     });
     assert.equal('activado' in cuerpoDelFormulario(ESCRITO, false), false);
     assert.equal(cuerpoDelFormulario(ESCRITO, false).imagen, null);
+    for (const queEs of ['JUEGO', 'COCINA'])
+        assert.equal(cuerpoDelFormulario({ ...ESCRITO, queEs, imagen: '/fotos/a.jpg' }, true).imagen, '/fotos/a.jpg');
 });
 
 test('un juego sin duración mínima la manda vacía, no 0, y no lleva precio (#448)', () => {

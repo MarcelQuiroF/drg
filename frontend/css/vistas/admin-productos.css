@@ -333,3 +333,11 @@ dialog.ventana-tamanos {
         margin-inline-start: 0;
     }
 }
+
+/* Foto subida del producto o del juego (#463) */
+[data-vista='admin-productos'] .miniatura {
+    margin-right: 10px;
+    border-radius: 6px;
+    object-fit: cover;
+    vertical-align: middle;
+}

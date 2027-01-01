@@ -878,3 +878,14 @@ label.mover-fila:has(input:disabled) .mover-mesa {
         right: 34px;
     }
 }
+
+/* Foto subida del producto o del juego (#463) */
+.producto-card .miniatura {
+    flex: none;
+    border-radius: 6px;
+    object-fit: cover;
+}
+
+.producto-card .miniatura + .producto-info {
+    flex: 1;
+}

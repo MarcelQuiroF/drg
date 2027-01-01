@@ -18,7 +18,7 @@ const { restaurar } = require('../../scripts/restaurarRespaldo');
 
 const URL_PRUEBAS = process.env.DATABASE_URL_TEST;
 const BASE_RESTAURADA = `${programas.nombreDeLaBase(URL_PRUEBAS)}_restaurada_test`;
-const VARIABLES = ['RESPALDOS_DIR', 'RESPALDO_SUBIR', 'RESPALDO_LLAVE_GPG', 'PG_BIN_DIR'];
+const VARIABLES = ['FOTOS_DIR', 'RESPALDOS_DIR', 'RESPALDO_SUBIR', 'RESPALDO_LLAVE_GPG', 'PG_BIN_DIR'];
 const deAntes = Object.fromEntries(VARIABLES.map((v) => [v, process.env[v]]));
 
 let carpeta;
@@ -82,6 +82,7 @@ beforeEach(() => {
     for (const variable of VARIABLES) if (variable !== 'PG_BIN_DIR') delete process.env[variable];
     carpeta = fs.mkdtempSync(path.join(os.tmpdir(), 'drg-respaldos-'));
     process.env.RESPALDOS_DIR = carpeta;
+    process.env.FOTOS_DIR = path.join(carpeta, 'originales');
 });
 
 afterEach(() => {
@@ -94,6 +95,35 @@ afterEach(() => {
 });
 
 afterAll(borrarRestaurada);
+const foto = 'e7cc1000-1234-4123-9876-000000001234.webp';
+function prepararFoto() {
+    fs.mkdirSync(process.env.FOTOS_DIR);
+    fs.writeFileSync(path.join(process.env.FOTOS_DIR, foto), 'original');
+}
+test('respalda y restaura fotos locales y descifradas sin sobrescribir (#463)', async () => {
+    prepararFoto();
+    await respaldoService.crear('MANUAL');
+    const fotos = path.join(carpeta, 'fotos');
+    expect(fs.readFileSync(path.join(fotos, foto), 'utf8')).toBe('original');
+    const otra = foto.replace('webp', 'jpg');
+    const local = foto.replace('webp', 'png');
+    fs.writeFileSync(path.join(fotos, local), 'local');
+    fs.writeFileSync(path.join(fotos, 'foto-' + otra), 'otra');
+    fs.writeFileSync(path.join(process.env.FOTOS_DIR, foto), 'existente');
+    await crearVacia();
+    const resultado = await restaurar(rutaDelUltimo(), BASE_RESTAURADA, URL_PRUEBAS);
+    expect(resultado.fotos).toBe(2);
+    expect(fs.readFileSync(path.join(process.env.FOTOS_DIR, local), 'utf8')).toBe('local');
+    expect(fs.readFileSync(path.join(process.env.FOTOS_DIR, otra), 'utf8')).toBe('otra');
+    expect(fs.readFileSync(path.join(process.env.FOTOS_DIR, foto), 'utf8')).toBe('existente');
+});
+test('un error al copiar fotos conserva el dump y se registra (#463)', async () => {
+    prepararFoto();
+    fs.writeFileSync(path.join(carpeta, 'fotos'), 'ocupado');
+    await expect(respaldoService.crear('MANUAL')).rejects.toThrow();
+    expect(fs.existsSync(rutaDelUltimo())).toBe(true);
+    expect(respaldoService.estado().ultimo_error).toBeTruthy();
+});
 
 describe('Restaurar (RNF-07)', () => {
     test('la base restaurada tiene exactamente lo mismo y se puede seguir usando', async () => {
@@ -280,7 +310,8 @@ describe('Copia fuera del servidor', () => {
                 const salida = argumentos[argumentos.indexOf('--output') + 1];
                 fs.copyFileSync(argumentos.at(-1), salida);
             } else if (programa === process.env.RESPALDO_SUBIR) {
-                if (falla) throw new Error('subir.sh falló: sin red');
+                if (falla === true || (falla === 'foto' && argumentos[0].endsWith('.webp.gpg')))
+                    throw new Error('subir.sh falló: sin red');
                 subidos.push(path.basename(argumentos[0]));
             } else {
                 await real(programa, argumentos, opciones);
@@ -294,6 +325,16 @@ describe('Copia fuera del servidor', () => {
         process.env.RESPALDO_LLAVE_GPG = 'drg-respaldos';
     });
 
+    test('reintenta solo fotos pendientes y cifra con prefijo (#463)', async () => {
+        prepararFoto();
+        simular({ falla: 'foto' });
+        expect((await respaldoService.crear('MANUAL')).ultimo.copia_externa.estado).toBe('FALLO');
+        dejarDeEspiar();
+        const subidos = simular();
+        await respaldoService.crear('MANUAL');
+        await respaldoService.crear('MANUAL');
+        expect(subidos.filter((n) => n.startsWith('foto-'))).toEqual(['foto-' + foto + '.gpg']);
+    });
     test('sube solo el archivo cifrado y no lo deja en el servidor', async () => {
         const subidos = simular();
         const { body } = await admin.post('/respaldos').expect(201);
@@ -389,6 +430,9 @@ describe('Configuración', () => {
         process.env.RESPALDO_SUBIR = path.join(carpeta, 'subir.sh');
         expect(conEntorno).toThrow(/RESPALDO_LLAVE_GPG/);
         delete process.env.RESPALDO_SUBIR;
+        process.env.FOTOS_DIR = 'fotos';
+        expect(conEntorno).toThrow(/FOTOS_DIR.*ruta completa/);
+        delete process.env.FOTOS_DIR;
         process.env.RESPALDOS_DIR = 'respaldos';
         expect(conEntorno).toThrow(/ruta completa/);
     });
