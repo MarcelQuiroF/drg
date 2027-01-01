@@ -2921,10 +2921,13 @@ En ambos POST se comprueba el permiso `importacion.usar` antes de leer el archiv
 * **Columnas del Excel:** `nombre`, `tamano`, `jugadores_min`, `jugadores_max`, `tiempo_partida`, `enlace`, `imagen`, `categoria_id`. Obligatorias: `nombre`, `tamano`, `jugadores_min`, `jugadores_max` y `categoria_id`, que tiene que ser de tipo `JUEGO` (#216; una de productos → `400` con la fila, como en productos). El `enlace` es opcional y sigue las mismas reglas que en el alta. Un valor inválido devuelve 400 con la fila y cancela toda la importación. Las plantillas todavía no traen los campos de la landing (descripción, dificultad, edad y tiempo mínimo).
 * **`tamano` (#37, D2):** el **nombre** del tamaño (por ejemplo `Mediano`), sin distinguir mayúsculas ni espacios sobrantes; el precio del juego sale de ahí. Un tamaño que no existe o está desactivado → `400` con la fila (*"El tamaño "Enorme" de la fila 3 no existe."*).
 * **Planilla vieja:** si alguna fila trae la columna `precio`, responde `400` y explica que el precio ahora sale del tamaño (antes, si faltaba el precio se guardaba 0).
+* **Repetidos (#512):** después de comprobar la columna `precio` y los datos obligatorios, se omiten los nombres ya presentes en el catálogo o en filas anteriores, sin modificar el juego ni validar tamaño, categoría o enlace de esa fila. Como en `catalogo:cargar`, se ignoran mayúsculas, tildes y espacios sobrantes. Los desactivados cuentan y los borrados no. La respuesta indica cuántos juegos se crearon y lista cada fila omitida con su nombre como texto (encabezado en la fila 1).
 * **Respuesta Exitosa (200 OK):**
 ```json
 {
-  "message": "Juegos importados con éxito."
+  "message": "Juegos importados con éxito.",
+  "importados": 2,
+  "omitidos": [{ "nombre": "1984", "fila": 3 }]
 }
 ```
 * **Error (400 Bad Request):** igual que en productos.

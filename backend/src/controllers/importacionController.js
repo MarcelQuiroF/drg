@@ -1,6 +1,7 @@
 const { validarEnlace } = require('../utils/enlaceReglas');
 const xlsx = require('xlsx');
 const { bloquearNombres, validarDuplicado } = require('../services/productoService');
+const { clave } = require('../utils/claveCatalogo');
 const { Producto, Juego, Categoria, sequelize } = require('../models');
 const httpCodes = require('../utils/httpCodes');
 const AppError = require('../utils/AppError');
@@ -107,6 +108,10 @@ async function importarJuegos(req, res, next) {
     try {
         t = await sequelize.transaction();
         const rows = req.filasExcel;
+        const existentes = await Juego.findAll({ attributes: ['nombre'], transaction: t });
+        const nombres = new Set(existentes.map((juego) => clave(juego.nombre)));
+        const omitidos = [];
+        let importados = 0;
 
         for (const [index, row] of rows.entries()) {
             filaReal = index + 2;
@@ -127,6 +132,12 @@ async function importarJuegos(req, res, next) {
                 );
             }
 
+            const claveNombre = clave(nombre);
+            if (nombres.has(claveNombre)) {
+                omitidos.push({ nombre: String(nombre), fila: filaReal });
+                continue;
+            }
+
             // D2 (decisión de Marcelo, 08/12/2026): el tamaño va por su NOMBRE, sin distinguir mayúsculas
             const tamanoJuego = await buscarTamanoPorNombre(tamano, t);
             if (!tamanoJuego) {
@@ -144,7 +155,7 @@ async function importarJuegos(req, res, next) {
 
             const nuevoJuego = await Juego.create(
                 {
-                    nombre,
+                    nombre: String(nombre),
                     tamano_id: tamanoJuego.id,
                     jugadores_min,
                     jugadores_max,
@@ -156,11 +167,13 @@ async function importarJuegos(req, res, next) {
             );
 
             await nuevoJuego.addCategoria(categoria_id, { transaction: t });
+            nombres.add(claveNombre);
+            importados += 1;
         }
 
         filaReal = undefined;
         await t.commit();
-        res.status(httpCodes.OK.code).json({ message: 'Juegos importados con éxito.' });
+        res.status(httpCodes.OK.code).json({ message: 'Juegos importados con éxito.', importados, omitidos });
     } catch (error) {
         await informarFallo(t, error, filaReal, next);
     }
