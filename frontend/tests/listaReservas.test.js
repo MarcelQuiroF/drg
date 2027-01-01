@@ -4,9 +4,11 @@ import assert from 'node:assert/strict';
 import {
     avisoDeHora,
     datosDeCliente,
+    errorDeTiempos,
     filasDeReservas,
     leerTiempos,
     opcionesDeMesa,
+    opcionesDePiso,
     textoCancelar,
     textoDeClienteElegido
 } from '../js/listaReservas.js';
@@ -85,6 +87,35 @@ test('el formulario no ofrece mesas desactivadas, salvo la que la reserva ya tie
         opcionesDeMesa(mesas, pisos, 2).map((o) => o.id),
         [1, 2, 3]
     );
+});
+
+test('«Piso» filtra las mesas, y solo ofrece los pisos con alguna mesa', () => {
+    const pisos = [
+        { id: 11, numero: 1, nombre: 'Primer Piso' },
+        { id: 10, numero: 0, nombre: 'Planta Baja' },
+        { id: 12, numero: 2, nombre: 'Terraza', activo: false }
+    ];
+    const mesa = (numero, piso_id) => ({ id: numero, numero, nombre: `Mesa ${numero}`, piso_id });
+    const mesas = [mesa(1, 10), mesa(2, 11), mesa(3, 12)];
+    const ids = (opciones) => opciones.map((o) => o.id);
+
+    assert.deepEqual(ids(opcionesDePiso(mesas, pisos)), [10, 11]);
+    assert.deepEqual(ids(opcionesDeMesa(mesas, pisos, null, null)), [1, 2]);
+    assert.deepEqual(ids(opcionesDeMesa(mesas, pisos, null, 11)), [2]);
+    // Con el piso ya elegido arriba, la mesa no lo repite
+    assert.equal(opcionesDeMesa(mesas, pisos, null, 11)[0].texto.includes('Primer Piso'), false);
+    // Editando una reserva de un piso desactivado, su piso y su mesa siguen estando
+    assert.deepEqual(ids(opcionesDePiso(mesas, pisos, 3)), [10, 11, 12]);
+    assert.deepEqual(ids(opcionesDeMesa(mesas, pisos, 3, 12)), [3]);
+});
+
+test('un tiempo inválido se nombra con la pregunta que se ve, no con la clave', () => {
+    const preguntas = { minutos_tolerancia: '¿Cuánto se espera a quien no llega?' };
+    assert.equal(
+        errorDeTiempos('"minutos_tolerancia" tiene que ser un número entero de 0 a 1440.', preguntas),
+        '«¿Cuánto se espera a quien no llega?» tiene que ser un número entero de 0 a 1440.'
+    );
+    assert.equal(errorDeTiempos('No tiene permiso.', preguntas), 'No tiene permiso.');
 });
 
 test('antes de cancelar se dice de quién, cuándo y en qué mesa', () => {

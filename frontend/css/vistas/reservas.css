@@ -131,6 +131,22 @@
     gap: 12px;
 }
 
+/* «Mesa» lleva el doble que «Piso»: su texto es más largo. Si no entran los dos, «Mesa» baja */
+.reserva-donde {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.reserva-donde > :first-child {
+    flex: 1 1 120px;
+}
+
+.reserva-donde > :last-child {
+    flex: 2 1 240px;
+    min-width: 0;
+}
+
 /* La etiqueta más larga no desalinea los campos */
 .reserva-cuando .campo,
 .reserva-datos-cliente .campo {
