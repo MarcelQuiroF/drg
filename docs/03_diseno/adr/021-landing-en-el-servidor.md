@@ -1,6 +1,6 @@
 # ADR-021: La landing se publica en el mismo servidor que el sistema, con el proxy de Cloudflare delante
 
-- **Estado:** Propuesto
+- **Estado:** Aceptado (01/01/2027, aprobado por Marcelo)
 - **Fecha:** 2026-12-31
 - **Issue:** #500
 - **Relacionado:** [ADR-010](010-despliegue-internet.md) · [ADR-013](013-landing-en-el-repo.md) (reemplaza su decisión D1) · #463
