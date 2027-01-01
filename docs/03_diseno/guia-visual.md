@@ -131,7 +131,7 @@ Usan las mismas piezas que el mesero (cabecera, pestañas abajo, *Cuenta*, *Desh
 - **Menú lateral:** fondo `--color-panel`; la sección activa, en rojo con texto blanco.
 - **Tarjetas:** fondo `--color-surface`, separadas del fondo por color más que por borde.
 - **Formularios:** fondo `--color-campo`; la etiqueta va arriba; el error de un campo, en `--color-error-texto`.
-- **Íconos:** solo Font Awesome 6.7 (ver `estilos-frontend.md`).
+- **Íconos:** solo Font Awesome 7 (ver `estilos-frontend.md`).
 
 ### Piezas comunes (#429)
 
