@@ -267,6 +267,8 @@ Los botones de estado tenues (anular, agotado) usan `--color-error-suave` y `--c
 
 Las usan *Cierres de caja*, *Órdenes del día*, *Ventas por empleado* y *Descuentos* (`css/componentes/reportes.css`).
 
+En *Cierres de caja* y *Órdenes del día*, una frase bajo el título explica qué muestra la tabla y en qué orden. Usa `--color-text-secondary` y se oculta al imprimir (#527).
+
 | Pieza | Cómo se usa | Cómo se ve |
 |-------|-------------|------------|
 | Tabla | `.tabla-descuentos` dentro de `.tabla-descuentos-contenedor` | Línea debajo del encabezado y una más suave entre filas; la primera columna (`.clave`) en negrita |
@@ -333,7 +335,9 @@ En un sistema de trabajo una animación confirma que algo pasó; no decora ni ha
 
 ## Pantallas de entrada (login, "Día" y catálogo de juegos)
 
-El login y la pantalla del día tienen modo claro y oscuro (rediseño, #400). Como son páginas aparte, no tienen el botón de modo: usan el que se eligió en la caja. El recuadro del login lleva un contorno para separarlo del fondo, sobre todo en claro, y usa una foto del dragón del local (`assets/imagenes/dragon-entrada.jpg`), que en pantallas angostas se oculta. El catálogo de juegos se revisa en su propia issue.
+El login y la pantalla del día tienen modo claro y oscuro (rediseño, #400). Como son páginas aparte, no tienen el botón de modo: usan el que se eligió en la caja. El recuadro del login lleva un contorno para separarlo del fondo, sobre todo en claro, y usa una foto del dragón del local (`assets/imagenes/dragon-entrada.jpg`), que en pantallas angostas se oculta. En el login, el título es *Bienvenido, inicia sesión.* y debajo va una frase en `--color-text-secondary`. A 650 px de alto se reducen el logo y los espacios para que también entre el aviso de error (#527). El catálogo de juegos se revisa en su propia issue.
+
+![Frases del ingreso, Cierres de caja y Órdenes del día, antes y después](img/guia-visual/frases-de-presentacion.png)
 
 ### Pantalla del día (#441)
 

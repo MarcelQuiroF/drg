@@ -55,10 +55,17 @@ body.pagina-login {
 }
 
 .title {
-    margin: 0 0 28px;
+    margin: 0 0 8px;
     text-align: center;
     font-size: 1.6rem;
     font-weight: 700;
+}
+
+.subtitle {
+    margin: 0 0 20px;
+    text-align: center;
+    font-size: 0.95rem;
+    color: var(--color-text-secondary);
 }
 
 .input-group {
@@ -124,18 +131,6 @@ body.dark-mode .input-group input {
     font-size: 0.95rem;
 }
 
-/* Pantalla baja: se achica lo de arriba para que también entre con el aviso de error (#442) */
-@media screen and (max-height: 700px) {
-    .seccionFormulario {
-        padding-block: 24px;
-    }
-
-    .dragon-logo {
-        width: 120px;
-        margin-bottom: 16px;
-    }
-}
-
 /* Celular y tablet (RNF-03, #73): queda solo el formulario, a todo el ancho. */
 @media screen and (max-width: 900px) {
     body.pagina-login {
@@ -153,5 +148,23 @@ body.dark-mode .input-group input {
 
     .seccionFormulario {
         padding: 32px 20px;
+    }
+}
+
+/* Pantalla baja: dejar espacio para la presentación y el aviso de error (#442, #527). */
+@media screen and (max-height: 700px) {
+    .seccionFormulario {
+        padding-block: 16px;
+    }
+
+    .dragon-logo {
+        width: 88px;
+        margin-bottom: 8px;
+    }
+
+    .subtitle,
+    .input-group,
+    .aviso-login {
+        margin-bottom: 12px;
     }
 }

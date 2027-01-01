@@ -28,6 +28,13 @@
     color: var(--color-text-secondary);
 }
 
+@media print {
+    .contenido-cierres .ayuda-cierres,
+    .contenido-ordenes-dia .ayuda-cierres {
+        display: none;
+    }
+}
+
 /* Operaciones por empleado (#47) */
 .operaciones .filtros-descuentos label,
 .operaciones select {
