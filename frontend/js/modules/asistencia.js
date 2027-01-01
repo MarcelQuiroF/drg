@@ -122,6 +122,19 @@ const celdaLlegadaHTML = (asistencia) => {
     return `<span class="llegada"><span>${horaHTML}${escaparHTML(texto)}</span>${detalleHTML}</span>`;
 };
 
+export const filaPorLlegarHTML = (empleado, horario) => `
+    <td data-label="Empleado"><strong>${escaparHTML(empleado.nombre)}</strong></td>
+    <td data-label="Rol">${escaparHTML(nombreRol(empleado.rol))}</td>
+    <td data-label="Entra a las">${escaparHTML(horario.hora_entrada.substring(0, 5))}</td>
+    <td data-label="Estado actual"><span class="status-badge status-por-llegar">Pendiente</span></td>
+    <td data-label="Marcar">
+        <div class="acciones-turno">
+            <button type="button" class="btn-primary btn-llego">Llegó</button>
+            <button type="button" class="btn-secondary btn-permiso">Tiene permiso</button>
+        </div>
+    </td>
+`;
+
 const renderizarTablas = ({ empleadosHoy, asistenciasHoy, errorTurnos, errorRegistros, permisos }) => {
     const tbodyTurnos = document.getElementById('turnos-tbody');
     const tbodyRegistros = document.getElementById('registros-tbody');
@@ -142,17 +155,7 @@ const renderizarTablas = ({ empleadosHoy, asistenciasHoy, errorTurnos, errorRegi
 
         contadorTurnos++;
         const tr = document.createElement('tr');
-        tr.innerHTML = `
-            <td data-label="Empleado"><strong>${escaparHTML(emp.nombre)}</strong></td>
-            <td data-label="Rol">${escaparHTML(nombreRol(emp.rol))}</td>
-            <td data-label="Entra a las">${escaparHTML(horarioHoy.hora_entrada.substring(0, 5))}</td>
-            <td data-label="Marcar">
-                <div class="acciones-turno">
-                    <button type="button" class="btn-primary btn-llego">Llegó</button>
-                    <button type="button" class="btn-secondary btn-permiso">Tiene permiso</button>
-                </div>
-            </td>
-        `;
+        tr.innerHTML = filaPorLlegarHTML(emp, horarioHoy);
         const llego = tr.querySelector('.btn-llego');
         const permiso = tr.querySelector('.btn-permiso');
         llego.onclick = () => registrar(emp, horarioHoy, 'PRESENTE', [llego, permiso]);
@@ -161,7 +164,7 @@ const renderizarTablas = ({ empleadosHoy, asistenciasHoy, errorTurnos, errorRegi
     });
 
     if (contadorTurnos === 0) {
-        tbodyTurnos.innerHTML = `<tr><td colspan="4" class="celda-vacia">${escaparHTML(errorTurnos || 'No hay turnos pendientes.')}</td></tr>`;
+        tbodyTurnos.innerHTML = `<tr><td colspan="5" class="celda-vacia">${escaparHTML(errorTurnos || 'No hay turnos pendientes.')}</td></tr>`;
     }
 
     const pendientes = asistenciasHoy.filter((a) => !a.aprobado);

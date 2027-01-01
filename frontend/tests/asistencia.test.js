@@ -2,6 +2,7 @@
 // muestra lo que devuelve el servidor en POST /asistencias.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
     textoAtraso,
     textoConfirmadas,
@@ -11,6 +12,7 @@ import {
     textoReloj,
     diaDeLaSemana,
     textoPendientes,
+    filaPorLlegarHTML,
     TEXTOS_FIRMA
 } from '../js/modules/asistencia.js';
 
@@ -165,4 +167,16 @@ test('anular pide la firma solo si la llegada ya estaba confirmada (#440)', () =
     assert.equal(TEXTOS_FIRMA.anular({ asistencia }).titulo, 'Anular la llegada de Ana Prueba');
     assert.equal(TEXTOS_FIRMA.anular({ asistencia }).firma, false);
     assert.equal(TEXTOS_FIRMA.anular({ asistencia: { ...asistencia, aprobado: true } }).firma, true);
+});
+
+test('cada persona por llegar dice «Pendiente» en su columna (#525)', () => {
+    const fila = filaPorLlegarHTML({ nombre: '<Ana>', rol: 'MESERO' }, { hora_entrada: '15:00:00' });
+    assert.match(fila, /data-label="Estado actual"><span[^>]*>Pendiente</);
+    assert.match(fila, /&lt;Ana&gt;/);
+});
+
+test('«Confirmar llegadas» va al pie de la caja «Ya marcaron», después de la tabla (#525)', () => {
+    const html = readFileSync(new URL('../html/asistencia.html', import.meta.url), 'utf8');
+    const caja = html.slice(html.indexOf('Ya marcaron'), html.indexOf('</section>', html.indexOf('Ya marcaron')));
+    assert.ok(caja.indexOf('id="btn-confirmar-llegadas"') > caja.indexOf('</table>'));
 });
