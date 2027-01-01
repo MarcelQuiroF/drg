@@ -9,6 +9,7 @@ router.get('/', requierePermiso('catalogo.ver'), juegoController.listar);
 router.get('/:id', requierePermiso('catalogo.ver'), juegoController.obtenerPorId);
 
 router.post('/', requierePermiso('catalogo.gestionar'), juegoController.crear);
+router.patch('/tamano', requierePermiso('catalogo.gestionar'), juegoController.asignarTamano);
 router.put('/:id', requierePermiso('catalogo.gestionar'), juegoController.actualizar);
 router.delete('/:id', requierePermiso('catalogo.gestionar'), juegoController.eliminar);
 

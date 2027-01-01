@@ -15,6 +15,9 @@ import {
     cuerpoDelFormulario
 } from '../catalogoCampos.js';
 import { prepararDialogo } from './dialogo.js';
+import { accionTamano, marcarJuegos, resumenSeleccion } from '../seleccionJuegos.js';
+
+const seleccion = new Set();
 
 const SIN_CONEXION = 'Revisa la conexión a internet y vuelve a intentar.';
 
@@ -34,6 +37,7 @@ const porId = (id) => document.getElementById(id);
 const guardando = (dialogo) => dialogo.querySelector('[aria-busy="true"]') !== null;
 
 export const initAdminProductos = async () => {
+    seleccion.clear();
     allInventory = [];
     currentCategory = 'all';
     setupEventListeners();
@@ -48,6 +52,7 @@ const setupEventListeners = () => {
                 o.setAttribute('aria-pressed', String(o === opt));
             });
             currentCategory = opt.dataset.filter;
+            if (currentCategory !== 'JUEGO') seleccion.clear();
             renderInventory();
         };
     });
@@ -58,7 +63,15 @@ const setupEventListeners = () => {
     porId('btn-nuevo-producto').onclick = () => openModal();
     porId('btn-tamanos').onclick = abrirPanelTamanos;
 
-    for (const id of ['product-modal', 'categoria-modal', 'producto-estado-modal', 'tamanos-modal']) {
+    porId('juegos-quitar').onclick = () => {
+        seleccion.clear();
+        renderInventory();
+    };
+    porId('juegos-asignar').onclick = abrirAsignacion;
+    porId('asignar-tamano').onchange = actualizarConfirmacion;
+    porId('asignar-confirmar').onclick = guardarAsignacion;
+
+    for (const id of ['product-modal', 'categoria-modal', 'producto-estado-modal', 'tamanos-modal', 'asignar-modal']) {
         const dialogo = porId(id);
         prepararDialogo(dialogo, { puedeCerrar: () => !guardando(dialogo) });
     }
@@ -135,6 +148,8 @@ const pedirLista = async (url) => {
 
 const loadInventory = async () => {
     const [productos, juegos] = await Promise.all([pedirLista('/productos'), pedirLista('/juegos')]);
+    const existentes = new Set(juegos.map((juego) => juego.id));
+    for (const id of seleccion) if (!existentes.has(id)) seleccion.delete(id);
     // Primero los productos y después los juegos, cada grupo en el orden del servidor (por nombre)
     allInventory = [
         ...productos.map((p) => ({ ...p, type: 'producto', category: p.zona })),
@@ -207,9 +222,21 @@ const celdaPrecio = (item) => {
     return celda('Precio', textoPrecioCatalogo(item), sinTamano ? 'monto producto-sin-tamano' : 'monto');
 };
 
-const fila = (item, soloJuegos) => {
-    const nombre = celda(soloJuegos ? 'Juego' : 'Producto', item.nombre, 'clave');
+const fila = (item, soloJuegos, visibles) => {
+    const nombre = celda(soloJuegos ? 'Juego' : 'Producto', '', 'clave');
+    nombre.textContent = item.nombre;
     agregarMiniatura(nombre, item.imagen);
+    if (soloJuegos) {
+        const casilla = document.createElement('input');
+        casilla.type = 'checkbox';
+        casilla.setAttribute('aria-label', `Seleccionar ${item.nombre}`);
+        casilla.checked = seleccion.has(item.id);
+        casilla.onchange = () => {
+            marcarJuegos(seleccion, [item], casilla.checked);
+            actualizarBarra(visibles);
+        };
+        nombre.prepend(casilla);
+    }
     const agotado = item.type === 'producto' && item.estado === false;
     if (agotado) nombre.append(' ', marca('Agotado', 'producto-agotado'));
     // Con "Mostrar: Todos" hay que distinguir lo desactivado
@@ -254,7 +281,15 @@ const renderInventory = () => {
     const soloJuegos = currentCategory === 'JUEGO';
     porId('columna-nombre').textContent = soloJuegos ? 'Juego' : 'Producto';
     porId('columna-area').hidden = soloJuegos;
-    filas.replaceChildren(...visibles.map((item) => fila(item, soloJuegos)));
+    porId('seleccion-juegos').hidden = !soloJuegos;
+    if (soloJuegos) {
+        actualizarBarra(visibles);
+        porId('juegos-visibles').onchange = (evento) => {
+            marcarJuegos(seleccion, visibles, evento.target.checked);
+            renderInventory();
+        };
+    }
+    filas.replaceChildren(...visibles.map((item) => fila(item, soloJuegos, visibles)));
 
     porId('productos-contenedor').hidden = visibles.length === 0;
     const buscando = porId('admin-search-input').value.trim() !== '';
@@ -599,8 +634,7 @@ const handleConfirmToggle = async () => {
 // textContent y el color con style.backgroundColor después de validarlo (tamanos.js): nunca en innerHTML.
 
 // Selector del formulario de juego: los tamaños activos ("Mediano · Bs 15.00")
-const renderSelectorTamano = (tamanoIdActual) => {
-    const select = porId('prod-tamano');
+const renderSelectorTamano = (tamanoIdActual, select = porId('prod-tamano')) => {
     select.replaceChildren();
 
     const vacia = document.createElement('option');
@@ -620,6 +654,61 @@ const renderSelectorTamano = (tamanoIdActual) => {
         });
     select.value = tamanoIdActual ? String(tamanoIdActual) : '';
 };
+
+function actualizarBarra(visibles) {
+    const { todos, algunos, texto } = resumenSeleccion(seleccion, visibles);
+    const casilla = porId('juegos-visibles');
+    casilla.checked = todos;
+    casilla.indeterminate = algunos;
+    casilla.disabled = !visibles.length;
+    porId('juegos-resumen').textContent = texto;
+    porId('juegos-quitar').disabled = !seleccion.size;
+    porId('juegos-asignar').disabled = !seleccion.size;
+}
+
+function abrirAsignacion() {
+    renderSelectorTamano(null, porId('asignar-tamano'));
+    const juegos = allInventory.filter((item) => item.type === 'juego' && seleccion.has(item.id));
+    const lista = porId('asignar-lista');
+    lista.replaceChildren();
+    for (const juego of juegos) {
+        const linea = document.createElement('li');
+        linea.textContent = juego.nombre;
+        lista.append(linea);
+    }
+    actualizarConfirmacion();
+    porId('asignar-modal').showModal();
+    lista.scrollTop = 0;
+}
+
+function actualizarConfirmacion() {
+    const tamano = allTamanos.find((t) => t.id === Number(porId('asignar-tamano').value));
+    const boton = porId('asignar-confirmar');
+    boton.textContent = accionTamano(tamano, seleccion.size);
+    boton.disabled = !tamano;
+    porId('asignar-motivo').hidden = Boolean(tamano);
+    porId('asignar-error').textContent = '';
+}
+
+async function guardarAsignacion() {
+    const dialogo = porId('asignar-modal');
+    const selector = porId('asignar-tamano');
+    if (guardando(dialogo) || !selector.value) return;
+    const datos = { ids: [...seleccion], tamano_id: Number(selector.value) };
+    selector.disabled = true;
+    const error = porId('asignar-error');
+    error.textContent = '';
+    const guardado = await trabajando(porId('asignar-confirmar'), () =>
+        enviar('/juegos/tamano', 'PATCH', datos, error)
+    );
+    selector.disabled = false;
+    if (guardado) {
+        seleccion.clear();
+        dialogo.close();
+        renderInventory();
+        await recargar(loadInventory);
+    }
+}
 
 // Selector de dificultad del formulario de juego: la vacía es "por confirmar" (#220)
 const renderSelectorDificultad = (actual) => {

@@ -49,6 +49,62 @@ const preciosDe = async (orden) =>
     (await mesero.get(`/ordenes-juegos?orden_id=${orden.id}`)).body.map((j) => Number(j.precio_unitario)).sort();
 const cambiarPrecio = (tamano, precio) => admin.put(`/tamanos-juego/${tamano.id}`).send({ precio });
 
+describe('Asignar tamaño a varios juegos (#515)', () => {
+    const asignar = (api, ids, tamano) => api.patch('/juegos/tamano').send({ ids, tamano_id: tamano.id });
+
+    test('incluye desactivados y solo cambia el precio de préstamos nuevos', async () => {
+        const anterior = await crearTamano({ nombre: 'Inicial 515', precio: 8 });
+        const nuevo = await crearTamano({ nombre: 'Nuevo 515', precio: 12.5 });
+        const a = await crearJuego('Lote A', anterior);
+        const b = await crearJuego('Lote B', anterior);
+        await admin.put(`/juegos/${b.id}`).send({ activado: false }).expect(200);
+        const orden = await abrirOrden();
+        await prestar(orden, a);
+        await asignar(admin, [b.id, String(a.id)], nuevo).expect(200, { actualizados: 2 });
+        for (const juego of [a, b]) {
+            const { body } = await admin.get(`/juegos/${juego.id}`).expect(200);
+            expect(body).toMatchObject({ nombre: juego.nombre, activado: juego.id === a.id, tamano_id: nuevo.id });
+            expect(Number(body.precio)).toBe(12.5);
+        }
+        await prestar(orden, a);
+        expect(await preciosDe(orden)).toEqual([12.5, 8]);
+    });
+
+    test('rechaza ids inválidos, tamaños no asignables y juegos ausentes sin cambios parciales', async () => {
+        const inicial = await crearTamano({ nombre: 'Origen 515', precio: 5 });
+        const nuevo = await crearTamano({ nombre: 'Destino 515', precio: 9 });
+        const { id } = await crearJuego('Conservado 515', inicial);
+        const borrado = await crearJuego('Borrado 515', inicial);
+        await Juego.destroy({ where: { id: borrado.id } });
+        for (const ids of [
+            undefined,
+            id,
+            [],
+            [id, String(id)],
+            [id, 0],
+            [id, -1],
+            [id, 1.5],
+            [id, true],
+            [id, [2]],
+            Array.from({ length: 1001 }, (_, i) => i + 1)
+        ]) {
+            await asignar(admin, ids, nuevo).expect(400);
+        }
+        await asignar(admin, [id], { id: 999999 }).expect(400);
+        for (const ausente of [999999, borrado.id]) {
+            const res = await asignar(admin, [id, ausente], nuevo).expect(404);
+            expect(res.body.message).toMatch(/juego/i);
+        }
+        await admin.put(`/tamanos-juego/${nuevo.id}`).send({ activo: false }).expect(200);
+        await asignar(admin, [id], nuevo).expect(409);
+        expect((await Juego.findByPk(id)).tamano_id).toBe(inicial.id);
+    });
+
+    test('cajero y mesero no pueden asignar tamaños', async () => {
+        for (const api of [cajero, mesero]) await asignar(api, [1], { id: 2 }).expect(403);
+    });
+});
+
 describe('CRUD de tamaños (criterio: el ADMIN crea, edita y desactiva)', () => {
     test('el ADMIN crea, edita, desactiva y reactiva un tamaño', async () => {
         const creado = await crearTamano({ nombre: 'Familiar', precio: 18, color: '#ff9800' });

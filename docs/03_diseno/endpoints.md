@@ -873,6 +873,13 @@ Un texto vacío en cualquiera de ellos se guarda como `null`. Las categorías de
 
 
 
+### Asignar tamaño a varios juegos (#515)
+
+* **Ruta:** `PATCH /api/v1/juegos/tamano` · **Acceso:** `catalogo.gestionar` (ADMIN).
+* **Cuerpo:** `{"ids":[1,2],"tamano_id":3}`. Se admiten de 1 a 1000 ids enteros positivos, también como cadenas de dígitos, sin repetir tras normalizarlos.
+* **200:** `{"actualizados":2}`. Solo cambia `tamano_id`, incluso en juegos desactivados. El precio nuevo rige para préstamos nuevos. Los anteriores conservan su `precio_unitario`.
+* La operación es atómica. **400** si la lista es inválida o el tamaño falta o no existe, **404** si algún juego no existe o fue borrado y **409** si el tamaño está desactivado.
+
 ### Eliminar Juego (Borrado Lógico)
 
 * **Ruta:** `DELETE /api/v1/juegos/:id`

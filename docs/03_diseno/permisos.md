@@ -161,6 +161,7 @@ La columna **Permiso** dice qué permiso pide la ruta (ver el catálogo): `🌐 
 | GET | `/juegos/:id` | `catalogo.ver` | ✅ | ✅ | ✅ | ❌ | ❌ | |
 | POST | `/juegos` | `catalogo.gestionar` | ✅ | ❌ | ❌ | ❌ | ❌ | |
 | PUT | `/juegos/:id` | `catalogo.gestionar` | ✅ | ❌ | ❌ | ❌ | ❌ | |
+| PATCH | `/juegos/tamano` | `catalogo.gestionar` | ✅ | ❌ | ❌ | ❌ | ❌ | Asignar un tamaño a varios juegos (#515) |
 | DELETE | `/juegos/:id` | `catalogo.gestionar` | ✅ | ❌ | ❌ | ❌ | ❌ | |
 | GET | `/tamanos-juego` | `catalogo.ver` | ✅ | ✅ | ✅ | ❌ | ❌ | Tamaños de juego con su precio y color (#37, RF-57). `?activos=true`: solo los activos |
 | POST | `/tamanos-juego` | `catalogo.gestionar` | ✅ | ❌ | ❌ | ❌ | ❌ | Cambiar un precio es lo mismo que en un producto: no hace falta un permiso nuevo |

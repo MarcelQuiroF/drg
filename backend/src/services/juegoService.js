@@ -1,3 +1,4 @@
+const AppError = require('../utils/AppError');
 const { validarEnlace } = require('../utils/enlaceReglas');
 const { Juego, Categoria, JuegoCategoria, TamanoJuego, sequelize } = require('../models');
 const { obtenerTamanoAsignable } = require('./tamanoJuegoService');
@@ -106,6 +107,31 @@ async function actualizarJuego(id, datos, idsCategorias) {
     return await obtenerJuegoPorId(id);
 }
 
+async function asignarTamano(ids, tamanoId) {
+    if (!Array.isArray(ids) || !ids.length || ids.length > 1000) {
+        throw new AppError(400, 'Selecciona entre 1 y 1000 juegos.');
+    }
+    const normalizados = ids.map((id) => (typeof id === 'string' && /^\d+$/.test(id) ? Number(id) : id));
+    if (normalizados.some((id) => !Number.isSafeInteger(id) || id <= 0) || new Set(normalizados).size !== ids.length) {
+        throw new AppError(400, 'Los ids de juegos deben ser enteros positivos sin repetir.');
+    }
+
+    return sequelize.transaction(async (transaction) => {
+        const tamano = await obtenerTamanoAsignable(tamanoId, transaction);
+        const where = { id: normalizados };
+        const juegos = await Juego.findAll({
+            attributes: ['id'],
+            where,
+            order: [['id', 'ASC']],
+            lock: transaction.LOCK.UPDATE,
+            transaction
+        });
+        if (juegos.length !== ids.length) throw new AppError(404, 'Algún juego seleccionado ya no existe.');
+        const [actualizados] = await Juego.update({ tamano_id: tamano.id }, { where, transaction });
+        return actualizados;
+    });
+}
+
 async function eliminarJuego(id) {
     const juego = await Juego.findByPk(id);
     if (!juego) return null;
@@ -121,6 +147,7 @@ async function toggleEstado(id) {
 }
 
 module.exports = {
+    asignarTamano,
     crearJuego,
     listarJuegos,
     obtenerJuegoPorId,
