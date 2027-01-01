@@ -239,8 +239,8 @@ const fila = (item, soloJuegos, visibles) => {
     }
     const agotado = item.type === 'producto' && item.estado === false;
     if (agotado) nombre.append(' ', marca('Agotado', 'producto-agotado'));
-    // Con "Mostrar: Todos" hay que distinguir lo desactivado
-    if (!item.activado) nombre.append(' ', marca('Desactivado', 'producto-desactivado'));
+    // Con "Mostrar: Todos" hay que distinguir lo anulado
+    if (!item.activado) nombre.append(' ', marca('Anulado', 'producto-desactivado'));
 
     const acciones = celda('Acciones', '', 'productos-acciones');
     const editar = boton('Editar', 'btn-fila', item, () => openModal(item));

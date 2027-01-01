@@ -112,11 +112,11 @@ const renderEmployees = () => {
     filas.replaceChildren(
         ...filtered.map((emp) => {
             const nombre = celda('Nombre', emp.nombre, 'clave');
-            // Con "Mostrar: Todos" hay que distinguir a quien está desactivado
+            // Con "Mostrar: Todos" hay que distinguir a quien está anulado
             if (!emp.activo) {
                 const marca = document.createElement('small');
                 marca.className = 'empleado-desactivado';
-                marca.textContent = 'Desactivado';
+                marca.textContent = 'Anulado';
                 nombre.append(' ', marca);
             }
             const acciones = celda('Acciones', '', 'empleados-acciones');
