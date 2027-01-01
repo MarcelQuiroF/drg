@@ -261,6 +261,13 @@ El resto (`node -e …`, `npm install`, `npm run db:preparar`, `npm start`, `npm
 - **Aviso del Firewall de Windows** al hacer `npm start`: para usar el sistema solo en esta PC, alcanza con *Redes privadas*. Abrirlo a la red del local (celulares de los meseros) es parte de la Etapa 7.
 - **`bcrypt`** trae binarios precompilados para Windows; si `npm install` intentara compilarlo, avisar en una issue (no debería hacer falta instalar herramientas de compilación).
 
+## Fotos de productos y juegos
+
+- Se guardan en `FOTOS_DIR` (ruta completa); sin esa variable, en `backend/fotos`, que git ignora. En el servidor conviene una carpeta fuera del código. La base guarda solo la ruta `/fotos/<nombre>`.
+- El navegador reduce la foto a 800 px de lado antes de subirla, y el servidor rechaza lo que pese más de 2 MB. Con Nginx delante hace falta `client_max_body_size 3m` en `/api/v1/fotos`.
+- Cada respaldo copia las fotos nuevas a `RESPALDOS_DIR/fotos/` y no borra ninguna. Con `RESPALDO_SUBIR`, cada una sale cifrada como `foto-<nombre>.gpg`, así que la regla que borra los respaldos viejos del destino tiene que limitarse al prefijo `drg-`.
+- `npm run respaldo:restaurar` devuelve las fotos de la carpeta `fotos/` que esté junto al `.dump` (con o sin el prefijo `foto-`), sin sobrescribir ninguna.
+
 ## 8. Fuera de esta guía
 
 - **Servidor en la nube con HTTPS** (ADR-010): [guía de despliegue en la nube](despliegue-nube.md).

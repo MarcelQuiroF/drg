@@ -64,7 +64,7 @@ flowchart LR
 `app.js` arma la aplicación en este orden, y el orden importa:
 
 1. Cabeceras de seguridad (helmet, `config/seguridad.js`) y CORS (`config/cors.js`).
-2. `/salud` y las rutas públicas `/publico`, **antes** de `express.json()`: la consulta de saldo lee su propio cuerpo, de 128 bytes como máximo.
+2. `/salud` y las rutas públicas `/publico`, **antes** de `express.json()`: la consulta de saldo lee su propio cuerpo, de 128 bytes como máximo. También antes van la subida de fotos (`/api/v1/fotos`), que pide sesión y permiso antes de leer el cuerpo, y las fotos subidas en `/fotos` (§3.5).
 3. `express.json()` y `express.urlencoded()`.
 4. Los archivos estáticos: `frontend/`, las librerías en `/vendor/` (Chart.js, Font Awesome, Inter, instaladas con npm), las fotos de juegos de `landing/public/juegos` en `/juegos` y la lista de archivos de la caja sin internet (`/html/archivos-caja.js`).
 5. Las rutas de la API bajo `/api/v1` y, al final, `notFoundHandler` y `errorHandler`.
@@ -216,7 +216,16 @@ flowchart LR
 
 ### 3.5 Imágenes
 
-`producto.imagen` y `juego.imagen` guardan el nombre de un archivo, una URL o una imagen `data:`; `rutaImagen()` arma la ruta. Subir una foto desde el panel no funciona todavía: el arreglo, que las guardará en el disco del servidor y las servirá en `/fotos/`, es #463.
+`producto.imagen` y `juego.imagen` guardan el nombre de un archivo, una ruta o una URL; `rutaImagen()` arma la ruta.
+
+Las fotos que se suben desde el panel van al disco del servidor, no a la base (#463):
+
+- El navegador reduce la foto a 800 px de lado y la sube aparte del formulario (`js/fotos.js`).
+- `POST /api/v1/fotos` pide `catalogo.gestionar`, acepta JPG, PNG o WebP de hasta 2 MB y comprueba el contenido, no el nombre. La base guarda solo `/fotos/<uuid>.<ext>`, sin dominio.
+- `services/almacenFotos.js` es el único módulo que sabe que es disco (`FOTOS_DIR`): para pasar a un almacenamiento de objetos como R2 o S3 se cambia ese módulo.
+- Las fotos son **públicas** y cada una tiene un nombre nuevo, así que se guardan un año en caché. Al cambiarla, la anterior no se borra.
+- Los respaldos las copian (`RESPALDOS_DIR/fotos/`) y `respaldo:restaurar` las devuelve.
+- En producción las entrega Nginx en el dominio de la landing ([`despliegue-nube.md`](../04_implementacion/despliegue-nube.md)).
 
 ## 4. Configuración
 
@@ -237,7 +246,6 @@ Las migraciones crean y cambian las tablas; `npm run db:preparar` las aplica. El
 | Compilación del frontend | Sin compilación | Vite | ADR-002 |
 | Copia externa de los respaldos | El programa la soporta; sin destino elegido | Elegir el destino (⚠ P-14) | ADR-004, #75 |
 | Impresión de comandas | `window.print()` | Imprimir desde el servidor | ADR-006, #67 |
-| Fotos subidas | La subida falla | Disco del servidor y `/fotos/` | #463 |
 | Tamaño de cada juego | Opcional en la base | Obligatorio | #158 |
 | Permisos | Mapa en código | Editarlos desde el panel, si el dueño lo pide | ADR-008, #87 |
 | Bitácora de cambios | Solo la de la configuración | La del resto | #66 |

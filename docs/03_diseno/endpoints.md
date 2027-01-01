@@ -560,6 +560,12 @@ Monitoreo de asistencia diaria y control de penalizaciones por atrasos. Requiere
 
 Gestión del catálogo de comidas, bebidas y consumibles del establecimiento. Requiere token JWT en la cabecera (`Authorization: Bearer <token>`).
 
+### POST `/api/v1/fotos` (foto de un producto o de un juego)
+
+Con JWT y permiso `catalogo.gestionar`. Enviar un solo archivo en el campo `foto` de `multipart/form-data`. Se comprueba la firma de JPG, PNG o WebP. Responde 400 si falta el archivo, sobran campos o el formato no es válido, 413 si supera 2 MB, 401 sin sesión y 403 sin permiso.
+
+Con 201 devuelve `{ "imagen": "/fotos/<uuid>.<ext>" }`. Enviar esa ruta en `imagen` al crear o editar el producto o juego. Al editar sin cambiar la foto se omite el campo. La lectura por `GET /fotos/<uuid>.<ext>` es pública, con caché inmutable de un año. Cada subida genera una ruta nueva y conserva las anteriores.
+
 ### Listar Todos los Productos
 
 * **Ruta:** `GET /api/v1/productos`
