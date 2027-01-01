@@ -632,7 +632,7 @@ const APLICAR = {
         let item = null;
         if (op.datos.item) {
             const linea = await lineaDeLaOrden(op.datos.item, ctx);
-            if (!linea) throw new Conflicto('ITEM_NO_EXISTE', 'El ítem del descuento no está en la orden.');
+            if (!linea) throw new Conflicto('ITEM_NO_EXISTE', 'El producto o juego del descuento no está en la orden.');
             item = { tipo: linea instanceof ContenedorProducto ? 'producto' : 'juego', id: linea.id };
         }
         const valor = { monto, porcentaje };
@@ -733,7 +733,8 @@ const APLICAR = {
         const lineas =
             (await ContenedorProducto.count({ where: { orden_id: orden.id }, transaction: t })) +
             (await ContenedorJuego.count({ where: { orden_id: orden.id }, transaction: t }));
-        if (lineas > 0) throw new Conflicto('ORDEN_CON_ITEMS', 'La orden tiene ítems en el servidor: no se libera.');
+        if (lineas > 0)
+            throw new Conflicto('ORDEN_CON_ITEMS', 'La orden tiene productos o juegos en el servidor: no se libera.');
         if ((await contarCobros(orden.id, t)) > 0) {
             throw new Conflicto('ORDEN_CON_COBROS', 'La orden tiene cobros: no se libera.');
         }

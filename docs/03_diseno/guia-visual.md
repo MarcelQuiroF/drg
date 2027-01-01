@@ -244,6 +244,10 @@ Las mismas preguntas en la caja y en el celular del mesero: **¿A qué se aplica
 
 ![La franja con un corte, cobrar, el vuelto después de cobrar y la orden en oscuro](img/guia-visual/caja-sin-internet.png)
 
+**Avisos (#528):** dicen «producto o juego», no «ítem», que no es una palabra del local. Vale con y sin internet.
+
+![Un aviso antes y después, en claro y en oscuro](img/guia-visual/avisos-producto-o-juego.png)
+
 ### Asistencia (#440, #525)
 
 - **Por llegar:** cada persona dice *Pendiente* en la columna *Estado actual*, en `--color-info-texto` para no confundirlo con *Sin confirmar*.

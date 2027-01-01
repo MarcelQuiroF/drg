@@ -192,11 +192,14 @@ function normalizarSeleccion({ productos, juegos } = {}) {
             const id = Number(elegido?.id);
             const cantidad = Number(elegido?.cantidad);
             if (!Number.isSafeInteger(id) || id <= 0)
-                throw errorConEstado(400, `Hay un ítem de "${nombre}" sin un id válido.`);
+                throw errorConEstado(400, `Hay una línea de "${nombre}" sin un id válido.`);
             if (!Number.isSafeInteger(cantidad) || cantidad <= 0) {
-                throw errorConEstado(400, 'La cantidad de cada ítem tiene que ser un número entero mayor a 0.');
+                throw errorConEstado(
+                    400,
+                    'La cantidad de cada producto o juego tiene que ser un número entero mayor a 0.'
+                );
             }
-            if (mapa.has(id)) throw errorConEstado(400, `El ítem ${id} está repetido en "${nombre}".`);
+            if (mapa.has(id)) throw errorConEstado(400, `La línea ${id} está repetida en "${nombre}".`);
             mapa.set(id, cantidad);
         }
         return mapa;
@@ -394,7 +397,7 @@ async function registrarCobro(ordenId, datos = {}, empleadoId) {
     const sel = normalizarSeleccion(datos);
     const porItems = !seleccionVacia(sel);
     if (porItems && pagos.length === 0)
-        throw errorConEstado(400, 'Para cobrar por ítems falta el detalle de los pagos.');
+        throw errorConEstado(400, 'Para cobrar lo que consumió la persona falta el detalle de los pagos.');
 
     // #282 (ADR-016, decisión 14): con `clave`, un reintento (respuesta perdida, doble clic) responde el
     // cobro de la primera vez, con `repetido: true`, y no cobra dos veces. La misma clave con otros
@@ -504,7 +507,7 @@ async function cobrarOrdenBloqueada(
     // tolerancia. Un descuento nunca cierra la orden solo (liberaría la mesa con el grupo jugando).
     if (pagos.length === 0) {
         if (cuenta.productos.length + cuenta.juegos.length === 0) {
-            throw errorConCodigo(409, 'La orden no tiene ítems: bórrala en lugar de cobrarla.', 'ORDEN_VACIA');
+            throw errorConCodigo(409, 'La orden está vacía: bórrala en lugar de cobrarla.', 'ORDEN_VACIA');
         }
         if (cuenta.falta > TOLERANCIA_CENTAVOS) {
             throw errorConCodigo(
@@ -525,7 +528,7 @@ async function cobrarOrdenBloqueada(
     if (porItems && suma < aCobrar - TOLERANCIA_CENTAVOS) {
         throw errorConCodigo(
             409,
-            `Faltan ${textoBs(aCobrar - suma)}: los ítems elegidos suman ${textoBs(aCobrar)}.`,
+            `Faltan ${textoBs(aCobrar - suma)}: lo elegido suma ${textoBs(aCobrar)}.`,
             'PAGO_INSUFICIENTE',
             { a_cobrar: aBs(aCobrar), falta: aBs(Math.max(0, cuenta.falta)) }
         );

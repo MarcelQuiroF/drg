@@ -193,5 +193,5 @@ export const tipoDeItem = (tipoDeLinea) => (tipoDeLinea === 'producto' ? 'produc
 /** El nombre de la línea de la cuenta a la que se aplica un descuento (item = { tipo, id }) */
 export function nombreDeLinea(cuenta, item) {
     const lineas = item.tipo === 'producto' ? cuenta?.productos : cuenta?.juegos;
-    return (lineas ?? []).find((l) => l.id === item.id)?.nombre ?? 'un ítem';
+    return (lineas ?? []).find((l) => l.id === item.id)?.nombre ?? 'un producto o juego';
 }
