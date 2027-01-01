@@ -21,7 +21,7 @@ Sistema de gestión diseñado para un café con juegos de mesa. Permite administ
 * **Seguridad:** Bcrypt (encriptación de credenciales) y JSON Web Tokens (JWT).
 * **Base de Datos:** PostgreSQL con Sequelize ORM.
 * **Frontend:** HTML5, CSS3, JavaScript Vanilla (ES6+ Modules).
-* **Librerías Gráficas:** Chart.js, Boxicons, FontAwesome.
+* **Librerías Gráficas:** Chart.js, Font Awesome.
 
 La arquitectura está descrita en [`docs/03_diseno/arquitectura.md`](docs/03_diseno/arquitectura.md) y las decisiones técnicas, en los [ADR](docs/03_diseno/adr/).
 
