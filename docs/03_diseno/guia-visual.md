@@ -242,6 +242,13 @@ Las mismas preguntas en la caja y en el celular del mesero: **¿A qué se aplica
 
 ![La franja con un corte, cobrar, el vuelto después de cobrar y la orden en oscuro](img/guia-visual/caja-sin-internet.png)
 
+### Asistencia (#440, #525)
+
+- **Por llegar:** cada persona dice *Pendiente* en la columna *Estado actual*, en `--color-info-texto` para no confundirlo con *Sin confirmar*.
+- **Ya marcaron:** *Confirmar llegadas*, en neutro y con la cantidad, va al pie de la caja, a la derecha. Está aunque la lista esté vacía: pasada la medianoche quedan por confirmar las llegadas de anoche.
+
+![Antes y después de la pantalla de asistencia, en claro y en oscuro](img/guia-visual/asistencia.png)
+
 ## Panel de administración
 
 `css/componentes/admin.css` tiene las piezas comunes a todas sus vistas: la cabecera (`.main-header`, con buscador y botones `.btn-add` o `.btn-add.btn-neutro`), las pestañas (`.filter-opt`, con línea roja en la activa) y las ventanas. El panel usa las mismas variables de tema que el resto del sistema, así que sigue el modo claro u oscuro.

@@ -52,11 +52,6 @@
 }
 
 .section-header {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: center;
-    gap: 8px 16px;
     margin-bottom: 12px;
 }
 
@@ -65,7 +60,7 @@
     font-size: 1.15rem;
 }
 
-.section-header button,
+.section-pie button,
 .acciones-turno button {
     width: auto;
     min-height: 40px;
@@ -76,6 +71,12 @@
 .acciones-turno {
     display: flex;
     gap: 8px;
+}
+
+.section-pie {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 16px;
 }
 
 .table-container {
@@ -122,6 +123,12 @@
     font-size: 0.8rem;
     font-weight: 600;
     white-space: nowrap;
+}
+
+/* Todavía no es una llegada: va en azul, distinto del «Sin confirmar» */
+.status-por-llegar {
+    background-color: color-mix(in srgb, var(--color-info-texto) 14%, transparent);
+    color: var(--color-info-texto);
 }
 
 .status-ontime {
