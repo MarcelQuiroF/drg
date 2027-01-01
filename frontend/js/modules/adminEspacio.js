@@ -1,6 +1,8 @@
 import { authFetch } from '../api.js';
 import { trabajando } from '../utils.js';
 import {
+    cuerpoDeLaMesa,
+    cuerpoDelPiso,
     filtrarEspacios,
     mesasActivasDelPiso,
     pisosParaElegir,
@@ -181,6 +183,7 @@ const openPisoModal = (piso = null) => {
     porId('form-piso-title').textContent = piso ? 'Editar piso' : 'Agregar piso';
     porId('piso-nombre').value = piso ? piso.nombre : '';
     porId('piso-numero').value = piso?.numero ?? '';
+    porId('piso-activo').value = String(piso?.activo !== false);
     porId('form-piso-error-msg').textContent = '';
     porId('piso-modal').showModal();
 };
@@ -199,6 +202,7 @@ const openMesaModal = (mesa = null) => {
 
     porId('mesa-nombre').value = mesa ? mesa.nombre : '';
     porId('mesa-numero').value = mesa ? mesa.numero : '';
+    porId('mesa-activo').value = String(mesa?.activo !== false);
     porId('mesa-cap-min').value = mesa ? (mesa.cantidadMinima ?? '') : '1';
     porId('mesa-cap-max').value = mesa ? mesa.cantidadMaxima : '4';
     porId('form-mesa-error-msg').textContent = '';
@@ -247,8 +251,7 @@ const handleSavePiso = async () => {
         idBoton: 'btn-guardar-piso',
         url: EDIT_ID ? `/pisos/${EDIT_ID}` : '/pisos',
         method: EDIT_ID ? 'PUT' : 'POST',
-        // Sin `activo`: el servidor lo crea activo y, al editar, solo cambia lo que recibe
-        data: { nombre, numero: Number(numero) },
+        data: cuerpoDelPiso({ nombre, numero, activo: porId('piso-activo').value === 'true' }),
         errorEl
     });
 };
@@ -271,13 +274,7 @@ const handleSaveMesa = async () => {
         idBoton: 'btn-guardar-mesa',
         url: EDIT_ID ? `/mesas/${EDIT_ID}` : '/mesas',
         method: EDIT_ID ? 'PUT' : 'POST',
-        data: {
-            nombre,
-            numero: Number(numero),
-            piso_id: Number(piso),
-            cantidadMinima: Number(minimo),
-            cantidadMaxima: Number(maximo)
-        },
+        data: cuerpoDeLaMesa({ nombre, numero, piso, minimo, maximo, activo: porId('mesa-activo').value === 'true' }),
         errorEl
     });
 };

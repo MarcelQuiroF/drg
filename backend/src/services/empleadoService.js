@@ -142,8 +142,14 @@ async function guardarAgenda(empleado_id, horarios, t) {
     for (const h of agenda.values()) await Horario.create({ ...h, empleado_id }, { transaction: t });
 }
 
+function validarActivo(activo) {
+    if (activo !== undefined && typeof activo !== 'boolean') {
+        throw errorConEstado(400, '"activo" tiene que ser true o false.');
+    }
+}
+
 async function crearEmpleado(datos) {
-    const { nombre, ci, telefono, correo, contrasenia, rol, direccion, autoriza_asistencias } = datos;
+    const { nombre, ci, telefono, correo, contrasenia, rol, direccion, activo = true, autoriza_asistencias } = datos;
 
     if (!nombre || !ci || !contrasenia || !rol) {
         throw errorConEstado(400, 'Faltan datos obligatorios (nombre, ci, contraseña, rol).');
@@ -151,6 +157,7 @@ async function crearEmpleado(datos) {
     validarRol(rol);
     validarAutoriza(autoriza_asistencias);
     validarContrasenia(contrasenia, ci);
+    validarActivo(activo);
 
     return sequelize.transaction(async (t) => {
         const nuevoEmpleado = await Empleado.create(
@@ -163,7 +170,7 @@ async function crearEmpleado(datos) {
                 rol,
                 direccion,
                 autoriza_asistencias,
-                activo: true
+                activo
             },
             { transaction: t }
         ).catch(manejarErrorDeEscritura);
@@ -203,9 +210,7 @@ async function actualizarEmpleado(id, datos) {
 
     if (rol !== undefined) validarRol(rol);
     validarAutoriza(autoriza_asistencias);
-    if (activo !== undefined && typeof activo !== 'boolean') {
-        throw errorConEstado(400, '"activo" tiene que ser true o false.');
-    }
+    validarActivo(activo);
 
     return await sequelize.transaction(async (t) => {
         const empleado = await Empleado.findByPk(id, { transaction: t });

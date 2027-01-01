@@ -107,11 +107,16 @@ export const textoDeLoQueFalta = (esJuego, { nombre, precio, tamano, duracion })
     return frases.join(' ');
 };
 
-// Cuerpo del POST o PUT a partir de lo escrito. No lleva `activado`: el servidor crea activo y, al editar,
-// solo cambia lo que recibe, así que un producto desactivado sigue desactivado. Sin foto nueva se conserva la anterior (#462).
+// Cuerpo del POST o PUT a partir de lo escrito. `activado` es lo elegido en «Estado», que al editar llega con el
+// valor guardado (#520). Sin foto nueva se conserva la anterior (#462).
 export const cuerpoDelFormulario = (datos, editando) => {
     const esJuego = datos.queEs === 'JUEGO';
-    const comun = { nombre: datos.nombre.trim(), categorias: datos.categorias, ...campoImagen(datos.imagen, editando) };
+    const comun = {
+        nombre: datos.nombre.trim(),
+        categorias: datos.categorias,
+        activado: datos.activado,
+        ...campoImagen(datos.imagen, editando)
+    };
 
     if (!esJuego) {
         return {

@@ -57,3 +57,15 @@ export function problemaDeLaMesa({ nombre, numero, piso, minimo, maximo }) {
     if (Number(minimo) < 1) return 'El mínimo es de 1 persona.';
     return Number(minimo) > Number(maximo) ? 'El mínimo no puede ser mayor que el máximo.' : '';
 }
+
+// Cuerpos del POST y del PUT a partir de lo escrito. `activo` es lo elegido en «Estado» (#520)
+export const cuerpoDelPiso = ({ nombre, numero, activo }) => ({ nombre, numero: Number(numero), activo });
+
+export const cuerpoDeLaMesa = ({ nombre, numero, piso, minimo, maximo, activo }) => ({
+    nombre,
+    numero: Number(numero),
+    piso_id: Number(piso),
+    cantidadMinima: Number(minimo),
+    cantidadMaxima: Number(maximo),
+    activo
+});

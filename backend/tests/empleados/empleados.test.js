@@ -42,6 +42,30 @@ const cuerpoDelFormulario = (emp, cambios = {}) => ({
     ...cambios
 });
 
+describe('Estado al crear (#520)', () => {
+    test('sin "activo" se crea activo; con false, desactivado y no puede entrar', async () => {
+        const activo = await crear('MESERO');
+        expect(activo.activo).toBe(true);
+
+        const apagado = await crear('MESERO', { activo: false });
+        expect(apagado.activo).toBe(false);
+        const login = await anonimo.post('/auth/login').send({ ci: apagado.ci, contrasenia: 'una-contrasenia' });
+        expect(login.status).toBe(401);
+    });
+
+    test('un "activo" que no es true ni false: 400 y no se crea', async () => {
+        const res = await admin.post('/empleados').send({
+            nombre: 'Empleado raro',
+            ci: '6999999LP',
+            contrasenia: 'una-contrasenia',
+            rol: 'MESERO',
+            activo: 'false'
+        });
+        expect(res.status).toBe(400);
+        expect(await Empleado.count({ where: { ci: '6999999LP' }, paranoid: false })).toBe(0);
+    });
+});
+
 describe('Rol del empleado', () => {
     test('editar al ADMIN cambiando solo la contraseña conserva el rol y la contraseña nueva funciona (#109)', async () => {
         const emp = await adminDelSeed();

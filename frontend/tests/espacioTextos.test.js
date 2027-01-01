@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+    cuerpoDeLaMesa,
+    cuerpoDelPiso,
     filtrarEspacios,
     mesasActivasDelPiso,
     pisosParaElegir,
@@ -65,4 +67,22 @@ test('de una mesa se nombra solo lo que falta y se revisan las personas', () => 
     assert.equal(problemaDeLaMesa({ ...mesa, numero: '' }), 'Falta el número.');
     assert.equal(problemaDeLaMesa({ ...mesa, minimo: '0' }), 'El mínimo es de 1 persona.');
     assert.equal(problemaDeLaMesa({ ...mesa, minimo: '5' }), 'El mínimo no puede ser mayor que el máximo.');
+});
+
+test('los cuerpos de piso y mesa llevan el «Estado» elegido (#520)', () => {
+    assert.deepEqual(cuerpoDelPiso({ nombre: 'Altillo', numero: '2', activo: false }), {
+        nombre: 'Altillo',
+        numero: 2,
+        activo: false
+    });
+    const mesa = { nombre: 'Mesa 3', numero: '3', piso: '1', minimo: '1', maximo: '4' };
+    assert.deepEqual(cuerpoDeLaMesa({ ...mesa, activo: true }), {
+        nombre: 'Mesa 3',
+        numero: 3,
+        piso_id: 1,
+        cantidadMinima: 1,
+        cantidadMaxima: 4,
+        activo: true
+    });
+    assert.equal(cuerpoDeLaMesa({ ...mesa, activo: false }).activo, false);
 });

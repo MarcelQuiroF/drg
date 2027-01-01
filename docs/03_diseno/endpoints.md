@@ -377,6 +377,7 @@ Gestión de perfiles de usuarios y personal del restaurante. Todas las rutas de 
 ```
 
 * `rol`: `ADMIN`, `CAJERO`, `MESERO`, `COCINA` o `CAFETERIA` (los dos últimos desde #200), escrito así (#109). Cualquier otro valor, incluido el texto vacío, responde **400** y no crea el empleado.
+* `activo` (opcional): `true` o `false`; sin él se crea activo. Otro valor, **400**. Quien se crea desactivado no puede entrar hasta que se lo active.
 * `autoriza_asistencias` (opcional, RF-43, #331, [ADR-017](adr/017-permiso-por-empleado.md)), al crear y al editar: `true` o `false` da o quita el permiso `asistencia.aprobar` a ese empleado; `null` (por defecto) es lo que diga su rol. Otro valor, **400**. Al `ADMIN` no le cambia nada. `GET /empleados` también lo devuelve.
 * `contrasenia` (RF-73, #190), al crear y al editar: texto de al menos **8 caracteres** y hasta 72 bytes (bcrypt no usa más). No puede ser igual a la CI ni la pública del seed. Si no cumple, **400** con el motivo y no se guarda nada. Solo la cambia el `ADMIN`: no hay ruta para que el empleado cambie la suya.
 * `direccion` (opcional, hasta 255 caracteres) se guarda desde #28; antes se descartaba (C3). Largos máximos: `nombre` 100, `ci` 20, `telefono` 20 y `correo` 100 (si no, 400).
