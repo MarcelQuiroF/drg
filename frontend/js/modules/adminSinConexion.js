@@ -6,7 +6,7 @@
 // Reintentar (#302, decisión 16) sí aplica: vuelve a intentar todo lo que la caja registró en esa orden,
 // después de arreglar la causa. Si la mesa estaba ocupada, se puede elegir otra mesa u otra orden abierta.
 import { authFetch } from '../api.js';
-import { escaparHTML, horaLocal, textoFecha, numeroDeMesa, textoMesa } from '../utils.js';
+import { escaparHTML, horaLocal, textoFecha, trabajando, numeroDeMesa, textoMesa } from '../utils.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -552,6 +552,8 @@ function alVolver() {
 export function initAdminSinConexion() {
     borradores.clear();
     $('sin-conexion-estado').addEventListener('change', recargar);
+    const boton = $('sin-conexion-recargar');
+    boton.addEventListener('click', () => trabajando(boton, recargar));
     $('sin-conexion-lista').addEventListener('submit', enviar);
     $('sin-conexion-lista').addEventListener('input', anotar);
     $('sin-conexion-lista').addEventListener('change', anotar);

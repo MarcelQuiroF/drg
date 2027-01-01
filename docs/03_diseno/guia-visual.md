@@ -307,7 +307,9 @@ Los filtros miden 46 px, llevan el nombre arriba y se aplican al elegir, sin bot
 - **Sin nada pendiente:** ícono verde, el título *No hay nada por revisar* y una frase que dice para qué sirve la pantalla. No hay botones que explicar.
 - **Con algo pendiente:** una línea arriba («1 orden por revisar · no deja cerrar el día») y una tarjeta por orden, con la tabla *Hora · Qué registró la caja · Qué pasó · Quién*. No se muestran códigos: manda el mensaje del servidor y, si no hay, la explicación de la pantalla. En el celular cada fila es una ficha.
 - **Dos salidas, cada una con su explicación al lado de su botón:** *Volver a intentar* (*Reintentar*, rojo) y *Resolver sin aplicar*. *Aplicar ahí* y *Resolver sin aplicar* están apagados hasta elegir o escribir. Con solo avisos queda una: *Marcar como revisada*.
-- La lista se vuelve a pedir al volver a la ventana. Lo que está a medio escribir se conserva.
+- La lista se vuelve a pedir al volver a la ventana y con *Recargar* (neutro, junto a *Mostrar*), que muestra el giro mientras pide. Lo que está a medio escribir o elegido se conserva.
+
+![Órdenes sin internet antes y después de #526, en claro y en oscuro](img/guia-visual/recargar-sin-internet.png)
 
 ## Animaciones
 
