@@ -325,6 +325,12 @@ El título dice lo que se viene a hacer (*Cerrar el día*, *Abrir el día*) o, r
 
 ![Cerrar el día, en claro y oscuro](img/guia-visual/cerrar-el-dia.png)
 
+## Página pública
+
+La landing (`landing/`, de Alex) tiene su propio estilo, solo oscuro. Con la app comparte cómo se escribe el dinero: `Bs 50.00`, siempre con dos decimales (#529).
+
+![Precios de la carta y del pase libre, antes y después](img/guia-visual/precios-de-la-pagina.png)
+
 ## Cómo agregar un color o un componente
 
 1. ¿Es marca, error, éxito o neutro? Usa la variable que ya existe; no agregues otro rojo ni otro verde.

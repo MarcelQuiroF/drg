@@ -243,7 +243,7 @@ Mostrarle la lista de requisitos marcados como **I** (imprescindibles) y pedirle
 > Preguntas agregadas el 15/12/2026 (ADR-013, #213); P-41 y P-42, el 16/12/2026 (ADR-014, #229). La landing de Alex pasa a leer el catálogo del sistema. Todas son **⚠ pendiente de definir con el dueño**; mientras tanto rige el valor de prueba.
 
 **P-35 · Pase libre** *(agregada el 15/12/2026)*
-- La landing anuncia «Pase libre: 10 Bs por persona, juega todo lo que quieras». ¿Así se cobra hoy? ¿Reemplaza al precio por tamaño de cada juego (RF-57, ADR-007) o conviven?
+- La landing anuncia «Pase libre: Bs 10.00 por persona (juega todo lo que quieras)». ¿Así se cobra hoy? ¿Reemplaza al precio por tamaño de cada juego (RF-57, ADR-007) o conviven?
 *Por qué:* RN-04 cobra por préstamo según el tamaño. Si el pase libre existe, cambia el cobro (ADR-009) y es una regla nueva.
 *Propuesta (16/12/2026, ADR-014):* **conviven, por configuración**: el administrador elige el modo del local (por tamaño o entrada por persona) y el precio de la entrada (RF-69, RF-70, RN-24). Al desplegar queda el modo por tamaño y la entrada en 10 Bs, sin cobrarse hasta que el dueño responda; la landing no se toca.
 
