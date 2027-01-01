@@ -2,7 +2,7 @@
 // ventanas. Sin DOM, para probarlo con node --test. `ahora` es la hora del servidor: el reloj de la caja puede estar mal.
 import { nombreVisible } from './cliente.js';
 import { textoCapacidad } from './mesasDelSalon.js';
-import { diaRelativo, fechaLocalISO, horaLocal } from './utils.js';
+import { diaRelativo, fechaLocalISO, horaLocal, numeroDeMesa, textoMesa } from './utils.js';
 
 const UN_MINUTO_MS = 60_000;
 
@@ -51,7 +51,7 @@ export function textoDeClienteElegido(cliente) {
     return telefono ? `${nombre} (${telefono})` : nombre;
 }
 
-export const nombreDeMesa = (reserva) => reserva.Mesa?.nombre || 'Sin mesa';
+export const nombreDeMesa = (reserva) => textoMesa(reserva.Mesa);
 
 /** RF-25: se avisa que el grupo no entra, pero se puede guardar (⚠ por confirmar con el dueño) */
 export function avisoDeCapacidad(personas, mesa) {
@@ -110,7 +110,10 @@ export function opcionesDeMesa(mesas, pisos, elegidaId = null, pisoId = null) {
         .map((mesa) => {
             const piso = porId.get(mesa.piso_id);
             const nombrePiso = !pisoId && piso && piso.numero !== plantaBaja ? piso.nombre : '';
-            return { id: mesa.id, texto: [mesa.nombre, nombrePiso, textoCapacidad(mesa)].filter(Boolean).join(' · ') };
+            return {
+                id: mesa.id,
+                texto: [numeroDeMesa(mesa), nombrePiso, textoCapacidad(mesa)].filter(Boolean).join(' · ')
+            };
         });
 }
 

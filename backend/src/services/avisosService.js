@@ -103,8 +103,6 @@ async function celularesPorAvisar() {
     );
 }
 
-const nombreMesa = (mesa) => mesa?.nombre || (mesa?.numero != null ? `Mesa ${mesa.numero}` : 'Sin mesa');
-
 async function enviarA(suscripcion, contenido, opciones) {
     try {
         await notificacionPush.enviar(suscripcion, contenido, opciones);
@@ -126,7 +124,7 @@ async function enviarListo(comanda) {
     // Las unidades listas en total, no las que se sumaron: este aviso reemplaza en el celular al anterior de la
     // misma línea (mismo tag), así que tiene que contar también lo que decía aquel.
     const contenido = {
-        titulo: `Listo · ${nombreMesa(comanda.mesa)}`,
+        titulo: `Listo · ${comanda.mesa?.etiqueta ?? 'Sin mesa'}`,
         texto: `${comanda.listo} × ${comanda.producto.nombre}`,
         tag: `listo-${comanda.id}`
     };

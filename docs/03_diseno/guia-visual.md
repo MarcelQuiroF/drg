@@ -65,7 +65,7 @@ La pantalla de Mesas (#403) tiene una columna por estado. El color va en el tít
 
 ### Reservas (#439)
 
-La lista dice primero **cuándo**: «Hoy 17:32», «Mañana 17:47» o la fecha, y debajo lo que pasa con esa reserva. Una línea de 2 px separa un día del siguiente. La mesa sale con su nombre y las acciones van escritas (*Editar*, neutro; *Cancelar*, en `--color-error-texto`).
+La lista dice primero **cuándo**: «Hoy 17:32», «Mañana 17:47» o la fecha, y debajo lo que pasa con esa reserva. Una línea de 2 px separa un día del siguiente. La mesa sale como «Mesa 1» y las acciones van escritas (*Editar*, neutro; *Cancelar*, en `--color-error-texto`).
 
 | Aviso | Cuándo sale | Colores |
 |-------|-------------|---------|
@@ -159,7 +159,7 @@ En una ventana, el botón neutro va a la izquierda y el principal es el último 
 ```html
 <dialog class="ventana" aria-labelledby="titulo">
     <header class="ventana-cabecera">
-        <h2 id="titulo">Descuento · Mesa 1 (Ventana)</h2>
+        <h2 id="titulo">Descuento · Mesa 1</h2>
         <button type="button" class="ventana-cerrar boton-plano close-btn" aria-label="Cerrar">×</button>
     </header>
     <div class="ventana-cuerpo">
@@ -189,7 +189,9 @@ Lo que se toca para agregar al pedido: la foto a la izquierda, el nombre, el pre
 
 ### Panel de la orden (#433)
 
-- **Título:** el nombre que le puso el administrador a la mesa («Mesa 1 (Ventana)»). El número de la base no se muestra.
+- **Cómo se escribe una mesa (#521, vale en todo el sistema):** «Mesa 1», por su número; nunca por su nombre ni por su id. Si otra mesa activa tiene el mismo número, se agrega el piso: «Mesa 1 · Primer Piso». Donde el piso ya está escrito al lado (la tabla de *Pisos y mesas*, las listas para elegir mesa) va solo «Mesa 1», y los mosaicos del mesero muestran solo el número. El nombre se sigue pidiendo en el formulario, sirve para buscar y sale en el papel de la comanda.
+
+![Mesas, la orden de una mesa y la app del mesero con «Mesa N», antes y después, en claro y en oscuro](img/guia-visual/numero-de-mesa.png)
 - **Líneas:** restar (40 × 40 px), «2 × Cappuccino», «+ Nota» y el monto. Con nota, se lee la nota en `--color-aviso-texto`, sin comillas, y tocarla la cambia.
 - **Acciones:** *Descuento*, *Nota de la mesa*, *Imprimir* y *Mover a otra mesa*, en dos columnas de 44 px y en neutro. *Cobrar* va solo, abajo, de 56 px: es el único rojo.
 - **La cuenta es una resta:** Subtotal, cada descuento con su monto y Total. Sin descuentos solo sale el total. Los montos son los de `GET /ordenes/:id/cuenta`.
@@ -224,7 +226,7 @@ Las mismas preguntas en la caja y en el celular del mesero: **¿A qué se aplica
 
 ### Imprimir la comanda (#435)
 
-- **Arriba:** *Volver*, «Comanda · Mesa 1 (Ventana)» y *Imprimir todo* (48 px), el único rojo.
+- **Arriba:** *Volver*, «Comanda · Mesa 1» y *Imprimir todo* (48 px), el único rojo.
 - **Dos columnas, Cocina y Cafetería,** con una fila de 64 px por producto: nombre, nota en `--color-aviso-texto` y − «1 de 1» + (lo elegido sobre lo que falta; botones de 44 px). Debajo, *Imprimir solo cocina* y *Imprimir solo cafetería*, en neutro. El historial va al lado.
 - **Lo que ya salió** dice «Ya impreso», con *Desmarcar* en lugar de − y +. Si salió una parte, dice cuántos («Ya salió 1») y deja elegir solo el resto.
 - **Sin nada por imprimir,** los botones se apagan y la frase de arriba dice por qué.
@@ -291,7 +293,7 @@ Los filtros miden 46 px, llevan el nombre arriba y se aplican al elegir, sin bot
 
 ### Pisos y mesas, e Importar Excel (#449)
 
-- **Pisos y mesas:** pestañas *Mesas* (la que se abre) y *Pisos*, con *Mostrar* a la derecha, y una tabla por pestaña (piezas de #445 y acciones `.btn-fila`). La mesa se llama por su nombre, sin repetir el número.
+- **Pisos y mesas:** pestañas *Mesas* (la que se abre) y *Pisos*, con *Mostrar* a la derecha, y una tabla por pestaña (piezas de #445 y acciones `.btn-fila`). La mesa se llama por su número («Mesa 1», #521).
 - **Agregar mesa / piso:** `.ventana` de 520 px. Sin ningún piso activo, *Agregar mesa* dice «Primero agrega un piso.» y ofrece *Agregar piso*. Los dos formularios tienen *Estado*, con *Activo* (o *Activa*) al crear (#520).
 - **Importar Excel:** una tarjeta por Productos y por Juegos, cada una con tres pasos numerados. El campo de archivo no se ve pero recibe el foco del teclado; *Subir* queda apagado hasta elegir un archivo.
 

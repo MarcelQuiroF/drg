@@ -4,6 +4,7 @@
 // caja (#65, RF-23).
 const { Op } = require('sequelize');
 const { Jornada, JornadaReapertura, Empleado, Orden, Mesa, sequelize } = require('../models');
+const { etiquetarMesas } = require('./etiquetaMesaService');
 const { verificarCredenciales } = require('../utils/credenciales');
 const { tienePermiso } = require('../config/permisos');
 const { errorConEstado } = require('../utils/orderUtils');
@@ -216,6 +217,10 @@ async function cerrar(
             transaction: t
         });
         if (pendientes.length > 0) {
+            await etiquetarMesas(
+                pendientes.map((o) => o.Mesa),
+                { transaction: t }
+            );
             const error = errorConEstado(
                 409,
                 `No se puede cerrar el día: hay ${pendientes.length} orden(es) abierta(s). Cóbralas o bórralas antes.`
@@ -225,7 +230,14 @@ async function cerrar(
                 ordenesAbiertas: pendientes.map((o) => ({
                     id: o.id,
                     total: Number(o.total),
-                    mesa: o.Mesa ? { id: o.Mesa.id, nombre: o.Mesa.nombre, numero: o.Mesa.numero } : null
+                    mesa: o.Mesa
+                        ? {
+                              id: o.Mesa.id,
+                              nombre: o.Mesa.nombre,
+                              numero: o.Mesa.numero,
+                              etiqueta: o.Mesa.get('etiqueta')
+                          }
+                        : null
                 }))
             };
             throw error;

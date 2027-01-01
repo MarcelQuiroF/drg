@@ -66,7 +66,7 @@ test('separa la apertura del cobro de otra orden y muestra hora boliviana y pago
     const fecha = '2026-09-03T03:59:00Z';
     const vista = presentarOperaciones({
         totales,
-        ordenes: [{ id: 5, mesa: { nombre: '<Mesa>' }, abierta_en: fecha, estado: 'PARCIAL', total: 25 }],
+        ordenes: [{ id: 5, mesa: { numero: 3, etiqueta: '<Mesa>' }, abierta_en: fecha, estado: 'PARCIAL', total: 25 }],
         cobros: [
             {
                 id: 7,

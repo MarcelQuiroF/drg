@@ -1,6 +1,6 @@
 // Lo que muestra la pantalla de Mesas (#403, RF-01): en qué columna va cada mesa y qué dice su tarjeta. Sin DOM, para
 // probarlo con node --test. `ahora` es la hora del servidor: el reloj de la caja puede estar mal.
-import { fechaLocalISO, horaLocal, sumarDias } from './utils.js';
+import { fechaLocalISO, horaLocal, sumarDias, textoMesa } from './utils.js';
 
 // ⚠ Valor de prueba, pendiente de definir con el dueño: desde cuántos minutos abierta se resalta una mesa.
 export const MINUTOS_MESA_LARGA = 120;
@@ -8,10 +8,8 @@ export const MINUTOS_MESA_LARGA = 120;
 // `estado` de la mesa en la base (0 libre, 1 ocupada, 3 reservada). Cualquier otro valor cuenta como libre.
 const COLUMNA_POR_ESTADO = { 1: 'ocupadas', 3: 'reservadas' };
 
-// El nombre que le puso el administrador, «Mesa 1 (Ventana)» (#433). Es obligatorio en la base
-export const nombreMesa = ({ nombre }) => nombre;
-
-// Se sigue buscando por el número, escrito «01» o «Mesa 1», aunque el nombre ya no lo diga
+// Se busca por el número, escrito «01» o «Mesa 1», y también por el nombre que le puso el administrador, aunque la
+// pantalla ya no lo escriba (#521)
 const nombresParaBuscar = ({ numero, nombre }) => [nombre, `Mesa ${numero}`, `Mesa ${String(numero).padStart(2, '0')}`];
 
 const personas = (n) => `${n} ${n === 1 ? 'persona' : 'personas'}`;
@@ -53,7 +51,7 @@ const clienteDe = ({ cliente }) => cliente || 'Cliente sin nombre';
 export const textoCliente = (reserva) =>
     [clienteDe(reserva), reserva.cantidad_personas && personas(reserva.cantidad_personas)].filter(Boolean).join(' · ');
 
-// "mesa 1", "01" o el nombre que le puso el administrador, sin distinguir mayúsculas ni tildes
+// Sin distinguir mayúsculas ni tildes
 export const normalizar = (texto) =>
     String(texto ?? '')
         .normalize('NFD')
@@ -88,7 +86,7 @@ export function agruparPorEstado(mesas) {
 export function datosDeTarjeta(mesa, columna, ahora) {
     const reservas = mesa.Reservas ?? [];
     const enLista = (lista) => lista.map((r) => `${horaDeReserva(r, ahora)} · ${clienteDe(r)}`);
-    const vacia = { nombre: nombreMesa(mesa), lateral: '', larga: false, principal: '', detalle: '', proxima: '' };
+    const vacia = { nombre: textoMesa(mesa), lateral: '', larga: false, principal: '', detalle: '', proxima: '' };
 
     if (columna === 'ocupadas') {
         // Solo las de hoy: son las que apuran a quien atiende la mesa

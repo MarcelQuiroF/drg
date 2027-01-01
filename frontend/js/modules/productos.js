@@ -7,7 +7,8 @@ import {
     cerrarNotificacion,
     trabajando,
     textoCantidad,
-    textoDinero
+    textoDinero,
+    textoMesa
 } from '../utils.js';
 import { initMesas } from './mesas.js';
 import { abrirMoverOrden } from './moverOrden.js';
@@ -85,7 +86,7 @@ export const cargarProductosPage = async (mesaId) => {
     }
 };
 
-// El nombre que le puso el administrador (#433)
+// "Mesa 1" (#521). Las ventanas de la orden leen de aquí cómo se llama la mesa
 const pintarTitulo = async (mesaId) => {
     const titulo = document.querySelector('.titulo-mesa');
     if (!titulo) return;
@@ -93,7 +94,7 @@ const pintarTitulo = async (mesaId) => {
         const res = await authFetch('/mesas');
         if (!res?.ok) return;
         const mesa = (await res.json()).find((m) => m.id === Number(mesaId));
-        if (mesa) titulo.textContent = mesa.nombre;
+        if (mesa) titulo.textContent = textoMesa(mesa);
     } catch (error) {
         console.error('Error leyendo la mesa:', error);
     }

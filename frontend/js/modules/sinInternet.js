@@ -37,7 +37,7 @@ import {
     textoQuitarImpreso,
     textosCobrado
 } from '../textosCaja.js';
-import { textoCantidad, textoDinero, ZONA_HORARIA } from '../utils.js';
+import { textoCantidad, textoDinero, ZONA_HORARIA, textoMesa } from '../utils.js';
 import { FORMA_INICIAL, pintarRevision, ponerForma } from '../valorDescuento.js';
 import { textoNadaPorCobrar, textosDeDescuentos } from '../ventanaCobro.js';
 import { prepararDialogo } from './dialogo.js';
@@ -61,7 +61,8 @@ function crear(etiqueta, { texto, clase, datos, alPulsar, ...propiedades } = {},
 }
 
 const icono = (nombre) => crear('i', { clase: `fa-solid ${nombre}`, ariaHidden: 'true' });
-const nombreDe = (mesa) => mesa?.nombre || `Mesa ${mesa?.numero}`;
+// Solo para el papel de la comanda, que no cambia (#521): la pantalla usa textoMesa
+const nombreEnPapel = (mesa) => mesa?.nombre || `Mesa ${mesa?.numero}`;
 
 // Solo para el papel de la comanda: la pantalla usa textoDatos (#453)
 const horaDe = (fecha) =>
@@ -210,7 +211,7 @@ export function abrirModo({ alCambiar, alCerrar }) {
                 .map((mesa) => {
                     const ocupada = mesaOcupada(mesa, foto, ordenes);
                     return crear('button', {
-                        texto: `${nombreDe(mesa)} · ${ocupada ? 'Ocupada' : 'Libre'}`,
+                        texto: `${textoMesa(mesa)} · ${ocupada ? 'Ocupada' : 'Libre'}`,
                         clase: `opcion ${ocupada ? 'ocupada' : ''}`,
                         ariaPressed: String(mesa.id === mesaId),
                         alPulsar: () => {
@@ -234,7 +235,7 @@ export function abrirModo({ alCambiar, alCerrar }) {
             return;
         }
         const actual = ordenDeMesa(ordenes, mesaId);
-        orden.append(crear('h3', { texto: nombreDe(foto.mesas.find((m) => m.id === mesaId)) }));
+        orden.append(crear('h3', { texto: textoMesa(foto.mesas.find((m) => m.id === mesaId)) }));
         const modo = actual?.modo_juegos ?? foto.configuracion.modo_cobro_juegos;
         if (modo === 'ENTRADA') {
             const personas = actual?.personas ?? 0;
@@ -432,7 +433,7 @@ export function abrirModo({ alCambiar, alCerrar }) {
         return { cerrar: abierto.cerrar, mostrarError, formulario };
     }
 
-    const nombreDeLaMesa = () => nombreDe(foto.mesas.find((m) => m.id === mesaId));
+    const nombreDeLaMesa = () => textoMesa(foto.mesas.find((m) => m.id === mesaId));
     const radio = (name, value, texto, checked = false) =>
         crear('label', { clase: 'opcion' }, crear('input', { type: 'radio', name, value, checked }), texto);
 
@@ -804,7 +805,7 @@ export function abrirModo({ alCambiar, alCerrar }) {
                 .filter((l) => l.zona === zona && pendienteDeImprimir(l) > 0)
                 .map((l) => ({ ...l, cantidad: pendienteDeImprimir(l) }));
             const mesa = f.mesas.find((m) => m.id === mesaId);
-            comanda = { mesaId, nombre, mesa: nombreDe(mesa), lineas, hora: new Date() };
+            comanda = { mesaId, nombre, mesa: nombreEnPapel(mesa), lineas, hora: new Date() };
             return ops;
         });
         if (!bien) return;

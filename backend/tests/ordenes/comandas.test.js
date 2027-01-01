@@ -104,7 +104,12 @@ describe('C1 · GET /comandas: qué devuelve', () => {
         expect(comanda).toEqual({
             id: item.id,
             orden_id: orden.id,
-            mesa: { id: orden.mesa_id, nombre: expect.any(String), numero: expect.any(Number) },
+            mesa: {
+                id: orden.mesa_id,
+                nombre: expect.any(String),
+                numero: expect.any(Number),
+                etiqueta: expect.any(String)
+            },
             producto: { id: item.producto_id, nombre: SANDWICH, zona: 'COCINA' },
             comentario: 'sin cebolla',
             cantidad: 2,

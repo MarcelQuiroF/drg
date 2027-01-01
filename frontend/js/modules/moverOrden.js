@@ -2,8 +2,7 @@
 // cuenta a otra mesa. El servidor decide de verdad (libre, activa y sin una reserva próxima, RN-15) y su mensaje se
 // muestra tal cual.
 import { authFetch } from '../api.js';
-import { escaparHTML, mostrarNotificacion, trabajando } from '../utils.js';
-import { nombreMesa } from '../mesasDelSalon.js';
+import { escaparHTML, mostrarNotificacion, trabajando, textoMesa } from '../utils.js';
 import { destinosParaMover } from '../ventanasOrden.js';
 import { prepararDialogo } from './dialogo.js';
 
@@ -22,7 +21,7 @@ async function leerDestinos(mesaActualId) {
     const ahora = new Date(resMesas.headers.get('Date') ?? Date.now());
     const actual = mesas.find((m) => m.id === Number(mesaActualId));
     return {
-        actual: actual ? nombreMesa(actual) : 'la orden',
+        actual: actual ? textoMesa(actual) : 'la orden',
         destinos: destinosParaMover(mesas, mesaActualId, Number.isFinite(separacion) ? separacion : null, ahora)
     };
 }

@@ -1,5 +1,5 @@
 import { authFetch } from '../api.js';
-import { fechaLocalISO, textoFechaHora } from '../utils.js';
+import { fechaLocalISO, textoFechaHora, textoMesa } from '../utils.js';
 import { bs, ESTADOS, marcarEstado, textoPagos } from './adminOrdenes.js';
 
 const campo = (nombre) => document.getElementById('op-' + nombre);
@@ -29,7 +29,7 @@ export function presentarOperaciones({ ordenes, cobros, totales: t }) {
         ],
         ordenes: ordenes.map((o) => [
             '#' + o.id,
-            o.mesa?.nombre ?? 'Sin mesa',
+            textoMesa(o.mesa),
             textoFechaHora(o.abierta_en),
             ESTADOS[o.estado] ?? o.estado,
             bs(o.total)
@@ -37,7 +37,7 @@ export function presentarOperaciones({ ordenes, cobros, totales: t }) {
         cobros: cobros.map((c) => [
             '#' + c.id,
             '#' + c.orden_id,
-            c.mesa?.nombre ?? 'Sin mesa',
+            textoMesa(c.mesa),
             textoFechaHora(c.fecha),
             bs(c.monto),
             textoPagos(c)

@@ -1,7 +1,7 @@
 // Control de descuentos del administrador (#39, RF-49). Lista todos los descuentos aplicados, con
 // el motivo y quién los aplicó, filtrable por fechas (días de Bolivia) y por empleado.
 import { authFetch } from '../api.js';
-import { escaparHTML, textoFechaHora } from '../utils.js';
+import { escaparHTML, textoFechaHora, textoMesa } from '../utils.js';
 
 const $ = (id) => document.getElementById(id);
 const bs = (n) => `Bs ${Number(n || 0).toFixed(2)}`;
@@ -48,7 +48,7 @@ function filaHTML(d) {
     return `<tr class="descuento-fila">
             <td>${escaparHTML(textoFechaHora(d.fecha))}</td>
             <td><b>#${escaparHTML(orden.id)}</b> · ${escaparHTML(orden.cobrada ? 'cobrada' : 'abierta')}</td>
-            <td>${escaparHTML(d.mesa ? d.mesa.nombre : '—')}</td>
+            <td>${escaparHTML(textoMesa(d.mesa, '—'))}</td>
             <td class="monto">${escaparHTML(valor)}</td>
             <td class="monto">${escaparHTML(bs(d.descontado))}</td>
             <td>${motivoHTML}</td>

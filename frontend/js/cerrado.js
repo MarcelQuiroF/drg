@@ -13,7 +13,7 @@ import {
     textoSinEntregar,
     textosSinEntregar
 } from './arqueo.js';
-import { escaparHTML, horaLocal, textoDinero, textoFecha } from './utils.js';
+import { escaparHTML, horaLocal, textoDinero, textoFecha, textoMesa } from './utils.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -48,7 +48,7 @@ function mostrarOrdenesAbiertas(ordenes = []) {
     const itemsHTML = ordenes
         .map(
             (o) =>
-                `<li>${escaparHTML(o.mesa?.nombre ?? 'Sin mesa')} · orden ${escaparHTML(o.id)} · ${escaparHTML(textoDinero(o.total))}</li>`
+                `<li>${escaparHTML(textoMesa(o.mesa))} · orden ${escaparHTML(o.id)} · ${escaparHTML(textoDinero(o.total))}</li>`
         )
         .join('');
     contenedor.innerHTML = `<p>Cobra o borra estas órdenes antes de cerrar el día:</p><ul>${itemsHTML}</ul>`;

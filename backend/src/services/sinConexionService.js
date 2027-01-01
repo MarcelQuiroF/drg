@@ -15,6 +15,7 @@ const {
     Cobro,
     CobroItem
 } = require('../models');
+const { etiquetarMesas } = require('./etiquetaMesaService');
 const { valoresDelCobro } = require('./configuracionService');
 const { errorConEstado, descuentosDeOrdenes, descuentoDeTotal, lineasDeTotal } = require('../utils/orderUtils');
 const { calcularTotales } = require('../utils/totales');
@@ -187,6 +188,7 @@ async function foto({ id, nombre }) {
                 where: { activo: true },
                 attributes: ['id', 'nombre', 'numero', 'piso_id', 'estado']
             });
+            await etiquetarMesas(mesas, { transaction });
             const configuracion = await valoresDelCobro(transaction);
             const jornada = await Jornada.findOne({
                 transaction,

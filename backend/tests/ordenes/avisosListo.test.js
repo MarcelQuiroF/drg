@@ -233,9 +233,9 @@ describe('A quién se avisa', () => {
 
         const tag = `listo-${linea.id}`;
         expect(enviar.mock.calls.map(([, contenido]) => contenido)).toEqual([
-            { titulo: `Listo · ${mesa.nombre}`, texto: '1 × Sandwich de Pollo', tag },
+            { titulo: `Listo · Mesa ${mesa.numero}`, texto: '1 × Sandwich de Pollo', tag },
             // Reemplaza al anterior en el celular: cuenta también lo que decía aquel
-            { titulo: `Listo · ${mesa.nombre}`, texto: '3 × Sandwich de Pollo', tag }
+            { titulo: `Listo · Mesa ${mesa.numero}`, texto: '3 × Sandwich de Pollo', tag }
         ]);
         expect(enviar.mock.calls[0][2]).toMatchObject({ tema: tag, segundos: 600 });
     });

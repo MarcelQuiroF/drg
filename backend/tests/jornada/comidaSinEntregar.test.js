@@ -77,7 +77,7 @@ describe('CE1 · qué se avisa', () => {
                 {
                     id: items[0].id,
                     orden_id: orden.id,
-                    mesa: { id: mesa.id, nombre: mesa.nombre, numero: mesa.numero },
+                    mesa: { id: mesa.id, nombre: mesa.nombre, numero: mesa.numero, etiqueta: `Mesa ${mesa.numero}` },
                     producto: { id: nachos.id, nombre: 'Nachos de prueba', zona: 'COCINA' },
                     cantidad: 1
                 }
