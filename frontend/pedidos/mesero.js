@@ -267,7 +267,7 @@ export function crearMesero(ctx) {
                     ${detalleHTML}
                     <ul>${lineasHTML}</ul>${faltaHTML}
                     <button type="button" class="btn-primary" data-accion="entregar-mesa" data-id="${Number(ordenId)}"
-                        aria-label="Marcar entregado: ${escaparHTML(nombreMesa(mesa))}" ${estadoHTML}>Marcar entregado</button>
+                        aria-label="Entregar mesa: ${escaparHTML(nombreMesa(mesa))}" ${estadoHTML}>Entregar mesa</button>
                 </article>`;
             })
             .join('');
@@ -462,7 +462,7 @@ export function crearMesero(ctx) {
             .join('');
         const comentarioHTML = linea.comentario ? `<p>${escaparHTML(linea.comentario)}</p>` : '';
         const entregarLineaHTML = linea.listo
-            ? `<button type="button" class="btn-primary" data-accion="entregar-linea" ${frenadoHTML}>Marcar entregado · ${escaparHTML(linea.listo)}</button>`
+            ? `<button type="button" class="btn-primary" data-accion="entregar-linea" ${frenadoHTML}>Entregar · ${escaparHTML(linea.listo)}</button>`
             : '';
         let quitarHTML = '';
         if (puedeQuitar) {

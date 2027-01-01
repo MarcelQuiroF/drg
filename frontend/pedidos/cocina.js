@@ -169,7 +169,7 @@ export function crearCocina(ctx) {
                     listaHTML(comanda.lineas, 'listo') +
                     `<div class="cocinaPar">
                         ${botonComandaHTML(actual, comanda, 'volver', 'Volver a Haciendo', 'btn-secondary')}
-                        ${botonComandaHTML(actual, comanda, 'entregar', 'Marcar entregado', 'btn-primary cocinaListo')}
+                        ${botonComandaHTML(actual, comanda, 'entregar', 'Entregado', 'btn-primary cocinaListo')}
                     </div>`
             });
         });
