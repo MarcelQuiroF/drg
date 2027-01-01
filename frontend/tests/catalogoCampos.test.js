@@ -164,18 +164,23 @@ const ESCRITO = {
     nombre: ' Brownie ',
     precio: '26',
     descripcion: '',
-    categorias: [3]
+    categorias: [3],
+    activado: true
 };
 
-test('editar no manda `activado` ni la foto: lo desactivado sigue desactivado (#448)', () => {
+test('el cuerpo lleva lo elegido en «Estado» y, al editar sin foto nueva, no manda la imagen (#520)', () => {
     assert.deepEqual(cuerpoDelFormulario(ESCRITO, true), {
         nombre: 'Brownie',
         categorias: [3],
+        activado: true,
         descripcion: null,
         precio: 26,
         zona: 'COCINA'
     });
-    assert.equal('activado' in cuerpoDelFormulario(ESCRITO, false), false);
+    for (const queEs of ['JUEGO', 'COCINA']) {
+        assert.equal(cuerpoDelFormulario({ ...ESCRITO, queEs, activado: false }, false).activado, false);
+        assert.equal(cuerpoDelFormulario({ ...ESCRITO, queEs, activado: false }, true).activado, false);
+    }
     assert.equal(cuerpoDelFormulario(ESCRITO, false).imagen, null);
     for (const queEs of ['JUEGO', 'COCINA'])
         assert.equal(cuerpoDelFormulario({ ...ESCRITO, queEs, imagen: '/fotos/a.jpg' }, true).imagen, '/fotos/a.jpg');

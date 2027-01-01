@@ -6,6 +6,7 @@ import {
     lineasDelHorario,
     problemaDelHorario,
     textoDeContraseniaCorta,
+    cuerpoDelEmpleado,
     textoDeLoQueFalta
 } from '../empleadoTextos.js';
 import { prepararDialogo } from './dialogo.js';
@@ -121,7 +122,7 @@ const renderEmployees = () => {
             const acciones = celda('Acciones', '', 'empleados-acciones');
             const editar = boton('Editar', 'btn-fila', emp.nombre, () => openEmployeeModal(emp));
             const cambiar = boton(
-                emp.activo ? 'Desactivar' : 'Activar',
+                emp.activo ? 'Anular' : 'Activar',
                 emp.activo ? 'btn-fila-texto peligro' : 'btn-fila-texto',
                 emp.nombre,
                 () => openStatusModal(emp)
@@ -157,6 +158,7 @@ const openEmployeeModal = (emp = null) => {
     porId('emp-telefono').value = emp?.telefono ?? '';
     porId('emp-correo').value = emp?.correo ?? '';
     porId('emp-contrasenia').value = '';
+    porId('emp-activo').value = String(emp ? emp.activo : true);
     porId('emp-rol').value = emp ? emp.rol : 'MESERO';
     porId('emp-autoriza').value = String(emp?.autoriza_asistencias ?? '');
     porId('pass-help-text').hidden = !emp;
@@ -266,22 +268,18 @@ const handleSaveEmployee = async () => {
         textoDeContraseniaCorta(contrasenia);
     if (errorEl.textContent) return;
 
-    const autoriza = porId('emp-autoriza').value;
-    // Sin `activo`: el servidor crea al empleado activo y, al editar, solo cambia lo que recibe
-    const data = {
+    const data = cuerpoDelEmpleado({
         nombre,
         ci,
         telefono,
+        correo,
+        contrasenia,
         rol: porId('emp-rol').value,
-        // '' = según su rol (RF-43, ADR-017)
-        autoriza_asistencias: autoriza === '' ? null : autoriza === 'true',
-        correo: correo.trim() !== '' ? correo : null
-    };
-
-    // No reenviar agendas antiguas sin salida al editar solo los datos del empleado.
-    if (agendaEditada) data.horarios = localSchedules;
-
-    if (contrasenia.trim() !== '') data.contrasenia = contrasenia;
+        autoriza: porId('emp-autoriza').value,
+        activo: porId('emp-activo').value === 'true',
+        // No reenviar agendas antiguas sin salida al editar solo los datos del empleado.
+        horarios: agendaEditada ? localSchedules : undefined
+    });
 
     const guardado = await trabajando(porId('btn-guardar'), () =>
         enviar(EDIT_ID ? `/empleados/${EDIT_ID}` : '/empleados', EDIT_ID ? 'PUT' : 'POST', data, errorEl)
@@ -294,7 +292,7 @@ const handleSaveEmployee = async () => {
 
 const openStatusModal = (emp) => {
     ITEM_PARA_TOGGLE = emp;
-    const accion = emp.activo ? 'Desactivar' : 'Activar';
+    const accion = emp.activo ? 'Anular' : 'Activar';
 
     porId('empleado-estado-titulo').textContent = `${accion} a ${emp.nombre}`;
     porId('empleado-estado-mensaje').textContent = emp.activo

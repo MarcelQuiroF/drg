@@ -266,21 +266,24 @@ Los filtros miden 46 px, llevan el nombre arriba y se aplican al elegir, sin bot
 
 ### Empleados (#447)
 
-- **Lista:** tabla de *Nombre · Rol · CI · Acciones* (piezas de #445). *Editar* es un botón neutro de 40 px y *Desactivar* es solo texto en `--color-error-texto`. Con *Mostrar: Todos*, quien está desactivado dice «Desactivado» junto al nombre.
-- **Formulario:** `.ventana` de 640 px con tres grupos separados por una línea: *Quién es*, *Cómo entra al sistema* y *Cuándo trabaja*.
+- **Lista:** tabla de *Nombre · Rol · CI · Acciones* (piezas de #445). *Editar* es un botón neutro de 40 px y *Anular* es solo texto en `--color-error-texto`. Con *Mostrar: Todos*, quien está desactivado dice «Desactivado» junto al nombre.
+- **Formulario:** `.ventana` de 640 px con tres grupos separados por una línea: *Quién es*, *Cómo entra al sistema* y *Cuándo trabaja*. *Estado* (Activo o Inactivo) va al final del segundo (#520).
 - **Horario:** `.ventana` de 560 px con una fila de 53 px por día. *Entra* y *Sale* se dicen una vez, arriba. Un día sin marcar dice «No trabaja». En el celular, las horas van debajo del día.
 
 ### Productos y juegos (#448)
 
 - **Selección de juegos (#515):** la barra permite marcar los visibles y avisa cuántos seleccionados oculta el filtro. La ventana de confirmación muestra la lista completa, el tamaño y el precio para préstamos nuevos.
 - **Lista:** tabla de *Producto · Área · Tamaño · Precio · Acciones*; en la pestaña *Juegos*, sin *Área*. Las acciones son las piezas `.btn-fila` y `.btn-fila-texto` (`css/componentes/reportes.css`), las mismas de *Empleados*. «Agotado» y «Desactivado» van junto al nombre.
-- **Formulario:** `.ventana` de 600 px (656 px para un juego). Lo primero es *¿Qué es?* (`.segmento`): un producto pide precio y un juego, su tamaño y sus datos.
+- **Formulario:** `.ventana` de 600 px (656 px para un juego). Lo primero es *¿Qué es?* (`.segmento`): un producto pide precio y un juego, su tamaño y sus datos. Los dos tienen *Estado*, con *Activo* al crear (#520).
+- **Anular (#520):** productos, juegos y empleados dicen *Anular*; pisos, mesas y tamaños, *Desactivar*. Nada se borra.
+
+![Productos, empleados, pisos y mesas con el campo Estado y el botón Anular, antes y después, en claro y en oscuro](img/guia-visual/estado-anular.png)
 - **Tamaños de juego:** `.ventana` de 640 px con una fila por tamaño; la que se edita lleva el borde de «elegido» y la desactivada se ve más clara.
 
 ### Pisos y mesas, e Importar Excel (#449)
 
 - **Pisos y mesas:** pestañas *Mesas* (la que se abre) y *Pisos*, con *Mostrar* a la derecha, y una tabla por pestaña (piezas de #445 y acciones `.btn-fila`). La mesa se llama por su nombre, sin repetir el número.
-- **Agregar mesa / piso:** `.ventana` de 520 px. Sin ningún piso activo, *Agregar mesa* dice «Primero agrega un piso.» y ofrece *Agregar piso*.
+- **Agregar mesa / piso:** `.ventana` de 520 px. Sin ningún piso activo, *Agregar mesa* dice «Primero agrega un piso.» y ofrece *Agregar piso*. Los dos formularios tienen *Estado*, con *Activo* (o *Activa*) al crear (#520).
 - **Importar Excel:** una tarjeta por Productos y por Juegos, cada una con tres pasos numerados. El campo de archivo no se ve pero recibe el foco del teclado; *Subir* queda apagado hasta elegir un archivo.
 
 ### Dragomonedas del administrador (#450)

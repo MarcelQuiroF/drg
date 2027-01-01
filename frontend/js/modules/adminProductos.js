@@ -254,7 +254,7 @@ const fila = (item, soloJuegos, visibles) => {
         acciones.append(disponibilidad);
     }
     const cambiar = boton(
-        item.activado ? 'Desactivar' : 'Activar',
+        item.activado ? 'Anular' : 'Activar',
         item.activado ? 'btn-fila-texto peligro' : 'btn-fila-texto',
         item,
         () => abrirEstado(item)
@@ -513,6 +513,7 @@ const openModal = (item = null) => {
     porId('form-title').textContent = item ? `Editar ${item.nombre}` : 'Agregar producto';
     porId('form-error-msg').textContent = '';
     porId('prod-nombre').value = item?.nombre ?? '';
+    porId('prod-activado').value = String(item ? Boolean(item.activado) : true);
     porId('prod-descripcion').value = item?.descripcion ?? '';
     porId('prod-precio').value = item?.type === 'producto' ? item.precio : '';
     porId('prod-jug-min').value = juego?.jugadores_min ?? 1;
@@ -560,6 +561,7 @@ const handleSave = async () => {
 
     const datos = {
         queEs: queEsElFormulario(),
+        activado: porId('prod-activado').value === 'true',
         nombre: porId('prod-nombre').value,
         precio: porId('prod-precio').value,
         tamano: porId('prod-tamano').value,
@@ -602,7 +604,7 @@ const handleSave = async () => {
 
 const abrirEstado = (item) => {
     ITEM_PARA_TOGGLE = item;
-    const accion = item.activado ? 'Desactivar' : 'Activar';
+    const accion = item.activado ? 'Anular' : 'Activar';
     porId('producto-estado-titulo').textContent = `${accion} ${item.nombre}`;
     porId('producto-estado-mensaje').textContent = item.activado
         ? 'Deja de salir al tomar pedidos. No se borra: lo puedes activar cuando quieras.'

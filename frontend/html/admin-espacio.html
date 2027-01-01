@@ -70,6 +70,12 @@
                 <input type="number" id="piso-numero" placeholder="1" step="1" aria-describedby="piso-numero-ayuda">
                 <small id="piso-numero-ayuda">El nivel 0 es la planta baja.</small>
             </div>
+            <label class="campo"><span>Estado</span>
+                <select id="piso-activo">
+                    <option value="true">Activo</option>
+                    <option value="false">Inactivo</option>
+                </select>
+            </label>
         </div>
         <footer class="ventana-pie">
             <p class="espacio-error" id="form-piso-error-msg" role="alert"></p>
@@ -114,6 +120,12 @@
                         <span>personas</span>
                     </div>
                 </fieldset>
+                <label class="campo"><span>Estado</span>
+                    <select id="mesa-activo">
+                        <option value="true">Activa</option>
+                        <option value="false">Inactiva</option>
+                    </select>
+                </label>
             </div>
         </div>
         <footer class="ventana-pie">

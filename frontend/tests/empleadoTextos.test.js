@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+    cuerpoDelEmpleado,
     filtrarEmpleados,
     lineasDelHorario,
     textoDeLoQueFalta,
@@ -66,4 +67,28 @@ test('el horario dice qué día está mal y en qué campo', () => {
     });
     assert.equal(problemaDelHorario(fila('16:00', '09:00')).mensaje, 'El lunes sale antes de entrar.');
     assert.equal(problemaDelHorario(fila('16:00', '16:00:00')).mensaje, 'El lunes entra y sale a la misma hora.');
+});
+
+test('el cuerpo del empleado lleva el «Estado»; la agenda y la contraseña, solo si se cambiaron (#520)', () => {
+    const escrito = { nombre: 'Ana', ci: '123', telefono: '71234567', correo: ' ', contrasenia: '', rol: 'MESERO' };
+    assert.deepEqual(cuerpoDelEmpleado({ ...escrito, autoriza: '', activo: false }), {
+        nombre: 'Ana',
+        ci: '123',
+        telefono: '71234567',
+        rol: 'MESERO',
+        autoriza_asistencias: null,
+        correo: null,
+        activo: false
+    });
+    const completo = cuerpoDelEmpleado({
+        ...escrito,
+        contrasenia: 'una-clave',
+        autoriza: 'true',
+        activo: true,
+        horarios: []
+    });
+    assert.equal(completo.activo, true);
+    assert.equal(completo.autoriza_asistencias, true);
+    assert.equal(completo.contrasenia, 'una-clave');
+    assert.deepEqual(completo.horarios, []);
 });

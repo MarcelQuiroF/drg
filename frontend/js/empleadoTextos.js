@@ -71,6 +71,24 @@ const segundos = (hora) => {
     return h * 3600 + m * 60 + s;
 };
 
+// Cuerpo del POST o PUT a partir de lo escrito. `horarios` solo llega si se cambió la agenda, y la contraseña
+// vacía significa "no cambiarla"
+export function cuerpoDelEmpleado({ nombre, ci, telefono, correo, contrasenia, rol, autoriza, activo, horarios }) {
+    const cuerpo = {
+        nombre,
+        ci,
+        telefono,
+        rol,
+        // '' = según su rol (RF-43, ADR-017)
+        autoriza_asistencias: autoriza === '' ? null : autoriza === 'true',
+        correo: correo.trim() !== '' ? correo : null,
+        activo
+    };
+    if (horarios !== undefined) cuerpo.horarios = horarios;
+    if (contrasenia.trim() !== '') cuerpo.contrasenia = contrasenia;
+    return cuerpo;
+}
+
 // El primer día marcado que no se puede guardar: { dia, campo: 'entrada' | 'salida', mensaje }, o null
 export function problemaDelHorario(filas) {
     for (const { dia, entrada, salida } of filas) {
