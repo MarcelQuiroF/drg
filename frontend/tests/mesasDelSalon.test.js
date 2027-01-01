@@ -44,7 +44,7 @@ test('cada mesa va en la columna de su estado y conserva el orden', () => {
 
 test('la ocupada muestra el número, el total y el tiempo abierta', () => {
     const datos = datosDeTarjeta(mesa({ estado: 1, orden_abierta: orden(65) }), 'ocupadas', AHORA);
-    assert.equal(datos.nombre, 'Terraza Dragón');
+    assert.equal(datos.nombre, 'Mesa 3');
     assert.equal(datos.principal, 'Bs 96.00');
     assert.equal(datos.lateral, '1 h 05 min');
     assert.equal(datos.larga, false);
@@ -127,14 +127,11 @@ test('el lector de pantalla recibe todo lo de la tarjeta', () => {
     const describir = (datos, columna) => descripcionDeTarjeta(datosDeTarjeta(mesa(datos), columna, AHORA), columna);
     assert.equal(
         describir({ orden_abierta: orden(125) }, 'ocupadas'),
-        'Terraza Dragón, ocupada, abierta hace 2 h 05 min, Bs 96.00'
+        'Mesa 3, ocupada, abierta hace 2 h 05 min, Bs 96.00'
     );
-    assert.equal(
-        describir({ Reservas: [reserva(30)] }, 'reservadas'),
-        'Terraza Dragón, reservada, 20:30, Ana · 4 personas'
-    );
+    assert.equal(describir({ Reservas: [reserva(30)] }, 'reservadas'), 'Mesa 3, reservada, 20:30, Ana · 4 personas');
     assert.equal(
         describir({ Reservas: [reserva(60), reserva(150)] }, 'disponibles'),
-        'Terraza Dragón, disponible, 2 a 4 personas, Reserva a las 21:00. Próximas reservas: 21:00 · Ana, 22:30 · Ana'
+        'Mesa 3, disponible, 2 a 4 personas, Reserva a las 21:00. Próximas reservas: 21:00 · Ana, 22:30 · Ana'
     );
 });

@@ -6,7 +6,7 @@
 // Reintentar (#302, decisión 16) sí aplica: vuelve a intentar todo lo que la caja registró en esa orden,
 // después de arreglar la causa. Si la mesa estaba ocupada, se puede elegir otra mesa u otra orden abierta.
 import { authFetch } from '../api.js';
-import { escaparHTML, horaLocal, textoFecha } from '../utils.js';
+import { escaparHTML, horaLocal, textoFecha, numeroDeMesa, textoMesa } from '../utils.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -123,7 +123,7 @@ export function tituloDeOrden(grupo) {
     let orden = 'Orden abierta sin internet';
     if (grupo.orden_id) orden = `Orden #${grupo.orden_id}`;
     else if (/^\d+$/.test(grupo.orden)) orden = `Orden #${grupo.orden} (no está en el servidor)`;
-    const mesa = grupo.mesa ? grupo.mesa.nombre : 'mesa sin dato';
+    const mesa = mesaDe(grupo.mesa);
     return `${orden} · ${mesa}`;
 }
 
@@ -134,7 +134,7 @@ export function armarResolucion(grupo, nota) {
     return { operaciones: idsPendientes(grupo), nota: texto };
 }
 
-const mesaDe = (mesa) => (mesa ? mesa.nombre : 'mesa sin dato');
+const mesaDe = (mesa) => textoMesa(mesa, 'mesa sin dato');
 
 /**
  * Las opciones para aplicar lo de la caja en otro lugar (#302): primero la orden abierta de la mesa que la
@@ -154,7 +154,7 @@ export function opcionesDeDestino(grupo, destinos) {
         { titulo: 'La orden abierta de esa mesa', opciones: ordenes.filter(esDeLaMesa).map(deOrden) },
         {
             titulo: 'Una mesa libre',
-            opciones: mesas.map((m) => ({ valor: `mesa:${m.id}`, texto: `${m.nombre} · ${m.piso}` }))
+            opciones: mesas.map((m) => ({ valor: `mesa:${m.id}`, texto: `${numeroDeMesa(m)} · ${m.piso}` }))
         },
         { titulo: 'Otra orden abierta', opciones: ordenes.filter((o) => !esDeLaMesa(o)).map(deOrden) }
     ].filter((g) => g.opciones.length > 0);
@@ -218,7 +218,7 @@ export function textoDeReintento(op) {
     const { destino } = op;
     let donde = '';
     if (destino?.orden_id) donde = ` en la orden #${destino.orden_id} (${mesaDe(destino.mesa)})`;
-    else if (destino) donde = destino.mesa ? ` en la ${destino.mesa.nombre}` : ' en otra mesa';
+    else if (destino) donde = destino.mesa ? ` en la ${textoMesa(destino.mesa)}` : ' en otra mesa';
     const quien = op.reintentada_por?.nombre ?? 'Alguien';
     const que = op.estado === 'CONFLICTO' ? 'lo intentó' : 'la aplicó al reintentar';
     return `${quien} ${que}${donde} ${cuando(op.reintentada_en)}`;

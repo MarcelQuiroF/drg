@@ -73,7 +73,11 @@ function montar(...turnos) {
         }
     });
     mesero.iniciar(actual);
-    Object.assign(actual.mesero, { orden: { id: 7 }, mesaId: 1, mesas: [{ id: 1, nombre: 'Mesa 1 (Ventana)' }] });
+    Object.assign(actual.mesero, {
+        orden: { id: 7 },
+        mesaId: 1,
+        mesas: [{ id: 1, numero: 1, nombre: 'Mesa 1 (Ventana)' }]
+    });
 
     const abrir = new Elemento();
     abrir.dataset.accion = 'descuento';
@@ -101,7 +105,7 @@ const rechazo = (codigo) => Object.assign(new Error('No se pudo.'), { estado: 40
 test('la ventana del celular dice la mesa, empieza como la caja y borra el número al cambiar de forma', async () => {
     const v = montar();
     await v.abrir();
-    assert.equal(v.dialogo.querySelector('h2').textContent, 'Descuento · Mesa 1 (Ventana)');
+    assert.equal(v.dialogo.querySelector('h2').textContent, 'Descuento · Mesa 1');
     assert.equal(v.campos.tipo.value, FORMA_INICIAL);
     assert.equal(v.boton.disabled, true);
     await v.escribir({ tipo: 'P', valor: '10', motivo: 'Cliente frecuente' });

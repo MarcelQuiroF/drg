@@ -324,7 +324,7 @@ describe('MESA_OCUPADA: aplicar en otra mesa', () => {
         }
         expect((await enRevision(orden, 'resueltas')).operaciones[0].destino).toEqual({
             orden_id: null,
-            mesa: { id: otra.id, nombre: otra.nombre, numero: otra.numero }
+            mesa: { id: otra.id, nombre: otra.nombre, numero: otra.numero, etiqueta: `Mesa ${otra.numero}` }
         });
 
         // Lo que la caja suba después de esa orden va a la misma
@@ -382,7 +382,7 @@ describe('MESA_OCUPADA: aplicar en otra orden abierta', () => {
         expect(revision.destinos.ordenes.find((o) => o.id === enLinea.id)).toEqual({
             id: enLinea.id,
             total: 10,
-            mesa: { id: mesa.id, nombre: mesa.nombre, numero: mesa.numero }
+            mesa: { id: mesa.id, nombre: mesa.nombre, numero: mesa.numero, etiqueta: `Mesa ${mesa.numero}` }
         });
 
         const res = await reintentarOk(orden, { orden_id: enLinea.id });
@@ -406,7 +406,7 @@ describe('MESA_OCUPADA: aplicar en otra orden abierta', () => {
         expect(codigos(filas)).toEqual(['QUEDO_SALDO']);
         expect((await enRevision(orden, 'resueltas')).operaciones[0].destino).toEqual({
             orden_id: enLinea.id,
-            mesa: { id: mesa.id, nombre: mesa.nombre, numero: mesa.numero }
+            mesa: { id: mesa.id, nombre: mesa.nombre, numero: mesa.numero, etiqueta: `Mesa ${mesa.numero}` }
         });
 
         // Lo que la caja suba después con el UUID de su orden va a la orden elegida

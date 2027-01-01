@@ -1,5 +1,5 @@
 import { authFetch } from '../api.js';
-import { trabajando } from '../utils.js';
+import { trabajando, numeroDeMesa } from '../utils.js';
 import {
     cuerpoDeLaMesa,
     cuerpoDelPiso,
@@ -119,7 +119,9 @@ const boton = (texto, clase, nombre, alTocar) => {
 
 const fila = (item, tipo) => {
     const activo = item.activo !== false;
-    const nombre = celda(tipo === 'mesa' ? 'Mesa' : 'Piso', item.nombre, 'clave');
+    // La mesa se escribe por su número (#521): el piso tiene su propia columna
+    const titulo = tipo === 'mesa' ? numeroDeMesa(item) : item.nombre;
+    const nombre = celda(tipo === 'mesa' ? 'Mesa' : 'Piso', titulo, 'clave');
     // Con "Mostrar: Todos" hay que distinguir lo desactivado
     if (!activo) {
         const marca = document.createElement('small');
@@ -134,13 +136,13 @@ const fila = (item, tipo) => {
             : [celda('Nivel', item.numero ?? ''), celda('Mesas', mesasActivasDelPiso(allMesas, item.id))];
 
     const acciones = celda('Acciones', '', 'espacio-acciones');
-    const editar = boton('Editar', 'btn-fila', item.nombre, () =>
+    const editar = boton('Editar', 'btn-fila', titulo, () =>
         tipo === 'mesa' ? openMesaModal(item) : openPisoModal(item)
     );
     const cambiar = boton(
         activo ? 'Desactivar' : 'Activar',
         activo ? 'btn-fila-texto peligro' : 'btn-fila-texto',
-        item.nombre,
+        titulo,
         () => openStatusModal(item, tipo)
     );
     editar.dataset.focoClave = `${tipo}-editar-${item.id}`;

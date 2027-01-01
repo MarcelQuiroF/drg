@@ -100,7 +100,7 @@ describe('PR3 · más personas que la capacidad de la mesa: se guarda y se avisa
         const res = await reservar({ cantidad_personas: 6 }, mesa);
         expect(res.status).toBe(201);
         expect(res.body.cantidad_personas).toBe(6);
-        expect(res.body.aviso).toBe('La reserva es para 6 personas y la mesa Mesa chica tiene capacidad para 4.');
+        expect(res.body.aviso).toBe(`La reserva es para 6 personas y la Mesa ${mesa.numero} tiene capacidad para 4.`);
     });
 
     test('justo la capacidad no avisa', async () => {
@@ -115,6 +115,6 @@ describe('PR3 · más personas que la capacidad de la mesa: se guarda y se avisa
         expect(body.aviso).toBeNull();
         const res = await api.put(`/reservas/${body.id}`).send({ mesa_id: chica.id });
         expect(res.status).toBe(200);
-        expect(res.body.aviso).toMatch(/6 personas y la mesa Mesa de dos tiene capacidad para 2/);
+        expect(res.body.aviso).toContain(`6 personas y la Mesa ${chica.numero} tiene capacidad para 2`);
     });
 });

@@ -24,11 +24,16 @@ test('Pedidos decide qué pantallas abrir con permisos y usa el perfil para la z
 test('agrupa por mesa, orden y hora exacta del pedido, conservando pagadas y despachando primero lo más antiguo', () => {
     const temprano = '2026-12-11T15:00:00.000Z';
     const tarde = '2026-12-11T15:00:30.000Z';
-    const linea = { mesa: { id: 1, nombre: 'Mesa 1' }, orden_id: 1, pedido_en: temprano, orden_pagada: true };
+    const linea = {
+        mesa: { id: 1, nombre: 'Mesa 1', numero: 1 },
+        orden_id: 1,
+        pedido_en: temprano,
+        orden_pagada: true
+    };
     const comandas = [
         { ...linea, id: 6, pedido_en: tarde },
         { ...linea, id: 3 },
-        { ...linea, id: 5, mesa: { id: 2, nombre: 'Mesa 2' }, orden_id: 2 },
+        { ...linea, id: 5, mesa: { id: 2, nombre: 'Mesa 2', numero: 2 }, orden_id: 2 },
         { ...linea, id: 1 },
         { ...linea, id: 4, orden_id: 3, mesa: null }
     ];

@@ -27,6 +27,7 @@ const {
     Producto,
     Juego
 } = require('../models');
+const { etiquetarMesas } = require('./etiquetaMesaService');
 const { errorConEstado } = require('../utils/orderUtils');
 const reloj = require('../utils/reloj');
 
@@ -67,7 +68,8 @@ const empleado = (as) => ({ model: Empleado, as, attributes: ['id', 'nombre'], p
 
 const persona = (e) => (e ? { id: e.id, nombre: e.nombre } : null);
 
-const mesaComoJSON = (m) => (m ? { id: m.id, nombre: m.nombre, numero: m.numero } : null);
+// `etiqueta` la pone antes etiquetarMesas (#521)
+const mesaComoJSON = (m) => (m ? { id: m.id, nombre: m.nombre, numero: m.numero, etiqueta: m.get('etiqueta') } : null);
 
 // Qué eligió el administrador al reintentar (#302), o null si fue donde decía la caja
 function destinoComoJSON({ ordenDestino, mesaDestino }) {
@@ -144,6 +146,8 @@ async function nombresDe(filas) {
         porId(Producto, productoIds, ['id', 'nombre']),
         porId(Juego, juegoIds, ['id', 'nombre'])
     ]);
+    // También las del destino elegido al reintentar (#302), que vienen con las operaciones
+    await etiquetarMesas([...mesas, ...filas.flatMap((f) => [f.mesaDestino, f.ordenDestino?.Mesa])]);
     const mapa = (lista, valor) => Object.fromEntries(lista.map((x) => [x.id, valor(x)]));
     return {
         mesaDeOrden: new Map(ordenes.map((o) => [o.id, o.mesa_id])),
@@ -197,6 +201,7 @@ async function destinosPosibles() {
             ]
         })
     ]);
+    await etiquetarMesas([...abiertas.map((o) => o.Mesa), ...mesas]);
     const ocupadas = new Set(abiertas.map((o) => o.mesa_id));
     return {
         ordenes: abiertas.map((o) => ({ id: o.id, total: Number(o.total), mesa: mesaComoJSON(o.Mesa) })),

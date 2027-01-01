@@ -1,5 +1,13 @@
 import { authFetch } from '../api.js';
-import { cargarHTML, mostrarNotificacion, textoCantidad, textoFechaHora, trabajando, ZONA_HORARIA } from '../utils.js';
+import {
+    cargarHTML,
+    mostrarNotificacion,
+    textoCantidad,
+    textoFechaHora,
+    trabajando,
+    ZONA_HORARIA,
+    textoMesa
+} from '../utils.js';
 import { generarClave } from '../puntos.js';
 import {
     ZONAS,
@@ -53,6 +61,8 @@ const initImpresion = async () => {
         const resOrden = await authFetch(`/ordenes/${ORDEN_ID}`);
         if (resOrden.ok) {
             const orden = await resOrden.json();
+            // La pantalla dice "Mesa 1" (#521); el papel no cambia y sigue con el nombre
+            document.querySelector('.lbl-mesa-pantalla').textContent = textoMesa(orden.Mesa, '???');
             document.querySelectorAll('.lbl-mesa').forEach((el) => (el.textContent = orden.Mesa?.nombre ?? '???'));
             document.querySelectorAll('.lbl-orden').forEach((el) => (el.textContent = `#${orden.id}`));
         }

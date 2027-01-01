@@ -13,7 +13,9 @@ export function filtrarEspacios(lista, { estado, busqueda }) {
     const buscado = busqueda.trim().toLowerCase();
     return lista.filter((item) => {
         if (estado !== 'all' && (item.activo !== false) !== (estado === 'active')) return false;
-        return `${item.nombre} ${item.Piso?.nombre ?? ''}`.toLowerCase().includes(buscado);
+        // Por el número, que es lo que muestra la tabla (#521), y por el nombre
+        const numero = item.Piso ? `Mesa ${item.numero}` : '';
+        return `${numero} ${item.nombre} ${item.Piso?.nombre ?? ''}`.toLowerCase().includes(buscado);
     });
 }
 

@@ -7,6 +7,7 @@ const { normalizarComentario } = require('../utils/comentario');
 const { ZONAS_PRODUCTO, normalizarZona, zonasQueVe, zonasQuePrepara } = require('../config/zonasProducto');
 const { ESTADOS, PASO_DE_ENTREGA, esPasoDePreparacion, contadores } = require('../config/estadosComanda');
 const avisosService = require('./avisosService');
+const { etiquetarMesas } = require('./etiquetaMesaService');
 
 const MAX_ENTERO = 2_147_483_647;
 
@@ -86,7 +87,9 @@ async function listar({ rol, zona } = {}) {
         ]
     });
 
-    return { dia_abierto: Boolean(jornada), comandas: lineas.map(aComanda) };
+    const comandas = lineas.map(aComanda);
+    await etiquetarMesas(comandas.map((c) => c.mesa));
+    return { dia_abierto: Boolean(jornada), comandas };
 }
 
 // Lo que quedó sin entregar de las órdenes cobradas desde que abrió el día (#346, RF-64), para el aviso del
@@ -113,10 +116,15 @@ async function sinEntregarDesde(apertura, { transaction }) {
         ],
         transaction
     });
-    return lineas.map((linea) => {
+    const faltan = lineas.map((linea) => {
         const { mesa, producto, cantidad, entregado } = aComanda(linea);
         return { id: linea.id, orden_id: linea.orden_id, mesa, producto, cantidad: cantidad - entregado };
     });
+    await etiquetarMesas(
+        faltan.map((f) => f.mesa),
+        { transaction }
+    );
+    return faltan;
 }
 
 function errorDeDatos(codigo, mensaje) {
@@ -203,7 +211,9 @@ async function mover(id, { desde, hacia, cantidad, zonas }) {
             ],
             transaction: t
         });
-        return aComanda(actualizada);
+        const comanda = aComanda(actualizada);
+        await etiquetarMesas([comanda.mesa], { transaction: t });
+        return comanda;
     });
 }
 

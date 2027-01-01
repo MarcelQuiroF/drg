@@ -29,7 +29,7 @@ const linea = (id, nombre, contadores = {}, otros = {}) => {
     return {
         id,
         orden_id: 1,
-        mesa: { id: 1, nombre: 'Mesa 1' },
+        mesa: { id: 1, nombre: 'Mesa 1', numero: 1 },
         producto: { id: 100 + id, nombre, zona: 'COCINA' },
         comentario: null,
         cantidad: Object.values(unidades).reduce((a, b) => a + b, 0),
@@ -45,7 +45,7 @@ const linea = (id, nombre, contadores = {}, otros = {}) => {
 test('cada comanda sale en la pestaña de sus unidades, lo más antiguo arriba', () => {
     const despues = {
         orden_id: 2,
-        mesa: { id: 2, nombre: 'Mesa 2' },
+        mesa: { id: 2, nombre: 'Mesa 2', numero: 2 },
         pedido_en: new Date(HORA + 60_000).toISOString()
     };
     const lineas = [
@@ -102,7 +102,7 @@ test('la espera cambia de color con los minutos de prueba, y pasa a horas despu�
 
 test('los totales juntan el mismo producto de varias mesas y separan lo que tiene comentario', () => {
     const draco = { id: 7, nombre: 'Draco clásica', zona: 'COCINA' };
-    const en = (numero) => ({ orden_id: numero, mesa: { id: numero, nombre: `Mesa ${numero}` } });
+    const en = (numero) => ({ orden_id: numero, mesa: { id: numero, numero, nombre: `Mesa ${numero}` } });
     const lineas = [
         linea(1, 'Sandwich', { pendiente: 1 }, en(4)),
         linea(2, '', { pendiente: 2 }, { ...en(3), producto: draco }),

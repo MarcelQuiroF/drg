@@ -1,5 +1,6 @@
 const AppError = require('../utils/AppError');
 const { Mesa, Piso, Reserva, Cliente, Orden, sequelize } = require('../models');
+const { etiquetarMesas } = require('./etiquetaMesaService');
 const { leerVentanas } = require('./vencimientoReservasService');
 const { errorConEstado } = require('../utils/orderUtils');
 const { Op } = require('sequelize');
@@ -68,6 +69,7 @@ async function listarMesas(pisoId = null, soloActivos = false) {
     if (soloActivos) queryOptions.where.activo = true;
 
     const mesas = await Mesa.findAll(queryOptions);
+    await etiquetarMesas(mesas);
     return mesas.map(mesaComoJSON);
 }
 
