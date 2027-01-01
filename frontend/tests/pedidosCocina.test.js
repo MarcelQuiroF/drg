@@ -454,10 +454,11 @@ test('en Por hacer la mesa que ya pagó lo dice en su título y el botón nombra
     assert.match(vista.html(), /aria-label="Empezar: Mesa 1"/);
 });
 
-test('en Listos "Volver a Haciendo" va antes que "Marcar entregado" (#444)', () => {
+test('en Listos "Volver a Haciendo" va antes que "Entregado" (#444)', () => {
     const html = dibujarCocina([linea(1, 'Papas', { listo: 1 })], 'listos').html();
     const volver = html.indexOf('aria-label="Volver a Haciendo: Mesa 1"');
-    const entregar = html.indexOf('aria-label="Marcar entregado: Mesa 1"');
+    const entregar = html.indexOf('aria-label="Entregado: Mesa 1"');
+    assert.match(html, />Entregado<\/button>/);
     assert.ok(volver >= 0 && entregar > volver);
 });
 
