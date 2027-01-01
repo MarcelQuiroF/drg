@@ -23,6 +23,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { clave } = require('../src/utils/claveCatalogo');
 
 require('../src/config/env');
 
@@ -32,11 +33,6 @@ const CARPETA_DATOS = path.join(__dirname, '..', 'datos', 'catalogo-inicial');
 // juego "no existe" y los dos lo agregarían). Es un bloqueo "consultivo": no bloquea ninguna tabla, solo
 // a quien pida la misma clave, y se suelta solo al terminar la transacción.
 const CLAVE_BLOQUEO = 'drg:catalogo:cargar';
-
-// 'Ark Nova ', 'ARK NOVA' → 'ark nova': cómo se decide que un nombre "ya existe"
-function clave(texto) {
-    return String(texto).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
-}
 
 function leerCatalogoInicial(carpeta = CARPETA_DATOS) {
     const leer = (archivo) => JSON.parse(fs.readFileSync(path.join(carpeta, archivo), 'utf8'));

@@ -2,7 +2,7 @@
 
 const xlsx = require('xlsx');
 const { comoRol } = require('../soporte/api');
-const { tamanoConPrecio } = require('../soporte/datos');
+const { tamanoConPrecio, juegoConPrecio } = require('../soporte/datos');
 const { Categoria, Producto, Juego } = require('../../src/models');
 
 let admin;
@@ -137,5 +137,60 @@ describe.each(['productos', 'juegos'])('Errores de importación de %s (#391)', (
         } finally {
             espia.mockRestore();
         }
+    });
+});
+describe('Juegos repetidos (#512)', () => {
+    let base;
+    beforeAll(async () => {
+        const categoria = await Categoria.create({ nombre: 'Duplicados', tipo: 'JUEGO' });
+        base = {
+            categoria_id: categoria.id,
+            tamano: (await tamanoConPrecio(15)).nombre,
+            jugadores_min: 2,
+            jugadores_max: 4,
+            tiempo_partida: 30
+        };
+    });
+
+    function subir(filas) {
+        const libro = xlsx.utils.book_new();
+        const hoja = xlsx.utils.json_to_sheet(filas.map((fila) => ({ ...base, ...fila })));
+        xlsx.utils.book_append_sheet(libro, hoja, 'Hoja');
+        const archivo = xlsx.write(libro, { type: 'buffer', bookType: 'xlsx' });
+        return admin.post('/importacion/juegos').attach('archivoExcel', archivo, 'datos.xlsx');
+    }
+
+    test('conserva la primera fila y permite volver a subir nombres numéricos', async () => {
+        const filas = [{ nombre: 1984 }, { nombre: '1984', tiempo_partida: 60 }];
+        const primera = await subir(filas).expect(200);
+        expect(primera.body).toMatchObject({ importados: 1, omitidos: [{ nombre: '1984', fila: 3 }] });
+        const segunda = await subir(filas).expect(200);
+        expect(segunda.body).toMatchObject({
+            importados: 0,
+            omitidos: [
+                { nombre: '1984', fila: 2 },
+                { nombre: '1984', fila: 3 }
+            ]
+        });
+        const juegos = await Juego.findAll({ where: { nombre: '1984' } });
+        expect(juegos).toHaveLength(1);
+        expect(juegos[0].tiempo_partida).toBe(30);
+    });
+
+    test('omite desactivados antes de validar tamaño y categoría y vuelve a crear borrados', async () => {
+        const existente = await juegoConPrecio('Dragón Azul', 15, { tiempo_partida: 45, activado: false });
+        const borrado = await juegoConPrecio('Bosque', 15);
+        await borrado.destroy();
+        const nombre = '  DRAGON   azul ';
+        const res = await subir([{ nombre, tamano: 'Antiguo', categoria_id: -1 }, { nombre: 'Bosque' }]).expect(200);
+        expect(res.body).toMatchObject({ importados: 1, omitidos: [{ nombre, fila: 2 }] });
+        expect(await existente.reload()).toMatchObject({ nombre: 'Dragón Azul', tiempo_partida: 45, activado: false });
+        expect(await Juego.count({ where: { nombre: 'Bosque' } })).toBe(1);
+    });
+
+    test.each([{ precio: 10 }, { tamano: null }])('valida %j incluso en repetidos', async (cambio) => {
+        const nombre = 'Control ' + Object.keys(cambio)[0];
+        await juegoConPrecio(nombre, 15);
+        await subir([{ nombre, ...cambio }]).expect(400);
     });
 });

@@ -1,6 +1,6 @@
 import { authFetch } from '../api.js';
 import { mostrarNotificacion, trabajando } from '../utils.js';
-import { textoDeImportacionFallida } from '../importacionTextos.js';
+import { textoDeImportacionFallida, textoDeJuegosImportados } from '../importacionTextos.js';
 
 const IMPORTACIONES = [
     {
@@ -17,7 +17,7 @@ const IMPORTACIONES = [
         plantilla: 'juegos',
         boton: 'btn-plantilla-juegos',
         archivo: 'Plantilla_Juegos.xlsx',
-        importado: 'Juegos importados'
+        importado: 'Importación de juegos completada'
     }
 ];
 
@@ -108,8 +108,10 @@ const subirExcel = async ({ plural, importado }) => {
             const response = await authFetch(`/importacion/${plural}`, { method: 'POST', body: formData });
             const result = await response.json();
 
-            if (response.ok) mostrarNotificacion(importado, 'Ya están en el catálogo.', false);
-            else {
+            if (response.ok) {
+                const mensaje = plural === 'juegos' ? textoDeJuegosImportados(result) : 'Ya están en el catálogo.';
+                mostrarNotificacion(importado, mensaje, false);
+            } else {
                 mostrarNotificacion('No se importó nada', textoDeImportacionFallida(response.status, result.message));
             }
         } catch {
