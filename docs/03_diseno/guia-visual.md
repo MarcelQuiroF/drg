@@ -131,6 +131,9 @@ Usan las mismas piezas que el mesero (cabecera, pestañas abajo, *Cuenta*, *Desh
 - **Un solo rojo por pantalla: la acción principal.** Rojo quiere decir «esto hace algo»; lo que está elegido no es rojo.
 - **Ventanas y avisos:** fondo `--color-panel`, título arriba, sin cabeceras de color.
 - **Menú lateral:** fondo `--color-panel`; la sección activa, en rojo con texto blanco.
+- **Modo claro u oscuro:** un botón flotante redondo de 44 px (`--color-panel`, con borde y sombra), que muestra la luna en claro y el sol en oscuro. En la computadora va abajo a la derecha (en la toma de pedidos, arriba, junto al nombre de la mesa); hasta 900 px, arriba a la derecha, frente al botón del menú. No tapa botones ni montos: el título le deja su lugar y las vistas que llegan a esa esquina le dejan espacio (#524).
+
+![Antes y después del botón de modo oscuro, en claro y en oscuro](img/guia-visual/boton-modo-oscuro.png)
 - **Tarjetas:** fondo `--color-surface`, separadas del fondo por color más que por borde.
 - **Formularios:** fondo `--color-campo`; la etiqueta va arriba; el error de un campo, en `--color-error-texto`.
 - **Íconos:** solo Font Awesome 7 (ver `estilos-frontend.md`).

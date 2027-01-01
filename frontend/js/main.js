@@ -232,8 +232,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     );
 
     document.addEventListener('click', (e) => {
-        // «Modo oscuro» no abre una pantalla: no queda marcada como la activa
-        const link = e.target.closest('.menu-link:not(.menu-tema)');
+        const link = e.target.closest('.menu-link');
         if (!link) return;
         document.querySelectorAll('.menu-item, .menu-link').forEach((i) => i.classList.remove('active'));
         link.classList.add('active');

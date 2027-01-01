@@ -14,6 +14,13 @@
     color: var(--color-text-primary);
 }
 
+/* Un carril libre a la derecha para el botón de modo oscuro: esta vista no se desplaza (#524) */
+@media screen and (min-width: 901px) {
+    body[data-vista='imprimir-comanda'] .comanda {
+        padding-right: 48px;
+    }
+}
+
 /* Cocina, cafetería y el historial en tres columnas (#435) */
 [data-vista='imprimir-comanda'] .comanda {
     display: grid;
@@ -123,6 +130,7 @@
 
     [data-vista='imprimir-comanda'] .no-print,
     [data-vista='imprimir-comanda'] .sidebar,
+    [data-vista='imprimir-comanda'] .dark-mode-btn,
     [data-vista='imprimir-comanda'] .cabezeraCuerpo {
         display: none !important;
     }

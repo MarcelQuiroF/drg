@@ -68,12 +68,6 @@ test('tocar el menú fuera de una opción no lo cierra', () => {
     assert.equal(abierto(), true);
 });
 
-test('cambiar el modo oscuro no cierra el menú (#430)', () => {
-    boton.disparar('click');
-    tocar('menu-link', 'menu-tema');
-    assert.equal(abierto(), true);
-});
-
 test('el globo del menú encogido sale a la altura de su opción, también con la lista desplazada (#430)', () => {
     const nombre = { style: {} };
     colocarGlobo({ getBoundingClientRect: () => ({ top: 300, height: 40 }), querySelector: () => nombre });

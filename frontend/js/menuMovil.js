@@ -16,8 +16,7 @@ export function iniciarMenuMovil(sidebar) {
     boton.addEventListener('click', () => mostrar(true));
     fondo.addEventListener('click', () => mostrar(false));
     sidebar.addEventListener('click', (e) => {
-        // «Modo oscuro» deja el menú abierto: no lleva a ninguna pantalla
-        if (e.target.closest('.menu-link:not(.menu-tema)')) mostrar(false);
+        if (e.target.closest('.menu-link')) mostrar(false);
     });
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') mostrar(false);
