@@ -1,5 +1,6 @@
 import { authFetch } from '../api.js';
-import { escaparHTML, rutaImagen, mostrarNotificacion, trabajando } from '../utils.js';
+import { crearSubida, reducirFoto } from '../fotos.js';
+import { agregarMiniatura, escaparHTML, rutaImagen, mostrarNotificacion, trabajando } from '../utils.js';
 import { pintarEtiquetaTamano, textoOpcionTamano, textoPrecio, textoPrecioCatalogo, colorSeguro } from '../tamanos.js';
 import {
     DIFICULTADES,
@@ -97,6 +98,14 @@ const setupEventListeners = () => {
         if (!e.target.closest('.producto-categorias')) porId('category-results').hidden = true;
     });
 
+    const selector = porId('prod-foto');
+    selector.onchange = () => {
+        liberarVista();
+        const archivo = selector.files[0];
+        if (archivo) vistaLocal = URL.createObjectURL(archivo);
+        mostrarFoto(imagenAnterior, vistaLocal);
+    };
+    porId('product-modal').onclose = liberarVista;
     porId('preview-img').onerror = () => mostrarFoto(null);
 };
 
@@ -200,6 +209,7 @@ const celdaPrecio = (item) => {
 
 const fila = (item, soloJuegos) => {
     const nombre = celda(soloJuegos ? 'Juego' : 'Producto', item.nombre, 'clave');
+    agregarMiniatura(nombre, item.imagen);
     const agotado = item.type === 'producto' && item.estado === false;
     if (agotado) nombre.append(' ', marca('Agotado', 'producto-agotado'));
     // Con "Mostrar: Todos" hay que distinguir lo desactivado
@@ -425,11 +435,37 @@ const mostrarSegunTipo = () => {
     renderTags();
 };
 
-const mostrarFoto = (imagen) => {
+let vistaLocal;
+let imagenAnterior;
+function liberarVista() {
+    if (vistaLocal) URL.revokeObjectURL(vistaLocal);
+    vistaLocal = null;
+}
+
+const subirFoto = crearSubida(async (archivo) => {
+    const body = new FormData();
+    let foto;
+    try {
+        foto = await reducirFoto(archivo);
+    } catch {
+        throw new Error('No se pudo leer la foto. Elige una imagen JPG, PNG o WebP válida.');
+    }
+    if (!foto) throw new Error('No se pudo reducir la foto. Prueba con otra imagen.');
+    body.append('foto', foto, foto.type === 'image/webp' ? 'foto.webp' : 'foto.jpg');
+    const res = await authFetch('/fotos', { method: 'POST', body }).catch(() => null);
+    const datos = await res?.json().catch(() => null);
+    if (!res?.ok || !datos?.imagen?.startsWith('/fotos/'))
+        throw new Error(datos?.message || 'No se pudo subir la foto. Vuelve a intentarlo.');
+    return datos.imagen;
+});
+
+const mostrarFoto = (imagen, local) => {
+    const ruta = local || rutaImagen(imagen, '');
     const foto = porId('preview-img');
-    foto.hidden = !imagen;
-    porId('sin-foto').hidden = Boolean(imagen);
-    if (imagen) foto.src = rutaImagen(imagen, '');
+    foto.hidden = !ruta;
+    porId('sin-foto').hidden = Boolean(ruta);
+    if (ruta) foto.src = ruta;
+    else foto.removeAttribute('src');
 };
 
 const openModal = (item = null) => {
@@ -453,7 +489,10 @@ const openModal = (item = null) => {
     porId('category-search-input').value = '';
     renderSelectorTamano(juego?.tamano_id ?? null);
     renderSelectorDificultad(juego?.dificultad);
-    mostrarFoto(item?.imagen);
+    liberarVista();
+    porId('prod-foto').value = '';
+    imagenAnterior = item?.imagen;
+    mostrarFoto(imagenAnterior);
 
     // Un juego no se puede convertir en producto ni al revés
     const elegido = juego ? 'JUEGO' : (item?.zona ?? 'COCINA');
@@ -506,9 +545,20 @@ const handleSave = async () => {
 
     const endpoint = esJuego ? '/juegos' : '/productos';
     const url = EDIT_ID ? `${endpoint}/${EDIT_ID}` : endpoint;
-    const guardado = await trabajando(porId('btn-guardar'), () =>
-        enviar(url, EDIT_ID ? 'PUT' : 'POST', cuerpoDelFormulario(datos, EDIT_ID !== null), errorEl)
-    );
+    const selector = porId('prod-foto');
+    const guardado = await trabajando(porId('btn-guardar'), async () => {
+        selector.disabled = true;
+        try {
+            const archivo = selector.files[0];
+            if (archivo) datos.imagen = await subirFoto(archivo);
+            return await enviar(url, EDIT_ID ? 'PUT' : 'POST', cuerpoDelFormulario(datos, EDIT_ID !== null), errorEl);
+        } catch (error) {
+            errorEl.textContent = error.message;
+            return false;
+        } finally {
+            selector.disabled = false;
+        }
+    });
     if (guardado) {
         dialogo.close();
         await recargar(loadInventory);

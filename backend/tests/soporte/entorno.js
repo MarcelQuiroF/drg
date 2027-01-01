@@ -15,6 +15,8 @@ process.env.TZ = 'UTC';
 // a la vez no se mezclan. La borra antesDeCadaArchivo.js.
 process.env.REGISTRO_ACCESOS_DIR = path.join(os.tmpdir(), `drg-accesos-${process.pid}`);
 
+process.env.FOTOS_DIR = path.join(os.tmpdir(), 'drg-fotos-' + process.pid);
+
 // backend/.env puede traer DATABASE_URL_TEST; las variables del sistema tienen prioridad.
 require('../../src/config/env');
 

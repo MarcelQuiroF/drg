@@ -130,8 +130,9 @@
                         <label for="prod-descripcion">Descripción (opcional)</label>
                         <textarea id="prod-descripcion" rows="2" maxlength="1000" aria-describedby="prod-descripcion-ayuda"></textarea>
                         <small id="prod-descripcion-ayuda">Se ve en la página pública.</small>
+                        <label for="prod-foto">Subir foto (JPG, PNG o WebP)</label>
+                        <input id="prod-foto" type="file" accept="image/jpeg,image/png,image/webp">
                     </div>
-                    <!-- Sin botón "Subir foto" mientras #463 siga abierta: hoy la subida falla siempre -->
                     <div class="producto-foto">
                         <img id="preview-img" alt="Foto actual" hidden>
                         <span id="sin-foto">Sin foto</span>

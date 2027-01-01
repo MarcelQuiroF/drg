@@ -152,6 +152,7 @@ La columna **Permiso** dice qué permiso pide la ruta (ver el catálogo): `🌐 
 | DELETE | `/categorias/:id` | `catalogo.gestionar` | ✅ | ❌ | ❌ | ❌ | ❌ | |
 | GET | `/productos` | `catalogo.ver` | ✅ | ✅ | ✅ | ❌ | ❌ | |
 | GET | `/productos/:id` | `catalogo.ver` | ✅ | ✅ | ✅ | ❌ | ❌ | |
+| POST | `/fotos` | `catalogo.gestionar` | ✅ | ❌ | ❌ | ❌ | ❌ | Fotos de productos y juegos. Lectura pública en `/fotos/` |
 | POST | `/productos` | `catalogo.gestionar` | ✅ | ❌ | ❌ | ❌ | ❌ | Sin la revisión a mano del controlador desde #25 |
 | PUT | `/productos/:id` | `catalogo.gestionar` | ✅ | ❌ | ❌ | ❌ | ❌ | Ídem |
 | PUT | `/productos/:id/disponibilidad` | `productos.disponibilidad` | ✅ | ❌ | ❌ | ❌ | ❌ | RF-33 |

@@ -184,12 +184,24 @@ export const cerrarNotificacion = () => {
 // assets/productos/ queda solo para las imágenes por defecto.
 export const CARPETA_IMAGENES = '../assets/imagenes/';
 
-// imagen: lo que guarda la base (un nombre de archivo, una URL, una ruta o una imagen data:).
-// porDefecto: la imagen a usar si no hay ninguna.
+export function agregarMiniatura(elemento, imagen) {
+    if (!imagen?.startsWith('/fotos/')) return;
+    const foto = document.createElement('img');
+    foto.alt = '';
+    foto.width = 40;
+    foto.height = 40;
+    foto.loading = 'lazy';
+    foto.className = 'miniatura';
+    foto.onerror = () => foto.remove();
+    foto.src = imagen;
+    elemento.prepend(foto);
+}
+
+// Acepta nombres de archivo del catálogo, rutas y URL externas.
 export function rutaImagen(imagen, porDefecto) {
     const valor = String(imagen ?? '').trim();
     if (!valor) return porDefecto;
-    // Imagen subida desde el panel (data:image/…), URL externa o ruta ya armada: se usa tal cual
+    // Imagen antigua en data:, URL externa o ruta ya armada: se usa tal cual
     if (/^(data:image\/|https?:\/\/)/i.test(valor) || valor.startsWith('.') || valor.startsWith('/')) return valor;
     // Un nombre de archivo: va a la carpeta de fotos (codificado por si tiene espacios)
     return CARPETA_IMAGENES + encodeURIComponent(valor);

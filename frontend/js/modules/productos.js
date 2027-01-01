@@ -1,6 +1,7 @@
 import { authFetch } from '../api.js';
 import { cargarImpresionPage } from './impresion.js';
 import {
+    agregarMiniatura,
     cargarHTML,
     activarMenu,
     mostrarNotificacion,
@@ -367,6 +368,7 @@ const pintarCatalogo = () => {
         pintarEtiquetaTamano(clon.querySelector('.etiqueta-tamano'), esJuego ? item.tamano : null);
 
         const tarjeta = clon.querySelector('.producto-card');
+        agregarMiniatura(tarjeta, item.imagen);
         tarjeta.setAttribute('aria-label', datos.hablado);
         tarjeta.onclick = () => agregarItemAOrden(item, esJuego);
 

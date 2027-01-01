@@ -54,8 +54,8 @@ export const textoOpcional = (texto) => {
 };
 
 // Al editar sin foto nueva, la API conserva la imagen si se omite el campo (#462).
-export const campoImagen = (vistaPrevia, editando) => {
-    if (vistaPrevia.startsWith('data:image')) return { imagen: vistaPrevia };
+export const campoImagen = (imagen, editando) => {
+    if (imagen?.startsWith('/fotos/')) return { imagen };
     return editando ? {} : { imagen: null };
 };
 
@@ -108,10 +108,10 @@ export const textoDeLoQueFalta = (esJuego, { nombre, precio, tamano, duracion })
 };
 
 // Cuerpo del POST o PUT a partir de lo escrito. No lleva `activado`: el servidor crea activo y, al editar,
-// solo cambia lo que recibe, así que un producto desactivado sigue desactivado. La foto no se toca (#462, #463).
+// solo cambia lo que recibe, así que un producto desactivado sigue desactivado. Sin foto nueva se conserva la anterior (#462).
 export const cuerpoDelFormulario = (datos, editando) => {
     const esJuego = datos.queEs === 'JUEGO';
-    const comun = { nombre: datos.nombre.trim(), categorias: datos.categorias, ...campoImagen('', editando) };
+    const comun = { nombre: datos.nombre.trim(), categorias: datos.categorias, ...campoImagen(datos.imagen, editando) };
 
     if (!esJuego) {
         return {
