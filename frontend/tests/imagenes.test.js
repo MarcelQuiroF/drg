@@ -26,7 +26,7 @@ test('una imagen subida, una URL o una ruta ya armada se usan tal cual', () => {
     }
 });
 
-// Desde #432 las tarjetas de la caja no llevan foto: queda el panel del administrador
+// Las tarjetas de la caja la usan desde menuDeLaCaja.js (menuDeLaCaja.test.js)
 test('el panel usa rutaImagen sin armar la ruta a mano', () => {
     const codigo = readFileSync(new URL('../js/modules/adminProductos.js', import.meta.url), 'utf8');
     assert.match(codigo, /rutaImagen\(/);

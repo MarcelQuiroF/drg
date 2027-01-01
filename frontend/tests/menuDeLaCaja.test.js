@@ -67,9 +67,11 @@ test('los textos de la tarjeta, en su pestaña y al buscar', () => {
         nombre: 'Cappuccino',
         detalle: '',
         precio: 'Bs 18.00',
-        hablado: 'Agregar Cappuccino, Bs 18.00, Cafetería'
+        hablado: 'Agregar Cappuccino, Bs 18.00, Bebidas',
+        foto: '../assets/productos/default-drink.png',
+        dibujo: '../assets/productos/default-drink.png'
     });
-    assert.equal(datosDeProducto(cafe, true).detalle, 'Cafetería');
+    assert.equal(datosDeProducto(cafe, true).detalle, 'Bebidas');
 
     const catan = { item: catalogo.juegos[0], pestana: 'juego' };
     assert.equal(datosDeProducto(catan, false).detalle, '2 a 5 jugadores');
@@ -84,9 +86,24 @@ test('un juego sin tamaño lo dice, y uno para una cantidad fija no repite el n�
     assert.equal(datos.detalle, '2 jugadores');
 });
 
-test('la pantalla llama a las pestañas como las áreas del sistema', () => {
+test('la tarjeta lleva la foto subida, la del catálogo o el dibujo de su pestaña (#517)', () => {
+    const foto = (imagen, pestana) => datosDeProducto({ item: juego('X', { imagen }), pestana }, false).foto;
+    assert.equal(foto('/fotos/catan.webp', 'juego'), '/fotos/catan.webp');
+    assert.equal(foto('catan.jpg', 'juego'), '../assets/imagenes/catan.jpg');
+    assert.equal(foto(null, 'comida'), '../assets/productos/default-burger.png');
+    assert.equal(foto('', 'bebida'), '../assets/productos/default-drink.png');
+    assert.equal(foto(undefined, 'juego'), '../assets/productos/default-game.png');
+});
+
+test('las pestañas se llaman Comida, Bebidas y Juegos, y la tarjeta tiene su foto (#517)', () => {
     const html = readFileSync(new URL('../html/productos.html', import.meta.url), 'utf8');
-    for (const texto of ['<span>Cocina</span>', '<span>Cafetería</span>', 'placeholder="Buscar en todo el menú"']) {
+    for (const texto of [
+        '<span>Comida</span>',
+        '<span>Bebidas</span>',
+        '<span>Juegos</span>',
+        'class="foto-producto"',
+        'placeholder="Buscar en todo el menú"'
+    ]) {
         assert.ok(html.includes(texto), texto);
     }
 });

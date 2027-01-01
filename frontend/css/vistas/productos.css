@@ -116,19 +116,19 @@ body.dark-mode .barra-busqueda .input-busqueda {
 
 #productos-container {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
     gap: 10px;
 }
 
-/* Tarjeta corta y sin dibujo (#432): nombre, precio y «+». Toda la tarjeta agrega una unidad */
+/* Foto, nombre, precio y «+» (#432, #517). Toda la tarjeta agrega una unidad */
 .producto-card {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 10px;
     width: 100%;
-    min-height: 68px;
-    padding: 10px 12px 10px 14px;
+    min-height: 76px;
+    padding: 10px 12px 10px 10px;
     border-radius: var(--radio-tarjeta);
     background: var(--color-surface);
     color: var(--color-text-primary);
@@ -145,7 +145,16 @@ body.dark-mode .producto-card:hover {
     filter: brightness(1.6);
 }
 
+/* El fondo claro es para los dibujos por defecto: son negros y en modo oscuro no se verían */
+.foto-producto {
+    flex: none;
+    border-radius: var(--radio-campo);
+    background: var(--gris-23);
+    object-fit: cover;
+}
+
 .producto-info {
+    flex: 1;
     display: flex;
     flex-direction: column;
     gap: 3px;
@@ -877,15 +886,4 @@ label.mover-fila:has(input:disabled) .mover-mesa {
         bottom: auto;
         right: 34px;
     }
-}
-
-/* Foto subida del producto o del juego (#463) */
-.producto-card .miniatura {
-    flex: none;
-    border-radius: 6px;
-    object-fit: cover;
-}
-
-.producto-card .miniatura + .producto-info {
-    flex: 1;
 }
