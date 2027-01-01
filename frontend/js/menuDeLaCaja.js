@@ -3,11 +3,17 @@
 import { MODO_ENTRADA } from './entrada.js';
 import { normalizar } from './mesasDelSalon.js';
 import { textoPrecioCarta } from './tamanos.js';
-import { productoDisponible } from './utils.js';
+import { productoDisponible, rutaImagen } from './utils.js';
 
 // La pestaña de cada área: los productos se reparten por su zona (#32)
 const PESTANA_POR_ZONA = { COCINA: 'comida', CAFETERIA: 'bebida' };
-export const AREAS = { comida: 'Cocina', bebida: 'Cafetería', juego: 'Juego' };
+export const AREAS = { comida: 'Comida', bebida: 'Bebidas', juego: 'Juego' };
+// El dibujo de cada pestaña, para lo que no tiene foto o cuya foto no carga (#517)
+const DIBUJOS = {
+    comida: '../assets/productos/default-burger.png',
+    bebida: '../assets/productos/default-drink.png',
+    juego: '../assets/productos/default-game.png'
+};
 
 /**
  * Sin texto, lo de la pestaña abierta. Con texto, lo que coincide en todo el menú, sin distinguir mayúsculas
@@ -49,7 +55,7 @@ function textoJugadores({ jugadores_min: min, jugadores_max: max }) {
 
 /**
  * Los textos de una tarjeta. `detalle`: los jugadores de un juego; al buscar, además el área de cada cosa.
- * `hablado`: lo que lee un lector de pantalla.
+ * `hablado`: lo que lee un lector de pantalla. `foto`: la del producto o juego; `dibujo`: el que la reemplaza.
  */
 export function datosDeProducto({ item, pestana }, buscando) {
     const esJuego = pestana === 'juego';
@@ -57,5 +63,14 @@ export function datosDeProducto({ item, pestana }, buscando) {
     // En un juego, `precio` es el de su tamaño (RN-08): lo que se cobra al prestarlo ahora
     const precio = textoPrecioCarta(item, esJuego);
     const detalle = [buscando ? area : '', esJuego ? textoJugadores(item) : ''].filter(Boolean).join(' · ');
-    return { nombre: item.nombre, detalle, precio, hablado: `Agregar ${item.nombre}, ${precio}, ${area}` };
+    const dibujo = DIBUJOS[pestana];
+    return {
+        nombre: item.nombre,
+        detalle,
+        precio,
+        hablado: `Agregar ${item.nombre}, ${precio}, ${area}`,
+        // Misma función que el admin (#96)
+        foto: rutaImagen(item.imagen, dibujo),
+        dibujo
+    };
 }

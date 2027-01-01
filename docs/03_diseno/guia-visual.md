@@ -172,12 +172,15 @@ En una ventana, el botón neutro va a la izquierda y el principal es el último 
 
 ### Tarjeta del menú de la caja (#432)
 
-Lo que se toca para agregar al pedido: nombre, precio y «+», sin dibujo (el mismo dibujo repetido no ayuda a encontrar nada y dejaba ver 6 productos). Toda la tarjeta agrega una unidad.
+Lo que se toca para agregar al pedido: la foto a la izquierda, el nombre, el precio y «+». Toda la tarjeta agrega una unidad.
 
-- Cuadrícula `repeat(auto-fill, minmax(200px, 1fr))` con 10 px de separación; la tarjeta mide al menos 68 px (60 en el celular, en una columna).
+- Cuadrícula `repeat(auto-fill, minmax(250px, 1fr))` con 10 px de separación; la tarjeta mide al menos 76 px y va en una columna en el celular.
+- La foto es de 56 × 56 px, recortada al cuadrado. Sin foto, o si no carga, va el dibujo de su pestaña sobre fondo claro (#517).
 - El «+» va en un círculo neutro (`--color-panel`) de 34 px (40 en el celular): el único rojo de la pantalla es *Cobrar*.
-- Un juego dice sus jugadores y lleva la etiqueta de color de su tamaño (⚠ colores pendientes de definir con el dueño, #455). Al buscar, cada tarjeta dice además su área (Cocina, Cafetería o Juego).
-- Las pestañas **Cocina**, **Cafetería** y **Juegos** son las áreas del sistema; la abierta usa la *opción elegida*. Mientras se busca no hay ninguna elegida: el buscador mira todo el menú.
+- Un juego dice sus jugadores y lleva la etiqueta de color de su tamaño (⚠ colores pendientes de definir con el dueño, #455). Al buscar, cada tarjeta dice además de qué pestaña es (Comida, Bebidas o Juego).
+- Las pestañas son **Comida**, **Bebidas** y **Juegos** (en cocina, la comanda y el formulario de producto las áreas siguen siendo Cocina y Cafetería); la abierta usa la *opción elegida*. Mientras se busca no hay ninguna elegida: el buscador mira todo el menú.
+
+![Antes y después de las tarjetas del menú, en claro y en oscuro](img/guia-visual/menu-con-fotos.png)
 
 ### Panel de la orden (#433)
 
