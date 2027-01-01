@@ -16,7 +16,6 @@ import { descuentosDeLinea } from '../descuento.js';
 import {
     datosDelCobro,
     textoDescuentoDeLinea,
-    textoFalta,
     textoNadaPorCobrar,
     textoPrecio,
     textoReparto,
@@ -185,9 +184,8 @@ async function cargarCuenta() {
 
 function pintarResumen() {
     const { cuenta } = estado;
-    const { falta, pagado } = textoFalta(cuenta);
-    $('cobro-falta').textContent = falta;
-    $('cobro-pagado').textContent = pagado;
+    $('cobro-falta').textContent = textoDinero(cuenta.falta);
+    $('cobro-pagado').textContent = textoDinero(cuenta.pagado);
     $('cobro-maximo').textContent = `Como máximo ${textoDinero(cuenta.falta)}, que es lo que falta.`;
 
     // Los descuentos, tal como los calculó el servidor. textContent: nada se interpreta como HTML
@@ -369,6 +367,7 @@ function recalcular() {
     const { cuenta, modo, aCobrar, seleccion } = estado;
     const pago = campos.calcular({ aCobrar, tolerancia: modo === 'monto' ? 0 : cuenta.tolerancia });
     estado.pago = pago;
+    $('cobro-efectivo-registrar').textContent = textoBs(pago.efectivo);
     $('payment-change-display').textContent = textoBs(pago.vuelto);
     $('payment-change-display').classList.toggle('cobro-cero', pago.vuelto === 0);
 

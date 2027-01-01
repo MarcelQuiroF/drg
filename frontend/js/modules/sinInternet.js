@@ -37,9 +37,9 @@ import {
     textoQuitarImpreso,
     textosCobrado
 } from '../textosCaja.js';
-import { textoCantidad, ZONA_HORARIA } from '../utils.js';
+import { textoCantidad, textoDinero, ZONA_HORARIA } from '../utils.js';
 import { FORMA_INICIAL, pintarRevision, ponerForma } from '../valorDescuento.js';
-import { textoFalta, textoNadaPorCobrar, textosDeDescuentos } from '../ventanaCobro.js';
+import { textoNadaPorCobrar, textosDeDescuentos } from '../ventanaCobro.js';
 import { prepararDialogo } from './dialogo.js';
 
 const PESTANIAS = [
@@ -456,8 +456,8 @@ export function abrirModo({ alCambiar, alCerrar }) {
         const qr = entradaDeDinero();
         const efectivo = entradaDeDinero();
 
-        const falta = crear('strong');
-        const pagado = crear('span');
+        const falta = crear('strong', { clase: 'cobro-falta' });
+        const pagado = crear('strong', { clase: 'cobro-pagado' });
         const descuentos = crear('ul', { clase: 'cobro-ayuda' });
         const maximo = crear('small', { clase: 'cobro-ayuda' });
         const panelMonto = crear('div', { clase: 'cobro-detalle' }, conBs(monto), maximo);
@@ -474,14 +474,15 @@ export function abrirModo({ alCambiar, alCerrar }) {
         const que = crear(
             'div',
             { clase: 'cobro-que' },
-            crear('div', { clase: 'cobro-falta' }, crear('div', {}, crear('p', {}, falta, pagado), descuentos)),
             opciones,
+            descuentos,
             ...(sinImprimir > 0
                 ? [crear('p', { clase: 'sin-internet-por-imprimir', texto: textoFaltaImprimir(sinImprimir) })]
                 : [])
         );
 
         const total = crear('strong');
+        const registrar = crear('strong');
         const vuelto = crear('output');
         const nadaDetalle = crear('span');
         const nada = crear(
@@ -508,18 +509,34 @@ export function abrirModo({ alCambiar, alCerrar }) {
                 clase: 'cobro-ayuda',
                 texto: 'Toca Efectivo y escribe lo que te dio. El resto pasa a QR: confirma la transferencia en un celular con datos antes de registrarla.'
             }),
-            crear('p', { clase: 'cobro-grande cobro-vuelto' }, crear('span', { texto: 'Vuelto' }), vuelto)
+            crear(
+                'div',
+                { clase: 'cobro-vuelto' },
+                crear('p', { clase: 'cobro-registrar' }, crear('span', { texto: 'Efectivo a registrar' }), registrar),
+                crear('p', { clase: 'cobro-grande' }, crear('span', { texto: 'Vuelto' }), vuelto)
+            )
         );
         const como = crear(
             'div',
             { clase: 'cobro-como' },
-            crear('p', { clase: 'cobro-grande' }, crear('span', { texto: 'A cobrar' }), total),
+            crear(
+                'div',
+                {},
+                crear('p', { clase: 'cobro-grande' }, crear('span', { texto: 'A cobrar' }), total),
+                crear(
+                    'p',
+                    { clase: 'cobro-cuenta' },
+                    crear('span', {}, 'Falta ', falta),
+                    crear('span', {}, 'Pagado ', pagado)
+                )
+            ),
             nada,
             panelPago
         );
 
         const error = crear('p', { clase: 'cobro-mensaje', role: 'alert', hidden: true });
         const motivo = crear('p', { clase: 'motivo-apagado', hidden: true });
+        const cancelar = crear('button', { texto: 'Cancelar', clase: 'btn-secondary', datos: { cerrar: '' } });
         const confirmar = crear('button', { clase: 'btn-primary' });
 
         const pintarMonto = (elemento, centavos) => {
@@ -528,9 +545,8 @@ export function abrirModo({ alCambiar, alCerrar }) {
         };
         function pintar() {
             const vista = cuentaParaMostrar(cuenta);
-            const textos = textoFalta({ ...vista, falta: Math.max(0, vista.falta) });
-            falta.textContent = textos.falta;
-            pagado.textContent = textos.pagado;
+            falta.textContent = textoDinero(Math.max(0, vista.falta));
+            pagado.textContent = textoDinero(vista.pagado);
             descuentos.replaceChildren(...textosDeDescuentos(vista).map((texto) => crear('li', { texto })));
             descuentos.hidden = cuenta.descuentos.length === 0;
             maximo.textContent = `Como máximo ${textoBs(cuenta.falta)}, que es lo que falta.`;
@@ -558,6 +574,7 @@ export function abrirModo({ alCambiar, alCerrar }) {
                 tolerancia: esMonto ? 0 : aBs(TOLERANCIA_CENTAVOS)
             });
             pintarMonto(total, aCobrar);
+            registrar.textContent = textoBs(pago.efectivo);
             pintarMonto(vuelto, pago.vuelto);
             const queFalta = faltaParaCobrar({
                 modo: esMonto ? 'monto' : 'todo',
@@ -590,7 +607,13 @@ export function abrirModo({ alCambiar, alCerrar }) {
                     { clase: 'cobro' },
                     que,
                     como,
-                    crear('div', { clase: 'cobro-pie' }, error, motivo, confirmar)
+                    crear(
+                        'div',
+                        { clase: 'cobro-pie' },
+                        error,
+                        motivo,
+                        crear('div', { clase: 'ventana-botones' }, cancelar, confirmar)
+                    )
                 )
             ],
             error,

@@ -1,13 +1,7 @@
-// Lo que dice la ventana de cobro (#436): cuánto falta, qué se descontó y qué se cobró ya. Sin DOM, para probarlo con
+// Lo que dice la ventana de cobro (#436): qué se descontó, qué se cobró ya y cómo queda la cuenta. Sin DOM, para probarlo con
 // node --test. Todos los montos son los de GET /ordenes/:id/cuenta: aquí no se calcula ninguno (P10).
 import { descuentosGenerales, nombreDeLinea, textoDescontado } from './descuento.js';
 import { horaLocal, textoDinero } from './utils.js';
-
-/** { falta: 'Falta Bs 54.40', pagado: ' · ya pagaron Bs 50.00' }; `pagado` queda vacío si nadie pagó todavía */
-export const textoFalta = ({ falta, pagado }) => ({
-    falta: `Falta ${textoDinero(falta)}`,
-    pagado: pagado > 0 ? ` · ya pagaron ${textoDinero(pagado)}` : ''
-});
 
 const nombreDescuento = (d) => (d.tipo === 'PORCENTAJE' ? `descuento de ${d.valor} %` : 'descuento');
 

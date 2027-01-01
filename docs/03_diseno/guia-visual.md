@@ -196,18 +196,18 @@ Lo que se toca para agregar al pedido: la foto a la izquierda, el nombre, el pre
 - **Sin orden abierta:** «Sin orden abierta / Toca un producto para empezar.» y los cinco botones apagados.
 - **En el celular** la orden va primero y el menú después; *Agregar productos* baja hasta él.
 
-### Ventana de cobro (#436)
+### Ventana de cobro (#436, #519)
 
-`.ventana` de 860 × 566 px en dos columnas (`.cobro`). A la izquierda se decide y a la derecha se paga:
+`.ventana` de 900 × 592 px en dos columnas (`.cobro`). A la izquierda se decide y a la derecha se paga:
 
-- **Izquierda, «¿Qué paga esta persona?»:** cuánto falta, los descuentos y tres opciones de 46 px (radios con `.opcion`). Lo que hay que completar se abre dentro de la elegida, con el mismo borde. Debajo, *Ya cobrado*.
-- **Derecha (344 px), sobre `--color-surface`:** *A cobrar* en 1.9 rem, *Efectivo recibido*, *QR* y *Vuelto* en 1.5 rem, que es lo que se le dice al cliente. Un monto en 0 va en gris.
-- **El botón** mide 300 × 56 px y está siempre en el mismo lugar: el alto de la ventana es fijo y cada columna se desplaza sola. Dice qué se va a registrar (*Cobrar Bs 50.00 en efectivo*). Apagado dice *Cobrar* y, encima, `.motivo-apagado` con lo que falta; en `--color-error-texto` si hay algo que corregir.
+- **Izquierda, «¿Qué paga esta persona?»:** tres opciones de 46 px (radios con `.opcion`). Lo que hay que completar se abre dentro de la elegida, con el mismo borde. Debajo van *Descuento*, con los que ya tiene la cuenta al lado, y *Ya cobrado*.
+- **Derecha (396 px), sobre `--color-surface`:** *A cobrar* en 1.9 rem y, debajo, cómo va toda la cuenta en 0.9 rem: *Falta* en `--color-aviso-texto` y *Pagado* en `--color-exito-texto`. Después, *Efectivo recibido*, *QR*, *Efectivo a registrar* (lo que queda en la caja) y *Vuelto* en 1.5 rem, que es lo que se le dice al cliente. *A cobrar* y *Vuelto* en 0 van en gris.
+- **Los botones** (`.ventana-botones`, 56 px de alto): *Cancelar*, en neutro, cierra sin cobrar, igual que la ×. El de cobrar está siempre en el mismo lugar: el alto de la ventana es fijo y cada columna se desplaza sola. Dice qué se va a registrar (*Cobrar Bs 50.00 en efectivo*). Apagado dice *Cobrar* y, encima, `.motivo-apagado` con lo que falta; en `--color-error-texto` si hay algo que corregir.
 - **Los mensajes del servidor** van aparte (`.cobro-mensaje`), encima de esa frase: ninguno tapa al otro.
 - **Al abrir y después de cada cobro el foco va a la ×**, para que un segundo Enter no cobre. Mientras el cobro viaja, la ventana no se cierra.
 - **En el celular** (700 px o menos) es una sola columna con el botón fijo abajo.
 
-![Cobrar un monto con vuelto, en claro, y sin nada por cobrar, en oscuro](img/guia-visual/cobrar.png)
+![La ventana de cobro antes y después de #519, en claro y en oscuro; sin internet, y sin nada por cobrar](img/guia-visual/cobrar.png)
 
 ### Aplicar un descuento (#437)
 
@@ -237,7 +237,7 @@ Las mismas preguntas en la caja y en el celular del mesero: **¿A qué se aplica
 - **Franja de abajo:** a todo el ancho, con cada aviso como texto y cada acción como botón (*Trabajar sin internet*, *Ver*, *Entendido*). Las pantallas terminan donde empieza la franja, así que nunca tapa un botón. Cuenta **órdenes** por revisar, no operaciones.
 - **Cabecera:** «Trabajando sin internet» en `--color-aviso-suave`, con la hora de los datos y los cambios sin subir. *Volver a la caja* va a la derecha, siempre a la vista.
 - **Tres columnas:** mesas, orden y *Agregar*. Una mesa ocupada va en `--color-aviso-suave`. En la orden, la nota va en `--color-aviso-texto` y a la derecha está el monto de la línea, como en la caja.
-- **Cobrar y Descuento** son las ventanas de #436 y #437, sin *Lo que consumió* ni Dragomonedas, que necesitan internet.
+- **Cobrar y Descuento** son las ventanas de #436 y #437, sin *Lo que consumió* ni Dragomonedas, que necesitan internet. En *Cobrar* no está el botón *Descuento*: se aplica desde la orden.
 - **Después de cobrar**, el vuelto queda arriba, en grande, hasta lo siguiente que se haga.
 
 ![La franja con un corte, cobrar, el vuelto después de cobrar y la orden en oscuro](img/guia-visual/caja-sin-internet.png)
