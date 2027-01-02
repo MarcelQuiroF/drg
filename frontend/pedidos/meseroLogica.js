@@ -306,6 +306,16 @@ export function importeDelCarrito(carrito, productos) {
 
 export const bs = textoDinero;
 
+// Lo que se dice cuando el pedido se rechaza por un producto (#556): el servidor solo manda su número de línea.
+// '' si el rechazo es por otra cosa.
+export function avisoDeProducto({ estado, codigo, linea }, lineas) {
+    const nombre = lineas[linea]?.nombre ?? 'Un producto';
+    if (estado === 404 && codigo === 'PRODUCTO_NO_EXISTE')
+        return `${nombre} ya no está en el catálogo. Quítalo del pedido.`;
+    if (estado === 409 && codigo === 'PRODUCTO_AGOTADO') return `${nombre} se agotó. Quítalo del pedido.`;
+    return '';
+}
+
 // ---- La cuenta de la mesa (#443) -----------------------------------------------------------
 // Todos los montos salen de GET /ordenes/:id/cuenta. El total, el subtotal y lo que descontó cada descuento llegan ya
 // calculados; el precio de una línea es el precio guardado en ella por su cantidad, en centavos.
