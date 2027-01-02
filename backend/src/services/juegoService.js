@@ -107,6 +107,16 @@ async function actualizarJuego(id, datos, idsCategorias) {
     return await obtenerJuegoPorId(id);
 }
 
+// Pone en fila las importaciones de juegos (#579): la segunda espera a que la primera termine y entonces
+// ve sus juegos. El bloqueo es consultivo: no traba la tabla y se suelta solo al terminar la transacción.
+// No va un índice único porque dos juegos con el mismo nombre no están prohibidos.
+async function bloquearImportacion(transaction) {
+    await sequelize.query('SELECT pg_advisory_xact_lock(hashtext(:clave))', {
+        replacements: { clave: 'drg:importacion:juegos' },
+        transaction
+    });
+}
+
 async function asignarTamano(ids, tamanoId) {
     if (!Array.isArray(ids) || !ids.length || ids.length > 1000) {
         throw new AppError(400, 'Selecciona entre 1 y 1000 juegos.');
@@ -148,6 +158,7 @@ async function toggleEstado(id) {
 
 module.exports = {
     asignarTamano,
+    bloquearImportacion,
     crearJuego,
     listarJuegos,
     obtenerJuegoPorId,

@@ -47,6 +47,9 @@ function recibirExcel(req, res, next) {
         } catch {
             return next(invalido);
         }
+        if (!req.filasExcel.length) {
+            return next(errorArchivo('La planilla está vacía: no tiene datos debajo de los encabezados.'));
+        }
         next();
     });
 }

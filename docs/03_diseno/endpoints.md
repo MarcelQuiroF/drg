@@ -2919,6 +2919,7 @@ En ambos POST se comprueba el permiso `importacion.usar` antes de leer el archiv
 
 * **413** si supera el límite. El mensaje es *"El archivo supera el límite de 2 MB."*
 * **400** si falta el archivo, se envía en otro campo, hay varios archivos, la extensión es incorrecta o el contenido no es un libro .xlsx válido. El campo `message` explica el motivo.
+* **400** si la planilla no tiene ninguna fila debajo de los encabezados (#579): *"La planilla está vacía: no tiene datos debajo de los encabezados."*
 * **400** si los datos de la planilla son inválidos. Las validaciones de la importación indican la fila (el encabezado es la fila 1), incluso cuando PostgreSQL rechaza un valor por tipo, rango o longitud. Las validaciones del modelo conservan su mensaje original.
 * **500** ante un fallo inesperado del servidor. El mensaje es *"Error interno del servidor."* y no incluye detalles internos.
 
@@ -2953,6 +2954,7 @@ En ambos POST se comprueba el permiso `importacion.usar` antes de leer el archiv
 * **`tamano` (#37, D2):** el **nombre** del tamaño (por ejemplo `Mediano`), sin distinguir mayúsculas ni espacios sobrantes; el precio del juego sale de ahí. Un tamaño que no existe o está desactivado → `400` con la fila (*"El tamaño "Enorme" de la fila 3 no existe."*).
 * **Planilla vieja:** si alguna fila trae la columna `precio`, responde `400` y explica que el precio ahora sale del tamaño (antes, si faltaba el precio se guardaba 0).
 * **Repetidos (#512):** después de comprobar la columna `precio` y los datos obligatorios, se omiten los nombres ya presentes en el catálogo o en filas anteriores, sin modificar el juego ni validar tamaño, categoría o enlace de esa fila. Como en `catalogo:cargar`, se ignoran mayúsculas, tildes y espacios sobrantes. Los desactivados cuentan y los borrados no. La respuesta indica cuántos juegos se crearon y lista cada fila omitida con su nombre como texto (encabezado en la fila 1).
+* **Importaciones simultáneas (#579):** un bloqueo de PostgreSQL las pone en fila. La segunda espera a que la primera termine e informa sus juegos como repetidos, en lugar de duplicarlos.
 * **Respuesta Exitosa (200 OK):**
 ```json
 {
