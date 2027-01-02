@@ -39,6 +39,8 @@ function App() {
   const [heroVisible, setHeroVisible] = useState(true);
   const heroImageRef = useRef<HTMLDivElement>(null);
   const status = getOpenStatus();
+  // Sin catálogo (cargando o con error) no se puede decir cuántos juegos hay ni que no hay ninguno.
+  const gamesReady = !catalogLoading && !gamesError;
   const menuCategories = useMemo(() => [...new Set(menuItems.map((item) => item.category))], [menuItems]);
   const genres = [...new Set(games.flatMap((game) => game.genres).filter((item) => !item.startsWith("[")))];
 
@@ -230,7 +232,7 @@ function App() {
         <span>ㅤ</span>
         <label className="search"><Icon name="search" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar por nombre..." /></label>
         
-        <div className="resultCount"><span>{filteredGames.length} {filteredGames.length === 1 ? "juego" : "juegos"}</span><i /></div>
+        {gamesReady && <div className="resultCount"><span>{filteredGames.length} {filteredGames.length === 1 ? "juego" : "juegos"}</span><i /></div>}
         <div className="gameList">
           {gamesError ? <p className="catalogError" role="alert">{CATALOG_ERROR_MESSAGE}</p> : catalogLoading ? <p role="status">Cargando juegos...</p> : filteredGames.map((game) => <button type="button" className="gameCard" key={game.name} onClick={() => setSelectedGame(game)}>
             <div className="gameArt">
@@ -256,7 +258,7 @@ function App() {
             </div></div>
             <span className="cardArrow">›</span>
           </button>)}
-          {!filteredGames.length && <div className="empty"><Star /><h3>Ningún juego cruza esos caminos</h3><p>Prueba con menos filtros para descubrir otra partida.</p><Button variant="secondary" onClick={resetFilters}>Restablecer filtros</Button></div>}
+          {gamesReady && !filteredGames.length && <div className="empty"><Star /><h3>Ningún juego cruza esos caminos</h3><p>Prueba con menos filtros para descubrir otra partida.</p><Button variant="secondary" onClick={resetFilters}>Restablecer filtros</Button></div>}
         </div>
       </section>
 
@@ -304,7 +306,7 @@ function App() {
     <footer><Star /><strong>Mesa Dragón</strong><span>Café lúdico</span><p>© 2026 Todos los derechos reservados.</p></footer>
 
     {selectedGame && <GameSheet game={selectedGame} onClose={() => setSelectedGame(null)} onBook={() => openBooking(selectedGame.name)} />}
-    {bookingOpen && <BookingSheet games={games} selectedGames={bookingGame} setSelectedGames={setBookingGame} onClose={closeBooking} />}
+    {bookingOpen && <BookingSheet games={games} catalogReady={gamesReady} selectedGames={bookingGame} setSelectedGames={setBookingGame} onClose={closeBooking} />}
   </div>;
 }
 
