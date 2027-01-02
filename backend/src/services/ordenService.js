@@ -17,7 +17,8 @@ const puntosService = require('./puntosService');
 const { agregarItemEnTransaccion } = require('./contenedorProductoService');
 const { prestarJuego } = require('./contenedorJuegoService');
 const { cargarPersonasEnOrden, MAXIMO_PERSONAS } = require('./entradaService');
-const { leerComentario } = require('../utils/comentario');
+const { leerComentario, leerNotas } = require('../utils/comentario');
+const { leerCantidad } = require('../utils/cantidad');
 const { permisosDe } = require('../config/permisos');
 
 const {
@@ -110,10 +111,7 @@ function leerPrimerItem(item) {
     if (!esEnteroEntre(item[campo], 1, MAXIMO_ENTERO)) {
         throw errorConEstado(400, `El ${campo} del primer ítem no es válido.`);
     }
-    if (!esEnteroEntre(item.cantidad, 1, MAXIMO_ENTERO)) {
-        throw errorConEstado(400, 'La cantidad del primer ítem tiene que ser un número entero mayor que 0.');
-    }
-    return { [campo]: item[campo], cantidad: item.cantidad, comentario: leerComentario(item.comentario) };
+    return { [campo]: item[campo], cantidad: leerCantidad(item.cantidad), comentario: leerComentario(item.comentario) };
 }
 
 // Guarda el primer ítem con las mismas funciones que su ruta: las mismas reglas, precios y mensajes
@@ -818,7 +816,8 @@ const horaDe = (fecha) =>
 // las notas se guardan igual en una orden que termina cobrada. Solo bloquea la orden (no la
 // jornada ni la mesa), así que respeta el orden jornada → orden → mesa del resto del código.
 // 404 si la orden no existe y 409 si ya está cobrada (los arma bloquearOrden).
-async function actualizarNotasDeOrden(ordenId, nuevasNotas) {
+async function actualizarNotasDeOrden(ordenId, notasRecibidas) {
+    const nuevasNotas = leerNotas(notasRecibidas);
     return sequelize.transaction(async (t) => {
         const orden = await bloquearOrden(ordenId, t);
         await orden.update({ notas: nuevasNotas }, { transaction: t });

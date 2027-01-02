@@ -312,6 +312,7 @@ export function avisoDeProducto({ estado, codigo, linea }, lineas) {
     const nombre = lineas[linea]?.nombre ?? 'Un producto';
     if (estado === 404 && codigo === 'PRODUCTO_NO_EXISTE')
         return `${nombre} ya no está en el catálogo. Quítalo del pedido.`;
+    if (estado === 409 && codigo === 'PRODUCTO_DESACTIVADO') return `${nombre} ya no se vende. Quítalo del pedido.`;
     if (estado === 409 && codigo === 'PRODUCTO_AGOTADO') return `${nombre} se agotó. Quítalo del pedido.`;
     return '';
 }

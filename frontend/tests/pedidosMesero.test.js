@@ -734,10 +734,14 @@ test('el aviso de mesa reservada separa quién, la hora de Bolivia y cuántos so
     });
 });
 
-test('un producto agotado o borrado se nombra al rechazar el pedido (#556)', () => {
+test('un producto agotado, desactivado o borrado se nombra al rechazar el pedido (#556, #563)', () => {
     const lineas = [{ nombre: 'Café' }, { nombre: 'Té' }];
     const agotado = { estado: 409, codigo: 'PRODUCTO_AGOTADO', linea: 1 };
     assert.equal(avisoDeProducto(agotado, lineas), 'Té se agotó. Quítalo del pedido.');
+    assert.equal(
+        avisoDeProducto({ ...agotado, codigo: 'PRODUCTO_DESACTIVADO' }, lineas),
+        'Té ya no se vende. Quítalo del pedido.'
+    );
     assert.equal(
         avisoDeProducto({ estado: 404, codigo: 'PRODUCTO_NO_EXISTE', linea: 0 }, lineas),
         'Café ya no está en el catálogo. Quítalo del pedido.'

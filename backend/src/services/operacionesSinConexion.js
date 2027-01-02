@@ -54,7 +54,8 @@ const { normalizarZona, ZONAS_PRODUCTO } = require('../config/zonasProducto');
 const cuentaService = require('./cuentaService');
 const entradaService = require('./entradaService');
 const puntosService = require('./puntosService');
-const { MAX_LINEAS, MAX_UNIDADES } = require('./pedidoService');
+const { MAX_LINEAS } = require('./pedidoService');
+const { MAX_UNIDADES } = require('../utils/cantidad');
 
 const TIPOS = Object.freeze([
     'ABRIR_ORDEN',

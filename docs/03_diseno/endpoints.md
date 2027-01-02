@@ -712,6 +712,7 @@ Con 201 devuelve `{ "imagen": "/fotos/<uuid>.<ext>" }`. Enviar esa ruta en `imag
 * Cuerpo `{ "disponible": false }` para marcarlo agotado o `true` para reponerlo. Devuelve el producto actualizado (200). Cambia `estado` sin modificar `activado`.
 * Responde 400 si falta el booleano, 403 sin permiso y 404 si el producto no existe.
 * El POS omite los agotados. Agregarlos a una orden o aumentar su cantidad devuelve 409, también en pedidos por lote (`PRODUCTO_AGOTADO`).
+* Lo mismo con un producto desactivado (`activado: false`), por si la pantalla tiene el catálogo viejo: 409, y `PRODUCTO_DESACTIVADO` en los pedidos por lote (#563). Lo que sube la caja sin internet entra igual, con aviso.
 
 ---
 
@@ -1181,7 +1182,7 @@ Control operativo de consumos en mesa, procesamiento de cuentas y aplicación de
 * **Errores:**
   * `400`: falta `mesa_id`, la `clave` no es un UUID, `reserva_id` no es un entero mayor que cero o `primer_item` no es válido.
   * `409 CLAVE_USADA`: la `clave` ya abrió una orden en **otra** mesa (#282) o con **otro** `primer_item` (#549). En el segundo caso la orden existe y ese ítem no se agregó: la caja lo agrega con su ruta.
-  * Los de `primer_item` (#549): por ejemplo, `409 JUEGO_SIN_TAMANO`, `409` si el producto está agotado o `404` si no existe. No se abre nada.
+  * Los de `primer_item` (#549): por ejemplo, `409 JUEGO_SIN_TAMANO`, `409` si el producto está agotado o desactivado (#563) o `404` si no existe. No se abre nada.
   * `409 MESA_RESERVADA`: una reserva aparta la mesa y falta confirmarla (ver arriba, #49).
   * `409 RESERVA_CAMBIO`: la reserva confirmada ya no está pendiente en esa mesa (la cancelaron, venció, cambió o ya figura como llegada). No se abre nada; se puede volver a abrir la mesa sin `reserva_id` (#49).
   * `404`: la mesa no existe.
@@ -1441,7 +1442,7 @@ Con pagos parciales, las operaciones que bajan el total se comprueban en un solo
 }
 
 ```
-* **Errores:** `400` falta el campo `notas`; `404` la orden no existe; `409` la orden ya está cobrada (*"La orden ya está cobrada y no se puede modificar."*, RF-12, #41). Bloquea la orden mientras guarda, como las demás rutas que cambian una orden (ver *Pedidos simultáneos* al inicio del módulo): si un cobro está en curso, espera a que termine y responde `409`.
+* **Errores:** `400` falta el campo `notas`, no es un texto (o `null`) o pasa de **1000** caracteres (límite técnico, #563); `404` la orden no existe; `409` la orden ya está cobrada (*"La orden ya está cobrada y no se puede modificar."*, RF-12, #41). Bloquea la orden mientras guarda, como las demás rutas que cambian una orden (ver *Pedidos simultáneos* al inicio del módulo): si un cobro está en curso, espera a que termine y responde `409`.
 
 
 ### Eliminar una Orden (Borrado Lógico)
@@ -1582,6 +1583,7 @@ Con pagos parciales, las operaciones que bajan el total se comprueban en un solo
   * `400`: el id de la orden no es un número.
   * `404`: la orden no existe. `404` `PRODUCTO_NO_EXISTE`, con `linea`: el producto no existe o se borró del catálogo.
   * `409` `CLAVE_EN_USO`: la clave ya se usó en **otra orden** o **con otro contenido** (no es un reintento). La pantalla tiene que revisar la orden y armar el pedido otra vez, con otra clave.
+  * `409` `PRODUCTO_AGOTADO` (#53) o `PRODUCTO_DESACTIVADO` (#563), con `linea`: el producto está agotado o desactivado en el catálogo.
   * `409`: la orden ya está cobrada. `409` `DIA_CERRADO`: el día está cerrado (#34).
 
 ### Claves de idempotencia (#282)
@@ -2216,7 +2218,8 @@ Control detallado de los tiempos de juego prestados en las mesas y vinculados a 
 * **Reintento (200 OK, #282):** con una clave que ya prestó un juego (misma orden, mismo juego, misma cantidad y mismo comentario), responde esa misma línea con `"repetido": true`, aunque después se haya quitado o la orden se haya cobrado. La misma clave con otra cosa responde `409 CLAVE_USADA`; una clave que no es UUID, `400`.
 
 * El servidor guarda en `precio_unitario` el precio **del tamaño del juego** en ese momento (#22, #37). Si después cambia el precio del tamaño, este préstamo sigue cobrando el guardado. Prestar el mismo juego otra vez crea **otra línea**, con el precio de ese momento (D4).
-* Errores: `404` si no existe la orden o el juego, `409` si ya está cobrada (#124, ver *Pedidos simultáneos* en el módulo 7), `409` `ORDEN_EN_MODO_ENTRADA` si la orden cobra la entrada por persona (#231: en ese modo los juegos no se prestan sueltos; la orden pasa primero a cobro por juego con `PUT /ordenes/:id/modo-juegos`) y `409` `JUEGO_SIN_TAMANO` si el juego no tiene tamaño: pasa con los del catálogo inicial hasta que el administrador se lo asigna (P-36, #217). La caja muestra el `message` tal cual (#549).
+* `cantidad`: entero de **1 a 50** (límite técnico, el mismo de los pedidos de la PWA); con otra cosa (negativa, decimales, un texto) responde `400` (#563). `comentario`: texto de hasta 255 (`400` si no); se guarda sin espacios a los lados, y vacío como `null`.
+* Errores: `404` si no existe la orden o el juego, `409` si ya está cobrada (#124, ver *Pedidos simultáneos* en el módulo 7) o si el juego está desactivado en el catálogo (#563), `409` `ORDEN_EN_MODO_ENTRADA` si la orden cobra la entrada por persona (#231: en ese modo los juegos no se prestan sueltos; la orden pasa primero a cobro por juego con `PUT /ordenes/:id/modo-juegos`) y `409` `JUEGO_SIN_TAMANO` si el juego no tiene tamaño: pasa con los del catálogo inicial hasta que el administrador se lo asigna (P-36, #217). La caja muestra el `message` tal cual (#549).
 
 ### Cambiar la Cantidad o el Comentario de un Juego en la Orden
 * **Ruta:** `PUT /api/v1/ordenes-juegos/:id` (#42)
@@ -2341,7 +2344,8 @@ Control e inserción detallada de los platos, bebidas y snacks vinculados a una 
 ```
 
 * El servidor guarda en `precio_unitario` el precio del producto en ese momento (#22). Si la orden ya tiene ese producto **con el mismo precio**, se suma la cantidad a esa línea; si el precio cambió desde entonces, se crea una línea nueva con el precio nuevo.
-* Con varios pedidos del mismo producto a la vez se suman todas las unidades en **una sola línea** (#124). Errores: `404` si no existe la orden o el producto y `409` si ya está cobrada (ver *Pedidos simultáneos* en el módulo 7).
+* Con varios pedidos del mismo producto a la vez se suman todas las unidades en **una sola línea** (#124). Errores: `404` si no existe la orden o el producto y `409` si ya está cobrada (ver *Pedidos simultáneos* en el módulo 7) o si el producto está agotado o desactivado en el catálogo (#563).
+* `cantidad`: entero de **1 a 50** por vez (límite técnico, el mismo de los pedidos de la PWA). Con otra cosa (negativa, decimales, un texto) responde `400` y la línea no cambia (#563). Esta ruta solo suma: para bajar está `PUT`, que cuida lo ya cobrado y lo que cocina empezó.
 * Desde #202 solo se suma a una línea **de la web** (`pedido_id` nulo) **con el mismo comentario** (sin comentario es lo mismo que `""`). Antes, "Hamburguesa normal" se sumaba a "Hamburguesa sin cebolla" y el comentario quedaba para todas. Las líneas de un pedido de la PWA (`POST /ordenes/:id/pedidos`) nunca se suman.
 * Desde #248 (D3) **nunca se suma a una línea con un descuento propio**: el producto igual pedido después va en una línea nueva, sin descuento (si no, el 50 % de un café alcanzaría a los cafés de después). `comentario`: texto de hasta 255 (`400` si es más largo); se guarda sin espacios a los lados, y vacío como `null`.
 

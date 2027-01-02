@@ -14,10 +14,15 @@ const {
 // El día tiene que estar abierto (#34): candado de la jornada, siempre antes que los demás
 const { bloquearDiaAbierto } = require('../utils/jornada');
 const { leerComentario, normalizarComentario } = require('../utils/comentario');
+const { leerCantidad } = require('../utils/cantidad');
 
 async function comprobarDisponibilidad(id, t) {
     const producto = await Producto.findByPk(id, { transaction: t, lock: t.LOCK.SHARE });
     if (!producto) throw errorConEstado(404, 'El producto no existe.');
+    // #563: la pantalla no lo muestra, pero puede tener abierto el catálogo de antes de desactivarlo
+    if (producto.activado === false) {
+        throw errorConEstado(409, 'El producto está desactivado en el catálogo y no se puede agregar.');
+    }
     if (producto.estado === false) throw errorConEstado(409, 'El producto está agotado.');
     return producto;
 }
@@ -30,11 +35,14 @@ async function agregarItem(datos) {
 
 // Lo mismo, dentro de la transacción de quien llama: abrir una orden con su primer producto (#549)
 async function agregarItemEnTransaccion(datos, t) {
+    // Solo suma: para bajar está PUT, que cuida lo ya cobrado y lo que cocina empezó (#563)
+    const cantidad = leerCantidad(datos.cantidad);
+    const comentario = leerComentario(datos.comentario);
+
     await bloquearDiaAbierto(t);
     await bloquearOrden(datos.orden_id, t);
 
     const producto = await comprobarDisponibilidad(datos.producto_id, t);
-    const comentario = leerComentario(datos.comentario);
 
     // Con la orden bloqueada, esta búsqueda ve la línea que haya creado un pedido anterior:
     // ya no se crean dos líneas del mismo producto por pedidos simultáneos (#124).
@@ -63,13 +71,10 @@ async function agregarItemEnTransaccion(datos, t) {
     let itemFinal;
 
     if (itemExistente) {
-        const nuevaCantidad = itemExistente.cantidad + parseInt(datos.cantidad);
-        const nuevoRecibido = itemExistente.cantidad_recibido + parseInt(datos.cantidad);
-
         await itemExistente.update(
             {
-                cantidad: nuevaCantidad,
-                cantidad_recibido: nuevoRecibido
+                cantidad: itemExistente.cantidad + cantidad,
+                cantidad_recibido: itemExistente.cantidad_recibido + cantidad
             },
             { transaction: t }
         );
@@ -81,9 +86,9 @@ async function agregarItemEnTransaccion(datos, t) {
                 orden_id: datos.orden_id,
                 producto_id: datos.producto_id,
                 precio_unitario: producto.precio,
-                cantidad: datos.cantidad,
+                cantidad,
                 comentario,
-                cantidad_recibido: datos.cantidad,
+                cantidad_recibido: cantidad,
                 cantidad_preparando: 0,
                 cantidad_terminado: 0,
                 cantidad_enviado: 0
