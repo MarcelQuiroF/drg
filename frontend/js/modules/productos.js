@@ -2,6 +2,7 @@ import { authFetch } from '../api.js';
 import { cargarImpresionPage } from './impresion.js';
 import {
     cargarHTML,
+    pintarPagina,
     activarMenu,
     mostrarNotificacion,
     cerrarNotificacion,
@@ -56,8 +57,6 @@ const nuevaVisita = (mesaId) => ({
     clave: generarClave()
 });
 let VISITA = nuevaVisita(null);
-// Cuenta las pantallas de orden pedidas: si se eligen dos mesas seguidas, solo se pinta la última
-let PEDIDO_PAGINA = 0;
 let ITEM_PARA_COMENTAR = null;
 let ITEM_PARA_ELIMINAR = null;
 // Cuenta las veces que se lee la orden: solo se usa la respuesta más nueva
@@ -70,23 +69,18 @@ let MODO_MENU = null;
 let PEDIDO_CATALOGO = 0;
 
 export const cargarProductosPage = async (mesaId) => {
-    const cuerpo = document.getElementById('cuerpo');
-    const pedido = ++PEDIDO_PAGINA;
-
     try {
-        const response = await fetch('../html/productos.html');
-        const html = await response.text();
-        if (pedido !== PEDIDO_PAGINA) return;
-        cuerpo.innerHTML = html;
-        document.body.dataset.vista = 'productos';
+        let visita;
+        const pintada = await pintarPagina('../html/productos.html', () => {
+            sessionStorage.setItem('mesaSeleccionada', mesaId);
 
-        sessionStorage.setItem('mesaSeleccionada', mesaId);
-
-        const visita = nuevaVisita(mesaId);
-        VISITA = visita;
-        // El menú que pidió la mesa anterior tampoco se pinta aquí
-        PEDIDO_CATALOGO++;
-        CATALOGO = null;
+            visita = nuevaVisita(mesaId);
+            VISITA = visita;
+            // El menú que pidió la mesa anterior tampoco se pinta aquí
+            PEDIDO_CATALOGO++;
+            CATALOGO = null;
+        });
+        if (!pintada) return;
 
         pintarTitulo(visita);
         await actualizarOrden(visita);
@@ -94,7 +88,7 @@ export const cargarProductosPage = async (mesaId) => {
         inicializarEventosProductos();
         cargarProductos('comida');
     } catch (err) {
-        console.error('Error cargando productos.html:', err);
+        console.error('Error abriendo la orden:', err);
     }
 };
 

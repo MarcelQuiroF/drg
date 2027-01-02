@@ -116,21 +116,50 @@ export const detenerAutoRefresco = () => {
     }
 };
 
+// Cuenta las pantallas pedidas: si se piden dos seguidas, solo se pinta la última (#580)
+let PEDIDO_PAGINA = 0;
+
+const avisoDeCarga = () => {
+    const aviso = document.createElement('p');
+    aviso.className = 'texto-centrado';
+    aviso.setAttribute('role', 'alert');
+    aviso.textContent = 'No se pudo cargar la pantalla. Revisa la conexión y vuelve a intentarlo desde el menú.';
+    return aviso;
+};
+
+// Pide una pantalla y la pinta en #cuerpo, salvo que después se haya pedido otra. `alPintar` corre justo después de
+// pintar, sin nada en medio. Devuelve si se pintó. Toda pantalla que vaya a #cuerpo pasa por aquí.
+export const pintarPagina = async (rutaHTML, alPintar) => {
+    const pedido = ++PEDIDO_PAGINA;
+    const cuerpo = document.getElementById('cuerpo');
+    let html;
+    try {
+        const res = await fetch(rutaHTML);
+        // Sin esto, la página de error del servidor se pintaría como si fuera la pantalla
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        html = await res.text();
+    } catch (error) {
+        if (pedido !== PEDIDO_PAGINA) return false;
+        console.error('Error cargando HTML:', error);
+        // No queda la pantalla anterior: el menú ya marca la que se pidió
+        cuerpo.replaceChildren(avisoDeCarga());
+        delete document.body.dataset.vista;
+        return false;
+    }
+    if (pedido !== PEDIDO_PAGINA) return false;
+
+    cuerpo.innerHTML = html;
+    // El nombre de la vista (productos, admin-productos…) deja que las hojas de css/vistas/ pisen
+    // clases compartidas solo mientras esa vista está activa, sin afectar a las demás.
+    document.body.dataset.vista = rutaHTML.split('/').pop().replace('.html', '');
+    alPintar?.();
+    return true;
+};
+
 export const cargarHTML = (rutaHTML, callback) => {
     detenerAutoRefresco();
     console.log(`[Navegación] Limpiando procesos para cargar: ${rutaHTML}`);
-    const cuerpo = document.getElementById('cuerpo');
-    fetch(rutaHTML)
-        .then((res) => res.text())
-        .then((html) => {
-            cuerpo.innerHTML = html;
-            // El nombre de la vista (productos, admin-productos…) deja que las hojas de css/vistas/ pisen
-            // clases compartidas solo mientras esa vista está activa, sin afectar a las demás.
-            document.body.dataset.vista = rutaHTML.split('/').pop().replace('.html', '');
-
-            if (typeof callback === 'function') callback();
-        })
-        .catch((err) => console.error('Error cargando HTML:', err));
+    pintarPagina(rutaHTML, callback).catch((err) => console.error('Error iniciando la pantalla:', err));
 };
 
 export const activarMenu = (id) => {
