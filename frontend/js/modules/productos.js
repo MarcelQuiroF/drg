@@ -89,7 +89,7 @@ export const cargarProductosPage = async (mesaId) => {
         CATALOGO = null;
 
         pintarTitulo(visita);
-        await verificarOrdenActiva();
+        await actualizarOrden(visita);
         if (!enPantalla(visita)) return;
         inicializarEventosProductos();
         cargarProductos('comida');
@@ -128,31 +128,55 @@ const leerOrdenAbierta = async (mesaId) => {
     return (await res.json())[0] ?? null;
 };
 
-// Lee y pinta la orden de la mesa en pantalla
+// Lee y pinta la orden de la mesa en pantalla. Devuelve false si no se pudo leer
 const verificarOrdenActiva = async () => {
     const visita = VISITA;
     const pedido = ++PEDIDO_ORDEN;
     try {
         const orden = await leerOrdenAbierta(visita.mesaId);
         // Llegó tarde: ya se pasó a otra mesa o se volvió a leer
-        if (pedido !== PEDIDO_ORDEN || orden === undefined) return;
-        if (!orden) return mostrarSinOrden();
+        if (pedido !== PEDIDO_ORDEN) return true;
+        if (orden === undefined) return false;
+        if (!orden) {
+            mostrarSinOrden();
+            return true;
+        }
         visita.ordenId = orden.id;
         visita.orden = orden;
+        // La mesa ya está abierta: la próxima apertura es de otra orden y lleva otra clave, aunque la respuesta de esta
+        // se haya perdido
+        visita.clave = null;
         activarAcciones(true);
-        await cargarDetalleOrden();
+        return await cargarDetalleOrden();
     } catch (error) {
         console.error(error);
+        return pedido !== PEDIDO_ORDEN;
     }
 };
 
 // Después de cambiar la orden de una visita: se vuelve a leer solo si la pantalla sigue en esa mesa. Se compara la mesa
-// y no la visita, porque se pudo salir y volver a entrar mientras el cambio se guardaba
-const actualizarOrden = async (visita, { conMenu = false } = {}) => {
+// y no la visita, porque se pudo salir y volver a entrar mientras el cambio se guardaba.
+// Si no se pudo leer, se avisa: la orden que se ve puede ser la de antes, y parecería que el cambio no se guardó (#572).
+// `motivo` es el aviso que ya se mostró, para no taparlo
+const actualizarOrden = async (visita, { conMenu = false, motivo = '' } = {}) => {
     const actual = VISITA;
     if (actual.mesaId !== visita.mesaId) return;
-    await verificarOrdenActiva();
-    if (conMenu && VISITA === actual) pintarCatalogo();
+    const leida = await verificarOrdenActiva();
+    if (VISITA !== actual) return;
+    if (leida) {
+        if (conMenu) pintarCatalogo();
+    } else if (enPantalla(actual)) avisar(actual, `${motivo} ${ORDEN_SIN_LEER}`.trim());
+};
+
+const ORDEN_SIN_LEER =
+    'La orden en pantalla puede no estar al día. Cuando vuelva la conexión, entra de nuevo a la mesa y revísala.';
+
+// #572: se cortó la red y no se sabe si el servidor guardó el cambio. Si no se dijera nada, la persona lo repetiría y
+// se podría cobrar dos veces. Se avisa enseguida, y la orden se vuelve a leer para que se vea qué quedó guardado
+const avisarSinConfirmar = (visita, cambio, { conMenu = false } = {}) => {
+    const motivo = `No se pudo confirmar ${cambio}.`;
+    avisar(visita, `${motivo} Revisa la orden antes de volver a intentarlo.`);
+    return actualizarOrden(visita, { conMenu, motivo });
 };
 
 const cargarProductos = async (pestana) => {
@@ -246,6 +270,7 @@ const cambiarModoOrden = async (modo) => {
         await actualizarOrden(visita, { conMenu: true });
     } catch (error) {
         console.error('Error cambiando el modo de cobro:', error);
+        await avisarSinConfirmar(visita, 'si cambió la forma de cobrar los juegos', { conMenu: true });
     }
 };
 
@@ -344,6 +369,7 @@ const guardarEntrada = async (personas) => {
         return true;
     } catch (error) {
         console.error('Error guardando la entrada:', error);
+        await avisarSinConfirmar(visita, 'si se guardó la entrada', { conMenu: true });
         return false;
     }
 };
@@ -448,14 +474,14 @@ const CAMBIO_EL_MODO = ['ORDEN_EN_MODO_ENTRADA', 'ORDEN_POR_TAMANO'];
 // POST /ordenes con lo primero que se pide (#549): el servidor guarda los dos o ninguno. Antes iban en dos
 // peticiones y, si el producto se rechazaba, la mesa quedaba abierta con una orden vacía.
 const abrirOrden = async (visita, primerItem) => {
-    visita.clave ??= generarClave();
+    const clave = (visita.clave ??= generarClave());
     const respuesta = await abrirConfirmandoReserva(
         async (reservaId) => {
             const res = await authFetch('/ordenes', {
                 method: 'POST',
                 body: JSON.stringify({
                     mesa_id: visita.mesaId,
-                    clave: visita.clave,
+                    clave,
                     primer_item: primerItem,
                     ...(reservaId ? { reserva_id: reservaId } : {})
                 })
@@ -514,15 +540,18 @@ const agregarItemAOrden = async (item, esJuego) => {
             method: 'POST',
             body: JSON.stringify({ orden_id: visita.ordenId, ...pedido })
         });
+        let motivo = '';
         if (!res.ok) {
             // El servidor dice por qué: sin tamaño, agotado, orden ya cobrada, día cerrado… (#549)
             const datos = await res.json().catch(() => ({}));
-            avisar(visita, mensajeDeError(datos, 'No se pudo agregar el producto.'));
+            motivo = mensajeDeError(datos, 'No se pudo agregar el producto.');
+            avisar(visita, motivo);
         }
         // También si falló: la orden pudo cambiar desde otro equipo
-        actualizarOrden(visita);
+        actualizarOrden(visita, { motivo });
     } catch (error) {
         console.error('Error agregando item:', error);
+        avisarSinConfirmar(visita, `si se agregó «${item.nombre}»`);
     }
 };
 
@@ -555,12 +584,12 @@ const pintarResumen = (ordenId, cuenta) => {
 };
 
 // Pinta las líneas y la cuenta de la orden. Se borra lo anterior recién cuando llega la respuesta: así dos pedidos
-// seguidos no duplican las líneas
+// seguidos no duplican las líneas. Devuelve false si no se pudo leer completa
 const cargarDetalleOrden = async () => {
     const visita = VISITA;
     const ordenId = visita.ordenId;
     const contenedor = document.getElementById('mesa-productos');
-    if (!contenedor) return;
+    if (!contenedor) return true;
     const pedido = ++PEDIDO_ORDEN;
     const panel = contenedor.closest('.cuerpo-productos');
 
@@ -573,7 +602,7 @@ const cargarDetalleOrden = async () => {
             authFetch(`/ordenes-juegos?orden_id=${ordenId}`),
             authFetch(`/ordenes/${ordenId}/cuenta`)
         ]);
-        if (pedido !== PEDIDO_ORDEN) return;
+        if (pedido !== PEDIDO_ORDEN) return true;
 
         let items = [];
 
@@ -620,7 +649,7 @@ const cargarDetalleOrden = async () => {
             );
         }
         const cuenta = resCuenta.ok ? await resCuenta.json() : null;
-        if (pedido !== PEDIDO_ORDEN) return;
+        if (pedido !== PEDIDO_ORDEN) return true;
         visita.descuentos = cuenta?.lista_descuentos ?? [];
         pintarModoOrden();
 
@@ -688,8 +717,10 @@ const cargarDetalleOrden = async () => {
             document.getElementById('resumen-orden').hidden = false;
         }
         if (focoClave) panel.querySelector(`[data-foco-clave="${focoClave}"]`)?.focus();
+        return resProd.ok && resJuegos.ok && resCuenta.ok;
     } catch (error) {
         console.error('Error cargando detalle:', error);
+        return pedido !== PEDIDO_ORDEN;
     }
 };
 
@@ -761,6 +792,7 @@ const gestionarCantidad = async (item, cambio) => {
         }
     } catch (error) {
         console.error('Error gestionando cantidad:', error);
+        avisarSinConfirmar(visita, `si cambió la cantidad de «${item.nombre}»`);
     }
 };
 
@@ -963,6 +995,7 @@ const inicializarEventosProductos = () => {
             } catch (error) {
                 console.error('Error al eliminar:', error);
                 dialogo.close();
+                await avisarSinConfirmar(visita, `si se quitó «${item.nombre}»`, { conMenu: item.tipo === 'entrada' });
             }
         };
     // LIBERAR MESA (#44): borra la orden vacía. El servidor la rechaza (409) si tiene cobros o algo
@@ -971,16 +1004,21 @@ const inicializarEventosProductos = () => {
     if (btnLiberar)
         btnLiberar.onclick = async () => {
             if (!visita.ordenId) return;
-            const res = await trabajando(btnLiberar, () =>
-                authFetch(`/ordenes/${visita.ordenId}`, { method: 'DELETE' })
-            );
-            if (!res) return;
-            if (res.ok) {
-                visita.ordenId = null;
-                if (enPantalla(visita)) volverAMesas();
-            } else {
-                const data = await res.json().catch(() => ({}));
-                avisar(visita, data.message || 'No se pudo liberar la mesa.');
+            try {
+                const res = await trabajando(btnLiberar, () =>
+                    authFetch(`/ordenes/${visita.ordenId}`, { method: 'DELETE' })
+                );
+                if (!res) return;
+                if (res.ok) {
+                    visita.ordenId = null;
+                    if (enPantalla(visita)) volverAMesas();
+                } else {
+                    const data = await res.json().catch(() => ({}));
+                    avisar(visita, data.message || 'No se pudo liberar la mesa.');
+                }
+            } catch (error) {
+                console.error('Error liberando la mesa:', error);
+                await avisarSinConfirmar(visita, 'si la mesa quedó libre');
             }
         };
     // MOVER LA ORDEN A OTRA MESA (#38): después de moverla, la vista pasa a la mesa nueva
