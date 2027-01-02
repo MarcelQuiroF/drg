@@ -19,14 +19,7 @@ module.exports = (sequelize, DataTypes) => {
             },
             jugadores_max: {
                 type: DataTypes.INTEGER,
-                validate: {
-                    min: 1,
-                    checkMax(value) {
-                        if (value < this.jugadores_min) {
-                            throw new Error('Jugadores max no puede ser menor que min');
-                        }
-                    }
-                }
+                validate: { min: 1 }
             },
             imagen: {
                 type: DataTypes.STRING,
@@ -100,6 +93,16 @@ module.exports = (sequelize, DataTypes) => {
             tableName: 'juego',
             paranoid: true,
             validate: {
+                // Del modelo y no del campo: también corre cuando solo cambia el mínimo (#584). Solo si
+                // cambia uno de los dos, para que un dato viejo mal cargado no impida anular el juego.
+                jugadoresMinNoSuperaAlMax() {
+                    if (!this.changed('jugadores_min') && !this.changed('jugadores_max')) return;
+                    const { jugadores_min: minimo, jugadores_max: maximo } = this;
+                    if (minimo == null || maximo == null) return;
+                    if (Number(maximo) < Number(minimo)) {
+                        throw new Error('Jugadores max no puede ser menor que min');
+                    }
+                },
                 // Validación del modelo y no del campo: corre también cuando solo cambia tiempo_partida
                 // (bajar el máximo por debajo del mínimo daría 500 por el CHECK juego_tiempo_min_valido)
                 tiempoMinimoNoSuperaAlMaximo() {

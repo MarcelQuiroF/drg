@@ -2,6 +2,10 @@ const { QueryTypes } = require('sequelize');
 const { Producto, Categoria, ProductoCategoria, sequelize } = require('../models');
 const { verificarCategorias } = require('./categoriaService');
 const { normalizarZona } = require('../config/zonasProducto');
+const { soloCampos } = require('../utils/soloCampos');
+
+// `estado` (agotado) no está: se cambia con la ruta de disponibilidad
+const CAMPOS = ['nombre', 'zona', 'precio', 'imagen', 'descripcion', 'activado'];
 
 // Cómo se decide que dos productos se llaman igual (RF-34, #273): sin mayúsculas, sin tildes (también
 // la de la ñ) y sin espacios. 'Té frío', 'TE FRIO' y 'Tefrío' son el mismo nombre. Es la única
@@ -89,7 +93,7 @@ async function crearProducto(datos, idsCategorias = []) {
         // Solo categorías de tipo PRODUCTO (#216): una de juegos responde 400
         const ids = await verificarCategorias(idsCategorias || [], 'PRODUCTO', t);
         await bloquearNombres([datos], t);
-        const producto = await Producto.create(datos, { transaction: t });
+        const producto = await Producto.create(soloCampos(datos, CAMPOS), { transaction: t });
         await validarDuplicado(producto, ids, t);
         await guardarCategorias(producto.id, ids, t);
         return producto;
@@ -135,11 +139,7 @@ async function actualizarProducto(id, datos, idsCategorias) {
             })
         ).map((relacion) => relacion.categoria_id);
 
-        const cambios = {};
-        for (const campo of ['nombre', 'zona', 'precio', 'imagen', 'descripcion', 'activado']) {
-            if (datos[campo] !== undefined) cambios[campo] = datos[campo];
-        }
-        await producto.update(cambios, { transaction: t });
+        await producto.update(soloCampos(datos, CAMPOS), { transaction: t });
 
         // Sin categorías en el cuerpo, se comparan las actuales
         const categoriasDespues = ids ?? categoriasAntes;

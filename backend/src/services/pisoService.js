@@ -1,8 +1,11 @@
 const { Piso, Mesa, sequelize } = require('../models');
 const { errorConEstado } = require('../utils/orderUtils');
+const { soloCampos } = require('../utils/soloCampos');
+
+const CAMPOS = ['nombre', 'numero', 'activo'];
 
 async function crearPiso(datos) {
-    return await Piso.create(datos);
+    return await Piso.create(soloCampos(datos, CAMPOS));
 }
 
 async function listarPisos(soloActivos = false) {
@@ -27,7 +30,7 @@ async function actualizarPiso(id, datos) {
         if (!piso) return null;
 
         const estabaActivo = Boolean(piso.activo);
-        piso.set(datos);
+        piso.set(soloCampos(datos, CAMPOS));
         if (estabaActivo && !piso.activo) {
             const activas = await Mesa.count({ where: { piso_id: piso.id, activo: true }, transaction: t });
             if (activas > 0) {
