@@ -309,6 +309,7 @@ describe('POST /puntos/carga-masiva', () => {
         const res = await cargar(cajero, pasada);
         expect(res.status).toBe(400);
         expect(res.body).toMatchObject({ codigo: 'TOPE_DE_PUNTOS', tope: 100 });
+        expect(res.body.message).toContain('(para el 73600006 escribiste -101)');
         expect(await saldoDe('73600006')).toBe(300);
 
         // Justo en el tope, sí

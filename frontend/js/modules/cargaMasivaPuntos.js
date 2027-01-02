@@ -51,6 +51,17 @@ export function calcularSaldos(lineas, saldos) {
     });
 }
 
+// #551: el servidor rechaza el lote entero si un número queda en negativo. Se dice al revisar, con cada número
+export function textoSinSaldo(saldos) {
+    return saldos
+        .filter(({ saldo }) => saldo < 0)
+        .map(
+            ({ telefono, actual, saldo }) =>
+                `El número ${telefono} tiene ${actual}: no alcanza para restar ${actual - saldo}.`
+        )
+        .join(' ');
+}
+
 const numeros = (n) => `${n} ${n === 1 ? 'número' : 'números'}`;
 export const textoAplicar = (cantidad) => (cantidad ? `Aplicar a ${numeros(cantidad)}` : 'Aplicar');
 export const textoListo = (cantidad) => `Listo: ${numeros(cantidad)} ${cantidad === 1 ? 'cambiado' : 'cambiados'}`;
@@ -185,15 +196,17 @@ export function initCargaMasivaPuntos() {
         try {
             const saldos = await consultarSaldos(lote.lineas);
             if (solicitud !== revision || !raiz.isConnected) return;
+            const sinSaldo = descartado ? '' : textoSinSaldo(saldos);
             if (!descartado) {
-                revisado = lote;
+                revisado = sinSaldo ? null : lote;
                 estado.textContent = '';
+                error.textContent = sinSaldo && `${sinSaldo} Corrige esas líneas y revisa otra vez.`;
             }
             mostrarSaldos(
-                descartado ? 'Lo que tiene cada número' : 'Revisa antes de aplicar',
+                descartado || sinSaldo ? 'Lo que tiene cada número' : 'Revisa antes de aplicar',
                 saldos,
                 true,
-                !descartado
+                !descartado && !sinSaldo
             );
             actualizarBotones();
         } catch (fallo) {
