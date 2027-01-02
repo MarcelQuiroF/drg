@@ -317,6 +317,16 @@ export function avisoDeProducto({ estado, codigo, linea }, lineas) {
     return '';
 }
 
+export const textoUnidades = (cantidad) => (cantidad === 1 ? '1 unidad' : `${cantidad} unidades`);
+
+// Lo que se dice al descartar el pedido que quedó de otra orden de la mesa (#568). Si no se sabe si llegó, se pide
+// revisarlo: reenviarlo lo pondría en la cuenta de los clientes nuevos.
+export function textoDescarte(mesa, { cantidad, enDuda }) {
+    const cuantas = textoUnidades(cantidad);
+    if (!enDuda) return `${mesa}: se borró ${cuantas} sin enviar, que era de la cuenta anterior.`;
+    return `${mesa}: no sabemos si llegó el último pedido de la cuenta anterior (${cuantas}). Revísalo en la caja: no se volvió a enviar.`;
+}
+
 // ---- La cuenta de la mesa (#443) -----------------------------------------------------------
 // Todos los montos salen de GET /ordenes/:id/cuenta. El total, el subtotal y lo que descontó cada descuento llegan ya
 // calculados; el precio de una línea es el precio guardado en ella por su cantidad, en centavos.

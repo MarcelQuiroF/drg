@@ -4,45 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { crearMesero } from '../pedidos/mesero.js';
 import { FORMA_INICIAL } from '../js/valorDescuento.js';
-
-class Elemento {
-    constructor() {
-        this.dataset = {};
-        this.oyentes = {};
-        this.hijos = {};
-        this.atributos = {};
-        this.disabled = this.hidden = this.open = false;
-        this.value = this.textContent = '';
-        this.classList = { toggle() {} };
-    }
-    addEventListener(tipo, oyente) {
-        (this.oyentes[tipo] ??= []).push(oyente);
-    }
-    emitir(tipo, evento = {}) {
-        return Promise.all((this.oyentes[tipo] ?? []).map((o) => o({ preventDefault() {}, target: this, ...evento })));
-    }
-    querySelector(selector) {
-        return (this.hijos[selector] ??= new Elemento());
-    }
-    querySelectorAll() {
-        return [];
-    }
-    setAttribute(nombre, valor) {
-        this.atributos[nombre] = valor;
-    }
-    removeAttribute(nombre) {
-        delete this.atributos[nombre];
-    }
-    getAttribute(nombre) {
-        return this.atributos[nombre] ?? null;
-    }
-    showModal() {
-        this.open = true;
-    }
-    close() {
-        this.open = false;
-    }
-}
+import { Elemento } from './soporte/celular.js';
 
 // `turnos`: qué responde el servidor a cada pedido, en orden. Un Error es un rechazo o un corte.
 function montar(...turnos) {
