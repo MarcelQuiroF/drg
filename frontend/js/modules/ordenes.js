@@ -1,5 +1,5 @@
 import { authFetch } from '../api.js';
-import { cargarHTML, activarMenu, textoMesa } from '../utils.js';
+import { cargarHTML, activarMenu, textoMesa, horaLocal } from '../utils.js';
 import { cargarProductosPage } from './productos.js';
 
 export const cargarOrdenesPage = () => {
@@ -56,8 +56,7 @@ const renderizarOrdenes = (contenedor, ordenes) => {
 
         clon.querySelector('.orden-mesa').textContent = textoMesa(orden.Mesa, 'Mesa ???');
 
-        const fecha = new Date(orden.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-        clon.querySelector('.orden-hora').textContent = fecha;
+        clon.querySelector('.orden-hora').textContent = horaLocal(orden.createdAt);
 
         clon.querySelector('.monto-total').textContent = `Bs ${parseFloat(orden.total).toFixed(2)}`;
 
