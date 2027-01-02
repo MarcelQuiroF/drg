@@ -185,6 +185,7 @@ Las pruebas leen `ventana_bloqueo`, `ventana_llegada` y `minutos_tolerancia` de 
 | E2 | Crear o editar un empleado con un rol que no es `ADMIN`, `CAJERO` ni `MESERO` (vacío, `COCINERO`, en minúsculas, nulo) | ✅ | 400 y no se guarda nada | #109 | ✔ |
 | E3 | Quitar el rol o desactivar al último ADMIN activo (también con un ADMIN inactivo de más, y dos cambios simultáneos) | ✅ | 409 y no cambia nada; con dos ADMIN activos, uno sí se puede cambiar (RN-18) | #109 | ✔ |
 | E4 | Contraseña al crear o editar un empleado (RF-73, `tests/empleados/contrasenia.test.js`): 7 caracteres, solo espacios, 73 bytes, la del seed, la misma CI o un tipo que no es texto | ✅ | 400 con el motivo y no se guarda nada (un número al editar daba 500); con 8 caracteres o 72 bytes justos, 201 y entra. Editar sin contraseña no toca una anterior a la regla. CAJERO, MESERO, COCINA y CAFETERIA no pueden cambiar ni la suya (403). `admin:crear` usa la misma regla | #190 | ✔ |
+| E5 | El mismo CI escrito distinto (`7654321lp`, `7654321 LP`, ` 7654321LP `) al crear, editar, entrar y firmar (`tests/empleados/ciNormalizado.test.js`), y la migración con empleados que chocan (`tests/infraestructura/migracionCiDeEmpleado.test.js`) | ✅ | Crear o editar: 400 «ya está registrada», también con dos pedidos a la vez. Entrar y firmar: funciona, y los fallos se suman en la misma cuenta. La migración se detiene, nombra a los empleados y no cambia nada | #571 | ✔ |
 
 ## Apertura y cierre del día (`tests/jornada/`)
 

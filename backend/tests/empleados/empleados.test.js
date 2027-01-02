@@ -268,7 +268,7 @@ describe('CI, teléfono y correo (#60)', () => {
     });
 
     test.each([
-        ['empleado_ci_key', 'Esta Cédula de Identidad (CI) ya está registrada'],
+        ['empleado_ci_unico', 'Esta Cédula de Identidad (CI) ya está registrada'],
         ['otra_restriccion', 'Error de validación de datos.']
     ])('sin detalle de Sequelize, la respuesta depende de la restricción %s (#208)', async (constraint, mensaje) => {
         const crearEmpleado = jest.spyOn(Empleado, 'create').mockRejectedValueOnce({

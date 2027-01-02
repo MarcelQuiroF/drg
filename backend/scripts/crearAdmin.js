@@ -7,20 +7,22 @@
 // se piden por la terminal. La contraseña se pide sin mostrarla y nunca se escribe en el repo ni
 // queda en el historial de la terminal (por eso no se pasa como argumento del comando).
 //
-// Si ya existe un empleado con esa CI (incluso desactivado o borrado), pasa a ser ADMIN activo con
-// la contraseña nueva.
+// Si ya existe un empleado con esa CI (aunque se escriba con otras mayúsculas o espacios, e incluso
+// desactivado o borrado), pasa a ser ADMIN activo con la contraseña nueva.
 
 const readline = require('readline');
 
 require('../src/config/env');
 
+const { normalizarCi } = require('../src/utils/ci');
 const { problemaDeContrasenia } = require('../src/utils/contrasenia');
 
 // Devuelve la lista de problemas de los datos (vacía si están bien).
 function validarDatos({ ci, nombre, contrasenia }) {
     const problemas = [];
-    if (!ci || !ci.trim()) problemas.push('La CI es obligatoria.');
-    else if (ci.trim().length > 20) problemas.push('La CI no puede pasar de 20 caracteres.');
+    const ciNormalizado = normalizarCi(ci);
+    if (ciNormalizado === null) problemas.push('La CI es obligatoria.');
+    else if (ciNormalizado.length > 20) problemas.push('La CI no puede pasar de 20 caracteres.');
     if (!nombre || !nombre.trim()) problemas.push('El nombre es obligatorio.');
     else if (nombre.trim().length > 100) problemas.push('El nombre no puede pasar de 100 caracteres.');
     const problemaDeLaContrasenia = problemaDeContrasenia(contrasenia ?? '', ci);
@@ -33,7 +35,7 @@ function validarDatos({ ci, nombre, contrasenia }) {
 async function crearOReemplazarAdmin(datos, { Empleado, sequelize } = require('../src/models')) {
     const problemas = validarDatos(datos);
     if (problemas.length > 0) throw new Error(problemas.join(' '));
-    const ci = datos.ci.trim();
+    const ci = normalizarCi(datos.ci);
     const nombre = datos.nombre.trim();
 
     return sequelize.transaction(async (transaction) => {
@@ -109,7 +111,7 @@ async function main() {
     modelos.sequelize.options.logging = false;
     try {
         const accion = await crearOReemplazarAdmin(datos, modelos);
-        console.log(`Administrador ${accion} (CI ${datos.ci.trim()}). Ya puede entrar al sistema.`);
+        console.log(`Administrador ${accion} (CI ${normalizarCi(datos.ci)}). Ya puede entrar al sistema.`);
     } finally {
         await modelos.sequelize.close();
     }
