@@ -13,7 +13,8 @@ const {
     ContenedorProducto,
     ContenedorJuego,
     Cobro,
-    CobroItem
+    CobroItem,
+    OperacionSinConexion
 } = require('../models');
 const { etiquetarMesas } = require('./etiquetaMesaService');
 const { valoresDelCobro } = require('./configuracionService');
@@ -155,6 +156,19 @@ async function ordenesAbiertas(transaction) {
     });
 }
 
+// #552: las órdenes que siguen en conflicto, para que la caja deje de avisar de las ya resueltas. Solo su referencia
+async function ordenesEnConflicto(transaction) {
+    const filas = await OperacionSinConexion.findAll({
+        where: { estado: 'CONFLICTO' },
+        attributes: ['orden_ref'],
+        group: ['orden_ref'],
+        order: [['orden_ref', 'ASC']],
+        raw: true,
+        transaction
+    });
+    return filas.map((fila) => fila.orden_ref);
+}
+
 async function foto({ id, nombre }) {
     return sequelize.transaction(
         { isolationLevel: Transaction.ISOLATION_LEVELS.REPEATABLE_READ, readOnly: true },
@@ -196,6 +210,7 @@ async function foto({ id, nombre }) {
                 attributes: ['id', 'fecha', 'abierta_en']
             });
             const ordenes = await ordenesAbiertas(transaction);
+            const conflictos = await ordenesEnConflicto(transaction);
             return {
                 productos,
                 juegos,
@@ -205,6 +220,7 @@ async function foto({ id, nombre }) {
                 configuracion,
                 jornada,
                 ordenes,
+                ordenes_en_conflicto: conflictos,
                 empleado: { id, nombre },
                 hora_servidor
             };

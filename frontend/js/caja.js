@@ -6,7 +6,7 @@ import { actualizarMapa, subirCola } from './colaCaja.js';
 import { abrirModo } from './modules/sinInternet.js';
 import { generarClave } from './puntos.js';
 import { prepararDialogo } from './modules/dialogo.js';
-import { sumarPorRevisar, textoCambios, textoDatos, textoPorRevisar } from './textosCaja.js';
+import { quitarResueltas, sumarPorRevisar, textoCambios, textoDatos, textoPorRevisar } from './textosCaja.js';
 
 const marca = 'drg-caja';
 const habilitada = () => localStorage.getItem(marca) === 'si' && Boolean(getToken());
@@ -202,6 +202,10 @@ const actualizar = crearActualizador({
                 const porRevisar = sumarPorRevisar(localStorage.getItem(POR_REVISAR), subida.operaciones);
                 if (porRevisar) localStorage.setItem(POR_REVISAR, porRevisar);
             } else if (!(await guardarFoto(registro))) return;
+            // #552: lo que el administrador ya resolvió deja de avisarse
+            const quedan = quitarResueltas(localStorage.getItem(POR_REVISAR), registro.foto.ordenes_en_conflicto);
+            if (quedan) localStorage.setItem(POR_REVISAR, quedan);
+            else localStorage.removeItem(POR_REVISAR);
             hora.textContent = fecha(registro.foto);
             if (!subida?.error) error.textContent = '';
             await contarPendientes();

@@ -11,6 +11,7 @@ const { sequelize, Producto, Jornada, Orden, Empleado, OperacionSinConexion } = 
 const LOTES = '/sin-conexion/lotes';
 const REVISION = '/sin-conexion/revision';
 const RESOLVER = '/sin-conexion/revision/resolver';
+const FOTO = '/sin-conexion/foto';
 const MINUTO = 60 * 1000;
 
 let caja; // el cajero: sube los lotes y cierra el día
@@ -143,6 +144,17 @@ describe('la revisión', () => {
 
         // Se deja la mesa libre para las demás pruebas
         await caja.delete(`/ordenes/${enLinea.body.orden.id}`).expect(200);
+    });
+
+    test('la foto de la caja dice qué órdenes siguen en conflicto, y deja de decirlo al resolverlas (#552)', async () => {
+        const fila = await conflictoSinOrden();
+        const enFoto = async () => (await caja.get(FOTO).expect(200)).body.ordenes_en_conflicto;
+        expect(await enFoto()).toEqual([fila.orden_ref]);
+        await admin
+            .post(RESOLVER)
+            .send({ operaciones: [fila.id], nota: 'Cobrado en la caja' })
+            .expect(200);
+        expect(await enFoto()).toEqual([]);
     });
 
     test('resolver con una nota: el conflicto pasa a DESCARTADA con quién y cuándo; nada se borra', async () => {
