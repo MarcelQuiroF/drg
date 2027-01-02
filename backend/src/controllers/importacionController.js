@@ -16,7 +16,12 @@ function errorImportacion(error, fila) {
     // Solo una operación de fila puede atribuir el fallo a la planilla, nunca el inicio o el commit.
     if (fila !== undefined) {
         if (error.status === 400 || error.status === 409) return datoInvalido(error.message);
-        if (error.name === 'SequelizeValidationError' || error.name === 'SequelizeUniqueConstraintError') return error;
+        // #554: el mensaje del modelo no sabe de qué fila de la planilla viene
+        if (error.name === 'SequelizeValidationError') {
+            const motivos = error.errors.map((e) => e.message.replace(/\.$/, '')).join('; ');
+            return datoInvalido(`${motivos} (Fila ${fila}).`);
+        }
+        if (error.name === 'SequelizeUniqueConstraintError') return error;
         // SQLSTATE 22: PostgreSQL rechazó el valor por su tipo, rango o longitud.
         if (error.name === 'SequelizeDatabaseError' && error.parent?.code?.startsWith('22')) {
             return datoInvalido(

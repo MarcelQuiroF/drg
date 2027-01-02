@@ -121,6 +121,14 @@ describe.each(['productos', 'juegos'])('Errores de importación de %s (#391)', (
         }
     );
 
+    test('un valor que rechaza el modelo dice su motivo y la fila (#554)', async () => {
+        const res = await importar(tipo === 'juegos' ? { tiempo_partida: 0 } : { precio: -1 });
+        expect(await modelo.count({ where: { nombre: ['Primera fila', 'Segunda fila'] } })).toBe(0);
+        expect(res.status).toBe(400);
+        expect(res.body.message).toMatch(tipo === 'juegos' ? /al menos 1 minuto/ : /precio/i);
+        expect(res.body.message).toMatch(/\(Fila 3\)\.$/);
+    });
+
     test('un fallo inesperado en la segunda inserción revierte todo y oculta el detalle', async () => {
         const crear = modelo.create.bind(modelo);
         const espia = jest
