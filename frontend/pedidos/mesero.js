@@ -52,7 +52,8 @@ import {
     textoEspera,
     TEXTO_MESA,
     unidadesPorEstado,
-    ZONAS_PRODUCTO
+    ZONAS_PRODUCTO,
+    avisoDeProducto
 } from './meseroLogica.js';
 import { conContadores, nombreMesa } from './logica.js';
 import { atributo, cabeceraHTML, conservarFoco, cuentaHTML, marcarPestanas } from './partes.js';
@@ -916,9 +917,8 @@ export function crearMesero(ctx) {
             m.mensajeEnvio = '';
             ctx.avisar('Esta clave ya se usó con otro pedido. Revisa la orden antes de enviar de nuevo.', 8000);
             irA(actual, 'orden');
-        } else if (error.estado === 404 && error.codigo === 'PRODUCTO_NO_EXISTE') {
-            const nombre = envio.lineas[error.linea]?.nombre ?? 'Un producto';
-            m.mensajeEnvio = `${nombre} ya no está en el catálogo. Quítalo del pedido.`;
+        } else if (avisoDeProducto(error, envio.lineas)) {
+            m.mensajeEnvio = avisoDeProducto(error, envio.lineas);
         } else if (error.estado === 400) {
             m.mensajeEnvio = error.message;
         } else if (error.estado === 404 || error.estado === 409) {

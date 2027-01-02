@@ -47,7 +47,8 @@ import {
     textoEdicion,
     textoEntrega,
     textoEspera,
-    unidadesPorEstado
+    unidadesPorEstado,
+    avisoDeProducto
 } from '../pedidos/meseroLogica.js';
 import { pantallas } from '../pedidos/logica.js';
 import { permisosDe } from '../../backend/src/config/permisos.js';
@@ -731,4 +732,15 @@ test('el aviso de mesa reservada separa quién, la hora de Bolivia y cuántos so
         hora: '17:32',
         cuantos: ''
     });
+});
+
+test('un producto agotado o borrado se nombra al rechazar el pedido (#556)', () => {
+    const lineas = [{ nombre: 'Café' }, { nombre: 'Té' }];
+    const agotado = { estado: 409, codigo: 'PRODUCTO_AGOTADO', linea: 1 };
+    assert.equal(avisoDeProducto(agotado, lineas), 'Té se agotó. Quítalo del pedido.');
+    assert.equal(
+        avisoDeProducto({ estado: 404, codigo: 'PRODUCTO_NO_EXISTE', linea: 0 }, lineas),
+        'Café ya no está en el catálogo. Quítalo del pedido.'
+    );
+    assert.equal(avisoDeProducto({ estado: 409, codigo: 'DIA_CERRADO' }, lineas), '');
 });
