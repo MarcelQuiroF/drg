@@ -445,3 +445,14 @@ describe('Carga masiva con lotes simultáneos', () => {
         expect(await saldoDe('75100002')).toBe(98);
     });
 });
+
+test('con una sola moneda, el aviso de saldo la nombra en singular (#553)', async () => {
+    const admin = await comoRol('ADMIN');
+    const cargar = (puntos) =>
+        admin
+            .post('/puntos/carga-masiva')
+            .send({ clave: randomUUID(), motivo: 'Singular', lineas: [{ telefono: '73990017', puntos }] });
+    await cargar(1).expect(201);
+    const res = await cargar(-2).expect(409);
+    expect(res.body.message).toContain('tiene 1 Dragomoneda:');
+});

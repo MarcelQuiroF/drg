@@ -2,6 +2,9 @@ import { leerCelular } from './telefono.js';
 
 export const NOMBRE_PUNTOS = 'Dragomonedas';
 
+// #553: con una sola se escribe en singular
+export const unidadDePuntos = (puntos) => (puntos === 1 ? 'Dragomoneda' : NOMBRE_PUNTOS);
+
 // Solo se guarda un número ya escrito como lo deja leerCelular; otra cosa en el celular no se consulta.
 const esGuardable = (telefono) => typeof telefono === 'string' && leerCelular(telefono) === telefono;
 

@@ -1,7 +1,7 @@
 import { authFetch } from '../api.js';
 import { leerCelular } from '../../puntos/telefono.js';
 import { textoBs } from '../cobro.js';
-import { armarAsignacion, generarClave, textoNombreQuitar, textoSaldo } from '../puntos.js';
+import { armarAsignacion, generarClave, textoNombreQuitar, textoNuevoSaldo, textoSaldo } from '../puntos.js';
 import { prepararDialogo } from './dialogo.js';
 
 async function consultarSaldo(telefono, estadoSaldo, dialogo, signal) {
@@ -126,7 +126,7 @@ export function abrirPuntosTrasCobro(cobroId, { vuelto, mesaLibre, maxPorNumero 
             const lista = resumen.querySelector('ul');
             for (const linea of datos.lineas) {
                 const detalle = document.createElement('li');
-                detalle.textContent = `${linea.telefono} · Nuevo saldo: ${linea.saldo} Dragomonedas`;
+                detalle.textContent = textoNuevoSaldo(linea);
                 lista.append(detalle);
             }
             permitirReintento = false;

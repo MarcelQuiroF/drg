@@ -4,7 +4,8 @@ import {
     consultarPuntos,
     NOMBRE_PUNTOS,
     telefonoParaGuardar,
-    textoDelPie
+    textoDelPie,
+    unidadDePuntos
 } from './logica.js';
 import { leerCelular } from './telefono.js';
 
@@ -60,6 +61,7 @@ function mostrarVista(vista) {
         formulario.hidden = true;
         saldo.hidden = false;
         cantidad.textContent = String(vista.puntos);
+        document.querySelector('#unidad').textContent = unidadDePuntos(vista.puntos);
         accionesSaldo.hidden = false;
         etiquetaRecordar.hidden = false;
         pie.textContent = textoDelPie(true);
