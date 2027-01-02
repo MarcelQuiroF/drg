@@ -15,6 +15,7 @@ import {
     armarImpresion,
     lineasDeZona,
     mensajeDeError,
+    nombreDeZona,
     pasoDeLinea,
     pendienteDe,
     textoAyuda,
@@ -28,17 +29,26 @@ import { cargarProductosPage } from './productos.js';
 // que se reusa si hay que reintentar (por ejemplo, si se cortó internet y la respuesta no llegó): así
 // el historial no queda con la impresión dos veces. Lo impreso no se repite: para reimprimir, se desmarca.
 
-let MESA_ID_ORIGEN = null;
-let ORDEN_ID = null;
-let LINEAS = [];
-// Por zona: lo elegido (id de línea → unidades) y la clave de la impresión en curso
-const seleccion = {};
-const claves = {};
-const clavesDesmarcar = new Map();
+// Lo que la pantalla sabe de una orden. Cada entrada estrena el suyo: lo que responde tarde de otra mesa queda en el
+// de antes y no toca el de ahora (#575, como en productos.js)
+const nuevaVisita = (ordenId, mesaId) => ({
+    ordenId,
+    mesaId,
+    nombre: 'la mesa',
+    lineas: [],
+    historial: [],
+    // Por zona: lo elegido (id de línea → unidades) y la clave de la impresión en curso
+    seleccion: {},
+    claves: {},
+    clavesDesmarcar: new Map()
+});
+let VISITA = nuevaVisita(null, null);
+
+// Falso si se pidió otra comanda o si ya se salió de la pantalla
+const enPantalla = (visita) => VISITA === visita && Boolean(document.getElementById('historial-impresiones'));
 
 export const cargarImpresionPage = (ordenId, mesaId) => {
-    MESA_ID_ORIGEN = mesaId;
-    ORDEN_ID = ordenId;
+    VISITA = nuevaVisita(ordenId, mesaId);
     cargarHTML('../html/imprimir-comanda.html', () => initImpresion());
 };
 
@@ -47,8 +57,9 @@ const formatoHora = (fecha) =>
     new Date(fecha).toLocaleString('es-BO', { timeZone: ZONA_HORARIA, dateStyle: 'short', timeStyle: 'short' });
 
 const initImpresion = async () => {
+    const visita = VISITA;
     document.getElementById('btn-volver-productos')?.addEventListener('click', () => {
-        cargarProductosPage(MESA_ID_ORIGEN);
+        cargarProductosPage(visita.mesaId);
     });
     for (const { zona, id } of ZONAS) {
         const boton = document.getElementById(`btn-print-${id}`);
@@ -58,9 +69,11 @@ const initImpresion = async () => {
     todo?.addEventListener('click', () => trabajando(todo, () => imprimir(ZONAS.map((z) => z.zona))));
 
     try {
-        const resOrden = await authFetch(`/ordenes/${ORDEN_ID}`);
+        const resOrden = await authFetch(`/ordenes/${visita.ordenId}`);
         if (resOrden.ok) {
             const orden = await resOrden.json();
+            if (visita !== VISITA) return;
+            visita.nombre = textoMesa(orden.Mesa, 'la mesa');
             // La pantalla dice "Mesa 1" (#521); el papel no cambia y sigue con el nombre
             document.querySelector('.lbl-mesa-pantalla').textContent = textoMesa(orden.Mesa, '???');
             document.querySelectorAll('.lbl-mesa').forEach((el) => (el.textContent = orden.Mesa?.nombre ?? '???'));
@@ -69,42 +82,68 @@ const initImpresion = async () => {
     } catch (error) {
         console.error(error);
     }
-    await recargar();
+    await recargar(visita);
 };
 
 // Vuelve a pedir lo impreso y lo pendiente. Lo elegido vuelve a ser "todo lo que falta".
-const recargar = async () => {
+const recargar = async (visita) => {
+    if (visita !== VISITA) return;
     try {
-        const res = await authFetch(`/ordenes/${ORDEN_ID}/impresiones`);
+        const res = await authFetch(`/ordenes/${visita.ordenId}/impresiones`);
+        if (visita !== VISITA) return;
         if (!res.ok) {
             mostrarNotificacion('Error', 'No se pudo cargar lo impreso de la orden.');
             return;
         }
         const datos = await res.json();
-        LINEAS = datos.lineas;
+        if (visita !== VISITA) return;
+        visita.lineas = datos.lineas;
+        visita.historial = datos.impresiones;
         for (const { zona } of ZONAS) {
-            seleccion[zona] = Object.fromEntries(lineasDeZona(LINEAS, zona).map((l) => [l.id, l.pendiente]));
-            claves[zona] = null;
+            visita.seleccion[zona] = Object.fromEntries(
+                lineasDeZona(visita.lineas, zona).map((l) => [l.id, l.pendiente])
+            );
+            visita.claves[zona] = null;
         }
-        clavesDesmarcar.clear(); // lo impreso cambió: un desmarcado nuevo es otro pedido
-        dibujar(datos.impresiones);
+        visita.clavesDesmarcar.clear(); // lo impreso cambió: un desmarcado nuevo es otro pedido
+        dibujar();
     } catch (error) {
         console.error(error);
+        if (visita !== VISITA) return;
         mostrarNotificacion('Sin conexión', 'No se pudo cargar lo impreso de la orden.');
     }
 };
 
-const dibujar = (impresiones) => {
+// Anota lo que el servidor acaba de guardar, sin pedirlo de nuevo: con la red cortada no se podría. En esas zonas no
+// queda nada elegido, para que el reintento de la que falló no imprima también lo que se había dejado sin elegir.
+const anotarImpresas = (visita, impresiones) => {
+    for (const impresion of impresiones) {
+        for (const { linea, cantidad } of impresion.lineas) {
+            const anotada = visita.lineas.find((l) => l.id === linea);
+            if (!anotada) continue;
+            anotada.cantidad_impresa += cantidad;
+            anotada.pendiente = Math.max(0, anotada.pendiente - cantidad);
+        }
+        const { zona } = impresion;
+        visita.seleccion[zona] = Object.fromEntries(lineasDeZona(visita.lineas, zona).map((l) => [l.id, 0]));
+        visita.claves[zona] = null;
+        visita.historial = [impresion, ...visita.historial];
+    }
+    visita.clavesDesmarcar.clear();
+};
+
+const dibujar = () => {
+    const { lineas } = VISITA;
     document.querySelectorAll('.fecha-hora').forEach((el) => (el.textContent = formatoHora(new Date())));
     for (const { zona, id } of ZONAS) {
         dibujarSeleccion(zona, id);
         dibujarTicket(zona, id, lineasElegidas(zona));
-        apagarSiNoFalta(`btn-print-${id}`, lineasDeZona(LINEAS, zona));
+        apagarSiNoFalta(`btn-print-${id}`, lineasDeZona(lineas, zona));
     }
-    apagarSiNoFalta('btn-print-todo', LINEAS);
+    apagarSiNoFalta('btn-print-todo', lineas);
     const ayuda = document.getElementById('ayuda-impresion');
-    if (ayuda) ayuda.textContent = textoAyuda(LINEAS);
-    dibujarHistorial(impresiones);
+    if (ayuda) ayuda.textContent = textoAyuda(lineas);
+    dibujarHistorial(VISITA.historial);
 };
 
 const apagarSiNoFalta = (idBoton, lineas) => {
@@ -113,8 +152,8 @@ const apagarSiNoFalta = (idBoton, lineas) => {
 };
 
 const lineasElegidas = (zona) =>
-    lineasDeZona(LINEAS, zona)
-        .map((l) => ({ ...l, cantidad: Number(seleccion[zona][l.id]) || 0 }))
+    lineasDeZona(VISITA.lineas, zona)
+        .map((l) => ({ ...l, cantidad: Number(VISITA.seleccion[zona][l.id]) || 0 }))
         .filter((l) => l.cantidad > 0);
 
 const nombreConComentario = (l) => (l.comentario ? `${l.nombre} (${l.comentario})` : l.nombre);
@@ -123,7 +162,7 @@ function dibujarSeleccion(zona, id) {
     const lista = document.getElementById(`seleccion-${id}`);
     if (!lista) return;
     lista.replaceChildren();
-    const lineas = lineasDeZona(LINEAS, zona);
+    const lineas = lineasDeZona(VISITA.lineas, zona);
     if (lineas.length === 0) {
         const li = document.createElement('li');
         li.textContent = 'Sin productos de esta zona.';
@@ -173,8 +212,8 @@ function controlDeCantidad(zona, id, linea) {
         i.setAttribute('aria-hidden', 'true');
         b.appendChild(i);
         b.addEventListener('click', () => {
-            seleccion[zona][linea.id] += suma;
-            claves[zona] = null; // otra selección es otra impresión
+            VISITA.seleccion[zona][linea.id] += suma;
+            VISITA.claves[zona] = null; // otra selección es otra impresión
             pintar();
             dibujarTicket(zona, id, lineasElegidas(zona));
         });
@@ -183,7 +222,7 @@ function controlDeCantidad(zona, id, linea) {
     const menos = boton('fa-minus', 'menos', -1);
     const mas = boton('fa-plus', 'más', 1);
     const pintar = () => {
-        const paso = pasoDeLinea(linea, seleccion[zona][linea.id]);
+        const paso = pasoDeLinea(linea, VISITA.seleccion[zona][linea.id]);
         const conFoco = document.activeElement;
         valor.textContent = paso.texto;
         menos.disabled = !paso.menos;
@@ -259,34 +298,46 @@ function dibujarHistorial(impresiones) {
     }
 }
 
-// Manda un POST con su clave. Devuelve el cuerpo si salió bien, o null (ya avisó a la persona).
+// Manda un POST con su clave. Devuelve lo que guardó el servidor o por qué no salió. `incierto`: no se sabe si lo
+// guardó, así que la clave se conserva y el reintento no lo duplica.
 async function enviar(ruta, cuerpo) {
+    const sinRespuesta = {
+        incierto: true,
+        titulo: 'Sin conexión',
+        motivo: 'No se pudo registrar. Vuelve a intentar: no se va a duplicar.'
+    };
     let res;
     try {
         res = await authFetch(ruta, { method: 'POST', body: JSON.stringify(cuerpo) });
     } catch (error) {
         console.error(error);
-        // La clave se guarda: el reintento no duplica aunque el servidor sí la haya recibido
-        mostrarNotificacion('Sin conexión', 'No se pudo registrar. Vuelve a intentar: no se va a duplicar.');
-        return null;
+        return sinRespuesta;
     }
     const datos = await res.json().catch(() => ({}));
-    if (res.ok) return datos;
-    mostrarNotificacion('No se imprimió', mensajeDeError(datos));
-    if (res.status === 400 || res.status === 409) await recargar();
-    return null;
+    if (res.ok) return datos.impresion ? { impresion: datos.impresion } : sinRespuesta;
+    const incierto = res.status !== 400 && res.status !== 409;
+    return { incierto, titulo: 'No se imprimió', motivo: mensajeDeError(datos) };
 }
 
-// Registra en el historial lo elegido de cada zona y, si todo salió bien, abre el diálogo de impresión
+// Registra en el historial lo elegido de cada zona y abre el diálogo de impresión con las que se guardaron. Lo que
+// queda registrado tiene que salir en papel, aunque la otra zona falle (#575).
 async function imprimir(zonas) {
+    const visita = VISITA;
     const cuerpos = [];
     for (const zona of zonas) {
         const elegidas = lineasElegidas(zona);
         // "Imprimir todo" salta la zona sin nada elegido; una zona sola avisa (RF-15)
         if (zonas.length > 1 && elegidas.length === 0) continue;
         try {
-            claves[zona] ??= generarClave();
-            cuerpos.push(armarImpresion({ clave: claves[zona], zona, lineas: LINEAS, seleccion: seleccion[zona] }));
+            visita.claves[zona] ??= generarClave();
+            cuerpos.push(
+                armarImpresion({
+                    clave: visita.claves[zona],
+                    zona,
+                    lineas: visita.lineas,
+                    seleccion: visita.seleccion[zona]
+                })
+            );
         } catch (error) {
             mostrarNotificacion('Revisa la comanda', error.message);
             return;
@@ -298,13 +349,36 @@ async function imprimir(zonas) {
     }
 
     const impresas = [];
+    const fallas = [];
     for (const cuerpo of cuerpos) {
-        const datos = await enviar(`/ordenes/${ORDEN_ID}/impresiones`, cuerpo);
-        if (!datos) return;
-        impresas.push(datos.impresion);
+        // Fuera de la pantalla no hay papel que imprimir: no se registra nada más
+        if (!enPantalla(visita)) break;
+        const resultado = await enviar(`/ordenes/${visita.ordenId}/impresiones`, cuerpo);
+        if (resultado.impresion) impresas.push(resultado.impresion);
+        else fallas.push({ ...resultado, zona: cuerpo.zona });
     }
 
-    // El papel sale con lo que guardó el servidor
+    if (!enPantalla(visita)) {
+        mostrarNotificacion(
+            `Aviso de ${visita.nombre}`,
+            `La comanda de ${visita.nombre} no se imprimió porque se salió de la pantalla. Entra de nuevo a Imprimir: si ` +
+                'dice "Ya impreso", toca Desmarcar y vuelve a imprimir.'
+        );
+        return;
+    }
+
+    if (impresas.length > 0) {
+        imprimirPapel(impresas);
+        anotarImpresas(visita, impresas);
+    }
+    // Sin saber qué guardó el servidor no se vuelve a pedir la lista: eso borraría la clave del reintento
+    if (fallas.some((f) => f.incierto)) dibujar();
+    else await recargar(visita);
+    if (fallas.length > 0) avisarFallas(impresas, fallas);
+}
+
+// El papel sale con lo que guardó el servidor
+function imprimirPapel(impresas) {
     for (const { zona, id } of ZONAS) {
         const impresion = impresas.find((i) => i.zona === zona);
         dibujarTicket(zona, id, impresion ? impresion.lineas : []);
@@ -315,16 +389,32 @@ async function imprimir(zonas) {
     }
     window.print();
     document.body.classList.remove('print-cocina', 'print-cafeteria');
-    await recargar();
+}
+
+function avisarFallas(impresas, fallas) {
+    // Una sola zona y no salió nada: el motivo alcanza
+    if (impresas.length === 0 && fallas.length === 1) {
+        mostrarNotificacion(fallas[0].titulo, fallas[0].motivo);
+        return;
+    }
+    const salieron = impresas.map((i) => `${nombreDeZona(i.zona)} sí salió.`);
+    const faltan = fallas.map((f) => `${nombreDeZona(f.zona)} no salió: ${f.motivo}`);
+    mostrarNotificacion(impresas.length > 0 ? 'No salió todo' : 'No se imprimió', [...salieron, ...faltan].join(' '));
 }
 
 async function desmarcar(linea) {
-    if (!clavesDesmarcar.has(linea.id)) clavesDesmarcar.set(linea.id, generarClave());
-    const datos = await enviar(
-        `/ordenes/${ORDEN_ID}/impresiones/desmarcar`,
-        armarDesmarcado({ clave: clavesDesmarcar.get(linea.id), linea })
+    const visita = VISITA;
+    const claves = visita.clavesDesmarcar;
+    if (!claves.has(linea.id)) claves.set(linea.id, generarClave());
+    const resultado = await enviar(
+        `/ordenes/${visita.ordenId}/impresiones/desmarcar`,
+        armarDesmarcado({ clave: claves.get(linea.id), linea })
     );
-    if (!datos) return;
-    clavesDesmarcar.delete(linea.id);
-    await recargar();
+    if (!resultado.impresion) {
+        mostrarNotificacion(resultado.titulo, resultado.motivo);
+        if (!resultado.incierto) await recargar(visita);
+        return;
+    }
+    claves.delete(linea.id);
+    await recargar(visita);
 }
