@@ -98,7 +98,7 @@ const tocar = async (id) => {
     await asentar();
 };
 const lineasEnPantalla = () => porId('mesa-productos').hijos.length;
-const titulo = () => document.querySelector('.titulo-mesa').textContent;
+const titulo = () => globalThis.document.querySelector('.titulo-mesa').textContent;
 const aviso = () => `${porId('notification-title').textContent}: ${porId('notification-message').textContent}`;
 
 beforeEach(() => {
