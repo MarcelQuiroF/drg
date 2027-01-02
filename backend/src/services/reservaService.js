@@ -4,6 +4,48 @@ const { etiquetasDeMesas, etiquetarMesas } = require('./etiquetaMesaService');
 const { leerVentanas, ajustarMesa } = require('./vencimientoReservasService');
 const { Op } = require('sequelize');
 const httpCodes = require('../utils/httpCodes');
+const { esDia, inicioDelDia, finDelDia } = require('../utils/fechas');
+
+const ESTADOS = Reserva.getAttributes().estado.values;
+const MAXIMO_ID = 2_147_483_647; // INTEGER de PostgreSQL
+const FORMATO_HORA = /^(\d{4}-\d{2}-\d{2})T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?$/;
+
+const invalido = (mensaje) => new AppError(httpCodes.BAD_REQUEST.code, mensaje);
+
+// Número o texto: el formulario manda los id como texto (#50). Un entero que no es de nadie no es un dato mal
+// escrito: sigue y responde 404.
+function leerId(valor, campo) {
+    const id = typeof valor === 'string' && /^\d+$/.test(valor) ? Number(valor) : valor;
+    if (!Number.isInteger(id) || Math.abs(id) > MAXIMO_ID) throw invalido(`${campo} de la reserva no es válido.`);
+    return id;
+}
+
+// 'AAAA-MM-DDTHH:MM…': con "Z" o desfase es ese instante; sin nada, hora de Bolivia (lo que manda el formulario)
+function leerHora(valor) {
+    const dia = typeof valor === 'string' && FORMATO_HORA.exec(valor)?.[1];
+    const hora = new Date(valor);
+    if (!dia || !esDia(dia) || Number.isNaN(hora.getTime())) {
+        throw invalido('La fecha y hora de la reserva no es válida. Usa el formato AAAA-MM-DDTHH:MM.');
+    }
+    return hora;
+}
+
+function leerEstado(valor) {
+    if (!ESTADOS.includes(valor))
+        throw invalido(`El estado de la reserva tiene que ser uno de: ${ESTADOS.join(', ')}.`);
+    return valor;
+}
+
+// Lo único que se guarda de lo que llega (#567): antes pasaba el cuerpo entero al modelo, también `id` o `deletedAt`.
+// Un campo que no viene no se toca. `cantidad_personas` la valida el modelo.
+function leerDatos(cuerpo) {
+    const datos = {};
+    if (cuerpo.cliente_id !== undefined) datos.cliente_id = leerId(cuerpo.cliente_id, 'El cliente');
+    if (cuerpo.mesa_id !== undefined) datos.mesa_id = leerId(cuerpo.mesa_id, 'La mesa');
+    if (cuerpo.hora !== undefined) datos.hora = leerHora(cuerpo.hora);
+    if (cuerpo.cantidad_personas !== undefined) datos.cantidad_personas = cuerpo.cantidad_personas;
+    return datos;
+}
 
 // #289: crear una reserva, o moverla a otra mesa, bloquea la mesa (FOR UPDATE) dentro de la transacción,
 // igual que desactivarla (#48). Así las dos operaciones van una detrás de la otra: si la mesa se desactiva
@@ -83,14 +125,19 @@ async function verificarDisponibilidad(mesaId, fechaHora, excluirReservaId, tran
     return !conflicto;
 }
 
-async function crearReserva(datos) {
-    return sequelize.transaction(async (t) => {
-        const cliente = await Cliente.findByPk(datos.cliente_id, { transaction: t });
-        if (!cliente) throw new AppError(404, 'Cliente no encontrado.');
+async function exigirCliente(clienteId, t) {
+    const cliente = await Cliente.findByPk(clienteId, { transaction: t });
+    if (!cliente) throw new AppError(404, 'Cliente no encontrado.');
+}
 
+// Una reserva nueva nace PENDIENTE: el estado no se elige al crearla
+async function crearReserva(cuerpo) {
+    const datos = leerDatos(cuerpo);
+    return sequelize.transaction(async (t) => {
+        await exigirCliente(datos.cliente_id, t);
         const mesa = await bloquearMesa(datos.mesa_id, t);
 
-        if (new Date(datos.hora) <= new Date()) {
+        if (datos.hora <= new Date()) {
             throw new AppError(400, 'La reserva debe ser para una fecha futura.');
         }
 
@@ -119,11 +166,7 @@ async function listarReservas(filtros = {}) {
     const whereClause = {};
 
     if (filtros.fecha) {
-        const [anio, mes, dia] = filtros.fecha.split('-');
-        const inicioDia = new Date(anio, mes - 1, dia, 0, 0, 0);
-        const finDia = new Date(anio, mes - 1, dia, 23, 59, 59, 999);
-
-        whereClause.hora = { [Op.between]: [inicioDia, finDia] };
+        whereClause.hora = { [Op.between]: [inicioDelDia(filtros.fecha), finDelDia(filtros.fecha)] };
     } else {
         // Solo lee (#51): las vencidas no salen aunque la tarea que las pasa a EXPIRADA todavía no haya corrido
         whereClause.estado = 'PENDIENTE';
@@ -133,7 +176,8 @@ async function listarReservas(filtros = {}) {
     const reservas = await Reserva.findAll({
         where: whereClause,
         include: [
-            { model: Cliente, attributes: ['nombre', 'telefono'] },
+            // paranoid: false, la reserva sigue diciendo de quién es aunque se haya borrado al cliente (#567)
+            { model: Cliente, attributes: ['nombre', 'telefono'], paranoid: false },
             // cantidadMaxima: la lista marca las reservas con más personas que la capacidad (#40)
             { model: Mesa, attributes: ['id', 'nombre', 'numero', 'cantidadMaxima'] }
         ],
@@ -143,24 +187,38 @@ async function listarReservas(filtros = {}) {
     return reservas;
 }
 
-async function actualizarReserva(id, datos) {
+async function actualizarReserva(id, cuerpo) {
+    const datos = leerDatos(cuerpo);
+    if (cuerpo.estado !== undefined) datos.estado = leerEstado(cuerpo.estado);
     return sequelize.transaction(async (t) => {
         const bloqueo = await bloquearReserva(id, datos.mesa_id, t);
         if (!bloqueo) throw new AppError(404, 'Reserva no encontrada.');
         const { reserva, mesas } = bloqueo;
 
         const mesaAnterior = mesas[reserva.mesa_id];
-        const mesaId = Number(datos.mesa_id ?? reserva.mesa_id);
-        const horaNueva = new Date(datos.hora ?? reserva.hora);
-        const cambiaMesa = mesaId !== Number(reserva.mesa_id);
+        const mesaId = datos.mesa_id ?? reserva.mesa_id;
+        const horaNueva = datos.hora ?? reserva.hora;
+        const cambiaMesa = mesaId !== reserva.mesa_id;
         const cambiaHorario = cambiaMesa || horaNueva.getTime() !== reserva.hora.getTime();
+        // #567: una reserva cancelada o vencida dejó libre su horario y otra pudo tomarlo. Para volver a ocuparlo pasa
+        // por las mismas revisiones que una nueva. El estado se lee con la mesa y la reserva ya bloqueadas: si otra
+        // reserva se crea a la vez en esa mesa, una espera a la otra. Una LLEGO que vuelve a PENDIENTE también se
+        // revisa: su mesa se pudo desactivar mientras tanto, porque eso solo mira las PENDIENTE (#48).
+        const vuelveAPendiente = datos.estado === 'PENDIENTE' && reserva.estado !== 'PENDIENTE';
+        const seReactiva =
+            vuelveAPendiente || (datos.estado === 'LLEGO' && ['CANCELADA', 'EXPIRADA'].includes(reserva.estado));
 
-        if (cambiaHorario) {
+        // El mismo cliente se puede reenviar aunque esté borrado: el formulario manda todos los campos
+        if (datos.cliente_id !== undefined && datos.cliente_id !== reserva.cliente_id) {
+            await exigirCliente(datos.cliente_id, t);
+        }
+
+        if (cambiaHorario || seReactiva) {
             const mesa = mesas[mesaId];
             if (!mesa || mesa.deletedAt) throw new AppError(404, 'Mesa no encontrada.');
-            // Solo al mover la reserva a otra mesa: cambiar la hora (o cancelar) una reserva que ya estaba
-            // en una mesa desactivada (datos de antes de #289) se puede, para poder corregirla.
-            if (cambiaMesa) await revisarQueSePuedaReservar(mesa, t);
+            // Solo al mover la reserva a otra mesa o al reactivarla: cambiar la hora (o cancelar) una reserva que
+            // ya estaba en una mesa desactivada (datos de antes de #289) se puede, para poder corregirla.
+            if (cambiaMesa || seReactiva) await revisarQueSePuedaReservar(mesa, t);
 
             if (!(await verificarDisponibilidad(mesaId, horaNueva, reserva.id, t))) {
                 throw new AppError(httpCodes.CONFLICT.code, 'La mesa ya tiene una reserva en ese horario.');
@@ -169,8 +227,8 @@ async function actualizarReserva(id, datos) {
 
         const actualizada = await reserva.update(datos, { transaction: t });
         // #157: la reserva ya no aparta su mesa; si se mudó, puede apartar la nueva. Marcarla LLEGO no libera la
-        // mesa: el cliente está ahí y pasa a ocupada cuando se abre la orden.
-        if (cambiaHorario || ['CANCELADA', 'EXPIRADA'].includes(actualizada.estado)) {
+        // mesa: el cliente está ahí y pasa a ocupada cuando se abre la orden. Si vuelve a PENDIENTE, la aparta (#567).
+        if (cambiaHorario || vuelveAPendiente || ['CANCELADA', 'EXPIRADA'].includes(actualizada.estado)) {
             await ajustarMesa(mesaAnterior, t);
         }
         if (cambiaMesa) await ajustarMesa(mesas[mesaId], t);
@@ -182,7 +240,7 @@ async function actualizarReserva(id, datos) {
 
 async function obtenerReservaPorId(id) {
     const reserva = await Reserva.findByPk(id, {
-        include: [Cliente, Mesa]
+        include: [{ model: Cliente, paranoid: false }, Mesa]
     });
     await etiquetarMesas([reserva?.Mesa]);
     return reserva;
