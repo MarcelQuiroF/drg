@@ -78,7 +78,7 @@ const ocultarResultados = () =>
 
 const filtrarClientes = (termino) => {
     const resultsContainer = $('cliente-options-results');
-    const query = termino.toLowerCase().trim();
+    const query = termino.trim();
 
     if (!query) return ocultarResultados();
 

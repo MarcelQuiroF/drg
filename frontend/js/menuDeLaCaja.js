@@ -39,6 +39,19 @@ export function resultadosDelMenu({ productos, juegos }, { texto = '', pestana, 
         : todos.filter((r) => r.pestana === pestana);
 }
 
+/**
+ * El catálogo de la caja sin internet: lo de la pestaña abierta (la zona del producto, o JUEGOS) que coincide
+ * con lo escrito. La foto trae otra forma que GET /productos, por eso no usa resultadosDelMenu.
+ */
+export function catalogoSinInternet({ productos, juegos }, pestania, texto) {
+    const buscado = normalizar(texto);
+    const deLaPestania =
+        pestania === 'JUEGOS'
+            ? juegos
+            : productos.filter((p) => p.zona?.toUpperCase() === pestania && p.estado !== false);
+    return deLaPestania.filter((item) => normalizar(item.nombre).includes(buscado));
+}
+
 export const hayBusqueda = (texto) => normalizar(texto) !== '';
 
 /** "5 resultados para «ca» en todo el menú", también cuando no hay ninguno */

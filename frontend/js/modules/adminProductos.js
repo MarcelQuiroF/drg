@@ -5,8 +5,8 @@ import { pintarEtiquetaTamano, textoOpcionTamano, textoPrecio, textoPrecioCatalo
 import {
     DIFICULTADES,
     tipoDeCategoria,
-    categoriasDelTipo,
     puedeCrearCategoria,
+    categoriasQueCoinciden,
     etiquetasDelTipo,
     errorDeDescripcion,
     filtrarCatalogo,
@@ -317,20 +317,16 @@ const cambiarDisponibilidad = async (item, control) => {
     });
 };
 
-// El texto llega tal cual lo escribió la persona: se compara en minúsculas, pero "Crear" usa su ortografía
+// El texto llega tal cual lo escribió la persona: se compara sin tildes, pero "Crear" usa su ortografía
 const renderCategoryResults = (texto) => {
-    const term = texto.trim().toLowerCase();
     const resultados = porId('category-results');
-    if (!term) {
+    if (!texto.trim()) {
         resultados.hidden = true;
         return;
     }
 
     const esJuego = esJuegoElFormulario();
-    const delTipo = categoriasDelTipo(allCategories, esJuego);
-    const filtradas = delTipo.filter(
-        (c) => c.nombre.toLowerCase().includes(term) && !selectedCategories.find((sel) => sel.id === c.id)
-    );
+    const filtradas = categoriasQueCoinciden(allCategories, esJuego, texto, selectedCategories);
     // Si lo escrito no existe todavía, se ofrece crearla con el tipo del formulario (#220)
     // Una misma palabra puede ser género de juegos y categoría de productos: solo cuenta el tipo del formulario (#274)
     const nombreNuevo = texto.trim();
@@ -353,7 +349,7 @@ const renderCategoryResults = (texto) => {
             // La opción desaparece al elegirla: que el clic no llegue a la ventana como si fuera fuera del selector
             evento.stopPropagation();
             if (opcion.dataset.crear !== undefined) return crearCategoria(opcion.dataset.crear);
-            addCategoryTag(delTipo.find((c) => c.id === Number(opcion.dataset.id)));
+            addCategoryTag(filtradas.find((c) => c.id === Number(opcion.dataset.id)));
         };
     });
     resultados.querySelectorAll('[data-editar-categoria]').forEach((lapiz) => {

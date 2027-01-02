@@ -20,6 +20,7 @@ import {
     quitar,
     quitarDescuento
 } from '../colaCaja.js';
+import { catalogoSinInternet } from '../menuDeLaCaja.js';
 import { faltaParaCobrar, textoConfirmar } from '../cobro.js';
 import { crearCamposDePago } from '../camposPago.js';
 import { ZONAS, nombreDeZona } from '../comanda.js';
@@ -761,13 +762,8 @@ export function abrirModo({ alCambiar, alCerrar }) {
                 })
             )
         );
-        const filtro = buscar.value.trim().toLowerCase();
         const sonJuegos = pestania === 'JUEGOS';
-        const items = (
-            sonJuegos
-                ? foto.juegos
-                : foto.productos.filter((p) => p.zona?.toUpperCase() === pestania && p.estado !== false)
-        ).filter((item) => item.nombre.toLowerCase().includes(filtro));
+        const items = catalogoSinInternet(foto, pestania, buscar.value);
         catalogo.replaceChildren(
             ...items.map((item) => {
                 const precio = sonJuegos ? item.tamano?.precio : item.precio;
