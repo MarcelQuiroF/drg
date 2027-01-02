@@ -70,6 +70,8 @@ const CLAVE_VALOR = 'puntos_valor_bs';
 // ⚠ Si una orden con entrada por persona da y acepta Dragomonedas (P-45). Apagado por defecto.
 const CLAVE_MODO_ENTRADA = 'puntos_canje_modo_entrada';
 
+const textoDragomonedas = (n) => `${n} ${n === 1 ? 'Dragomoneda' : 'Dragomonedas'}`;
+
 function errorConCodigo(status, mensaje, codigo, datos = {}) {
     const error = errorConEstado(status, mensaje);
     error.datos = { codigo, ...datos };
@@ -289,7 +291,7 @@ async function aplicarOperacion(datos, lineas, transaction) {
         if (saldo < 0) {
             throw errorConCodigo(
                 409,
-                `El número ${escribirCelular(linea.cliente.telefono)} tiene ${linea.cliente.puntos} Dragomonedas: no alcanza para restar ${-linea.puntos}.`,
+                `El número ${escribirCelular(linea.cliente.telefono)} tiene ${textoDragomonedas(linea.cliente.puntos)}: no alcanza para restar ${-linea.puntos}.`,
                 'SALDO_INSUFICIENTE',
                 { telefono: escribirCelular(linea.cliente.telefono), saldo: linea.cliente.puntos }
             );
@@ -644,7 +646,7 @@ async function bloquearClienteParaCanje(telefono, puntos, transaction) {
     if (saldo < puntos) {
         throw errorConCodigo(
             409,
-            `El número ${escribirCelular(telefono)} tiene ${saldo} Dragomonedas: no alcanza para canjear ${puntos}.`,
+            `El número ${escribirCelular(telefono)} tiene ${textoDragomonedas(saldo)}: no alcanza para canjear ${puntos}.`,
             'SALDO_INSUFICIENTE',
             { telefono: escribirCelular(telefono), saldo }
         );

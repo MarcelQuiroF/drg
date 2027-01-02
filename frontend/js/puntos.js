@@ -22,10 +22,15 @@ export function armarAsignacion(clave, cobroId, filas) {
     return { clave, cobro_id: cobroId, lineas: validarFilas(filas) };
 }
 
+const textoMonedas = (n) => `${n} ${n === 1 ? 'Dragomoneda' : 'Dragomonedas'}`;
+
+// La línea de cada número después de darlas (#553)
+export const textoNuevoSaldo = ({ telefono, saldo }) => `${telefono} · Nuevo saldo: ${textoMonedas(saldo)}`;
+
 // Lo que se dice debajo de cada número al dar Dragomonedas (#438). `saldo` viene de POST /puntos/saldos
 export function textoSaldo({ nuevo, puntos }) {
     if (nuevo) return 'Número nuevo.';
-    return `Tiene ${puntos} ${puntos === 1 ? 'Dragomoneda' : 'Dragomonedas'}.`;
+    return `Tiene ${textoMonedas(puntos)}.`;
 }
 
 // El nombre de cada «Quitar» para el lector de pantalla: dice cuál quita

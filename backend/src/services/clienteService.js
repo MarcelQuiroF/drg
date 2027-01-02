@@ -75,7 +75,7 @@ async function eliminarCliente(id) {
         if (cliente.puntos > 0) {
             const error = errorConEstado(
                 409,
-                `El cliente tiene ${cliente.puntos} Dragomonedas: no se puede borrar mientras tenga saldo.`
+                `El cliente tiene ${cliente.puntos} ${cliente.puntos === 1 ? 'Dragomoneda' : 'Dragomonedas'}: no se puede borrar mientras tenga saldo.`
             );
             error.datos = { codigo: 'CLIENTE_CON_PUNTOS' };
             throw error;

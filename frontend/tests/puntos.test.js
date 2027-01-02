@@ -1,6 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { armarAsignacion, generarClave, textoNombreQuitar, textoSaldo, validarFilas } from '../js/puntos.js';
+import {
+    armarAsignacion,
+    generarClave,
+    textoNombreQuitar,
+    textoNuevoSaldo,
+    textoSaldo,
+    validarFilas
+} from '../js/puntos.js';
 
 test('rechaza filas vacías, celulares inválidos y duplicados tras normalizar', () => {
     assert.throws(() => validarFilas([]), /Agrega un número/);
@@ -81,4 +88,9 @@ test('debajo de cada número dice cuántas Dragomonedas tiene, o que es nuevo (#
 test('cada «Quitar» dice cuál quita para el lector de pantalla (#438)', () => {
     assert.equal(textoNombreQuitar(' 70000111 '), 'Quitar el número 70000111');
     assert.equal(textoNombreQuitar(''), 'Quitar este número');
+});
+
+test('con una sola moneda el saldo se escribe en singular (#553)', () => {
+    assert.equal(textoNuevoSaldo({ telefono: '70000001', saldo: 1 }), '70000001 · Nuevo saldo: 1 Dragomoneda');
+    assert.equal(textoNuevoSaldo({ telefono: '70000001', saldo: 0 }), '70000001 · Nuevo saldo: 0 Dragomonedas');
 });

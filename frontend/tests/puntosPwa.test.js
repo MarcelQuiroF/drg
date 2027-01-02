@@ -2,7 +2,14 @@ import assert from 'node:assert/strict';
 import { access, readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
-import { armarVista, consultarPuntos, consultaInicial, telefonoParaGuardar, textoDelPie } from '../puntos/logica.js';
+import {
+    armarVista,
+    consultarPuntos,
+    consultaInicial,
+    telefonoParaGuardar,
+    textoDelPie,
+    unidadDePuntos
+} from '../puntos/logica.js';
 
 test('solo precarga y consulta un celular válido guardado sin separadores', () => {
     for (const telefono of ['61234567', '+5491123456789']) {
@@ -166,4 +173,10 @@ test('el worker deja pasar API, POST y recursos fuera de la cáscara', () => {
     assert.equal(worker.solicitar('https://otra.example/puntos/index.html'), undefined);
     assert.equal(worker.solicitar(alcance + 'otro.html'), undefined);
     assert.equal(worker.contarAccesos(), 0);
+});
+
+test('la consulta de saldo escribe la moneda en singular cuando hay una (#553)', () => {
+    assert.equal(unidadDePuntos(1), 'Dragomoneda');
+    assert.equal(unidadDePuntos(0), 'Dragomonedas');
+    assert.equal(unidadDePuntos(2), 'Dragomonedas');
 });
