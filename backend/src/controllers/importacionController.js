@@ -1,6 +1,7 @@
 const { validarEnlace } = require('../utils/enlaceReglas');
 const xlsx = require('xlsx');
 const { bloquearNombres, validarDuplicado } = require('../services/productoService');
+const { bloquearImportacion } = require('../services/juegoService');
 const { clave } = require('../utils/claveCatalogo');
 const { Producto, Juego, Categoria, sequelize } = require('../models');
 const httpCodes = require('../utils/httpCodes');
@@ -113,6 +114,8 @@ async function importarJuegos(req, res, next) {
     try {
         t = await sequelize.transaction();
         const rows = req.filasExcel;
+        // Antes de leer los nombres: si no, dos importaciones a la vez no se ven y duplican los juegos
+        await bloquearImportacion(t);
         const existentes = await Juego.findAll({ attributes: ['nombre'], transaction: t });
         const nombres = new Set(existentes.map((juego) => clave(juego.nombre)));
         const omitidos = [];

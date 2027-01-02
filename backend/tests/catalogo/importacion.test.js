@@ -1,8 +1,10 @@
 'use strict';
 
 const xlsx = require('xlsx');
+const { Op } = require('sequelize');
 const { comoRol } = require('../soporte/api');
 const { tamanoConPrecio, juegoConPrecio } = require('../soporte/datos');
+const { repetirCarrera } = require('../soporte/carreras');
 const { Categoria, Producto, Juego } = require('../../src/models');
 
 let admin;
@@ -47,6 +49,12 @@ describe.each(['productos', 'juegos'])('Importación de %s (#57)', (tipo) => {
         const res = await subir().attach('archivoExcel', Buffer.alloc(limite), 'a.xlsx');
         expect(res.status).toBe(400);
         expect(res.body.message).toMatch(/dañado/);
+    });
+
+    test('una planilla solo con encabezados responde 400 y dice que está vacía (#579)', async () => {
+        const res = await subir().attach('archivoExcel', archivo, 'a.xlsx');
+        expect(res.status).toBe(400);
+        expect(res.body.message).toMatch(/vacía/);
     });
 
     test('comprueba el permiso antes de validar el archivo', async () => {
@@ -200,5 +208,24 @@ describe('Juegos repetidos (#512)', () => {
         const nombre = 'Control ' + Object.keys(cambio)[0];
         await juegoConPrecio(nombre, 15);
         await subir([{ nombre, ...cambio }]).expect(400);
+    });
+
+    test('dos importaciones a la vez con los mismos nombres no los duplican (#579)', async () => {
+        const rondas = 5;
+        const resultados = [];
+        const estados = await repetirCarrera(rondas, (n) => {
+            const filas = [{ nombre: 'A la vez A ' + n }, { nombre: 'A la vez B ' + n }];
+            return [subir(filas), subir([...filas].reverse())].map((pedido) =>
+                pedido.then((res) => {
+                    resultados.push([res.body.importados, res.body.omitidos?.length]);
+                    return res;
+                })
+            );
+        });
+        expect(estados).toEqual(Array(rondas).fill([200, 200]));
+        expect(await Juego.count({ where: { nombre: { [Op.startsWith]: 'A la vez' } } })).toBe(2 * rondas);
+        // En cada ronda una crea los dos juegos y la otra los informa como repetidos
+        expect(resultados.filter(([importados]) => importados === 2)).toHaveLength(rondas);
+        expect(resultados.filter(([importados, omitidos]) => !importados && omitidos === 2)).toHaveLength(rondas);
     });
 });

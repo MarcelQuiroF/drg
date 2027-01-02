@@ -13,6 +13,10 @@ test('si el error es de una fila, pide corregirla y elegir el archivo otra vez',
 test('si el error no es de una fila, solo pide elegir el archivo otra vez', () => {
     assert.equal(textoDeImportacionFallida(400, 'Archivo no válido'), 'Archivo no válido. Elige el archivo otra vez.');
     assert.equal(textoDeImportacionFallida(500, ''), 'Elige el archivo otra vez.');
+    assert.equal(
+        textoDeImportacionFallida(400, 'La planilla está vacía: no tiene datos debajo de los encabezados.'),
+        'La planilla está vacía: no tiene datos debajo de los encabezados. Elige el archivo otra vez.'
+    );
 });
 
 test('resume la importación de juegos y muestra nombres como texto literal', () => {
