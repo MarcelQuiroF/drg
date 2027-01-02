@@ -5,7 +5,7 @@ import path from 'node:path'
 
 // Vite config — https://vitejs.dev/config/
 export default defineConfig({
-  // La landing se publica en la raíz de su dominio (Cloudflare Pages, ADR-013).
+  // La landing se publica en la raíz de su dominio (la sirve Nginx, ADR-021).
   base: '/',
   plugins: [react(), tailwindcss()],
   server: {

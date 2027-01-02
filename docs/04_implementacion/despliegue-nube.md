@@ -34,12 +34,12 @@ El [ADR-010](../03_diseno/adr/010-despliegue-internet.md) está **Aceptado** (el
 
 | Tema | Estado |
 |------|--------|
-| ¿El dueño acepta que cobrar dependa de internet? (si se corta, se cobra en Excel hasta que vuelva) | ⚠ pendiente de definir con el dueño |
+| ¿El dueño acepta que el sistema dependa de internet? | El dueño lo aceptó y pidió poder seguir sin conexión (RNF-11): la caja toma órdenes y cobra sin internet (sección 12.4) |
 | ¿De quién son el servidor y el dominio, y quién paga? | ⚠ pendiente de definir con el dueño |
 | Dominio definitivo (puede ser `orelqu.com` de Marcelo mientras tanto, o uno del negocio) | ⚠ pendiente de definir con el dueño |
 | Dónde se guarda la copia de los respaldos (lo decide Marcelo) y quién la revisa (P-14) | ⚠ pendiente: la sección 9.4 recomienda Cloudflare R2 |
 | Cuántos respaldos se conservan (14 días y 12 meses, valores de prueba del ADR-004) | ⚠ pendiente: lo decide Marcelo (P-14) |
-| Qué hace el café si se corta internet (sección 12.4) | ⚠ pendiente de definir con el dueño |
+| Detalles de un corte de internet: respaldo de conexión, abrir o cerrar el día, a nombre de quién queda lo hecho (P-47, P-50, P-51) | ⚠ pendiente de definir con el dueño (sección 12.4) |
 
 Lo técnico sí está decidido en el ADR-010: servidor en la nube, HTTPS, Nginx delante de Node, PostgreSQL solo en `localhost`, firewall en dos capas.
 
@@ -715,7 +715,7 @@ La PWA vive en el repo (`frontend/puntos/`) y la sirve la misma app: **no hay na
 
 - El *service worker* tiene alcance `/puntos/` y guarda solo la «cáscara» de la PWA, nunca respuestas de la API: el saldo de un cliente no queda en el celular de otro.
 - La PWA solo se puede instalar con **HTTPS**: por eso no se abre a internet sin la sección 6.
-- ⚠ **Comprobar cuando se mergee la PWA (I-9):** abrir `https://puntos.<dominio>/puntos/` con las herramientas del navegador (pestaña *Red*) y ver que **todo** lo que pide (fuentes, logo, íconos, `manifest`) está bajo `/puntos/`. Si pide algo fuera de esa carpeta, aparecerá como 404 y hay que agregar su `location` en el bloque de `puntos.`.
+- ⚠ **Comprobar en el servidor real:** abrir `https://puntos.<dominio>/puntos/` con las herramientas del navegador (pestaña *Red*) y ver que **todo** lo que pide (fuentes, logo, íconos, `manifest`) está bajo `/puntos/`. Si pide algo fuera de esa carpeta, aparecerá como 404 y hay que agregar su `location` en el bloque de `puntos.`.
 - El enlace para los clientes (un QR en la mesa o en la caja, o un botón en la landing) es `https://puntos.<dominio>/puntos/`.
 
 ### 7.5 Avisos de "Listo" en el celular (#386)
@@ -729,7 +729,7 @@ cd ~/drg/backend
 # Genera las dos claves y las agrega al .env sin mostrarlas
 node -e "const k = require('web-push').generateVAPIDKeys(); console.log('AVISOS_CLAVE_PUBLICA=' + k.publicKey + '\nAVISOS_CLAVE_PRIVADA=' + k.privateKey)" >> .env
 # La dirección del sitio: la ven Google y Apple si hay un problema con los avisos
-echo 'AVISOS_CONTACTO=https://sistema.midominio.example' >> .env
+echo 'AVISOS_CONTACTO=https://drg.midominio.example' >> .env
 pm2 reload drg
 ```
 
@@ -1045,9 +1045,17 @@ npm audit                     # todo, con las herramientas de pruebas
 - [ ] Una **restauración de prueba** se hizo con éxito (sección 10.1) y la copia externa llega de verdad al destino (se abrió una en tu PC con la llave privada).
 - [ ] `unattended-upgrades` activo, `sshd` sin contraseñas, `fail2ban` (si se instaló) corriendo.
 
-### 12.4 Si se corta el internet del café ⚠
+### 12.4 Si se corta el internet del café
 
-Cobrar depende de internet (ADR-010). ⚠ **Qué hace el personal mientras no haya conexión lo define el dueño.** Lo que ya se puede dejar escrito sin inventar reglas: que el personal sepa que existe el problema, que las ventas del corte se anoten en un registro en papel o en Excel, y que se carguen en el sistema cuando vuelva la conexión. El detalle (quién lo carga, cómo se concilia la caja del día) se agrega a esta guía después de la reunión con el dueño.
+El sistema vive en la nube (ADR-010), pero **la PC de caja sigue trabajando sin conexión** ([ADR-016](../03_diseno/adr/016-modo-sin-internet.md), RNF-11): toma órdenes, imprime y cobra, y al volver internet sube todo sin duplicar. Los celulares de meseros, cocina y cafetería no sirven si dependen del WiFi del local.
+
+Antes de abrir al público, con el servidor ya en HTTPS (sin HTTPS el navegador no deja activar el modo):
+
+- [ ] En la PC de caja, entrar como administrador y en **Administración → Órdenes sin internet** pulsar **Marcar este navegador como caja** (fuera del modo privado). Se hace una vez por navegador; si se borran sus datos, hay que repetirlo.
+- [ ] Hacer una prueba de corte: con el día abierto, desconectar internet, pulsar **Trabajar sin internet**, cobrar una mesa de prueba, reconectar y ver que sube.
+- [ ] Imprimir la [guía de papel](guia-papel-sin-internet.md) y dejarla en la caja: explica qué hace el personal y qué se anota en papel porque el modo no lo cubre.
+
+⚠ Pendiente de definir con el dueño: si habrá internet de respaldo (P-47), qué se hace si el corte cae al abrir o cerrar el día (P-50) y a nombre de quién queda lo hecho (P-51).
 
 ### 12.5 Lo que el dueño tiene que haber aceptado
 
@@ -1115,7 +1123,7 @@ Esta guía **no se ejecutó de punta a punta**. Lo ya probado y lo pendiente:
 | Script de actualización (sección 11) | 🔶 Revisado con `shellcheck` y probado su paso de respaldo. No se ejecutó entero |
 | Certificado de Let's Encrypt y su renovación | ⬜ Pendiente |
 | Subir la copia a Cloudflare R2, a Oracle o a Drive (9.4) | ⬜ Pendiente, depende de P-14. El script se probó con `rclone` 1.60 hacia una carpeta |
-| PWA bajo `puntos.` (7.4) | ⬜ Pendiente: la PWA (I-9) todavía no está en `main` |
+| PWA bajo `puntos.` (7.4) | ⬜ Pendiente: la PWA ya está en `main`, pero no se probó en un servidor real |
 | Landing en este servidor: compilación, Nginx, proxy de Cloudflare, IP real y renovación (6.4, 7.2 y 7.3) | ⬜ Pendiente. Solo se comprobó que `landing/` compila con `VITE_API_URL` vacía (con Node 22). El bloque de Nginx de la landing no se probó con `nginx -t` |
 
 Al probarla de verdad, cada corrección va a esta guía en un PR aparte (con su issue).

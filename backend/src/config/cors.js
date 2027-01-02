@@ -46,10 +46,10 @@ function crearCors(env = process.env) {
     });
 }
 
-// CORS de la ruta pública del catálogo (#218), aparte del CORS_ORIGINS de arriba. La landing se publica
-// en Cloudflare Pages y la API en otro servidor, así que son orígenes distintos y el navegador exige
-// CORS. Va en su propia variable, LANDING_ORIGINS, para que abrir la landing NO abra el resto de la API
-// a ese origen: el login, el POS y el panel siguen sin cabeceras CORS. Sin la variable no se acepta
+// CORS de la ruta pública del catálogo (#218), aparte del CORS_ORIGINS de arriba. Hoy la landing sale del
+// mismo servidor (ADR-021) y no lo necesita; solo hace falta si se publica en otro origen, porque ahí el
+// navegador exige CORS. Va en su propia variable, LANDING_ORIGINS, para que abrir la landing NO abra el
+// resto de la API a ese origen: el login, el POS y el panel siguen sin cabeceras CORS. Sin la variable no se acepta
 // ningún origen (no hay un valor por defecto de desarrollo: la landing local usa el proxy de Vite).
 function leerOrigenesLanding(env = process.env) {
     const configurado = (env.LANDING_ORIGINS || '')
