@@ -16,10 +16,12 @@ import {
     cantidadDe,
     carritoVacio,
     cuerpoDelEnvio,
+    descartarDeOtraOrden,
     envioIncierto,
     guardarCarrito,
     largoNotaLibre,
     leerCarrito,
+    MAX_LINEAS,
     NOTAS_RAPIDAS,
     nuevaClave,
     ponerNotaLibre,
@@ -47,10 +49,12 @@ import {
     partesDeReserva,
     restaDeCuenta,
     textoAvisoListos,
+    textoDescarte,
     textoEdicion,
     textoEntrega,
     textoEspera,
     TEXTO_MESA,
+    textoUnidades,
     unidadesPorEstado,
     ZONAS_PRODUCTO,
     avisoDeProducto
@@ -60,6 +64,7 @@ import { atributo, cabeceraHTML, conservarFoco, cuentaHTML, marcarPestanas } fro
 
 const VIGENCIA_DESHACER = 5000;
 const DURACION_FALLO = 12_000;
+const PEDIDO_LLENO = `El pedido llegó al máximo de ${MAX_LINEAS} líneas. Envíalo y agrega lo demás en otro.`;
 // Las pantallas que llevan la barra de abajo, y qué pestaña queda marcada en cada una
 const PESTANA_DE = { entregar: 'entregar', mesas: 'mesas', orden: 'mesas', reserva: 'mesas', cuenta: 'cuenta' };
 // Tocar rápido estos botones es sumar varias veces, no un doble toque por error
@@ -200,6 +205,7 @@ export function crearMesero(ctx) {
                 : [[], null];
             if (!vigente() || m.pantalla !== pantalla || m.mesaId !== mesaId) return abierto;
             Object.assign(m, { orden, lineas: lineasDeOrden(items), cuenta });
+            if (orden) descartarAnterior(m, mesaId, orden);
         } else if (pantalla === 'pedido' && !m.catalogoAlDia) {
             const productos = await pedirConsulta('/productos');
             if (!vigente() || m.pantalla !== pantalla) return abierto;
@@ -409,9 +415,9 @@ export function crearMesero(ctx) {
             cuenta?.estado === 'PARCIAL'
                 ? '<p role="note" class="meseroNota" data-tipo="aviso">Esta mesa ya tiene un cobro parcial en la caja.</p>'
                 : '';
-        const sinEnviar = unidades(leerCarrito(almacen, m.mesaId));
+        const sinEnviar = unidades(leerCarrito(almacen, m.mesaId, m.orden.id));
         const sinEnviarHTML = sinEnviar
-            ? `<p role="note" class="meseroNota">Tienes ${escaparHTML(sinEnviar === 1 ? '1 unidad' : `${sinEnviar} unidades`)} sin enviar en esta mesa.</p>`
+            ? `<p role="note" class="meseroNota">Tienes ${escaparHTML(textoUnidades(sinEnviar))} sin enviar en esta mesa.</p>`
             : '';
         const descuentoHTML = itemsHTML
             ? `<button type="button" class="btn-secondary" data-accion="descuento" ${frenadoHTML}>Descuento</button>`
@@ -764,7 +770,15 @@ export function crearMesero(ctx) {
 
     function guardar(actual) {
         const m = actual.mesero;
-        guardarCarrito(almacen, m.mesaId, m.carrito);
+        guardarCarrito(almacen, m.mesaId, m.orden.id, m.carrito);
+    }
+
+    // Lo que quedó sin enviar de una orden anterior de esta mesa no es de estos clientes (#568)
+    function descartarAnterior(m, mesaId, orden) {
+        const descartado = descartarDeOtraOrden(almacen, mesaId, orden.id);
+        if (!descartado) return;
+        const mesa = m.mesas?.find(({ id }) => id === mesaId) ?? orden.Mesa;
+        ctx.avisar(textoDescarte(nombreMesa(mesa), descartado), DURACION_FALLO);
     }
 
     async function ejecutar(actual, tarea, trabajando = null) {
@@ -798,8 +812,7 @@ export function crearMesero(ctx) {
                         ...(reservaId ? { reserva_id: reservaId } : {})
                     });
                     if (ctx.sesion() !== actual) return;
-                    // Lo que haya quedado sin enviar era de la orden anterior de esta mesa, no de estos clientes
-                    guardarCarrito(almacen, mesaId, carritoVacio());
+                    descartarAnterior(m, mesaId, orden);
                     // Si mientras tanto se tocó otra pestaña, no se le cambia la pantalla: la mesa ya sale ocupada
                     if (m.pantalla !== pantalla) return;
                     Object.assign(m, { mesaId, orden, lineas: [], cuenta: null });
@@ -830,7 +843,7 @@ export function crearMesero(ctx) {
 
     function irAPedido(actual) {
         const m = actual.mesero;
-        const carrito = leerCarrito(almacen, m.mesaId);
+        const carrito = leerCarrito(almacen, m.mesaId, m.orden.id);
         irA(actual, carrito.envio ? 'revisar' : 'pedido', {
             carrito,
             mensajeEnvio: '',
@@ -1214,7 +1227,10 @@ export function crearMesero(ctx) {
         sumar(actual, { id }) {
             const m = actual.mesero;
             const producto = m.productos?.find((item) => item.id === id);
-            if (producto) cambiarCarrito(actual, agregarProducto(m.carrito, producto));
+            if (!producto) return;
+            const carrito = agregarProducto(m.carrito, producto);
+            if (carrito === m.carrito) ctx.avisar(PEDIDO_LLENO, 8000);
+            else cambiarCarrito(actual, carrito);
         },
         restar: (actual, { id }) => cambiarCarrito(actual, quitarProducto(actual.mesero.carrito, id)),
         revisar: (actual) => irA(actual, 'revisar'),

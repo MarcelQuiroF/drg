@@ -8,6 +8,7 @@ import {
     cantidadDe,
     carritoVacio,
     cuerpoDelEnvio,
+    descartarDeOtraOrden,
     envioIncierto,
     guardarCarrito,
     largoNotaLibre,
@@ -187,33 +188,53 @@ test('nuevaClave da un UUID v4 con y sin crypto.randomUUID', () => {
 test('el carrito y su clave sobreviven a una recarga y se borran al cerrar sesión', () => {
     const almacen = almacenFalso();
     const { carrito } = prepararEnvio(agregarProducto(carritoVacio(), hamburguesa));
-    guardarCarrito(almacen, 3, carrito);
-    guardarCarrito(almacen, 4, agregarProducto(carritoVacio(), cafe));
+    guardarCarrito(almacen, 3, 30, carrito);
+    guardarCarrito(almacen, 4, 40, agregarProducto(carritoVacio(), cafe));
     almacen.setItem('otra_cosa', '1');
 
-    assert.deepEqual(leerCarrito(almacen, 3), carrito);
-    assert.match(leerCarrito(almacen, 3).envio.clave, UUID);
+    assert.deepEqual(leerCarrito(almacen, 3, 30), carrito);
+    assert.match(leerCarrito(almacen, 3, 30).envio.clave, UUID);
 
-    guardarCarrito(almacen, 4, carritoVacio());
+    guardarCarrito(almacen, 4, 40, carritoVacio());
     assert.equal(almacen.getItem('drg_pedidos_carrito_4'), null);
 
     borrarCarritos(almacen);
-    assert.deepEqual(leerCarrito(almacen, 3), carritoVacio());
+    assert.deepEqual(leerCarrito(almacen, 3, 30), carritoVacio());
     assert.equal(almacen.getItem('otra_cosa'), '1');
 });
 
 test('un carrito guardado con datos raros se descarta sin romper', () => {
     const almacen = almacenFalso();
     almacen.setItem('drg_pedidos_carrito_1', '{no es json');
-    assert.deepEqual(leerCarrito(almacen, 1), carritoVacio());
+    assert.deepEqual(leerCarrito(almacen, 1, 10), carritoVacio());
+    assert.equal(descartarDeOtraOrden(almacen, 1, 10), null);
     almacen.setItem(
         'drg_pedidos_carrito_2',
         JSON.stringify({
+            ordenId: 20,
             lineas: [{ producto_id: 'x', nombre: 'a', cantidad: 1, comentario: '' }, { cantidad: 99 }],
             envio: { clave: 'no-es-uuid', lineas: [{}] }
         })
     );
-    assert.deepEqual(leerCarrito(almacen, 2), carritoVacio());
+    assert.deepEqual(leerCarrito(almacen, 2, 20), carritoVacio());
+});
+
+test('un carrito es de su orden: el de otra, o el de una versión que no la guardaba, se descarta (#568)', () => {
+    const almacen = almacenFalso();
+    const carrito = cambiarCantidad(agregarProducto(carritoVacio(), cafe), 0, 1);
+    guardarCarrito(almacen, 3, 30, carrito);
+    assert.equal(descartarDeOtraOrden(almacen, 3, 30), null);
+    assert.deepEqual(leerCarrito(almacen, 3, 30), carrito);
+
+    assert.deepEqual(leerCarrito(almacen, 3, 31), carritoVacio());
+    assert.deepEqual(descartarDeOtraOrden(almacen, 3, 31), { cantidad: 2, enDuda: false });
+    assert.equal(almacen.length, 0);
+    assert.equal(descartarDeOtraOrden(almacen, 3, 31), null);
+
+    const { carrito: enviado } = prepararEnvio(carrito);
+    almacen.setItem('drg_pedidos_carrito_3', JSON.stringify(enviado));
+    assert.deepEqual(descartarDeOtraOrden(almacen, 3, 31), { cantidad: 2, enDuda: true });
+    assert.equal(almacen.length, 0);
 });
 
 test('agrupa las mesas por piso con su estado y lo que cocina tiene listo', () => {

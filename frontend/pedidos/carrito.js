@@ -142,7 +142,7 @@ export const cuerpoDelEnvio = ({ clave, lineas }) => ({
 
 export const envioIncierto = (error) => Boolean(error.sinConexion) || error.estado >= 500;
 
-export function leerCarrito(almacen, mesaId) {
+function leerGuardado(almacen, mesaId) {
     try {
         const guardado = JSON.parse(almacen.getItem(PREFIJO + mesaId));
         const lineas = (Array.isArray(guardado?.lineas) ? guardado.lineas : [])
@@ -162,19 +162,36 @@ export function leerCarrito(almacen, mesaId) {
             UUID.test(envio.clave) &&
             Array.isArray(envio.lineas) &&
             envio.lineas.length > 0;
-        return { lineas, envio: envioValido ? envio : null };
+        return { ordenId: guardado?.ordenId, carrito: { lineas, envio: envioValido ? envio : null } };
     } catch {
-        return carritoVacio();
+        return { carrito: carritoVacio() };
     }
 }
 
-export function guardarCarrito(almacen, mesaId, carrito) {
+// Un carrito es de una orden, no solo de la mesa: el de otra orden no se lee nunca (#568).
+export function leerCarrito(almacen, mesaId, ordenId) {
+    const guardado = leerGuardado(almacen, mesaId);
+    return guardado.ordenId === ordenId ? guardado.carrito : carritoVacio();
+}
+
+export function guardarCarrito(almacen, mesaId, ordenId, carrito) {
     try {
-        if (carrito.lineas.length || carrito.envio) almacen.setItem(PREFIJO + mesaId, JSON.stringify(carrito));
-        else almacen.removeItem(PREFIJO + mesaId);
+        if (carrito.lineas.length || carrito.envio) {
+            almacen.setItem(PREFIJO + mesaId, JSON.stringify({ ordenId, ...carrito }));
+        } else almacen.removeItem(PREFIJO + mesaId);
     } catch {
         // Sin espacio o en modo privado: el carrito sigue en memoria.
     }
+}
+
+// Borra lo que quedó de otra orden de la mesa y devuelve qué era, para avisarlo: { cantidad, enDuda }, o null si no
+// había nada. Un carrito guardado por una versión anterior no dice su orden: también se borra, porque no se sabe.
+export function descartarDeOtraOrden(almacen, mesaId, ordenId) {
+    const guardado = leerGuardado(almacen, mesaId);
+    const { lineas, envio } = guardado.carrito;
+    if (guardado.ordenId === ordenId || (!lineas.length && !envio)) return null;
+    guardarCarrito(almacen, mesaId, ordenId, carritoVacio());
+    return { cantidad: unidades(envio ?? { lineas }), enDuda: Boolean(envio) };
 }
 
 export function borrarCarritos(almacen) {
