@@ -91,6 +91,17 @@ export function sugerirPago({ aCobrar, tolerancia, efectivo, qr }) {
     return efectivo === null ? { efectivo: resto, qr: qr ?? '' } : { efectivo, qr: resto };
 }
 
+/**
+ * Por qué "Lo que consumió" puede cobrar menos de lo elegido (#555): nunca más que lo que falta en la cuenta. Con pagos
+ * anteriores y el total elegido igual a lo que falta, se dice. '' en los demás casos.
+ */
+export function textoSoloLoQueFalta({ modo, aCobrar, falta, pagado }) {
+    const aCobrarC = aCentavos(aCobrar);
+    const pagadoC = aCentavos(pagado);
+    if (modo !== 'items' || pagadoC <= 0 || aCobrarC <= 0 || aCobrarC !== aCentavos(falta)) return '';
+    return `Es todo lo que falta: de esta cuenta ya se pagaron ${textoBs(pagadoC)}.`;
+}
+
 /** El texto del botón: cómo se va a registrar el cobro, para verlo antes de confirmar con un toque (#327, #436). */
 export function textoConfirmar({ puedeConfirmar, pagos }) {
     if (!puedeConfirmar) return 'Cobrar';

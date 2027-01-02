@@ -9,7 +9,15 @@
 // - Después de un cobro parcial la ventana sigue abierta con la cuenta nueva (siguiente persona).
 import { authFetch } from '../api.js';
 import { textoDinero, trabajando } from '../utils.js';
-import { aCentavos, cuerpoDelCobro, faltaParaCobrar, seleccionComoQuery, textoBs, textoConfirmar } from '../cobro.js';
+import {
+    aCentavos,
+    cuerpoDelCobro,
+    faltaParaCobrar,
+    seleccionComoQuery,
+    textoBs,
+    textoConfirmar,
+    textoSoloLoQueFalta
+} from '../cobro.js';
 import { crearCamposDePago } from '../camposPago.js';
 import { generarClave } from '../puntos.js';
 import { descuentosDeLinea } from '../descuento.js';
@@ -140,6 +148,7 @@ function limpiarPago() {
 // Hasta que llegue la cuenta no hay nada que confirmar: el botón no muestra el monto anterior
 function pintarSinCuenta() {
     mostrarMotivo(null);
+    $('cobro-solo-falta').hidden = true;
     $('btn-confirm-payment').textContent = 'Cobrar';
     $('btn-confirm-payment').disabled = true;
 }
@@ -354,6 +363,9 @@ function recalcular() {
     if (!estado?.cuenta) return;
     const boton = $('btn-confirm-payment');
     mostrarError('');
+    const explica = textoSoloLoQueFalta({ ...estado.cuenta, modo: estado.modo, aCobrar: estado.aCobrar });
+    $('cobro-solo-falta').textContent = explica;
+    $('cobro-solo-falta').hidden = !explica;
 
     // Se cierra sin registrar un pago
     if (sinFalta()) {
