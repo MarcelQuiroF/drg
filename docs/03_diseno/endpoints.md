@@ -2779,6 +2779,8 @@ Control y agendamiento de mesas para asegurar la disponibilidad del espacio a lo
 * **Ruta:** `GET /api/v1/reservas`
 * **Acceso:** Autenticado (Cualquier rol operativo)
 * **Solo lee** (#51). Sin `fecha` trae las `PENDIENTE` que todavía pueden llegar: las que ya pasaron `minutos_tolerancia` no salen. Con `?fecha=AAAA-MM-DD` trae todas las del día, y una recién vencida puede tardar hasta 30 segundos en figurar como `EXPIRADA`.
+* `fecha` tiene que ser un día que existe; si no, **400** (#567).
+* `Cliente` (nombre y teléfono) viene aunque se haya borrado al cliente, aquí y en `GET /reservas/:id` (#567).
 * **Respuesta Exitosa (200 OK):**
   ```json
 
@@ -2829,6 +2831,7 @@ Control y agendamiento de mesas para asegurar la disponibilidad del espacio a lo
 * **`cantidad_personas`** (RF-25, #40): opcional. Si viene, entero mayor a 0 (también como texto, `"6"`). Vacío (`""`) o `null` es "sin dato". Otro valor (0, negativo, decimal, texto) → `400`.
 * **Más personas que la capacidad de la mesa** (`cantidadMaxima`): **se guarda igual** y la respuesta trae `aviso`, porque se pueden juntar sillas (decisión de Marcelo, ⚠ confirmar con el dueño). Si no supera, `aviso` es `null`.
 * **404** si no existe el cliente o la mesa. Una hora que no sea futura devuelve **400**.
+* **Datos válidos (#567):** `cliente_id` y `mesa_id` son un id (número o texto, `"12"`) y `hora` es `AAAA-MM-DDTHH:MM`, con segundos y zona opcionales; sin zona es la hora de Bolivia. Si no, **400**. Solo se guardan los cuatro campos de arriba: la reserva siempre nace `PENDIENTE`.
 * **Separación (RN-12, #51):** **409** si la mesa tiene otra reserva a menos de `ventana_bloqueo` minutos, antes o después. Justo a esa distancia se acepta: con 120 min, a las 20:00 y a las 22:00. No cuentan las canceladas, las expiradas ni las que ya pasaron la tolerancia.
 * Si es para dentro de `ventana_llegada` o menos y la mesa está libre, la mesa queda reservada en el momento.
 * **Mesa desactivada (RF-03, RN-09, #289):** **409** `"codigo": "MESA_DESACTIVADA"` si la mesa está desactivada, o `"codigo": "PISO_DESACTIVADO"` si su piso lo está. La reserva no se crea.
@@ -2860,6 +2863,8 @@ Control y agendamiento de mesas para asegurar la disponibilidad del espacio a lo
 
 * Se puede cambiar el estado de una reserva pasada y reenviar su misma hora. Al cambiar la hora, la nueva debe ser futura.
 * **404** si no existe la reserva o la mesa de destino.
+* **Campos que se pueden cambiar (#567):** `cliente_id`, `mesa_id`, `hora`, `cantidad_personas` y `estado` (`PENDIENTE`, `LLEGO`, `CANCELADA` o `EXPIRADA`). El que no viene no se toca y cualquier otro se ignora. Un valor que no es válido, también `null` (salvo en `cantidad_personas`), responde **400** y no cambia nada. Cambiar a un cliente que no existe responde **404**.
+* **Reactivar una reserva (#567):** pasar una `CANCELADA` o `EXPIRADA` a `PENDIENTE` o `LLEGO`, o una `LLEGO` a `PENDIENTE`, tiene las mismas revisiones que crearla: **409** si otra reserva ya tomó ese horario (RN-12) o si la mesa o su piso están desactivados (`MESA_DESACTIVADA`, `PISO_DESACTIVADO`). Si vuelve a `PENDIENTE` y es próxima, su mesa queda apartada otra vez. Si su hora ya pasó la tolerancia, vuelve a vencer (RN-02).
 * Un cambio de mesa u hora que se cruza con otra reserva devuelve **409** con el mensaje «La mesa ya tiene una reserva en ese horario.».
 * **Mover la reserva a otra mesa** desactivada, o de un piso desactivado, responde **409** con el mismo `codigo` que al crear (`MESA_DESACTIVADA` o `PISO_DESACTIVADO`) y la reserva queda en su mesa (#289). Cambiar la hora, el estado o los datos de una reserva que ya estaba en una mesa desactivada sí se puede, para corregirla. Un cambio de mesa u hora bloquea la mesa final, como al crear.
 * **La mesa vuelve a libre (#157):** si la mesa figuraba como reservada (`estado` 3) y la reserva se cancela o se cambia de mesa u hora, la mesa pasa a libre (`estado` 0) en la misma transacción, salvo que le quede otra reserva `PENDIENTE` próxima (de `minutos_tolerancia` de atraso a `ventana_llegada` de anticipación). Una mesa ocupada no se toca, y marcar `LLEGO` no la libera. Si la reserva se muda, la mesa nueva queda apartada con la misma regla (#51).

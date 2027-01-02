@@ -17,8 +17,16 @@ function fechaLocal(fecha = new Date()) {
     return `${d.getFullYear()}-${dosDigitos(d.getMonth() + 1)}-${dosDigitos(d.getDate())}`;
 }
 
+// ¿Es un día que existe, como 'YYYY-MM-DD'? Con el formato no alcanza: '2026-13-45' da una fecha inválida (500 en
+// la base) y JavaScript lee '2026-02-30' como el 2 de marzo (#567).
+function esDia(dia) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dia))) return false;
+    const fecha = new Date(`${dia}T00:00:00Z`);
+    return !Number.isNaN(fecha.getTime()) && fecha.toISOString().startsWith(String(dia));
+}
+
 function validarDia(dia) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dia))) {
+    if (!esDia(dia)) {
         throw new AppError(400, `Fecha inválida: "${dia}". Usa el formato AAAA-MM-DD.`);
     }
 }
@@ -52,4 +60,4 @@ function horaLocalDe(fecha) {
     return `${dosDigitos(d.getHours())}:${dosDigitos(d.getMinutes())}:${dosDigitos(d.getSeconds())}`;
 }
 
-module.exports = { ZONA_HORARIA, fechaLocal, horaLocalDe, inicioDelDia, finDelDia, diasDelRango };
+module.exports = { ZONA_HORARIA, fechaLocal, horaLocalDe, esDia, inicioDelDia, finDelDia, diasDelRango };
