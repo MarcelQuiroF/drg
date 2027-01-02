@@ -24,11 +24,11 @@ const { ContenedorProducto, Pedido, Producto, sequelize } = require('../models')
 const { bloquearDiaAbierto } = require('../utils/jornada');
 const { bloquearOrden, actualizarTotalOrden, errorConEstado } = require('../utils/orderUtils');
 const { leerComentario } = require('../utils/comentario');
+const { MAX_UNIDADES, esCantidadValida } = require('../utils/cantidad');
 
-// Límites técnicos, no del negocio (plan de la PWA, §7): cuidan que un error de tipeo no mande 500
-// hamburguesas ni un pedido enorme.
+// Límite técnico, no del negocio (plan de la PWA, §7): cuida que no llegue un pedido enorme. El de unidades por
+// línea (MAX_UNIDADES) está en utils/cantidad.js.
 const MAX_LINEAS = 30;
-const MAX_UNIDADES = 50;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const RESTRICCION_CLAVE = 'pedido_clave_unica';
@@ -70,7 +70,7 @@ function leerLinea(datos, linea) {
     }
     const { producto_id: productoId, cantidad } = datos;
     if (!Number.isSafeInteger(productoId) || productoId <= 0) throw invalida('el producto no es válido.');
-    if (!Number.isInteger(cantidad) || cantidad < 1 || cantidad > MAX_UNIDADES) {
+    if (!esCantidadValida(cantidad)) {
         throw invalida(`la cantidad tiene que ser un número entero de 1 a ${MAX_UNIDADES}.`);
     }
     let comentario;
@@ -203,6 +203,17 @@ async function guardarPedido(ordenId, clave, huella, lineas, empleadoId, t, revi
         });
     }
 
+    // #563: antes se miraba solo si estaba agotado
+    const desactivada = lineas.find((l) => productos.get(l.producto_id).activado === false);
+    if (desactivada) {
+        throw errorConCodigo(
+            409,
+            `Línea ${desactivada.linea + 1}: el producto está desactivado en el catálogo.`,
+            'PRODUCTO_DESACTIVADO',
+            { linea: desactivada.linea }
+        );
+    }
+
     const agotada = lineas.find((l) => productos.get(l.producto_id).estado === false);
     if (agotada) {
         throw errorConCodigo(409, `Línea ${agotada.linea + 1}: el producto está agotado.`, 'PRODUCTO_AGOTADO', {
@@ -264,4 +275,4 @@ async function registrarPedido(ordenIdRecibido, datos, empleadoId) {
     }
 }
 
-module.exports = { registrarPedido, MAX_LINEAS, MAX_UNIDADES };
+module.exports = { registrarPedido, MAX_LINEAS };

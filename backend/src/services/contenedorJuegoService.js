@@ -11,6 +11,7 @@ const {
 const { bloquearDiaAbierto } = require('../utils/jornada');
 const { MODOS, TIPOS_DE_LINEA } = require('./entradaService');
 const { leerComentario, normalizarComentario } = require('../utils/comentario');
+const { leerCantidad } = require('../utils/cantidad');
 
 const { leerClave, huellaDe, errorClaveUsada, conIdempotencia } = require('../utils/idempotencia');
 
@@ -19,14 +20,19 @@ const { leerClave, huellaDe, errorClaveUsada, conIdempotencia } = require('../ut
 // #282 (ADR-016, decisión 14): con `clave`, un reintento (respuesta perdida, doble clic) responde el
 // préstamo que ya se guardó, con `repetido: true`, sin prestar otro. La misma clave con otro juego,
 // otra orden, otra cantidad u otro comentario es 409 CLAVE_USADA. Devuelve { linea, repetido }.
-async function agregarJuego(datos) {
+async function agregarJuego(recibido) {
+    const datos = {
+        ...recibido,
+        cantidad: leerCantidad(recibido.cantidad),
+        comentario: leerComentario(recibido.comentario)
+    };
     const clave = leerClave(datos.clave, 'del préstamo');
     const huella = clave
         ? huellaDe({
               orden: Number(datos.orden_id),
               juego: Number(datos.juego_id),
-              cantidad: Number(datos.cantidad),
-              comentario: datos.comentario ?? null
+              cantidad: datos.cantidad,
+              comentario: datos.comentario
           })
         : null;
     const revisar = (t) => buscarPrestamoRepetido(clave, huella, t);
@@ -57,7 +63,8 @@ async function buscarPrestamoRepetido(clave, huella, transaction) {
     return { linea: await conNombreDelJuego(linea.id, transaction), repetido: true };
 }
 
-// También presta el primer juego de una orden que se abre en la misma transacción (#549), sin clave propia
+// También presta el primer juego de una orden que se abre en la misma transacción (#549), sin clave propia.
+// `datos` llega con la cantidad y el comentario ya validados (agregarJuego y leerPrimerItem).
 async function prestarJuego(datos, { clave, huella, revisar }, t) {
     await bloquearDiaAbierto(t);
     // La orden se bloquea aunque esté cobrada: un reintento de un préstamo que ya se guardó responde
@@ -91,6 +98,9 @@ async function prestarJuego(datos, { clave, huella, revisar }, t) {
         transaction: t
     });
     if (!juego) throw errorConEstado(404, 'El juego no existe.');
+    if (juego.activado === false) {
+        throw errorConEstado(409, `"${juego.nombre}" está desactivado en el catálogo y no se puede agregar.`);
+    }
     if (!juego.tamano) {
         // Los juegos del catálogo inicial entran sin tamaño (P-36, #217): hasta que lo tengan, no se prestan gratis.
         // La caja muestra este mensaje (#549), y quien atiende no puede asignar tamaños: dice quién sí

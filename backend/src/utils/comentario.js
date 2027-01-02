@@ -4,6 +4,8 @@
 const { errorConEstado } = require('./orderUtils');
 
 const LARGO_COMENTARIO = 255;
+// La nota de la orden es una columna sin límite (TEXT). Este es técnico, no del negocio (#563).
+const LARGO_NOTAS = 1000;
 
 // Lo que se guarda: el texto sin espacios a los lados, o null si no hay comentario. '' y null son lo
 // mismo (la web manda '' cuando no hay comentario), así dos líneas sin comentario se reconocen iguales.
@@ -25,4 +27,13 @@ function leerComentario(valor, prefijo = '') {
     return comentario;
 }
 
-module.exports = { LARGO_COMENTARIO, normalizarComentario, leerComentario };
+// La nota de la orden (PUT /ordenes/:id): un texto, o null para borrarla. Se guarda como llega.
+function leerNotas(valor) {
+    if (valor !== null && typeof valor !== 'string') throw errorConEstado(400, 'La nota tiene que ser un texto.');
+    if (valor !== null && valor.length > LARGO_NOTAS) {
+        throw errorConEstado(400, `La nota puede tener como máximo ${LARGO_NOTAS} caracteres.`);
+    }
+    return valor;
+}
+
+module.exports = { LARGO_COMENTARIO, LARGO_NOTAS, normalizarComentario, leerComentario, leerNotas };
