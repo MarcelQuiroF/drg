@@ -3,6 +3,9 @@ import { Icon } from "./Icon";
 
 export function ModalFrame({ children, onClose, className = "", analyticsSection }: { children: React.ReactNode; onClose: () => void; className?: string; analyticsSection?: string }) {
   const pointerStart = useRef<{ pointerId: number; x: number; y: number } | null>(null);
+  const sheet = useRef<HTMLDivElement>(null);
+  // Solo al abrir. onClose cambia en cada dibujo de la página y, ahí, el foco se le quitaría a quien escribe.
+  useEffect(() => sheet.current?.focus({ preventScroll: true }), []);
   useEffect(() => {
     const close = (event: KeyboardEvent) => event.key === "Escape" && onClose();
     document.addEventListener("keydown", close);
@@ -24,6 +27,6 @@ export function ModalFrame({ children, onClose, className = "", analyticsSection
     if (deltaY >= 100 && deltaY > deltaX * 1.2) onClose();
   };
   return <div className="modalBackdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-    <div className={`sheet ${className}`} role="dialog" aria-modal="true" data-analytics-section={analyticsSection}><div className="sheetHandle" onPointerDown={startDrag} onPointerUp={finishDrag} onPointerCancel={() => { pointerStart.current = null; }} aria-label="Arrastra hacia abajo para cerrar" /><button className="closeButton" onClick={onClose} aria-label="Cerrar"><Icon name="close" /></button>{children}</div>
+    <div ref={sheet} tabIndex={-1} className={`sheet ${className}`} role="dialog" aria-modal="true" data-analytics-section={analyticsSection}><div className="sheetHandle" onPointerDown={startDrag} onPointerUp={finishDrag} onPointerCancel={() => { pointerStart.current = null; }} aria-label="Arrastra hacia abajo para cerrar" /><button className="closeButton" onClick={onClose} aria-label="Cerrar"><Icon name="close" /></button>{children}</div>
   </div>;
 }

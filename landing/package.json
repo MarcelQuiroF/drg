@@ -10,7 +10,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "node --test tests/catalog.test.mjs"
+    "test": "node --test tests/catalog.test.mjs tests/reserva.test.mjs tests/pagina.test.mjs"
   },
   "dependencies": {
     "react": "^19.0.0",
