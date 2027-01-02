@@ -520,6 +520,7 @@ server {
     # Súbelo a 31536000 cuando todo funcione (sección 6.3)
     add_header Strict-Transport-Security "max-age=300" always;
 
+    # El mismo límite que acepta la app para lo que sube la caja sin internet (#576)
     client_max_body_size 1m;
 
     # Login y firma con credenciales

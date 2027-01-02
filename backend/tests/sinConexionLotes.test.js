@@ -404,6 +404,61 @@ describe('idempotencia', () => {
     });
 });
 
+describe('tamaño del lote (#576)', () => {
+    const KB = 1024;
+    const pesoDe = (cuerpo) => Buffer.byteLength(JSON.stringify(cuerpo));
+    // Un pedido de tres cafés, cada uno con un comentario largo y distinto
+    const pedirConNotas = (orden, i) =>
+        op('PEDIR', orden, {
+            pedido: randomUUID(),
+            lineas: [1, 2, 3].map((n) => ({
+                uuid: randomUUID(),
+                producto_id: cafe.id,
+                cantidad: 1,
+                precio: 10,
+                comentario: `Pedido ${i}, café ${n}: ${'sin azúcar '.repeat(20)}`.trim()
+            }))
+        });
+
+    test('100 operaciones con comentarios largos se aplican y la orden queda cobrada', async () => {
+        const mesa = await mesaLibre();
+        const orden = randomUUID();
+        const cuerpo = lote([
+            op('ABRIR_ORDEN', orden, { mesa_id: mesa.id, modo_juegos: 'TAMANO' }),
+            ...Array.from({ length: 98 }, (_, i) => pedirConNotas(orden, i)),
+            op('COBRAR', orden, { cobro: randomUUID(), pagos: [{ tipo: 'EFECTIVO', monto: 2940 }], cierra: true })
+        ]);
+        expect(pesoDe(cuerpo)).toBeGreaterThan(100 * KB);
+
+        const { body } = await subir(cuerpo).expect(200);
+        expect(body.resumen).toEqual({ aplicadas: 100, conflictos: 0, descartadas: 0 });
+        const guardada = await Orden.findOne({ where: { clave: orden } });
+        expect(guardada).toMatchObject({ finalizado: true });
+        expect(Number(guardada.total)).toBe(2940);
+        expect(await ContenedorProducto.count({ where: { orden_id: guardada.id } })).toBe(294);
+    });
+
+    test('más de 1 MB es 413 y no aplica nada', async () => {
+        const antes = await LoteSinConexion.count();
+        await subir(lote([], { relleno: 'x'.repeat(KB * KB) })).expect(413);
+        expect(await LoteSinConexion.count()).toBe(antes);
+    });
+
+    test('la sesión y el permiso se miran antes de leer el cuerpo', async () => {
+        const grande = lote([], { relleno: 'x'.repeat(KB * KB) });
+        await anonimo.post(RUTA).send(grande).expect(401);
+        await (await comoRol('COCINA')).post(RUTA).send(grande).expect(403);
+    });
+
+    test('las demás rutas siguen con el límite de 100 KB, también las de la revisión', async () => {
+        const admin = await comoRol('ADMIN');
+        const grande = { nota: 'x'.repeat(101 * KB) };
+        for (const ruta of ['/sin-conexion/revision/resolver', '/sin-conexion/revision/reintentar', '/ordenes']) {
+            await admin.post(ruta).send(grande).expect(413);
+        }
+    });
+});
+
 describe('conflictos: hechos, no órdenes', () => {
     test('mesa ocupada en línea: la orden queda en conflicto entera y las demás órdenes del lote se aplican', async () => {
         const ocupada = await mesaLibre();

@@ -64,8 +64,8 @@ flowchart LR
 `app.js` arma la aplicación en este orden, y el orden importa:
 
 1. Cabeceras de seguridad (helmet, `config/seguridad.js`) y CORS (`config/cors.js`).
-2. `/salud` y las rutas públicas `/publico`, **antes** de `express.json()`: la consulta de saldo lee su propio cuerpo, de 128 bytes como máximo. También antes van la subida de fotos (`/api/v1/fotos`), que pide sesión y permiso antes de leer el cuerpo, y las fotos subidas en `/fotos` (§3.5).
-3. `express.json()` y `express.urlencoded()`.
+2. `/salud` y las rutas públicas `/publico`, **antes** de `express.json()`: la consulta de saldo lee su propio cuerpo, de 128 bytes como máximo. También antes van la subida de fotos (`/api/v1/fotos`), que pide sesión y permiso antes de leer el cuerpo, las fotos subidas en `/fotos` (§3.5) y `/sin-conexion`, que también pide sesión y permiso antes de leer el cuerpo y acepta lotes de hasta 1 MB (#576).
+3. `express.json()` (hasta 100 KB) y `express.urlencoded()`.
 4. Los archivos estáticos: `frontend/`, las librerías en `/vendor/` (Chart.js, Font Awesome, Inter, instaladas con npm), las fotos de juegos de `landing/public/juegos` en `/juegos` y la lista de archivos de la caja sin internet (`/html/archivos-caja.js`).
 5. Las rutas de la API bajo `/api/v1` y, al final, `notFoundHandler` y `errorHandler`.
 
