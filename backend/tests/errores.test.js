@@ -63,3 +63,33 @@ test('403 identifica el permiso que falta', async () => {
         { permiso: 'empleados.gestionar' }
     );
 });
+
+// #588: un dato mal escrito es culpa del pedido (400), no un fallo del servidor (500)
+test.each([
+    '/productos/abc',
+    '/juegos/abc',
+    '/ordenes/abc',
+    '/reservas/abc',
+    '/ordenes/99999999999',
+    '/ordenes-productos?orden_id=abc'
+])('400 con un dato mal escrito en GET %s', async (ruta) => {
+    const admin = await comoRol('ADMIN');
+    verificarError(await admin.get(ruta), 400, 'Algún dato tiene un formato o un valor no válido.');
+});
+
+test.each([
+    ['un JSON mal formado', '{"mesa_id":', 400, 'El cuerpo de la petición no es un JSON válido.'],
+    [
+        'un cuerpo demasiado grande',
+        JSON.stringify({ nota: 'x'.repeat(200 * 1024) }),
+        413,
+        'El contenido enviado es demasiado grande.'
+    ]
+])('%s responde en español', async (_caso, cuerpo, status, mensaje) => {
+    verificarError(await api.post('/ordenes').set('Content-Type', 'application/json').send(cuerpo), status, mensaje);
+});
+
+test('una codificación que no se admite responde 415 en español', async () => {
+    const res = await api.post('/ordenes').set('Content-Type', 'application/json; charset=latin9').send('{}');
+    verificarError(res, 415, 'La codificación del contenido no está admitida.');
+});
