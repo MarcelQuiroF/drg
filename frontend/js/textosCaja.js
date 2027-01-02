@@ -46,6 +46,22 @@ export function sumarPorRevisar(guardado, operaciones) {
     return JSON.stringify([...new Set([...leerPorRevisar(guardado), ...nuevas])]);
 }
 
+/**
+ * Saca del aviso las órdenes que el administrador ya resolvió (#552).
+ * @param {string|null} guardado    lo que hay en localStorage
+ * @param {string[]} [enConflicto]  las de la foto: las que siguen en conflicto. Sin el dato, no se toca nada
+ * @returns {string|null} lo que queda guardado, o null si ya no hay ninguna
+ */
+export function quitarResueltas(guardado, enConflicto) {
+    if (!Array.isArray(enConflicto)) return guardado;
+    const siguen = new Set(enConflicto.map(String));
+    // De las guardadas sin detalle no se sabe cuáles eran: se quedan mientras haya algún conflicto
+    const quedan = leerPorRevisar(guardado).filter((orden) =>
+        orden === SIN_DETALLE ? siguen.size > 0 : siguen.has(orden)
+    );
+    return quedan.length > 0 ? JSON.stringify(quedan) : null;
+}
+
 /** "1 orden por revisar: avisa al administrador (Órdenes sin internet)"; '' si no hay ninguna */
 export function textoPorRevisar(guardado) {
     const ordenes = leerPorRevisar(guardado);

@@ -6,6 +6,7 @@ import { agregarProducto, cobrar, cuentaDe, descontar, ordenDeMesa, proyectar } 
 import { resumenDeCuenta } from '../js/cuentaOrden.js';
 import {
     cuentaParaMostrar,
+    quitarResueltas,
     sumarPorRevisar,
     textoCambios,
     textoDatos,
@@ -124,4 +125,15 @@ test('el modo sin internet no usa las ventanas del navegador', () => {
         const codigo = readFileSync(new URL(`../js/${archivo}`, import.meta.url), 'utf8');
         assert.doesNotMatch(codigo, /\b(?:confirm|alert|prompt)\(/, archivo);
     }
+});
+
+test('lo que el administrador ya resolvió deja de avisarse (#552)', () => {
+    const guardado = sumarPorRevisar(null, [conflicto('a'), conflicto('b')]);
+    assert.match(textoPorRevisar(quitarResueltas(guardado, ['b', 'de-otra-caja'])), /^1 orden por revisar/);
+    assert.equal(quitarResueltas(guardado, []), null);
+    // Una foto sin el dato (servidor anterior) no borra el aviso
+    assert.equal(quitarResueltas(guardado, undefined), guardado);
+    // Lo guardado sin detalle (#453) se va cuando no queda ningún conflicto
+    assert.match(textoPorRevisar(quitarResueltas('3', ['x'])), /^Hay órdenes por revisar/);
+    assert.equal(quitarResueltas('3', []), null);
 });
