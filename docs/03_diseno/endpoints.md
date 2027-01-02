@@ -38,6 +38,8 @@ La importación por Excel sigue la misma regla: **400** por datos inválidos de 
 
 Los códigos habituales son **400** para datos inválidos, **401** para credenciales o sesión inválidas o ausentes, **403** para acceso denegado, **404** para un recurso inexistente, **409** para un conflicto con el estado actual, **413** para un cuerpo demasiado grande, **415** para un tipo de contenido no admitido, **429** para demasiadas solicitudes y **500** para un fallo inesperado. En un 500, `message` es «Error interno del servidor.» o «Error en la base de datos.» para `SequelizeDatabaseError`.
 
+Un dato mal escrito responde **400** «Algún dato tiene un formato o un valor no válido.» en cualquier ruta: un id que no es un número (`GET /productos/abc`), un número que no cabe (`GET /ordenes/99999999999`) o una fecha imposible, cuando es la base la que lo rechaza (#588). Un cuerpo que no se puede leer también responde en español: **400** si no es un JSON válido, **413** si es demasiado grande y **415** si su codificación no está admitida.
+
 ## Errores de sesión y permisos (todas las rutas protegidas)
 
 Desde #26 las rutas protegidas distinguen dos errores, para que el frontend web y la app móvil sepan qué hacer:

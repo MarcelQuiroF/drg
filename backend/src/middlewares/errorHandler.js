@@ -21,6 +21,21 @@ const REGLAS_UNICAS = {
     horario_un_vigente_por_dia: 'El empleado ya tiene un horario para ese día. Vuelve a cargar la agenda.'
 };
 
+// #588: lo que PostgreSQL rechaza porque el dato está mal escrito en el pedido (un id "abc", un número que no
+// cabe, una fecha imposible). Otros códigos siguen siendo un fallo del servidor (500).
+const SQLSTATE_DATO_INVALIDO = new Set(['22P02', '22003', '22007', '22008']);
+
+// Lo que rechaza el lector del cuerpo (express.json y urlencoded) llega en inglés; se reconoce por su `type`
+const CUERPO_GRANDE = 'El contenido enviado es demasiado grande.';
+const CODIFICACION_NO_ADMITIDA = 'La codificación del contenido no está admitida.';
+const ERRORES_DEL_CUERPO = {
+    'entity.parse.failed': 'El cuerpo de la petición no es un JSON válido.',
+    'entity.too.large': CUERPO_GRANDE,
+    'parameters.too.many': CUERPO_GRANDE,
+    'charset.unsupported': CODIFICACION_NO_ADMITIDA,
+    'encoding.unsupported': CODIFICACION_NO_ADMITIDA
+};
+
 function notFoundHandler(req, res, next) {
     const error = new Error(`Ruta no encontrada - ${req.originalUrl}`);
     error.status = httpCodes.NOT_FOUND.code;
@@ -38,13 +53,25 @@ function rutaDelRegistro(req) {
     return '/' + [base, patron.slice(1)].filter(Boolean).join('/');
 }
 
+// Solo metadatos: ni la URL pedida, ni el cuerpo, ni el texto que devuelve la base (RNF-06)
+function datosDelRegistro(err, req, status) {
+    return {
+        metodo: req.method,
+        ruta: rutaDelRegistro(req),
+        status,
+        empleadoId: req.empleado?.id,
+        rol: req.empleado?.rol,
+        error: detalleError(err)
+    };
+}
+
 function errorHandler(err, req, res, next) {
     let statusCode = err.status || httpCodes.INTERNAL_SERVER_ERROR.code;
 
     let errorMessage =
         statusCode === httpCodes.INTERNAL_SERVER_ERROR.code
             ? httpCodes.INTERNAL_SERVER_ERROR.message
-            : err.message || httpCodes.INTERNAL_SERVER_ERROR.message;
+            : ERRORES_DEL_CUERPO[err.type] || err.message || httpCodes.INTERNAL_SERVER_ERROR.message;
 
     const reglaUnica = err.name === 'SequelizeUniqueConstraintError' && REGLAS_UNICAS[err.parent?.constraint];
 
@@ -54,23 +81,19 @@ function errorHandler(err, req, res, next) {
     } else if (err.name === 'SequelizeValidationError' || err.name === 'SequelizeUniqueConstraintError') {
         statusCode = httpCodes.BAD_REQUEST.code;
         errorMessage = err.errors?.map((e) => e.message).join('; ') || 'Error de validación de datos.';
+    } else if (err.name === 'SequelizeDatabaseError' && SQLSTATE_DATO_INVALIDO.has(err.parent?.code)) {
+        statusCode = httpCodes.BAD_REQUEST.code;
+        errorMessage = 'Algún dato tiene un formato o un valor no válido.';
+        // No es un error del servidor, pero si alguna vez lo fuera (un cálculo propio que se sale de rango)
+        // tiene que quedar rastro
+        logger.warn(datosDelRegistro(err, req, statusCode), 'Dato rechazado por la base');
     } else if (err.name === 'SequelizeDatabaseError') {
         statusCode = httpCodes.INTERNAL_SERVER_ERROR.code;
         errorMessage = 'Error en la base de datos.';
     }
 
     if (statusCode >= 500 && statusCode < 600) {
-        logger.error(
-            {
-                metodo: req.method,
-                ruta: rutaDelRegistro(req),
-                status: statusCode,
-                empleadoId: req.empleado?.id,
-                rol: req.empleado?.rol,
-                error: detalleError(err)
-            },
-            'Error del servidor'
-        );
+        logger.error(datosDelRegistro(err, req, statusCode), 'Error del servidor');
     }
 
     // Cabeceras que el error pide (Retry-After del 429 de los intentos de login, #174)
