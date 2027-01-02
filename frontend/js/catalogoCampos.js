@@ -1,5 +1,6 @@
 // Campos del catálogo que agregó #216 para la landing (ADR-013, RF-37 y RF-68): lógica del formulario del
 // panel sin DOM, para poder probarla con node --test.
+import { normalizar } from './mesasDelSalon.js';
 
 // Dificultad de un juego. Los valores son los de la base (backend/src/config/catalogo.js); la etiqueta es lo
 // que ve el administrador. Una dificultad vacía significa "por confirmar".
@@ -31,6 +32,15 @@ export const puedeCrearCategoria = (categorias, esJuego, texto) => {
         .toLowerCase();
     if (!nombre) return false;
     return !categoriasDelTipo(categorias, esJuego).some((c) => c.nombre.trim().toLowerCase() === nombre);
+};
+
+// Las categorías de ese tipo que se ofrecen al escribir, sin las ya elegidas. Buscar ignora las tildes; crear, no
+// (puedeCrearCategoria): el backend sí distingue "Café" de "Cafe".
+export const categoriasQueCoinciden = (categorias, esJuego, texto, elegidas = []) => {
+    const buscado = normalizar(texto);
+    return categoriasDelTipo(categorias, esJuego).filter(
+        (c) => normalizar(c.nombre).includes(buscado) && !elegidas.some((elegida) => elegida.id === c.id)
+    );
 };
 
 // Al pasar de producto a juego (o al revés) las etiquetas ya elegidas dejan de valer: se quitan las de otro tipo.
@@ -79,12 +89,12 @@ export const errorDeDescripcion = (descripcion) =>
 
 // Lo que se ve en la lista del panel (#448). `category` es la zona del producto, o JUEGO.
 export const filtrarCatalogo = (items, { tipo = 'all', estado = 'active', busqueda = '' } = {}) => {
-    const buscado = busqueda.trim().toLowerCase();
+    const buscado = normalizar(busqueda);
     return items.filter(
         (item) =>
             (tipo === 'all' || item.category === tipo) &&
             (estado === 'all' || (estado === 'active') === Boolean(item.activado)) &&
-            item.nombre.toLowerCase().includes(buscado)
+            normalizar(item.nombre).includes(buscado)
     );
 };
 

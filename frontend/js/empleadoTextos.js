@@ -1,4 +1,5 @@
 // Lo que la pantalla de empleados (#447) filtra y escribe, sin DOM para poder probarlo.
+import { normalizar } from './mesasDelSalon.js';
 
 // RF-73: el servidor exige lo mismo (backend/src/utils/contrasenia.js); aquí solo se avisa antes de enviar
 export const LARGO_MINIMO_CONTRASENIA = 8;
@@ -16,13 +17,13 @@ const ORDEN_DIAS = Object.keys(DIAS);
 
 // Los tres filtros se suman. `dia`: 'all', un día o 'SIN_ASIGNAR'
 export function filtrarEmpleados(empleados, { estado, dia, busqueda }) {
-    const buscado = busqueda.trim().toLowerCase();
+    const buscado = normalizar(busqueda);
     return empleados.filter((emp) => {
         const horarios = emp.Horarios ?? [];
         if (estado !== 'all' && emp.activo !== (estado === 'active')) return false;
         if (dia === 'SIN_ASIGNAR' && horarios.length > 0) return false;
         if (dia !== 'all' && dia !== 'SIN_ASIGNAR' && !horarios.some((h) => h.dia === dia)) return false;
-        return emp.nombre.toLowerCase().includes(buscado) || emp.ci.toLowerCase().includes(buscado);
+        return normalizar(emp.nombre).includes(buscado) || normalizar(emp.ci).includes(buscado);
     });
 }
 

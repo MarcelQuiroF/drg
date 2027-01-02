@@ -1,4 +1,5 @@
 // Lo que Pisos y mesas (#449) filtra y escribe, sin DOM para poder probarlo.
+import { normalizar } from './mesasDelSalon.js';
 
 const personas = (n) => (n === 1 ? '1 persona' : `${n} personas`);
 
@@ -10,12 +11,12 @@ export function textoCapacidad({ cantidadMinima, cantidadMaxima }) {
 
 // `estado`: 'all', 'active' o 'inactive'. Una mesa se encuentra también por el nombre de su piso
 export function filtrarEspacios(lista, { estado, busqueda }) {
-    const buscado = busqueda.trim().toLowerCase();
+    const buscado = normalizar(busqueda);
     return lista.filter((item) => {
         if (estado !== 'all' && (item.activo !== false) !== (estado === 'active')) return false;
         // Por el número, que es lo que muestra la tabla (#521), y por el nombre
         const numero = item.Piso ? `Mesa ${item.numero}` : '';
-        return `${numero} ${item.nombre} ${item.Piso?.nombre ?? ''}`.toLowerCase().includes(buscado);
+        return normalizar(`${numero} ${item.nombre} ${item.Piso?.nombre ?? ''}`).includes(buscado);
     });
 }
 
