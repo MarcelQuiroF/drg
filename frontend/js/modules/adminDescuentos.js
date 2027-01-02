@@ -1,19 +1,29 @@
 // Control de descuentos del administrador (#39, RF-49). Lista todos los descuentos aplicados, con
 // el motivo y quién los aplicó, filtrable por fechas (días de Bolivia) y por empleado.
 import { authFetch } from '../api.js';
-import { escaparHTML, textoFechaHora, textoMesa } from '../utils.js';
+import { escaparHTML, mostrarNotificacion, textoFechaHora, textoMesa } from '../utils.js';
 
 const $ = (id) => document.getElementById(id);
 const bs = (n) => `Bs ${Number(n || 0).toFixed(2)}`;
 
+// Solo llena un filtro: si falla se avisa, y la tabla se carga igual (#583)
 async function cargarEmpleados() {
-    const res = await authFetch('/empleados');
-    if (!res.ok) return;
-    const empleados = await res.json();
-    const opcionesHTML = (Array.isArray(empleados) ? empleados : empleados.data || [])
-        .map((e) => `<option value="${escaparHTML(e.id)}">${escaparHTML(e.nombre)}</option>`)
-        .join('');
-    $('descuentos-empleado').insertAdjacentHTML('beforeend', opcionesHTML);
+    const selector = $('descuentos-empleado');
+    try {
+        const res = await authFetch('/empleados');
+        if (!res.ok) throw new Error('No se pudo consultar a los empleados');
+        const empleados = await res.json();
+        const opcionesHTML = (Array.isArray(empleados) ? empleados : empleados.data || [])
+            .map((e) => `<option value="${escaparHTML(e.id)}">${escaparHTML(e.nombre)}</option>`)
+            .join('');
+        selector.insertAdjacentHTML('beforeend', opcionesHTML);
+    } catch {
+        if (!selector.isConnected) return; // ya se cambió de sección
+        mostrarNotificacion(
+            'Error',
+            'No se pudo cargar la lista de empleados del filtro. Para volver a intentarlo, entra de nuevo a Descuentos.'
+        );
+    }
 }
 
 export function textoResumen({ cantidad, descontado }) {
@@ -104,7 +114,10 @@ async function cargarDescuentos() {
     const error = $('error-descuentos');
     error.hidden = true;
     try {
-        const res = await authFetch(`/descuentos?${filtros}`);
+        // Sin red, el mensaje del navegador viene en inglés
+        const res = await authFetch(`/descuentos?${filtros}`).catch(() => {
+            throw new Error('No se pudieron cargar los descuentos. Revisa la conexión y toca «Filtrar».');
+        });
         const cuerpo = await res.json().catch(() => null);
         if (este !== pedido || !error.isConnected) return;
         if (!res.ok || !cuerpo) throw new Error(cuerpo?.message || 'No se pudieron cargar los descuentos.');
@@ -134,6 +147,5 @@ export async function initAdminDescuentos() {
         const fila = e.target.closest('.descuento-fila');
         if (fila) alternarDetalle(fila);
     });
-    await cargarEmpleados();
-    await cargarDescuentos();
+    await Promise.all([cargarDescuentos(), cargarEmpleados()]);
 }

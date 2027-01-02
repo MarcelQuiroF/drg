@@ -145,9 +145,10 @@ function renglon(asistencia, nombre, recargar) {
         boton.type = 'button';
         boton.className = 'btn-secondary';
         boton.setAttribute('aria-label', `${texto}: ${nombre}, ${fecha}`);
-        boton.onclick = () => {
+        boton.onclick = async () => {
             boton.disabled = true;
-            cambiarDescuento(asistencia, recargar);
+            await cambiarDescuento(asistencia, recargar);
+            boton.disabled = false; // si no se pudo recargar, la ficha sigue en pantalla
         };
         acciones.push(boton);
     }
@@ -193,21 +194,40 @@ export function initAdminAsistencias() {
     const selector = document.getElementById('mes-asistencias');
     const lista = document.getElementById('lista-asistencias');
     selector.value = fechaLocalISO().slice(0, 7);
+    let mesPintado = null; // el mes que está en pantalla
+    let pedido = 0; // con la lista a la vista se puede pedir otra vez antes de la respuesta
     async function cargar() {
         const mes = selector.value;
-        lista.textContent = 'Selecciona un mes válido.';
-        if (!mes || !selector.validity.valid) return;
-        if (!lista.querySelector('article')) lista.textContent = 'Cargando asistencias…';
+        const este = ++pedido;
+        if (!mes || !selector.validity.valid) {
+            mesPintado = null;
+            lista.textContent = 'Selecciona un mes válido.';
+            return;
+        }
+        // Al recargar el mismo mes la lista se queda hasta tener la nueva, para que la pantalla no salte (#583)
+        const recarga = mes === mesPintado;
+        if (!recarga) {
+            mesPintado = null;
+            lista.textContent = 'Cargando asistencias…';
+        }
         try {
             const respuesta = await authFetch('/reportes/asistencias?mes=' + encodeURIComponent(mes));
             if (!respuesta.ok) throw new Error('Error al consultar asistencias');
             const { empleados } = await respuesta.json();
-            if (mes !== selector.value) return;
+            if (este !== pedido) return;
+            mesPintado = mes;
             lista.replaceChildren(...ordenar(empleados).map((empleado) => ficha(empleado, mes, cargar)));
             if (!empleados.length) lista.textContent = 'No hay empleados para este mes.';
         } catch {
-            if (mes === selector.value)
+            if (este !== pedido || !lista.isConnected) return;
+            if (recarga) {
+                mostrarNotificacion(
+                    'Error',
+                    'No se pudo actualizar la lista y puede estar desactualizada. Revisa la conexión y entra de nuevo a Asistencias.'
+                );
+            } else {
                 lista.textContent = 'No se pudo cargar el reporte. Vuelve a seleccionar el mes.';
+            }
         }
     }
     selector.addEventListener('change', cargar);
