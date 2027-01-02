@@ -6,7 +6,8 @@ import {
     esRechazoDefinitivo,
     leerLista,
     textoAplicar,
-    textoListo
+    textoListo,
+    textoSinSaldo
 } from '../js/modules/cargaMasivaPuntos.js';
 
 const borrador = {
@@ -93,4 +94,20 @@ test('los botones y el resultado dicen a cuántos números', () => {
     assert.equal(textoAplicar(undefined), 'Aplicar');
     assert.equal(textoListo(12), 'Listo: 12 números cambiados');
     assert.equal(textoListo(1), 'Listo: 1 número cambiado');
+});
+
+test('la revisión dice qué número no alcanza, para no dejar aplicar (#551)', () => {
+    const lineas = [
+        { telefono: '70011223', puntos: -1 },
+        { telefono: '61234567', puntos: -2 }
+    ];
+    const saldos = [
+        { telefono: '70011223', puntos: 0 },
+        { telefono: '61234567', puntos: 2 }
+    ];
+    assert.equal(
+        textoSinSaldo(calcularSaldos(lineas, saldos)),
+        'El número 70011223 tiene 0: no alcanza para restar 1.'
+    );
+    assert.equal(textoSinSaldo(calcularSaldos(lineas.slice(1), saldos)), '');
 });

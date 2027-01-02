@@ -412,7 +412,7 @@ async function asignar(datos = {}, empleadoId) {
         if (pasada) {
             throw errorConCodigo(
                 400,
-                `Se pueden dar ${topes.porNumero} Dragomonedas por número como máximo (el ${escribirCelular(pasada.telefono)} tiene ${pasada.puntos}).`,
+                `Se pueden dar ${topes.porNumero} Dragomonedas por número como máximo (para el ${escribirCelular(pasada.telefono)} escribiste ${pasada.puntos}).`,
                 'TOPE_DE_PUNTOS',
                 { tope: topes.porNumero }
             );
@@ -965,7 +965,7 @@ async function cargaMasiva(datos = {}, empleado) {
             if (pasada) {
                 throw errorConCodigo(
                     400,
-                    `Se pueden sumar o restar ${configuracion.max_por_numero} Dragomonedas por número como máximo (el ${escribirCelular(pasada.telefono)} tiene ${pasada.puntos}).`,
+                    `Se pueden sumar o restar ${configuracion.max_por_numero} Dragomonedas por número como máximo (para el ${escribirCelular(pasada.telefono)} escribiste ${pasada.puntos}).`,
                     'TOPE_DE_PUNTOS',
                     { tope: configuracion.max_por_numero }
                 );
