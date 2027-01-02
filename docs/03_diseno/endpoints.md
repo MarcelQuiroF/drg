@@ -156,7 +156,7 @@ La caja sube la cola de lo que hizo sin internet (ADR-016, decisiones 7 a 11). R
 
 **Avisos** (se aplica igual): `PRECIO_DISTINTO`, `PRODUCTO_NO_DISPONIBLE`, `JUEGO_NO_DISPONIBLE`, `MESA_DESACTIVADA`, `HORA_CORREGIDA`, `IMPRESION_ZONA_INVALIDA` (incluye la `zona` normalizada), `IMPRESION_JUEGO` (se omitió un juego), `IMPRESION_LINEA_NO_EXISTE` (incluye la referencia `linea`), `IMPRESION_CLAVE_USADA` (la clave corresponde a otra impresión), `IMPRESO_DE_MAS` (se imprimieron más unidades de las pendientes), `ZONA_DISTINTA` (hay líneas de otra zona), `CAMBIO_DURANTE_EL_CORTE` (otro dispositivo agregó, quitó, descontó o cobró algo en la orden después de la foto; también si cambió la cantidad de una línea que ya estaba, #322. El avance de cocina no cuenta) y `QUEDO_SALDO` (la caja la cerró, con `cierra` o `CERRAR_SIN_PAGO`, y en el servidor quedó saldo: la orden sigue abierta con lo que falta).
 
-**Errores** (no se aplica nada): **400** `LOTE_INVALIDO` (con `operacion` si es de una operación) o `SESION_INVALIDA` (firma que no es del servidor, sesión de la PWA, empleado sin `sin_conexion.usar`); **409** `CLAVE_USADA`.
+**Errores** (no se aplica nada): **400** `LOTE_INVALIDO` (con `operacion` si es de una operación) o `SESION_INVALIDA` (firma que no es del servidor, sesión de la PWA, empleado sin `sin_conexion.usar`); **409** `CLAVE_USADA`; **413** si el cuerpo pasa de 1 MB (#576; límite técnico, el mismo `client_max_body_size` de Nginx). Las demás rutas con cuerpo JSON aceptan hasta 100 KB, salvo las que dicen otro límite. La sesión y el permiso se comprueban antes de leer el cuerpo.
 
 ### Revisión de conflictos y avisos (#298)
 

@@ -58,6 +58,10 @@ app.use(`${API_PREFIX}/publico`, publicoRoute);
 app.use(`${API_PREFIX}/fotos`, fotoRoute);
 app.use('/fotos', express.static(carpetaFotos(), { maxAge: '1y', immutable: true }));
 
+// Lo mismo con lo hecho sin internet: cada ruta lee su cuerpo después de mirar la sesión y el permiso, y
+// la de los lotes acepta hasta 1 MB (#576).
+app.use(`${API_PREFIX}/sin-conexion`, sinConexionRoute);
+
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
@@ -87,7 +91,6 @@ app.get('/', (req, res) => {
 });
 
 app.use(`${API_PREFIX}/auth`, authRoute);
-app.use(`${API_PREFIX}/sin-conexion`, sinConexionRoute);
 app.use(`${API_PREFIX}/empleados`, empleadoRoute);
 app.use(`${API_PREFIX}/categorias`, categoriaRoute);
 app.use(`${API_PREFIX}/productos`, productoRoute);
