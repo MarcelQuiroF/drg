@@ -25,7 +25,7 @@ const RUTAS = {
     salida: path.join(__dirname, '..', 'datos', 'catalogo-inicial')
 };
 
-// Las fotos se sirven en /juegos/ (app.js) y la landing las publica en la misma ruta (Cloudflare Pages)
+// Las fotos se sirven en /juegos/ (app.js) y la landing las publica en la misma ruta (ADR-021)
 const PREFIJO_IMAGEN = '/juegos/';
 
 // La misma comparación de nombres que usa la carga: sin mayúsculas, tildes ni espacios de más
