@@ -11,7 +11,8 @@ import {
     seleccionComoCuerpo,
     sugerirPago,
     textoBs,
-    textoConfirmar
+    textoConfirmar,
+    textoSoloLoQueFalta
 } from '../js/cobro.js';
 import { crearCamposDePago } from '../js/camposPago.js';
 
@@ -277,4 +278,13 @@ test('un dato mal escrito se marca como error y dice cómo corregirlo', () => {
     assert.deepEqual(queFalta({}, pago(104.4, 50, 20)), { texto: 'Todavía faltan Bs 34.40.', error: true });
     // Lo que se perdona por redondeo (RN-07) no frena el cobro
     assert.equal(queFalta({}, pago(104.4, '', 104)), null);
+});
+
+test('«Lo que consumió» explica que se cobra solo lo que falta cuando ya hay pagos (#555)', () => {
+    const caso = { modo: 'items', aCobrar: 93, falta: 93, pagado: 7 };
+    assert.equal(textoSoloLoQueFalta(caso), 'Es todo lo que falta: de esta cuenta ya se pagaron Bs 7.00.');
+    assert.equal(textoSoloLoQueFalta({ ...caso, pagado: 0 }), '');
+    assert.equal(textoSoloLoQueFalta({ ...caso, aCobrar: 50 }), '');
+    assert.equal(textoSoloLoQueFalta({ ...caso, aCobrar: 0, falta: 0 }), '');
+    assert.equal(textoSoloLoQueFalta({ ...caso, modo: 'todo' }), '');
 });
