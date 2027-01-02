@@ -618,7 +618,7 @@ Con 201 devuelve `{ "imagen": "/fotos/<uuid>.<ext>" }`. Enviar esa ruta en `imag
 ### Crear Nuevo Producto
 
 * **Ruta:** `POST /api/v1/productos`
-* **Precio (#52).** Es obligatorio al crear y se valida igual al editar y al importar por Excel. Se acepta un número o texto decimal de 0 a 99999999.99 (capacidad de `DECIMAL(10, 2)`). Un valor vacío, nulo o inválido devuelve **400**. Con precio 0 y los demás datos válidos se responde **201**. ⚠ Pendiente de confirmar con el dueño si se permiten productos y juegos a precio cero.
+* **Precio (#52).** Es obligatorio al crear y se valida igual al editar y al importar por Excel. Se acepta un número o texto decimal de 0 a 99999999.99 (capacidad de `DECIMAL(10, 2)`), con 2 decimales como máximo: `10.555` devuelve **400** en lugar de guardarse redondeado (#584). Un valor vacío, nulo o inválido devuelve **400**. Con precio 0 y los demás datos válidos se responde **201**. ⚠ Pendiente de confirmar con el dueño si se permiten productos y juegos a precio cero.
 * **409 Conflict (RF-34):** otro producto activo tiene el mismo nombre, la misma zona y al menos una categoría en común. Los nombres se comparan sin mayúsculas, sin tildes (también la de la ñ) y sin espacios (#273): `Té frío`, `TE FRIO` y `Tefrío` son el mismo nombre. Un producto agotado sigue contando. Los desactivados y los eliminados no cuentan.
 * **Pedidos simultáneos (#273):** el alta, la edición y la importación toman un bloqueo de PostgreSQL por zona + nombre comparable antes de validar. Dos altas iguales a la vez (por ejemplo, un doble clic en Guardar) se atienden una detrás de otra: la primera responde **201** y la segunda **409**. No hay un índice único porque la regla depende de las categorías.
 * **Acceso:** `ADMIN`
@@ -635,6 +635,7 @@ Con 201 devuelve `{ "imagen": "/fotos/<uuid>.<ext>" }`. Enviar esa ruta en `imag
 
 ```
 
+* Al crear solo se aceptan los campos de este cuerpo, además de `descripcion` y `activado`; los demás se ignoran, también `estado` (#584).
 * `categorias` (opcional): ids de categorías. El producto y sus categorías se guardan en una sola transacción: si una categoría no existe responde **400** y no se crea el producto (#78). Un id repetido se guarda una sola vez.
 * Las categorías tienen que ser de **tipo `PRODUCTO`** (#216): una de juegos responde **400** *"La categoría "Cooperativo" es de juegos: un producto solo puede tener categorías de productos."* y no se crea el producto. Lo mismo al editar.
 * `descripcion` (opcional, #216, RF-68): texto para el menú de la landing (por ejemplo, los ingredientes), hasta 1000 caracteres; más → **400**. Un texto vacío se guarda como `null`. Se puede cambiar con `PUT`. Las respuestas de productos la traen (`null` si no tiene).
@@ -846,7 +847,8 @@ Un texto vacío en cualquiera de ellos se guarda como `null`. Las categorías de
 ### Actualizar Juego
 
 * **Ruta:** `PUT /api/v1/juegos/:id`
-* Solo se editan `nombre`, `tamano_id`, `jugadores_min`, `jugadores_max`, `imagen`, `tiempo_partida`, `tiempo_partida_min`, `activado`, `enlace`, `descripcion`, `dificultad`, `edad_minima` y `categorias`. Los demás campos se ignoran, salvo `precio`, que devuelve **400**.
+* Solo se editan `nombre`, `tamano_id`, `jugadores_min`, `jugadores_max`, `imagen`, `tiempo_partida`, `tiempo_partida_min`, `activado`, `enlace`, `descripcion`, `dificultad`, `edad_minima` y `categorias`. Los demás campos se ignoran, salvo `precio`, que devuelve **400**. Al crear se aceptan los mismos (#584).
+* **400** si `jugadores_max` queda menor que `jugadores_min`, al crear y al editar cualquiera de los dos (#584).
 * **Acceso:** `ADMIN` (Requiere Token)
 * **Cuerpo de la Solicitud (JSON):**
 ```json
@@ -2469,6 +2471,8 @@ Administración de la distribución física de los muebles del establecimiento. 
 
 ```
 
+* Solo se aceptan `nombre`, `numero`, `piso_id`, `cantidadMinima`, `cantidadMaxima` y `activo`; los demás campos se ignoran, también al editar (#584). `estado` (libre, ocupada o reservada) lo manejan las órdenes y las reservas.
+* **400** si `cantidadMaxima` queda menor que `cantidadMinima`, al crear y al editar cualquiera de las dos.
 * `nombre` (hasta 100 caracteres) y `numero` son obligatorios: sin ellos responde **400** (antes 500, T4, #28).
 * **409** *"Ya existe una mesa con ese número en ese piso."* si otra mesa no borrada del mismo piso tiene ese número, también si está desactivada (#48, #274: índice `mesa_numero_por_piso`). Lo mismo al editar `numero` o `piso_id`.
 * **409** `"codigo": "PISO_DESACTIVADO"` si el piso está desactivado y la mesa se crea activa; con `"activo": false` sí se crea (#48).
@@ -2562,6 +2566,7 @@ Control estructural de los diferentes niveles o plantas del local comercial. Req
 ```
 
 ### Actualizar Nombre, Número o Estado de Actividad del Piso
+* Al crear y al editar un piso solo se aceptan `nombre`, `numero` y `activo`; los demás campos se ignoran (#584).
 * **Ruta:** `PUT /api/v1/pisos/:id`
 * **Acceso:** Exclusivo de **`ADMIN`**
 * **Cuerpo de la Solicitud (JSON):** los campos que cambian.

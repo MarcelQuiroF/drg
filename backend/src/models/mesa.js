@@ -31,20 +31,25 @@ module.exports = (sequelize, DataTypes) => {
                 type: DataTypes.INTEGER,
                 allowNull: false,
                 defaultValue: 4,
-                validate: {
-                    min: 1,
-                    isGreaterThanMin(value) {
-                        if (value < this.cantidadMinima) {
-                            throw new Error('La capacidad máxima no puede ser menor a la mínima.');
-                        }
-                    }
-                }
+                validate: { min: 1 }
             },
             activo: { type: DataTypes.BOOLEAN, defaultValue: true }
         },
         {
             tableName: 'mesa',
-            paranoid: true
+            paranoid: true,
+            validate: {
+                // Del modelo y no del campo: también corre cuando solo cambia el mínimo (#584). Solo si
+                // cambia uno de los dos, para que un dato viejo mal cargado no impida desactivar la mesa.
+                minimoNoSuperaAlMaximo() {
+                    if (!this.changed('cantidadMinima') && !this.changed('cantidadMaxima')) return;
+                    const { cantidadMinima: minimo, cantidadMaxima: maximo } = this;
+                    if (minimo == null || maximo == null) return;
+                    if (Number(maximo) < Number(minimo)) {
+                        throw new Error('La capacidad máxima no puede ser menor a la mínima.');
+                    }
+                }
+            }
         }
     );
 };

@@ -37,6 +37,11 @@ module.exports = (sequelize, DataTypes) => {
                         if (!Number.isFinite(numero) || numero < 0 || numero > 99999999.99) {
                             throw new Error('El precio debe ser un número entre 0 y 99999999.99.');
                         }
+                        // La base guarda 2 decimales y redondearía sin avisar (#584). El margen absorbe el
+                        // error de coma flotante, por ejemplo el de una fórmula en la planilla de Excel.
+                        if (Math.abs(numero * 100 - Math.round(numero * 100)) > 1e-5) {
+                            throw new Error('El precio puede tener como máximo 2 decimales.');
+                        }
                     }
                 }
             },

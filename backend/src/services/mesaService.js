@@ -3,6 +3,7 @@ const { Mesa, Piso, Reserva, Cliente, Orden, sequelize } = require('../models');
 const { etiquetarMesas } = require('./etiquetaMesaService');
 const { leerVentanas } = require('./vencimientoReservasService');
 const { errorConEstado } = require('../utils/orderUtils');
+const { soloCampos } = require('../utils/soloCampos');
 const { Op } = require('sequelize');
 
 // RF-03 y RN-09 (#48): las mesas no se borran, se desactivan. Para que el mapa de mesas no quede con
@@ -18,9 +19,12 @@ const { Op } = require('sequelize');
 //
 // Un número repetido en el mismo piso lo rechaza el índice único mesa_numero_por_piso (#274): errorHandler
 // responde 409, al crear y al editar, también si dos pedidos llegan a la vez.
+// `estado` (libre, ocupada o reservada) no está: lo manejan las órdenes y las reservas (#584)
+const CAMPOS = ['nombre', 'numero', 'piso_id', 'cantidadMinima', 'cantidadMaxima', 'activo'];
+
 async function crearMesa(datos) {
     return sequelize.transaction(async (t) => {
-        const mesa = Mesa.build(datos);
+        const mesa = Mesa.build(soloCampos(datos, CAMPOS));
         await revisarPiso(mesa.piso_id, Boolean(mesa.activo), t);
         return mesa.save({ transaction: t });
     });
@@ -94,7 +98,7 @@ async function actualizarMesa(id, datos) {
 
         const estabaActiva = Boolean(mesa.activo);
         const pisoAnterior = Number(mesa.piso_id);
-        mesa.set(datos); // convierte "false" en false, como lo guardaría la base
+        mesa.set(soloCampos(datos, CAMPOS)); // convierte "false" en false, como lo guardaría la base
         const quedaActiva = Boolean(mesa.activo);
 
         if (estabaActiva && !quedaActiva) await revisarQueSePuedaDesactivar(mesa, t);

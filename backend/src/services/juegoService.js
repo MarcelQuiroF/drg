@@ -3,6 +3,21 @@ const { validarEnlace } = require('../utils/enlaceReglas');
 const { Juego, Categoria, JuegoCategoria, TamanoJuego, sequelize } = require('../models');
 const { obtenerTamanoAsignable } = require('./tamanoJuegoService');
 const { verificarCategorias } = require('./categoriaService');
+const { soloCampos } = require('../utils/soloCampos');
+
+// El enlace y el tamaño se validan aparte
+const CAMPOS = [
+    'nombre',
+    'jugadores_min',
+    'jugadores_max',
+    'imagen',
+    'tiempo_partida',
+    'activado',
+    'descripcion',
+    'dificultad',
+    'edad_minima',
+    'tiempo_partida_min'
+];
 
 // El tamaño viaja con cada juego (#37): de ahí sale el precio (Juego.toJSON) y el color de la etiqueta
 const conTamano = { model: TamanoJuego, as: 'tamano', attributes: ['id', 'nombre', 'precio', 'color', 'activo'] };
@@ -42,7 +57,10 @@ async function crearJuego(datos, idsCategorias = []) {
     const enlace = validarEnlace(datos.enlace);
     const nuevoJuego = await sequelize.transaction(async (t) => {
         const tamano = await obtenerTamanoAsignable(datos.tamano_id, t);
-        const juego = await Juego.create({ ...datos, enlace, tamano_id: tamano.id }, { transaction: t });
+        const juego = await Juego.create(
+            { ...soloCampos(datos, CAMPOS), enlace, tamano_id: tamano.id },
+            { transaction: t }
+        );
         if (idsCategorias) await guardarCategorias(juego, idsCategorias, t);
         return juego;
     });
@@ -77,21 +95,7 @@ async function actualizarJuego(id, datos, idsCategorias) {
         const juego = await Juego.findByPk(id, { transaction: t });
         if (!juego) return null;
 
-        const cambios = {};
-        for (const campo of [
-            'nombre',
-            'jugadores_min',
-            'jugadores_max',
-            'imagen',
-            'tiempo_partida',
-            'activado',
-            'descripcion',
-            'dificultad',
-            'edad_minima',
-            'tiempo_partida_min'
-        ]) {
-            if (datos[campo] !== undefined) cambios[campo] = datos[campo];
-        }
+        const cambios = soloCampos(datos, CAMPOS);
         if (datos.enlace !== undefined) cambios.enlace = validarEnlace(datos.enlace);
         if (datos.tamano_id !== undefined) {
             const tamano = await obtenerTamanoAsignable(datos.tamano_id, t);
