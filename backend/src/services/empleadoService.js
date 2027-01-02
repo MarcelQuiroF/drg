@@ -2,6 +2,7 @@ const AppError = require('../utils/AppError');
 const { Empleado, Horario, sequelize } = require('../models');
 const { DIAS_SEMANA, normalizarDia, segundosDelDia } = require('../utils/atraso');
 const { normalizarTelefono, esTelefonoValido } = require('../utils/telefono');
+const { normalizarCi } = require('../utils/ci');
 const { problemaDeContrasenia } = require('../utils/contrasenia');
 
 // Roles del sistema (ADR-008). COCINA y CAFETERIA (#200) solo ven y preparan comandas desde la PWA
@@ -12,10 +13,11 @@ function errorConEstado(status, mensaje) {
     return new AppError(status, mensaje);
 }
 
-// Sequelize solo identifica el campo duplicado si el detalle de PostgreSQL está en inglés.
+// Sequelize no identifica el campo duplicado: el índice está sobre una expresión (#571) y, además, solo lee el
+// detalle de PostgreSQL si está en inglés (#208).
 function manejarErrorDeEscritura(error) {
-    if (error.parent?.code === '23505' && error.parent.constraint === 'empleado_ci_key') {
-        throw errorConEstado(400, Empleado.getAttributes().ci.unique.msg);
+    if (error.parent?.code === '23505' && error.parent.constraint === 'empleado_ci_unico') {
+        throw errorConEstado(400, 'Esta Cédula de Identidad (CI) ya está registrada');
     }
     throw error;
 }
@@ -26,13 +28,13 @@ function validarRol(rol) {
     }
 }
 
-// CI, teléfono y correo (#60). El CI único lo garantiza la base (empleado_ci_key) y el modelo
-// responde 400 con su mensaje; aquí se le quitan los espacios de los bordes para que "1234567LP " no
-// pase como un CI distinto.
+// CI, teléfono y correo (#60). El CI se guarda normalizado, con la misma regla que el de los clientes
+// (utils/ci.js, #571): "1234567lp" y "1234567 LP" son la misma persona. Que sea único lo garantiza la base
+// (empleado_ci_unico).
 function limpiarCi(ci) {
-    const texto = String(ci).trim();
-    if (texto === '') throw errorConEstado(400, 'El CI es obligatorio.');
-    return texto;
+    const normalizado = normalizarCi(ci);
+    if (normalizado === null) throw errorConEstado(400, 'El CI es obligatorio.');
+    return normalizado;
 }
 
 // El teléfono se guarda normalizado, con la misma regla que el de los clientes (utils/telefono.js):

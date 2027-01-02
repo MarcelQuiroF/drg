@@ -1,5 +1,7 @@
 'use strict';
 
+const { normalizarCi } = require('./ci');
+
 // Política de contraseñas de los empleados (RF-73, #190). Un solo lugar para la API (crear y editar un
 // empleado) y para `npm run admin:crear`, así las dos exigen lo mismo.
 const LARGO_MINIMO = 8;
@@ -8,8 +10,6 @@ const LARGO_MINIMO = 8;
 const MAXIMO_BYTES = 72;
 // La del seed de desarrollo: es pública, porque el repo es público (#188)
 const CONTRASENIA_DEL_SEED = 'drg-desarrollo';
-
-const comparable = (texto) => String(texto).trim().toUpperCase();
 
 /** Devuelve por qué no se acepta la contraseña (un texto para mostrar), o null si está bien. */
 function problemaDeContrasenia(contrasenia, ci) {
@@ -23,7 +23,7 @@ function problemaDeContrasenia(contrasenia, ci) {
     }
     if (contrasenia === CONTRASENIA_DEL_SEED) return 'Esa contraseña es la pública del seed: elige otra.';
     // La CI no es secreta: es lo primero que probaría quien la conoce
-    if (ci && comparable(contrasenia) === comparable(ci)) return 'La contraseña no puede ser igual a la CI.';
+    if (ci && normalizarCi(contrasenia) === normalizarCi(ci)) return 'La contraseña no puede ser igual a la CI.';
     return null;
 }
 

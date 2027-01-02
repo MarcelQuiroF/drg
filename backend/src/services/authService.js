@@ -1,6 +1,7 @@
 const { randomUUID } = require('crypto');
 const { Empleado } = require('../models');
 const { permisosDelEmpleado, existeAlcance } = require('../config/permisos');
+const { normalizarCi } = require('../utils/ci');
 const { comparePassword } = require('../utils/bcrypt');
 const { generateToken } = require('../utils/jwt');
 const limite = require('../utils/limiteDeCredenciales');
@@ -34,7 +35,7 @@ async function login(ci, contrasenia, origen, alcance = null) {
     };
     try {
         const empleado = await Empleado.findOne({
-            where: { ci: ci }
+            where: { ci: normalizarCi(ci) }
         });
 
         if (!empleado) return rechazar('ci_desconocida');

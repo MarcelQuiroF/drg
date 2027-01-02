@@ -16,7 +16,7 @@ module.exports = (sequelize, DataTypes) => {
             ci: {
                 type: DataTypes.STRING(20),
                 allowNull: false,
-                unique: { msg: 'Esta Cédula de Identidad (CI) ya está registrada' },
+                // Único por el índice empleado_ci_unico, sobre el CI normalizado (utils/ci.js, #571)
                 validate: { ...largoMaximo(20, 'El CI') }
             },
             telefono: { type: DataTypes.STRING(20), validate: { ...largoMaximo(20, 'El teléfono') } },

@@ -22,6 +22,7 @@
 //
 // ⚠ Todos los valores son de prueba, pendientes de definir con el dueño. Viven en memoria (ver
 // limiteDeIntentos.js): un reinicio del proceso los borra.
+const { normalizarCi } = require('./ci');
 const { crearLimitador } = require('./limiteDeIntentos');
 const { errorConEstado } = require('./orderUtils');
 const { registrarAcceso } = require('./registroDeAccesos');
@@ -40,11 +41,7 @@ const porCiYOrigenDia = crearLimitador(LIMITES.POR_CI_Y_ORIGEN_DIA);
 const porCi = crearLimitador(LIMITES.POR_CI);
 
 // Misma CI escrita distinto (espacios, minúsculas) = misma clave; si no, se evade cambiando una letra
-const normalizar = (ci) =>
-    String(ci ?? '')
-        .trim()
-        .toUpperCase()
-        .slice(0, 64);
+const normalizar = (ci) => (normalizarCi(ci) ?? '').slice(0, 64);
 // A quién se le cuentan los fallos. El prefijo evita que una clave se confunda con la otra.
 const origenComoClave = ({ ip, dispositivo }) => (dispositivo ? `dispositivo:${dispositivo}` : `ip:${ip ?? 'sin-ip'}`);
 
