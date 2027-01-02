@@ -18,7 +18,7 @@ import { resumenDeCuenta } from '../cuentaOrden.js';
 import { pintarEtiquetaTamano } from '../tamanos.js';
 import { generarClave } from '../puntos.js';
 import { resultadosDelMenu, datosDeProducto, hayBusqueda, textoHallados } from '../menuDeLaCaja.js';
-import { abrirConfirmandoReserva } from '../reservaMesa.js';
+import { abrirConfirmandoReserva, textoReserva } from '../reservaMesa.js';
 import { preguntarReserva } from './preguntarReserva.js';
 import { prepararDialogo } from './dialogo.js';
 import { ITEM_EN_PREPARACION, textoNoSePuedeQuitar, textoQuitar } from '../ventanasOrden.js';
@@ -35,23 +35,33 @@ import {
     avisoAlSumarPersonas
 } from '../entrada.js';
 
-let ORDEN_ACTUAL_ID = null;
-// Promesa de la apertura en curso: mientras se abre la orden, los demás clics esperan a la
-// misma petición en lugar de mandar otro POST /ordenes (#45)
-let APERTURA_EN_CURSO = null;
-// #282: clave de la apertura de la mesa elegida. Se reusa si el POST /ordenes falla sin respuesta: si
-// el primero sí abrió la orden, el servidor la devuelve (repetido) en lugar de "mesa ocupada"
-let CLAVE_APERTURA = null;
+// #564: lo que se sabe de la mesa que se está atendiendo. Cada vez que se entra a una mesa empieza una visita nueva, y
+// cada acción se queda con la suya desde el toque: si la respuesta llega cuando ya se pasó a otra mesa, se anota en la
+// visita vieja y no toca la orden ni la pantalla de la nueva. Antes la orden era una variable compartida, y con la red
+// lenta la mesa 2 quedaba con la orden de la mesa 1.
+const nuevaVisita = (mesaId) => ({
+    mesaId: Number(mesaId),
+    nombre: 'la otra mesa', // "Mesa 1", cuando responde GET /mesas
+    ordenId: null,
+    // La orden abierta (con su modo de cobro de juegos), sus líneas de juegos y sus descuentos. Salen de la API: deciden
+    // qué ofrece la sección de juegos (#233) y el aviso antes de sumar personas a una entrada con descuento (#263)
+    orden: null,
+    lineasJuegos: [],
+    descuentos: [],
+    // Promesa de la apertura en curso: mientras se abre la orden, los demás clics esperan a la misma petición en lugar
+    // de mandar otro POST /ordenes (#45)
+    apertura: null,
+    // #282: clave de la apertura. Se reusa si el POST /ordenes falla sin respuesta: si el primero sí abrió la orden, el
+    // servidor la devuelve (repetido) en lugar de "mesa ocupada"
+    clave: generarClave()
+});
+let VISITA = nuevaVisita(null);
+// Cuenta las pantallas de orden pedidas: si se eligen dos mesas seguidas, solo se pinta la última
+let PEDIDO_PAGINA = 0;
 let ITEM_PARA_COMENTAR = null;
 let ITEM_PARA_ELIMINAR = null;
-// La orden abierta de la mesa (con su modo de cobro de juegos) y sus líneas de juegos, para decidir qué ofrece
-// la sección de juegos y la franja del modo (#233). Salen de la API, no se calculan aquí.
-let ORDEN_ACTUAL = null;
-let LINEAS_JUEGOS = [];
-// Cuenta las veces que se pide el detalle de la orden: solo se pinta la respuesta más nueva
-let PEDIDO_DETALLE = 0;
-// Los descuentos de la cuenta (lista_descuentos), para avisar antes de sumar personas a una entrada con descuento (#263)
-let LISTA_DESCUENTOS = [];
+// Cuenta las veces que se lee la orden: solo se usa la respuesta más nueva
+let PEDIDO_ORDEN = 0;
 // El menú (#432): la pestaña abierta, los dos catálogos ya pedidos (null mientras llegan) y el modo de cobro.
 // Se piden al entrar y al cambiar de pestaña, para que un agotado reciente no quede a la vista
 let PESTANA_ACTUAL = 'comida';
@@ -61,24 +71,26 @@ let PEDIDO_CATALOGO = 0;
 
 export const cargarProductosPage = async (mesaId) => {
     const cuerpo = document.getElementById('cuerpo');
+    const pedido = ++PEDIDO_PAGINA;
 
     try {
         const response = await fetch('../html/productos.html');
         const html = await response.text();
+        if (pedido !== PEDIDO_PAGINA) return;
         cuerpo.innerHTML = html;
         document.body.dataset.vista = 'productos';
 
         sessionStorage.setItem('mesaSeleccionada', mesaId);
 
-        pintarTitulo(mesaId);
+        const visita = nuevaVisita(mesaId);
+        VISITA = visita;
+        // El menú que pidió la mesa anterior tampoco se pinta aquí
+        PEDIDO_CATALOGO++;
+        CATALOGO = null;
 
-        ORDEN_ACTUAL_ID = null;
-        ORDEN_ACTUAL = null;
-        LINEAS_JUEGOS = [];
-        LISTA_DESCUENTOS = [];
-        APERTURA_EN_CURSO = null;
-        CLAVE_APERTURA = generarClave();
-        await verificarOrdenActiva(mesaId);
+        pintarTitulo(visita);
+        await verificarOrdenActiva();
+        if (!enPantalla(visita)) return;
         inicializarEventosProductos();
         cargarProductos('comida');
     } catch (err) {
@@ -86,37 +98,61 @@ export const cargarProductosPage = async (mesaId) => {
     }
 };
 
+// La pantalla sigue siendo la de esa visita (no se pasó a otra mesa ni a otra sección)
+const enPantalla = (visita) => VISITA === visita && Boolean(document.getElementById('mesa-productos'));
+
+// Si la respuesta llegó cuando ya se está en otra parte, el aviso dice de qué mesa es
+const avisar = (visita, mensaje) =>
+    mostrarNotificacion(enPantalla(visita) ? 'Aviso' : `Aviso de ${visita.nombre}`, mensaje);
+
 // "Mesa 1" (#521). Las ventanas de la orden leen de aquí cómo se llama la mesa
-const pintarTitulo = async (mesaId) => {
+const pintarTitulo = async (visita) => {
     const titulo = document.querySelector('.titulo-mesa');
     if (!titulo) return;
     try {
         const res = await authFetch('/mesas');
         if (!res?.ok) return;
-        const mesa = (await res.json()).find((m) => m.id === Number(mesaId));
-        if (mesa) titulo.textContent = textoMesa(mesa);
+        const mesa = (await res.json()).find((m) => m.id === visita.mesaId);
+        if (!mesa) return;
+        visita.nombre = textoMesa(mesa);
+        if (VISITA === visita) titulo.textContent = visita.nombre;
     } catch (error) {
         console.error('Error leyendo la mesa:', error);
     }
 };
 
-const verificarOrdenActiva = async (mesaId) => {
+// La orden abierta de una mesa, null si no tiene o undefined si no se pudo leer
+const leerOrdenAbierta = async (mesaId) => {
+    const res = await authFetch(`/ordenes?mesa_id=${mesaId}&finalizado=false`);
+    if (!res?.ok) return undefined;
+    return (await res.json())[0] ?? null;
+};
+
+// Lee y pinta la orden de la mesa en pantalla
+const verificarOrdenActiva = async () => {
+    const visita = VISITA;
+    const pedido = ++PEDIDO_ORDEN;
     try {
-        const res = await authFetch(`/ordenes?mesa_id=${mesaId}&finalizado=false`);
-        if (res && res.ok) {
-            const ordenes = await res.json();
-            if (ordenes.length > 0) {
-                ORDEN_ACTUAL_ID = ordenes[0].id;
-                ORDEN_ACTUAL = ordenes[0];
-                activarAcciones(true);
-                await cargarDetalleOrden(ORDEN_ACTUAL_ID);
-            } else {
-                mostrarSinOrden();
-            }
-        }
+        const orden = await leerOrdenAbierta(visita.mesaId);
+        // Llegó tarde: ya se pasó a otra mesa o se volvió a leer
+        if (pedido !== PEDIDO_ORDEN || orden === undefined) return;
+        if (!orden) return mostrarSinOrden();
+        visita.ordenId = orden.id;
+        visita.orden = orden;
+        activarAcciones(true);
+        await cargarDetalleOrden();
     } catch (error) {
         console.error(error);
     }
+};
+
+// Después de cambiar la orden de una visita: se vuelve a leer solo si la pantalla sigue en esa mesa. Se compara la mesa
+// y no la visita, porque se pudo salir y volver a entrar mientras el cambio se guardaba
+const actualizarOrden = async (visita, { conMenu = false } = {}) => {
+    const actual = VISITA;
+    if (actual.mesaId !== visita.mesaId) return;
+    await verificarOrdenActiva();
+    if (conMenu && VISITA === actual) pintarCatalogo();
 };
 
 const cargarProductos = async (pestana) => {
@@ -149,7 +185,7 @@ const cargarProductos = async (pestana) => {
 // El modo de cobro de los juegos de esta mesa: el de su orden abierta (la orden se queda con el modo con que
 // empezó) o, si todavía no hay orden, el del local (GET /configuracion lo puede leer cualquier rol)
 const modoDeLaMesa = async () => {
-    if (ORDEN_ACTUAL) return ORDEN_ACTUAL;
+    if (VISITA.orden) return VISITA.orden;
     try {
         const res = await authFetch('/configuracion');
         if (res && res.ok) return modoDelLocal(await res.json());
@@ -165,11 +201,8 @@ const activarAcciones = (activas) => {
 };
 
 const mostrarSinOrden = () => {
-    PEDIDO_DETALLE++;
-    ORDEN_ACTUAL_ID = null;
-    ORDEN_ACTUAL = null;
-    LINEAS_JUEGOS = [];
-    LISTA_DESCUENTOS = [];
+    PEDIDO_ORDEN++;
+    Object.assign(VISITA, { ordenId: null, orden: null, lineasJuegos: [], descuentos: [] });
     document.getElementById('mesa-productos')?.replaceChildren();
     document.getElementById('sin-orden')?.removeAttribute('hidden');
     document.getElementById('resumen-orden')?.setAttribute('hidden', '');
@@ -183,12 +216,12 @@ const pintarModoOrden = () => {
     const franja = document.getElementById('modo-orden');
     if (!franja) return;
     const boton = document.getElementById('btn-cambiar-modo');
-    if (!ORDEN_ACTUAL) {
+    if (!VISITA.orden) {
         franja.hidden = true;
         return;
     }
-    document.getElementById('modo-orden-texto').textContent = textoModo(ORDEN_ACTUAL);
-    const opcion = opcionCambioModo(ORDEN_ACTUAL, LINEAS_JUEGOS);
+    document.getElementById('modo-orden-texto').textContent = textoModo(VISITA.orden);
+    const opcion = opcionCambioModo(VISITA.orden, VISITA.lineasJuegos);
     boton.hidden = !opcion;
     boton.textContent = opcion ? opcion.texto : '';
     boton.dataset.modo = opcion ? opcion.modo : '';
@@ -197,20 +230,20 @@ const pintarModoOrden = () => {
 
 // PUT /ordenes/:id/modo-juegos. Los 409 (ORDEN_CON_JUEGOS, DIA_CERRADO…) se muestran con su mensaje
 const cambiarModoOrden = async (modo) => {
-    if (!ORDEN_ACTUAL_ID || !modo) return;
+    const visita = VISITA;
+    if (!visita.ordenId || !modo) return;
     try {
-        const res = await authFetch(`/ordenes/${ORDEN_ACTUAL_ID}/modo-juegos`, {
+        const res = await authFetch(`/ordenes/${visita.ordenId}/modo-juegos`, {
             method: 'PUT',
             body: JSON.stringify({ modo })
         });
         if (!res) return;
         if (!res.ok) {
             const datos = await res.json().catch(() => ({}));
-            mostrarNotificacion('Aviso', mensajeDeError(datos, 'No se pudo cambiar el modo de la orden.'));
+            avisar(visita, mensajeDeError(datos, 'No se pudo cambiar el modo de la orden.'));
             return;
         }
-        await verificarOrdenActiva(sessionStorage.getItem('mesaSeleccionada'));
-        pintarCatalogo();
+        await actualizarOrden(visita, { conMenu: true });
     } catch (error) {
         console.error('Error cambiando el modo de cobro:', error);
     }
@@ -220,7 +253,7 @@ const cambiarModoOrden = async (modo) => {
 // El total de personas lo manda el POS y el precio y los montos, la API (RF-70).
 const renderizarEntrada = (contenedor, precioEntrada) => {
     contenedor.innerHTML = '';
-    let personas = personasCargadas(LINEAS_JUEGOS);
+    let personas = personasCargadas(VISITA.lineasJuegos);
 
     const tarjeta = document.createElement('div');
     tarjeta.className = 'entrada-card';
@@ -254,7 +287,7 @@ const renderizarEntrada = (contenedor, precioEntrada) => {
     const pintar = () => {
         numero.textContent = String(personas);
         // Sin cambios no hay nada que guardar
-        btnGuardar.disabled = personas === personasCargadas(LINEAS_JUEGOS);
+        btnGuardar.disabled = personas === personasCargadas(VISITA.lineasJuegos);
     };
     btnMenos.onclick = () => {
         personas = ajustarPersonas(personas, -1);
@@ -279,25 +312,24 @@ const renderizarEntrada = (contenedor, precioEntrada) => {
 // PUT /ordenes/:id/entrada con el TOTAL de personas (no "+1": repetirlo no cobra dos veces). Abre la orden si
 // la mesa todavía no tiene. Devuelve true si se guardó.
 const guardarEntrada = async (personas) => {
+    const visita = VISITA;
     // #263: con un descuento propio en la entrada, sumar personas se frena antes de mandarlo (el servidor
     // respondería 409 ITEM_CON_DESCUENTO con el mismo aviso)
-    const aviso = avisoAlSumarPersonas(LINEAS_JUEGOS, LISTA_DESCUENTOS, personas);
+    const aviso = avisoAlSumarPersonas(visita.lineasJuegos, visita.descuentos, personas);
     if (aviso) {
-        mostrarNotificacion('Aviso', aviso);
+        avisar(visita, aviso);
         return false;
     }
     try {
-        if (!ORDEN_ACTUAL_ID) {
-            const mesaId = sessionStorage.getItem('mesaSeleccionada');
-            const apertura = await abrirOrdenUnaVez(mesaId, { personas });
+        if (!visita.ordenId) {
+            const apertura = await abrirOrdenUnaVez(visita, { personas });
             if (apertura === CON_ITEM) {
-                await verificarOrdenActiva(mesaId);
-                pintarCatalogo();
+                await actualizarOrden(visita, { conMenu: true });
                 return true;
             }
             if (apertura !== YA_ABIERTA) return false;
         }
-        const res = await authFetch(`/ordenes/${ORDEN_ACTUAL_ID}/entrada`, {
+        const res = await authFetch(`/ordenes/${visita.ordenId}/entrada`, {
             method: 'PUT',
             body: JSON.stringify({ personas })
         });
@@ -305,11 +337,10 @@ const guardarEntrada = async (personas) => {
         if (!res.ok) {
             // 409: ITEM_PAGADO, ITEM_CON_DESCUENTO (#248, #263), ORDEN_POR_TAMANO, DIA_CERRADO, ORDEN_CON_DESCUENTOS…
             const datos = await res.json().catch(() => ({}));
-            mostrarNotificacion('Aviso', mensajeDeError(datos, 'No se pudo guardar la entrada.'));
+            avisar(visita, mensajeDeError(datos, 'No se pudo guardar la entrada.'));
             return false;
         }
-        await verificarOrdenActiva(sessionStorage.getItem('mesaSeleccionada'));
-        pintarCatalogo();
+        await actualizarOrden(visita, { conMenu: true });
         return true;
     } catch (error) {
         console.error('Error guardando la entrada:', error);
@@ -349,7 +380,7 @@ const pintarCatalogo = () => {
     }
 
     // #233: en modo entrada no se ofrece el catálogo de juegos, solo la entrada por persona
-    const modo = ORDEN_ACTUAL ?? MODO_MENU;
+    const modo = VISITA.orden ?? MODO_MENU;
     if (!buscando && PESTANA_ACTUAL === 'juego' && modo.modo_juegos === MODO_ENTRADA) {
         renderizarEntrada(contenedor, modo.precio_entrada);
         return;
@@ -393,11 +424,17 @@ const volverAMesas = () => {
     sessionStorage.removeItem('mesaSeleccionada');
 };
 
-const preguntarPorLaReserva = (reserva) =>
-    preguntarReserva(reserva, {
+const preguntarPorLaReserva = async (visita, reserva) => {
+    // Ya se está en otra mesa: la pregunta saldría con el nombre de esa. No se abre nada y se dice por qué
+    if (!enPantalla(visita)) {
+        avisar(visita, `${textoReserva(reserva)} No se agregó nada: vuelve a esa mesa si llegó ese cliente.`);
+        return false;
+    }
+    return preguntarReserva(reserva, {
         mesa: document.querySelector('.titulo-mesa').textContent,
         alElegirOtra: volverAMesas
     });
+};
 
 // Cómo terminó de abrirse la mesa (#549)
 const CON_ITEM = 'CON_ITEM'; // se abrió y el primer ítem ya quedó guardado
@@ -410,73 +447,80 @@ const CAMBIO_EL_MODO = ['ORDEN_EN_MODO_ENTRADA', 'ORDEN_POR_TAMANO'];
 
 // POST /ordenes con lo primero que se pide (#549): el servidor guarda los dos o ninguno. Antes iban en dos
 // peticiones y, si el producto se rechazaba, la mesa quedaba abierta con una orden vacía.
-const abrirOrden = async (mesaId, primerItem) => {
-    CLAVE_APERTURA ??= generarClave();
-    const respuesta = await abrirConfirmandoReserva(async (reservaId) => {
-        const res = await authFetch('/ordenes', {
-            method: 'POST',
-            body: JSON.stringify({
-                mesa_id: mesaId,
-                clave: CLAVE_APERTURA,
-                primer_item: primerItem,
-                ...(reservaId ? { reserva_id: reservaId } : {})
-            })
-        });
-        return { ok: res.ok, datos: await res.json().catch(() => ({})) };
-    }, preguntarPorLaReserva);
+const abrirOrden = async (visita, primerItem) => {
+    visita.clave ??= generarClave();
+    const respuesta = await abrirConfirmandoReserva(
+        async (reservaId) => {
+            const res = await authFetch('/ordenes', {
+                method: 'POST',
+                body: JSON.stringify({
+                    mesa_id: visita.mesaId,
+                    clave: visita.clave,
+                    primer_item: primerItem,
+                    ...(reservaId ? { reserva_id: reservaId } : {})
+                })
+            });
+            return { ok: res.ok, datos: await res.json().catch(() => ({})) };
+        },
+        (reserva) => preguntarPorLaReserva(visita, reserva)
+    );
     if (!respuesta) return CANCELADA;
 
     const { ok, datos } = respuesta;
     if (ok) {
-        ORDEN_ACTUAL_ID = datos.orden.id;
-        CLAVE_APERTURA = null; // abierta: la próxima apertura (otra orden) lleva otra clave
+        visita.ordenId = datos.orden.id;
+        visita.clave = null; // abierta: la próxima apertura (otra orden) lleva otra clave
         return CON_ITEM;
     }
     if (datos.codigo === 'CLAVE_USADA') {
         // Un toque anterior sí abrió la mesa con otro producto, pero su respuesta se perdió: se sigue en esa orden
-        CLAVE_APERTURA = null;
-        await verificarOrdenActiva(mesaId);
-        if (ORDEN_ACTUAL_ID) return YA_ABIERTA;
+        visita.clave = null;
+        const orden = await leerOrdenAbierta(visita.mesaId);
+        if (orden) {
+            visita.ordenId = orden.id;
+            await actualizarOrden(visita);
+            return YA_ABIERTA;
+        }
     }
-    mostrarNotificacion('Aviso', mensajeDeError(datos, 'No se pudo abrir la mesa.'));
-    if (CAMBIO_EL_MODO.includes(datos.codigo)) cargarProductos(PESTANA_ACTUAL);
+    avisar(visita, mensajeDeError(datos, 'No se pudo abrir la mesa.'));
+    if (enPantalla(visita) && CAMBIO_EL_MODO.includes(datos.codigo)) cargarProductos(PESTANA_ACTUAL);
     return RECHAZADA;
 };
 
 // Abre la orden una sola vez aunque haya varios toques seguidos (#45): los demás esperan al primero. Si al primero
 // le rechazaron su ítem, la mesa sigue libre y el siguiente la abre con el suyo.
-const abrirOrdenUnaVez = async (mesaId, primerItem) => {
-    while (APERTURA_EN_CURSO) {
-        if ((await APERTURA_EN_CURSO) === CANCELADA) return CANCELADA;
+const abrirOrdenUnaVez = async (visita, primerItem) => {
+    while (visita.apertura) {
+        if ((await visita.apertura) === CANCELADA) return CANCELADA;
     }
-    if (ORDEN_ACTUAL_ID) return YA_ABIERTA;
-    APERTURA_EN_CURSO = abrirOrden(mesaId, primerItem).finally(() => {
-        APERTURA_EN_CURSO = null;
+    if (visita.ordenId) return YA_ABIERTA;
+    visita.apertura = abrirOrden(visita, primerItem).finally(() => {
+        visita.apertura = null;
     });
-    return APERTURA_EN_CURSO;
+    return visita.apertura;
 };
 
 const agregarItemAOrden = async (item, esJuego) => {
-    const mesaId = sessionStorage.getItem('mesaSeleccionada');
+    const visita = VISITA;
     const pedido = { [esJuego ? 'juego_id' : 'producto_id']: item.id, cantidad: 1, comentario: '' };
     try {
-        if (!ORDEN_ACTUAL_ID) {
-            const apertura = await abrirOrdenUnaVez(mesaId, pedido);
-            if (apertura === CON_ITEM) verificarOrdenActiva(mesaId);
+        if (!visita.ordenId) {
+            const apertura = await abrirOrdenUnaVez(visita, pedido);
+            if (apertura === CON_ITEM) actualizarOrden(visita);
             if (apertura !== YA_ABIERTA) return;
         }
 
         const res = await authFetch(esJuego ? '/ordenes-juegos' : '/ordenes-productos', {
             method: 'POST',
-            body: JSON.stringify({ orden_id: ORDEN_ACTUAL_ID, ...pedido })
+            body: JSON.stringify({ orden_id: visita.ordenId, ...pedido })
         });
         if (!res.ok) {
             // El servidor dice por qué: sin tamaño, agotado, orden ya cobrada, día cerrado… (#549)
             const datos = await res.json().catch(() => ({}));
-            mostrarNotificacion('Aviso', mensajeDeError(datos, 'No se pudo agregar el producto.'));
+            avisar(visita, mensajeDeError(datos, 'No se pudo agregar el producto.'));
         }
         // También si falló: la orden pudo cambiar desde otro equipo
-        verificarOrdenActiva(mesaId);
+        actualizarOrden(visita);
     } catch (error) {
         console.error('Error agregando item:', error);
     }
@@ -512,10 +556,12 @@ const pintarResumen = (ordenId, cuenta) => {
 
 // Pinta las líneas y la cuenta de la orden. Se borra lo anterior recién cuando llega la respuesta: así dos pedidos
 // seguidos no duplican las líneas
-const cargarDetalleOrden = async (ordenId) => {
+const cargarDetalleOrden = async () => {
+    const visita = VISITA;
+    const ordenId = visita.ordenId;
     const contenedor = document.getElementById('mesa-productos');
     if (!contenedor) return;
-    const pedido = ++PEDIDO_DETALLE;
+    const pedido = ++PEDIDO_ORDEN;
     const panel = contenedor.closest('.cuerpo-productos');
 
     const template = document.getElementById('template-item-orden');
@@ -527,7 +573,7 @@ const cargarDetalleOrden = async (ordenId) => {
             authFetch(`/ordenes-juegos?orden_id=${ordenId}`),
             authFetch(`/ordenes/${ordenId}/cuenta`)
         ]);
-        if (pedido !== PEDIDO_DETALLE) return;
+        if (pedido !== PEDIDO_ORDEN) return;
 
         let items = [];
 
@@ -548,7 +594,7 @@ const cargarDetalleOrden = async (ordenId) => {
 
         if (resJuegos.ok) {
             const juegos = await resJuegos.json();
-            LINEAS_JUEGOS = juegos;
+            visita.lineasJuegos = juegos;
             items = items.concat(
                 juegos.map((j) =>
                     // La entrada por persona no tiene juego (#231): no se lee j.Juego.nombre
@@ -574,8 +620,8 @@ const cargarDetalleOrden = async (ordenId) => {
             );
         }
         const cuenta = resCuenta.ok ? await resCuenta.json() : null;
-        if (pedido !== PEDIDO_DETALLE) return;
-        LISTA_DESCUENTOS = cuenta?.lista_descuentos ?? [];
+        if (pedido !== PEDIDO_ORDEN) return;
+        visita.descuentos = cuenta?.lista_descuentos ?? [];
         pintarModoOrden();
 
         // #44: una orden vacía no se borra sola; el botón la borra y libera la mesa
@@ -653,7 +699,7 @@ const prepararEliminacionDescuento = (ordenId, descuentoId, nombreDescuento) => 
         ordenId: ordenId,
         nombre: nombreDescuento,
         tipo: 'descuento',
-        monedas: LISTA_DESCUENTOS.find((d) => d.id === descuentoId)?.canje?.monedas
+        monedas: VISITA.descuentos.find((d) => d.id === descuentoId)?.canje?.monedas
     };
 
     abrirModalEliminar();
@@ -679,9 +725,9 @@ const guardarComentario = async (itemId, tipo, comentario) => {
 };
 
 // 409 al bajar o quitar algo que cocina o cafetería ya empezó (RF-76): se dice cuál, quién y cómo seguir.
-// Devuelve false si el error es otro.
-const avisarSiEmpezado = (item, datos) => {
-    if (datos.codigo !== ITEM_EN_PREPARACION) return false;
+// Devuelve false si el error es otro o si ya se está en otra pantalla: ahí basta el mensaje del servidor.
+const avisarSiEmpezado = (visita, item, datos) => {
+    if (!enPantalla(visita) || datos.codigo !== ITEM_EN_PREPARACION) return false;
     const { titulo, hecho, salida } = textoNoSePuedeQuitar(item, datos.empezadas);
     document.getElementById('empezado-titulo').textContent = titulo;
     document.getElementById('empezado-hecho').textContent = hecho;
@@ -692,6 +738,7 @@ const avisarSiEmpezado = (item, datos) => {
 
 const gestionarCantidad = async (item, cambio) => {
     if (item.tipo === 'entrada') return cambiarEntrada(item, cambio);
+    const visita = VISITA;
     try {
         const nuevaCantidad = item.cantidad + cambio;
         const endpoint = item.tipo === 'producto' ? '/ordenes-productos' : '/ordenes-juegos';
@@ -701,12 +748,12 @@ const gestionarCantidad = async (item, cambio) => {
                 method: 'PUT',
                 body: JSON.stringify({ cantidad: nuevaCantidad })
             });
-            if (res.ok) verificarOrdenActiva(sessionStorage.getItem('mesaSeleccionada'));
+            if (res.ok) actualizarOrden(visita);
             else {
                 // 409: ITEM_PAGADO, ITEM_CON_DESCUENTO (#248), unidades ya empezadas…
                 const datos = await res.json().catch(() => ({}));
-                if (!avisarSiEmpezado(item, datos))
-                    mostrarNotificacion('Aviso', datos.message || 'No se pudo cambiar la cantidad.');
+                if (!avisarSiEmpezado(visita, item, datos))
+                    avisar(visita, datos.message || 'No se pudo cambiar la cantidad.');
             }
         } else {
             ITEM_PARA_ELIMINAR = { ...item, endpoint };
@@ -719,6 +766,7 @@ const gestionarCantidad = async (item, cambio) => {
 
 // La nota de la mesa: se guarda con su botón, con la × y con Escape. Si no se pudo, la ventana lo dice y no se cierra
 const initNotepadLogic = () => {
+    const visita = VISITA;
     const boton = document.getElementById('btn-notepad');
     const dialogo = document.getElementById('notepad-modal');
     const textarea = document.getElementById('notepad-textarea');
@@ -731,14 +779,14 @@ const initNotepadLogic = () => {
     const guardarYCerrar = async () => {
         if (guardando) return;
         // Sin cambios no hay nada que guardar
-        if (textarea.value === (ORDEN_ACTUAL?.notas || '')) return dialogo.close();
+        if (textarea.value === (visita.orden?.notas || '')) return dialogo.close();
         guardando = true;
         error.hidden = true;
         const notas = textarea.value;
         let mensaje = null;
         try {
             const res = await trabajando(guardar, () =>
-                authFetch(`/ordenes/${ORDEN_ACTUAL_ID}`, { method: 'PUT', body: JSON.stringify({ notas }) })
+                authFetch(`/ordenes/${visita.ordenId}`, { method: 'PUT', body: JSON.stringify({ notas }) })
             );
             if (!res.ok) mensaje = (await res.json().catch(() => ({}))).message || 'No se pudo guardar la nota.';
         } catch (fallo) {
@@ -747,7 +795,7 @@ const initNotepadLogic = () => {
         }
         guardando = false;
         if (!mensaje) {
-            if (ORDEN_ACTUAL) ORDEN_ACTUAL.notas = notas;
+            if (visita.orden) visita.orden.notas = notas;
             dialogo.close();
             return;
         }
@@ -758,7 +806,7 @@ const initNotepadLogic = () => {
     };
 
     boton.onclick = () => {
-        textarea.value = ORDEN_ACTUAL?.notas || '';
+        textarea.value = visita.orden?.notas || '';
         error.hidden = true;
         descartar.hidden = true;
         document.getElementById('notepad-titulo').textContent =
@@ -799,6 +847,9 @@ const mostrarLiberarMesa = (visible) => {
 };
 
 const inicializarEventosProductos = () => {
+    // Estos botones son los de esta visita: la próxima mesa carga los suyos
+    const visita = VISITA;
+
     // Elegir una pestaña borra lo buscado
     for (const pestana of ['comida', 'bebida', 'juego']) {
         document.getElementById(`btn-cat-${pestana}`).onclick = () => {
@@ -834,24 +885,29 @@ const inicializarEventosProductos = () => {
         const { id, tipo } = ITEM_PARA_COMENTAR;
         const nuevoComentario = document.getElementById('comment-textarea').value;
         const mensaje = await trabajando(btnSaveComment, () => guardarComentario(id, tipo, nuevoComentario));
+        if (!enPantalla(visita)) {
+            if (mensaje) avisar(visita, mensaje);
+            else actualizarOrden(visita);
+            return;
+        }
         const error = document.getElementById('comment-error');
         error.textContent = mensaje ?? '';
         error.hidden = !mensaje;
         if (mensaje) return;
         // Se cierra antes de repintar, para que el foco vuelva al botón de la línea
         document.getElementById('comment-modal').close();
-        cargarDetalleOrden(ORDEN_ACTUAL_ID);
+        cargarDetalleOrden();
     };
 
     // DESCUENTO (#251): el mismo diálogo que usa el modal de cobro. Toda la cuenta o un ítem, y canje de Dragomonedas
     const btnDescuento = document.querySelector('.agregar-descuento');
     if (btnDescuento) {
         btnDescuento.onclick = () => {
-            if (!ORDEN_ACTUAL_ID) return mostrarNotificacion('Aviso', 'Debes seleccionar una mesa con orden activa.');
+            if (!visita.ordenId) return mostrarNotificacion('Aviso', 'Debes seleccionar una mesa con orden activa.');
             abrirDialogoDescuento({
-                ordenId: ORDEN_ACTUAL_ID,
+                ordenId: visita.ordenId,
                 mesa: document.querySelector('.titulo-mesa').textContent,
-                alAplicar: () => verificarOrdenActiva(sessionStorage.getItem('mesaSeleccionada'))
+                alAplicar: () => actualizarOrden(visita)
             });
         };
     }
@@ -860,14 +916,14 @@ const inicializarEventosProductos = () => {
     const btnCobrar = document.querySelector('.cobrar');
     if (btnCobrar) {
         btnCobrar.onclick = () => {
-            if (!ORDEN_ACTUAL_ID) return mostrarNotificacion('Aviso', 'No hay orden activa para cobrar.');
-            abrirModalCobro(ORDEN_ACTUAL_ID, {
+            if (!visita.ordenId) return mostrarNotificacion('Aviso', 'No hay orden activa para cobrar.');
+            abrirModalCobro(visita.ordenId, {
                 mesa: document.querySelector('.titulo-mesa').textContent,
                 alCobrar: (mensaje) => {
                     mostrarNotificacion('¡Éxito!', mensaje, false);
-                    volverAMesas();
+                    if (enPantalla(visita)) volverAMesas();
                 },
-                alCambiar: () => verificarOrdenActiva(sessionStorage.getItem('mesaSeleccionada'))
+                alCambiar: () => actualizarOrden(visita)
             });
         };
     }
@@ -876,9 +932,8 @@ const inicializarEventosProductos = () => {
     const btnImprimir = document.querySelector('.imprimir');
     if (btnImprimir) {
         btnImprimir.onclick = () => {
-            if (!ORDEN_ACTUAL_ID) return mostrarNotificacion('Aviso', 'No hay productos para imprimir.');
-            const mesaId = sessionStorage.getItem('mesaSeleccionada');
-            cargarImpresionPage(ORDEN_ACTUAL_ID, mesaId);
+            if (!visita.ordenId) return mostrarNotificacion('Aviso', 'No hay productos para imprimir.');
+            cargarImpresionPage(visita.ordenId, visita.mesaId);
         };
     }
 
@@ -897,15 +952,14 @@ const inicializarEventosProductos = () => {
                 const res = await trabajando(btnConfirmDelete, () => authFetch(url, { method: 'DELETE' }));
                 dialogo.close();
                 if (res.ok) {
-                    await verificarOrdenActiva(sessionStorage.getItem('mesaSeleccionada'));
                     // El contador de la entrada no se repinta solo con la orden (#468)
-                    if (item.tipo === 'entrada') pintarCatalogo();
+                    await actualizarOrden(visita, { conMenu: item.tipo === 'entrada' });
                     return;
                 }
                 // 409: unidades pagadas o ya empezadas, o un descuento que quedaría solo (#44)
                 const data = await res.json().catch(() => ({}));
-                if (!avisarSiEmpezado(item, data))
-                    mostrarNotificacion('Aviso', data.message || 'No se pudo quitar el producto o juego.');
+                if (!avisarSiEmpezado(visita, item, data))
+                    avisar(visita, data.message || 'No se pudo quitar el producto o juego.');
             } catch (error) {
                 console.error('Error al eliminar:', error);
                 dialogo.close();
@@ -916,26 +970,26 @@ const inicializarEventosProductos = () => {
     const btnLiberar = document.getElementById('btn-liberar-mesa');
     if (btnLiberar)
         btnLiberar.onclick = async () => {
-            if (!ORDEN_ACTUAL_ID) return;
+            if (!visita.ordenId) return;
             const res = await trabajando(btnLiberar, () =>
-                authFetch(`/ordenes/${ORDEN_ACTUAL_ID}`, { method: 'DELETE' })
+                authFetch(`/ordenes/${visita.ordenId}`, { method: 'DELETE' })
             );
             if (!res) return;
             if (res.ok) {
-                ORDEN_ACTUAL_ID = null;
-                volverAMesas();
+                visita.ordenId = null;
+                if (enPantalla(visita)) volverAMesas();
             } else {
                 const data = await res.json().catch(() => ({}));
-                mostrarNotificacion('Aviso', data.message || 'No se pudo liberar la mesa.');
+                avisar(visita, data.message || 'No se pudo liberar la mesa.');
             }
         };
     // MOVER LA ORDEN A OTRA MESA (#38): después de moverla, la vista pasa a la mesa nueva
     const btnMover = document.getElementById('btn-mover-orden');
     if (btnMover)
         btnMover.onclick = () =>
-            abrirMoverOrden(ORDEN_ACTUAL_ID, sessionStorage.getItem('mesaSeleccionada'), (mesaDestino) =>
-                cargarProductosPage(mesaDestino)
-            );
+            abrirMoverOrden(visita.ordenId, visita.mesaId, (mesaDestino) => {
+                if (enPantalla(visita)) cargarProductosPage(mesaDestino);
+            });
 
     // OVERLAY GLOBAL
     const overlay = document.getElementById('modal-overlay');
